@@ -23,6 +23,10 @@ export interface Env {
   POSTS_DB: D1Database;
   /** Car photos (Workers KV until R2 is enabled; see ADR 0005). */
   PHOTOS: KVNamespace;
+  /** Photo storage (new photos). */
+  PHOTOS_R2: R2Bucket;
+  /** Cloudflare Images: resizes photos into smaller copies. */
+  IMAGES?: ImagesBinding;
   EVENTS: Queue<RevoEvent>;
   AUTH_LIMITER?: RateLimit;
   WRITE_LIMITER?: RateLimit;

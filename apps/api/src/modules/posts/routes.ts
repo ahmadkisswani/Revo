@@ -3,7 +3,7 @@ import { Hono } from "hono";
 import type { AppEnv } from "../../env";
 import { ApiError } from "../../lib/errors";
 import { relayOutbox } from "../../lib/outbox";
-import { checkPhoto, kvPhotoStore, type PhotoType } from "../../lib/photos";
+import { checkPhoto, photoStore, type PhotoType } from "../../lib/photos";
 import { parseBody, parseValue } from "../../lib/validation";
 import { rateLimit } from "../../middleware/rate-limit";
 import { callerOf, requireCaller } from "../../middleware/session";
@@ -69,7 +69,7 @@ export const postsRoutes = new Hono<AppEnv>()
   )
   .post("/", rateLimit("WRITE_LIMITER", "post"), async (c) => {
     const { input, files } = await readNewPost(c.req.raw);
-    const { post, eventId } = await createPost(c.env, kvPhotoStore(c.env.PHOTOS), callerOf(c), input, files);
+    const { post, eventId } = await createPost(c.env, photoStore(c.env), callerOf(c), input, files);
     c.executionCtx.waitUntil(relayOutbox(c.env, "POSTS_DB", [eventId]).catch(() => undefined));
     return c.json(post, 201);
   })
@@ -79,7 +79,7 @@ export const postsRoutes = new Hono<AppEnv>()
     return c.json(await updatePost(c.env, callerOf(c).accountId, c.req.param("id"), body));
   })
   .delete("/:id", rateLimit("WRITE_LIMITER", "post"), async (c) => {
-    await deletePost(c.env, kvPhotoStore(c.env.PHOTOS), callerOf(c).accountId, c.req.param("id"));
+    await deletePost(c.env, photoStore(c.env), callerOf(c).accountId, c.req.param("id"));
     return c.body(null, 204);
   })
   .put("/:id/like", rateLimit("WRITE_LIMITER", "like"), async (c) =>

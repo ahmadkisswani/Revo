@@ -2,6 +2,7 @@ import type { Car } from "@revo/contracts";
 import { Fragment } from "react";
 import { Link } from "react-router";
 import { Icon } from "./Icon";
+import { SIZES, photoSources } from "../lib/photos";
 
 export function carTitle(car: Pick<Car, "year" | "make" | "model">) {
   return `${car.year} ${car.make} ${car.model}`;
@@ -28,7 +29,7 @@ export function CarCard({ car }: { car: Car }) {
     <Link to={`/cars/${car.id}`} className="car-card">
       <div className="car-card__photo">
         {car.photoUrl ? (
-          <img src={car.photoUrl} alt="" loading="lazy" decoding="async" />
+          <img {...photoSources(car.photoUrl, SIZES.card)} alt="" loading="lazy" decoding="async" />
         ) : (
           <Icon name="car" size={44} />
         )}

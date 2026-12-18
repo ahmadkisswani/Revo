@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { useI18n } from "../i18n";
 import type { MessageKey } from "../i18n/en";
 import { Icon } from "./Icon";
+import { SIZES, photoSources } from "../lib/photos";
 
 export function usePrice() {
   const { t, language } = useI18n();
@@ -37,7 +38,7 @@ export function ListingCard({ listing }: { listing: Listing }) {
     <Link to={`/market/${listing.id}`} className="listing-card">
       <div className="listing-card__photo">
         {cover ? (
-          <img src={cover} alt="" loading="lazy" decoding="async" />
+          <img {...photoSources(cover, SIZES.card)} alt="" loading="lazy" decoding="async" />
         ) : (
           <Icon name={listing.category === "part" ? "part" : "car"} size={44} />
         )}

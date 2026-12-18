@@ -7,6 +7,7 @@ import { CarTitle } from "../components/CarCard";
 import { Icon } from "../components/Icon";
 import { useI18n } from "../i18n";
 import { prepareForUpload } from "../lib/image";
+import { SIZES, photoSources } from "../lib/photos";
 
 export function CarPage() {
   const { t } = useI18n();
@@ -56,7 +57,11 @@ export function CarPage() {
       {car.data && (
         <>
           <div className="car-hero">
-            {car.data.photoUrl ? <img src={car.data.photoUrl} alt="" /> : <Icon name="car" size={64} />}
+            {car.data.photoUrl ? (
+              <img {...photoSources(car.data.photoUrl, SIZES.gallery)} alt="" fetchPriority="high" />
+            ) : (
+              <Icon name="car" size={64} />
+            )}
           </div>
           <div className="stripe" aria-hidden="true" />
           <section className="page__body">

@@ -48,7 +48,7 @@ export function PostCard({ post, linkToPost = true }: { post: Post; linkToPost?:
         </Link>
       )}
 
-      {photos.length > 0 && <Gallery urls={photos} fallback="car" />}
+      {photos.length > 0 && <Gallery urls={photos} fallback="car" priority={!linkToPost} />}
 
       <footer className="post__actions">
         <button

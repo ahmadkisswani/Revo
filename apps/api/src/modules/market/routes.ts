@@ -1,7 +1,7 @@
 import { listingInput, messageInput, PART_TYPES, type PartType, updateListingInput } from "@revo/contracts";
 import { Hono } from "hono";
 import type { AppEnv } from "../../env";
-import { kvPhotoStore, readPhoto } from "../../lib/photos";
+import { photoStore, readPhoto } from "../../lib/photos";
 import { parseBody } from "../../lib/validation";
 import { rateLimit } from "../../middleware/rate-limit";
 import { callerOf, requireCaller } from "../../middleware/session";
@@ -61,13 +61,7 @@ export const marketRoutes = new Hono<AppEnv>()
   .post("/listings/:id/photos", rateLimit("WRITE_LIMITER", "photo"), async (c) => {
     const photo = await readPhoto(c.req.raw);
     return c.json(
-      await addListingPhoto(
-        c.env,
-        kvPhotoStore(c.env.PHOTOS),
-        callerOf(c).accountId,
-        c.req.param("id"),
-        photo,
-      ),
+      await addListingPhoto(c.env, photoStore(c.env), callerOf(c).accountId, c.req.param("id"), photo),
       201,
     );
   })
@@ -75,7 +69,7 @@ export const marketRoutes = new Hono<AppEnv>()
     c.json(
       await removeListingPhoto(
         c.env,
-        kvPhotoStore(c.env.PHOTOS),
+        photoStore(c.env),
         callerOf(c).accountId,
         c.req.param("id"),
         c.req.param("photoId"),

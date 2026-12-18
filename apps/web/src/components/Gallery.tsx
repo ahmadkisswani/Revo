@@ -1,12 +1,22 @@
 import { useRef, useState } from "react";
 import { useI18n } from "../i18n";
+import { SIZES, photoSources } from "../lib/photos";
 import { Icon, type IconName } from "./Icon";
 
 /**
  * Swipeable photos with plain CSS scroll-snap: native swiping on phones, arrow buttons and
  * dots on computers. No carousel library.
  */
-export function Gallery({ urls, fallback }: { urls: string[]; fallback: IconName }) {
+export function Gallery({
+  urls,
+  fallback,
+  priority = false,
+}: {
+  urls: string[];
+  fallback: IconName;
+  /** True when the gallery is the main thing on the page, so its first photo loads first. */
+  priority?: boolean;
+}) {
   const { t, language } = useI18n();
   const track = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
@@ -41,9 +51,10 @@ export function Gallery({ urls, fallback }: { urls: string[]; fallback: IconName
         {urls.map((url, i) => (
           <img
             key={url}
-            src={url}
+            {...photoSources(url, SIZES.gallery)}
             alt={`${t("market.photoOf")} ${i + 1} / ${urls.length}`}
             loading={i === 0 ? "eager" : "lazy"}
+            fetchPriority={priority && i === 0 ? "high" : undefined}
             decoding="async"
           />
         ))}

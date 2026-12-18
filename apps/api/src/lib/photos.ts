@@ -4,10 +4,7 @@ import { ApiError } from "./errors";
 
 export type PhotoType = "image/jpeg" | "image/png" | "image/webp";
 
-/**
- * Where photos live. Today Workers KV (R2 is not enabled on the account yet); swapping to R2
- * means a second implementation of this interface, nothing else changes. See ADR 0005.
- */
+/** Where photos live. New photos go to R2; older ones are still read from KV. See ADR 0009. */
 export interface PhotoStore {
   put(bytes: ArrayBuffer, type: PhotoType): Promise<string>;
   get(id: string): Promise<{ bytes: ArrayBuffer; type: string } | null>;
@@ -29,6 +26,84 @@ export function kvPhotoStore(kv: KVNamespace): PhotoStore {
       await kv.delete(`photo:${id}`);
     },
   };
+}
+
+/** Widths the app asks for. Anything else gets the original, so nobody can force endless resizes. */
+export const PHOTO_WIDTHS = [320, 640, 960, 1600] as const;
+
+const originalKey = (id: string) => `photos/${id}`;
+const variantKey = (id: string, width: number) => `variants/${id}/${width}.webp`;
+
+/**
+ * R2 first, KV for photos uploaded before R2 was turned on. Deleting removes both, plus any
+ * resized copies.
+ */
+export function photoStore(env: { PHOTOS_R2: R2Bucket; PHOTOS: KVNamespace }): PhotoStore {
+  const legacy = kvPhotoStore(env.PHOTOS);
+  return {
+    async put(bytes, type) {
+      const id = newId();
+      await env.PHOTOS_R2.put(originalKey(id), bytes, { httpMetadata: { contentType: type } });
+      return id;
+    },
+    async get(id) {
+      const object = await env.PHOTOS_R2.get(originalKey(id));
+      if (object) {
+        return {
+          bytes: await object.arrayBuffer(),
+          type: object.httpMetadata?.contentType ?? "application/octet-stream",
+        };
+      }
+      return legacy.get(id);
+    },
+    async delete(id) {
+      await Promise.all([
+        env.PHOTOS_R2.delete([originalKey(id), ...PHOTO_WIDTHS.map((width) => variantKey(id, width))]),
+        legacy.delete(id),
+      ]);
+    },
+  };
+}
+
+/**
+ * A photo at one of the standard widths, as WebP. Made once with Cloudflare Images and kept in R2,
+ * so each photo and size is resized at most once. Without the Images binding, or if resizing
+ * fails, the original is returned instead: a slower photo is better than no photo.
+ */
+export async function photoAtWidth(
+  env: { PHOTOS_R2: R2Bucket; PHOTOS: KVNamespace; IMAGES?: ImagesBinding },
+  id: string,
+  width: number,
+  background: (work: Promise<unknown>) => void,
+): Promise<{ body: ArrayBuffer | ReadableStream; type: string } | null> {
+  const stored = await env.PHOTOS_R2.get(variantKey(id, width));
+  if (stored) return { body: stored.body, type: "image/webp" };
+
+  const original = await photoStore(env).get(id);
+  if (!original) return null;
+  if (!env.IMAGES) return { body: original.bytes, type: original.type };
+  try {
+    const result = await env.IMAGES.input(new Blob([original.bytes]).stream())
+      .transform({ width, fit: "scale-down" })
+      .output({ format: "image/webp", quality: 80 });
+    const resized = result.response();
+    const bytes = await resized.arrayBuffer();
+    background(
+      env.PHOTOS_R2.put(variantKey(id, width), bytes, { httpMetadata: { contentType: "image/webp" } }),
+    );
+    return { body: bytes, type: "image/webp" };
+  } catch (error) {
+    console.error(
+      JSON.stringify({
+        level: "warn",
+        message: "photo resize failed",
+        photoId: id,
+        width,
+        error: String(error),
+      }),
+    );
+    return { body: original.bytes, type: original.type };
+  }
 }
 
 /**

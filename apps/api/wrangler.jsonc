@@ -51,6 +51,10 @@
     },
   ],
   "kv_namespaces": [{ "binding": "PHOTOS", "id": "local-photos-ns" }],
+  // New photos go to R2; KV is only read for photos uploaded before the move (ADR 0009).
+  "r2_buckets": [{ "binding": "PHOTOS_R2", "bucket_name": "revo-photos-local" }],
+  // Resizes photos into smaller copies, once per photo and size.
+  "images": { "binding": "IMAGES" },
   "queues": {
     "producers": [{ "binding": "EVENTS", "queue": "revo-events-local" }],
     "consumers": [
@@ -104,6 +108,8 @@
         },
       ],
       "kv_namespaces": [{ "binding": "PHOTOS", "id": "bbffd2073f514e7884a96a89afe77508" }],
+      "r2_buckets": [{ "binding": "PHOTOS_R2", "bucket_name": "revo-photos-staging" }],
+      "images": { "binding": "IMAGES" },
       "queues": {
         "producers": [{ "binding": "EVENTS", "queue": "revo-events-staging" }],
         "consumers": [
@@ -161,6 +167,8 @@
         },
       ],
       "kv_namespaces": [{ "binding": "PHOTOS", "id": "421c3c8f5f3d4a8893c4aa960c03d550" }],
+      "r2_buckets": [{ "binding": "PHOTOS_R2", "bucket_name": "revo-photos" }],
+      "images": { "binding": "IMAGES" },
       "queues": {
         "producers": [{ "binding": "EVENTS", "queue": "revo-events" }],
         "consumers": [
