@@ -1,9 +1,10 @@
 import { updateProfileInput } from "@revo/contracts";
 import { useState, type FormEvent } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { useMyProfile, useUpdateProfile } from "../api/people";
 import { useSession, useSignOut } from "../api/session";
 import { Field } from "../components/Field";
+import { Icon } from "../components/Icon";
 import { LanguageSwitch } from "../components/LanguageSwitch";
 import { PasskeysPanel } from "../components/PasskeysPanel";
 import { useI18n } from "../i18n";
@@ -56,6 +57,12 @@ export function Me() {
             @{user.username}
           </p>
         </div>
+
+        <Link to="/garage" className="me-link">
+          <Icon name="garage" size={24} />
+          <span>{t("garage.title")}</span>
+          <span aria-hidden="true">›</span>
+        </Link>
 
         <section aria-labelledby="profile-heading" className="panel">
           <h3 id="profile-heading" className="panel__title">

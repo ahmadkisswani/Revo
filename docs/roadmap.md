@@ -8,8 +8,8 @@ Two-week sprints. Each one ships something a person can try on a phone. A sprint
 | S2 Revo look      | Design system, app shell, Arabic and right-to-left                                                     | Done      |
 | S3 My Garage      | Cars with photos, make and model list, VIN lookup, desktop                                             | Done      |
 | S3.5 Market       | Cars for sale or rent, parts, gallery, chat, call, WhatsApp                                            | Done      |
-| S3.6 Easy sign-in | Passkeys (Face ID, fingerprint, QR with your phone) and Google sign-in through Firebase Authentication | In review |
-| S4 Feed           | Posts tagged with a car, likes, comments, photos                                                       |           |
+| S3.6 Easy sign-in | Passkeys (Face ID, fingerprint, QR with your phone) and Google sign-in through Firebase Authentication | Done      |
+| S4 Feed           | Posts tagged with a car, likes, comments, photos                                                       | In review |
 | S5 Ask and alerts | Questions with a best answer; live alerts (Durable Objects)                                            |           |
 | Gate              | Private beta with one car community                                                                    |           |
 | S6 Discovery      | Search; follow car models                                                                              |           |

@@ -1,0 +1,78 @@
+import type { Post } from "@revo/contracts";
+import { Link } from "react-router";
+import { useToggleLike } from "../api/posts";
+import { useI18n } from "../i18n";
+import { timeAgo } from "../lib/time";
+import { Gallery } from "./Gallery";
+import { Icon } from "./Icon";
+
+/** One post in the feed or on its own page: who, when, words, photos, likes and comments. */
+export function PostCard({ post, linkToPost = true }: { post: Post; linkToPost?: boolean }) {
+  const { t, language } = useI18n();
+  const like = useToggleLike();
+  const photos = post.photoUrls.length > 0 ? post.photoUrls : post.car?.photoUrl ? [post.car.photoUrl] : [];
+  const commentsLabel = `${t("posts.comments")}: ${post.commentCount}`;
+
+  return (
+    <article className="post" aria-labelledby={`post-${post.id}`}>
+      <header className="post__head">
+        <span className="avatar avatar--small" aria-hidden="true">
+          {post.author.name.slice(0, 1).toUpperCase()}
+        </span>
+        <span className="post__who">
+          <strong id={`post-${post.id}`} dir="auto">
+            {post.author.name}
+          </strong>
+          <span className="post__meta">
+            {timeAgo(post.createdAt, language)}
+            {post.editedAt && ` · ${t("posts.edited")}`}
+          </span>
+        </span>
+      </header>
+
+      {post.kind === "car_added" ? (
+        <p className="post__body">
+          {t("posts.carAdded")} <strong dir="auto">{post.car?.title}</strong>
+        </p>
+      ) : (
+        post.body && (
+          <p className="post__body" dir="auto">
+            {post.body}
+          </p>
+        )
+      )}
+      {post.kind === "post" && post.car && (
+        <Link to={`/cars/${post.car.id}`} className="post__car">
+          <Icon name="car" size={16} />
+          <span dir="auto">{post.car.title}</span>
+        </Link>
+      )}
+
+      {photos.length > 0 && <Gallery urls={photos} fallback="car" />}
+
+      <footer className="post__actions">
+        <button
+          type="button"
+          className={`post__action${post.likedByMe ? " is-liked" : ""}`}
+          aria-pressed={post.likedByMe}
+          aria-label={`${t(post.likedByMe ? "posts.unlike" : "posts.like")} · ${post.likeCount}`}
+          onClick={() => like.mutate(post)}
+        >
+          <Icon name="heart" size={22} />
+          <span>{post.likeCount}</span>
+        </button>
+        {linkToPost ? (
+          <Link to={`/posts/${post.id}`} className="post__action" aria-label={commentsLabel}>
+            <Icon name="comment" size={22} />
+            <span>{post.commentCount}</span>
+          </Link>
+        ) : (
+          <span className="post__action" aria-label={commentsLabel}>
+            <Icon name="comment" size={22} />
+            <span>{post.commentCount}</span>
+          </span>
+        )}
+      </footer>
+    </article>
+  );
+}

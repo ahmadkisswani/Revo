@@ -42,7 +42,7 @@ export function CarPage() {
   return (
     <>
       <header className="topbar">
-        <Link to="/home" className="topbar__back">
+        <Link to="/garage" className="topbar__back">
           {t("app.back")}
         </Link>
         <span aria-hidden="true" />
@@ -109,7 +109,7 @@ export function CarPage() {
                         type="button"
                         disabled={remove.isPending}
                         onClick={() =>
-                          remove.mutate(id, { onSuccess: () => navigate("/home", { replace: true }) })
+                          remove.mutate(id, { onSuccess: () => navigate("/garage", { replace: true }) })
                         }
                       >
                         {t("garage.removeYes")}
