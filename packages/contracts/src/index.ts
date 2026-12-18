@@ -126,7 +126,13 @@ export type FieldErrorCode =
   | "google.accountExists"
   | "google.linkedElsewhere"
   | "message.required"
-  | "message.tooLong";
+  | "message.tooLong"
+  | "post.empty"
+  | "post.body.tooLong"
+  | "post.photos.full"
+  | "post.car.notYours"
+  | "comment.required"
+  | "comment.tooLong";
 
 // ---------------------------------------------------------------- garage
 
@@ -392,3 +398,85 @@ export const googleSignInInput = z.object({
   idToken: z.string().min(20, "google.failed").max(8000, "google.failed"),
 });
 export type GoogleSignInInput = z.infer<typeof googleSignInInput>;
+
+// ---------------------------------------------------------------- posts and feed
+
+export const MAX_POST_PHOTOS = 4;
+export const MAX_POST_CHARS = 2000;
+export const MAX_COMMENT_CHARS = 1000;
+
+const postBody = z
+  .string()
+  .trim()
+  .max(MAX_POST_CHARS, "post.body.tooLong")
+  .optional()
+  .transform((value) => (value ? value : undefined));
+
+/**
+ * A new post: words, photos or both. Photos travel in the same request (multipart form), so the
+ * rule "words or at least one photo" is checked with the photo count.
+ */
+export const postInput = z.object({
+  body: postBody,
+  carId: z
+    .string()
+    .trim()
+    .max(64, "post.car.notYours")
+    .optional()
+    .transform((value) => (value ? value : undefined)),
+});
+export type PostInput = z.infer<typeof postInput>;
+
+export const updatePostInput = z.object({ body: z.string().trim().max(MAX_POST_CHARS, "post.body.tooLong") });
+export type UpdatePostInput = z.infer<typeof updatePostInput>;
+
+export const commentInput = z.object({
+  body: z.string().trim().min(1, "comment.required").max(MAX_COMMENT_CHARS, "comment.tooLong"),
+});
+export type CommentInput = z.infer<typeof commentInput>;
+
+/** "post": written by a person. "car_added": made by Revo when someone adds a car to their garage. */
+export type PostKind = "post" | "car_added";
+
+export interface Post {
+  id: string;
+  kind: PostKind;
+  /** Name as it was when the post was made. */
+  author: { id: string; name: string };
+  body: string | null;
+  /** Gallery in order. */
+  photoUrls: string[];
+  /** The car the post is about: its title when posted, and its garage photo now (if it still has one). */
+  car: { id: string; title: string; photoUrl: string | null } | null;
+  likeCount: number;
+  commentCount: number;
+  likedByMe: boolean;
+  createdAt: string;
+  editedAt: string | null;
+}
+
+export interface PostPage {
+  items: Post[];
+  /** Pass back as `cursor` for the next page; null on the last page. */
+  nextCursor: string | null;
+}
+
+export interface LikeState {
+  likeCount: number;
+  likedByMe: boolean;
+}
+
+export interface PostComment {
+  id: string;
+  postId: string;
+  author: { id: string; name: string };
+  body: string;
+  createdAt: string;
+  /** The comment's writer and the post's author may delete it. */
+  canDelete: boolean;
+}
+
+export interface CommentPage {
+  items: PostComment[];
+  nextCursor: string | null;
+}

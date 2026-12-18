@@ -76,7 +76,7 @@ export function AddCar() {
           return;
         }
       }
-      navigate("/home", { replace: true });
+      navigate("/garage", { replace: true });
     } catch (failure) {
       setErrors(requestErrors(failure));
     } finally {
@@ -87,7 +87,7 @@ export function AddCar() {
   return (
     <>
       <header className="topbar">
-        <Link to="/home" className="topbar__back">
+        <Link to="/garage" className="topbar__back">
           {t("app.back")}
         </Link>
         <h1 className="topbar__title">{t("garage.add")}</h1>

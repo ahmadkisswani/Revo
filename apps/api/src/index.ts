@@ -3,6 +3,7 @@ import type { Env } from "./env";
 import type { RevoEvent } from "./events";
 import { relayAllOutboxes } from "./lib/outbox";
 import { handlePeopleEvent } from "./modules/people/consumer";
+import { handlePostsEvent } from "./modules/posts/consumer";
 
 /** Which module reacts to which event. Events nobody handles yet are acknowledged and dropped. */
 async function dispatch(env: Env, event: RevoEvent): Promise<void> {
@@ -11,7 +12,11 @@ async function dispatch(env: Env, event: RevoEvent): Promise<void> {
       await handlePeopleEvent(env, event);
       return;
     case "car.added":
-      // The feed will subscribe in sprint 4.
+      // An automatic "added a car to their garage" post.
+      await handlePostsEvent(env, event);
+      return;
+    case "post.created":
+      // The alerts module will subscribe in sprint 5.
       return;
   }
 }

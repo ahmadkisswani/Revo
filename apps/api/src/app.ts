@@ -5,6 +5,7 @@ import { authRoutes } from "./modules/auth/routes";
 import { garageRoutes, photoRoutes } from "./modules/garage/routes";
 import { marketRoutes } from "./modules/market/routes";
 import { peopleRoutes } from "./modules/people/routes";
+import { postsRoutes } from "./modules/posts/routes";
 import { csrfGuard, errorHandler, requestContext } from "./middleware/security";
 import { loadCaller } from "./middleware/session";
 
@@ -25,3 +26,4 @@ app.route("/people", peopleRoutes);
 app.route("/garage", garageRoutes);
 app.route("/photos", photoRoutes);
 app.route("/market", marketRoutes);
+app.route("/posts", postsRoutes);

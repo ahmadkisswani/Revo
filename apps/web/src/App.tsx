@@ -5,7 +5,10 @@ import { useI18n } from "./i18n";
 import { AppShell } from "./layouts/AppShell";
 import { AddCar } from "./pages/AddCar";
 import { CarPage } from "./pages/CarPage";
+import { Garage } from "./pages/Garage";
 import { Home } from "./pages/Home";
+import { NewPost } from "./pages/NewPost";
+import { PostPage } from "./pages/PostPage";
 import { Me } from "./pages/Me";
 import { Inbox } from "./pages/Inbox";
 import { ListingPage } from "./pages/ListingPage";
@@ -75,7 +78,10 @@ export function App() {
         <Route path="/inbox" element={<Inbox />} />
         <Route path="/inbox/:id" element={<Thread />} />
         <Route path="/me" element={<Me />} />
+        <Route path="/garage" element={<Garage />} />
         <Route path="/garage/new" element={<AddCar />} />
+        <Route path="/post/new" element={<NewPost />} />
+        <Route path="/posts/:id" element={<PostPage />} />
         <Route path="/cars/:id" element={<CarPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

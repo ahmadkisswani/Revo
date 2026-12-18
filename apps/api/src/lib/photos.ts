@@ -45,12 +45,16 @@ export function detectPhotoType(bytes: ArrayBuffer): PhotoType | null {
   return null;
 }
 
+/** The same size and type rules for every photo, whichever way it arrives. */
+export function checkPhoto(bytes: ArrayBuffer, field = "photo"): { bytes: ArrayBuffer; type: PhotoType } {
+  if (bytes.byteLength > MAX_PHOTO_BYTES) throw ApiError.validation({ [field]: "photo.tooBig" });
+  const type = detectPhotoType(bytes);
+  if (!type) throw ApiError.validation({ [field]: "photo.type" });
+  return { bytes, type };
+}
+
 export async function readPhoto(request: Request): Promise<{ bytes: ArrayBuffer; type: PhotoType }> {
   const declared = Number(request.headers.get("content-length") ?? 0);
   if (declared > MAX_PHOTO_BYTES) throw ApiError.validation({ photo: "photo.tooBig" });
-  const bytes = await request.arrayBuffer();
-  if (bytes.byteLength > MAX_PHOTO_BYTES) throw ApiError.validation({ photo: "photo.tooBig" });
-  const type = detectPhotoType(bytes);
-  if (!type) throw ApiError.validation({ photo: "photo.type" });
-  return { bytes, type };
+  return checkPhoto(await request.arrayBuffer());
 }

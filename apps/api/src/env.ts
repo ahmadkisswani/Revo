@@ -19,6 +19,8 @@ export interface Env {
   GARAGE_DB: D1Database;
   /** Marketplace: listings, gallery and conversations (see ADR 0006). */
   MARKET_DB: D1Database;
+  /** Posts, likes and comments (see ADR 0008). */
+  POSTS_DB: D1Database;
   /** Car photos (Workers KV until R2 is enabled; see ADR 0005). */
   PHOTOS: KVNamespace;
   EVENTS: Queue<RevoEvent>;

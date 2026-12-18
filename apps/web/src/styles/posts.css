@@ -1,0 +1,199 @@
+/* Feed, posts and comments: familiar social patterns in Revo's own style. */
+
+.feed {
+  gap: var(--space-4);
+}
+.composer-prompt {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--paper-raised);
+  color: var(--muted);
+  text-decoration: none;
+}
+.composer-prompt span:nth-child(2) {
+  flex: 1;
+}
+.avatar--small {
+  width: 40px;
+  height: 40px;
+  font-size: 17px;
+}
+
+.post {
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: var(--paper-raised);
+  overflow: hidden;
+}
+.post--skeleton {
+  height: 340px;
+}
+.post__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4) 0;
+}
+.post__who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.post__meta {
+  color: var(--muted);
+  font-size: 13px;
+}
+.post__body {
+  padding: var(--space-3) var(--space-4) 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.post__car {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-2) var(--space-4) 0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.post .gallery {
+  margin-top: var(--space-3);
+  border-radius: 0;
+  border-inline: 0;
+}
+.post__actions {
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--line);
+}
+.post__action {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  padding-inline: var(--space-3);
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+button.post__action:hover,
+a.post__action:hover {
+  background: var(--paper);
+}
+.post__action.is-liked {
+  color: var(--signal-ink);
+}
+.post__action.is-liked svg path {
+  fill: var(--signal);
+  stroke: var(--signal-ink);
+}
+.post__action:active svg {
+  transform: scale(1.2);
+}
+
+.comments {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.comment-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.comment {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+}
+.comment__bubble {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: 14px;
+  background: var(--paper-raised);
+  border: 1px solid var(--line);
+}
+.comment__bubble p {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.comment__top {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.comment__delete {
+  margin-top: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.comment-form {
+  position: sticky;
+  bottom: calc(60px + env(safe-area-inset-bottom));
+  padding-block: var(--space-3);
+  background: var(--paper);
+}
+.post-composer__text {
+  font-size: 18px;
+}
+
+.me-link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 56px;
+  padding: var(--space-3) var(--space-4);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--paper-raised);
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: none;
+}
+.me-link span:nth-child(2) {
+  flex: 1;
+}
+:root[dir="rtl"] .me-link span:last-child {
+  scale: -1 1;
+}
+
+@media (min-width: 840px) {
+  .feed {
+    max-width: 640px;
+    margin-inline: auto;
+    width: 100%;
+  }
+  .comment-form {
+    bottom: 0;
+  }
+}
+
+.feed .nudge {
+  margin: 0;
+}

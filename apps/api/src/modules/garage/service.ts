@@ -59,7 +59,7 @@ async function findOwned(env: Env, carId: string, ownerId: string): Promise<CarR
   return row;
 }
 
-export async function addCar(env: Env, ownerId: string, input: CarInput) {
+export async function addCar(env: Env, ownerId: string, input: CarInput, ownerName?: string) {
   const count = await env.GARAGE_DB.prepare(
     "SELECT COUNT(*) AS n FROM cars WHERE owner_id = ? AND deleted_at IS NULL",
   )
@@ -85,7 +85,7 @@ export async function addCar(env: Env, ownerId: string, input: CarInput) {
     type: "car.added",
     version: 1,
     occurredAt: now,
-    data: { carId: row.id, ownerId, make: row.make, model: row.model, year: row.year },
+    data: { carId: row.id, ownerId, make: row.make, model: row.model, year: row.year, ownerName },
   };
   // The car and its event are saved together or not at all.
   await env.GARAGE_DB.batch([

@@ -20,7 +20,8 @@ test("a new driver signs up, edits their profile, signs out and back in", async 
   await page.getByRole("button", { name: "Create account" }).click();
 
   await expect(page).toHaveURL(/\/home$/);
-  await expect(page.getByRole("heading", { name: "Your garage comes first" })).toBeVisible();
+  // Home is the feed now.
+  await expect(page.getByRole("link", { name: "What's new with your car?" })).toBeVisible();
 
   await page.getByRole("link", { name: "Me", exact: true }).click();
   const bio = page.getByLabel("About you and your car");
@@ -70,6 +71,9 @@ test("a driver adds a car with a photo and removes it", async ({ page }) => {
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Create account" }).click();
 
+  // The garage lives on the Me page.
+  await page.getByRole("link", { name: "Me", exact: true }).click();
+  await page.getByRole("link", { name: "My garage" }).click();
   await page.getByRole("link", { name: "Add your car" }).click();
   await page.getByRole("button", { name: "Save car" }).click();
   await expect(page.getByText("Enter the make")).toBeVisible();
@@ -118,7 +122,7 @@ test("a seller lists a part, a buyer messages them, and the seller replies", asy
 
   // The seller lists a part with a phone number they also use on WhatsApp.
   await seller.getByRole("link", { name: "Market", exact: true }).click();
-  await seller.getByRole("link", { name: "Sell or rent" }).click();
+  await seller.getByRole("link", { name: "Sell or rent" }).first().click();
   await seller.getByText("A part", { exact: true }).click();
   await seller.getByLabel("What is it?").fill(title);
   await seller.getByLabel("Type").selectOption("interior");
@@ -197,4 +201,52 @@ test("a driver adds a passkey, signs out and signs back in with it, no password"
   await page.getByRole("button", { name: "Remove: Android phone" }).click();
   await page.getByRole("button", { name: "Yes, remove" }).click();
   await expect(page.getByText("Android phone")).toBeHidden();
+});
+
+test("a driver posts a photo, another driver likes and comments, the author sees it", async ({ browser }) => {
+  const text = `Sunday drive ${Date.now()}`;
+  const author = await (await browser.newContext()).newPage();
+  const friend = await (await browser.newContext()).newPage();
+  for (const [page, name] of [
+    [author, "Rami Author"],
+    [friend, "Dana Friend"],
+  ] as const) {
+    await page.goto("/sign-up");
+    await page.getByLabel("Your name").fill(name);
+    await page.getByLabel("Email").fill(uniqueEmail());
+    await page.getByLabel("Password", { exact: true }).fill(password);
+    await page.getByRole("button", { name: "Create account" }).click();
+    await expect(page).toHaveURL(/\/home$/);
+  }
+
+  // The author writes a post with a photo.
+  await author.getByRole("link", { name: "What's new with your car?" }).click();
+  await author.getByPlaceholder("What's new with your car?").fill(text);
+  await author.locator('input[type="file"]').setInputFiles({
+    name: "car.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+      "base64",
+    ),
+  });
+  await author.getByRole("button", { name: "Share" }).click();
+  await expect(author).toHaveURL(/\/posts\//);
+  await expect(author.getByText(text)).toBeVisible();
+  await expect(author.locator(".post img")).toBeVisible();
+
+  // The friend finds it in the feed, likes it and comments.
+  await friend.reload();
+  const post = friend.locator("article.post", { hasText: text });
+  await post.getByRole("button", { name: /^Like/ }).click();
+  await expect(post.getByRole("button", { name: /^Unlike · 1/ })).toBeVisible();
+  await post.getByRole("link", { name: /Comments/ }).click();
+  await friend.getByLabel("Write a comment").fill("Lovely colour!");
+  await friend.getByRole("button", { name: "Send" }).click();
+  await expect(friend.getByText("Lovely colour!")).toBeVisible();
+
+  // The author sees one like and one comment.
+  await author.reload();
+  await expect(author.getByRole("button", { name: /Like · 1/ })).toBeVisible();
+  await expect(author.getByText("Lovely colour!")).toBeVisible();
 });

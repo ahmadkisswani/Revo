@@ -7,6 +7,7 @@ import "./styles/base.css";
 import "./styles/components.css";
 import "./styles/welcome.css";
 import "./styles/market.css";
+import "./styles/posts.css";
 import "./styles/responsive.css";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";

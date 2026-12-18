@@ -21,7 +21,11 @@ const OFFLINE: ApiProblem = {
   detail: "You seem to be offline. Check your connection and try again.",
 };
 
-export async function api<T>(method: "GET" | "POST" | "PATCH" | "DELETE", path: string, body?: unknown) {
+export async function api<T>(
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
+  path: string,
+  body?: unknown,
+) {
   let response: Response;
   try {
     response = await fetch(`/api/v1${path}`, {

@@ -73,7 +73,7 @@ export function Gallery({ urls, fallback }: { urls: string[]; fallback: IconName
               <span key={url} className={i === index ? "is-active" : undefined} />
             ))}
           </div>
-          <span className="gallery__count">
+          <span className="gallery__count" dir="ltr">
             {index + 1} / {urls.length}
           </span>
         </>
