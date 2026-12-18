@@ -38,7 +38,7 @@ export async function applyAlertEvent(
   env: Env,
   event: PostLiked | CommentAdded | PersonFollowed,
 ): Promise<void> {
-  let alert: {
+  type NewAlert = {
     recipient: string;
     kind: AlertKind;
     actorId: string;
@@ -46,10 +46,11 @@ export async function applyAlertEvent(
     postId: string | null;
     snippet: string | null;
     dedupe: string;
-  } | null = null;
+  };
+  const alerts: NewAlert[] = [];
   switch (event.type) {
     case "post.liked":
-      alert = {
+      alerts.push({
         recipient: event.data.postAuthorId,
         kind: "like",
         actorId: event.data.likerId,
@@ -57,23 +58,46 @@ export async function applyAlertEvent(
         postId: event.data.postId,
         snippet: null,
         dedupe: `like:${event.data.postId}:${event.data.likerId}`,
-      };
+      });
       break;
-    case "comment.added":
-      alert = {
-        recipient: event.data.postAuthorId,
-        kind: "comment",
-        actorId: event.data.commenterId,
-        actorName: event.data.commenterName,
-        postId: event.data.postId,
-        snippet: event.data.snippet,
-        dedupe: `comment:${event.data.commentId}`,
+    case "comment.added": {
+      const d = event.data;
+      const base = {
+        actorId: d.commenterId,
+        actorName: d.commenterName,
+        postId: d.postId,
+        snippet: d.snippet,
       };
+      // Each person gets one alert for a comment: mention, else reply, else comment on their post.
+      const told = new Set<string>([d.commenterId]);
+      for (const id of d.mentionIds ?? []) {
+        if (told.has(id)) continue;
+        told.add(id);
+        alerts.push({ ...base, recipient: id, kind: "mention", dedupe: `mention:${d.commentId}` });
+      }
+      if (d.parentAuthorId && !told.has(d.parentAuthorId)) {
+        told.add(d.parentAuthorId);
+        alerts.push({
+          ...base,
+          recipient: d.parentAuthorId,
+          kind: "reply",
+          dedupe: `comment:${d.commentId}`,
+        });
+      }
+      if (!told.has(d.postAuthorId)) {
+        alerts.push({
+          ...base,
+          recipient: d.postAuthorId,
+          kind: "comment",
+          dedupe: `comment:${d.commentId}`,
+        });
+      }
       break;
+    }
     case "person.followed":
       // Unfollows make no alert; follows from before names were sent show "Someone".
       if (event.data.following) {
-        alert = {
+        alerts.push({
           recipient: event.data.followeeId,
           kind: "follow",
           actorId: event.data.followerId,
@@ -81,39 +105,36 @@ export async function applyAlertEvent(
           postId: null,
           snippet: null,
           dedupe: `follow:${event.data.followerId}`,
-        };
+        });
       }
       break;
   }
   const db = env.ALERTS_DB;
-  const marker = db
-    .prepare("INSERT INTO processed_events (event_id, processed_at) VALUES (?, ?) ON CONFLICT DO NOTHING")
-    .bind(event.id, nowIso());
-  if (!alert) {
-    await marker.run();
-    return;
-  }
   await db.batch([
-    marker,
     db
-      .prepare(
-        `INSERT INTO alerts (id, recipient_id, kind, actor_id, actor_name, post_id, snippet, dedupe_key, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT (recipient_id, dedupe_key) DO NOTHING`,
-      )
-      .bind(
-        newId(),
-        alert.recipient,
-        alert.kind,
-        alert.actorId,
-        alert.actorName,
-        alert.postId,
-        alert.snippet,
-        alert.dedupe,
-        event.occurredAt,
-      ),
+      .prepare("INSERT INTO processed_events (event_id, processed_at) VALUES (?, ?) ON CONFLICT DO NOTHING")
+      .bind(event.id, nowIso()),
+    ...alerts.map((alert) =>
+      db
+        .prepare(
+          `INSERT INTO alerts (id, recipient_id, kind, actor_id, actor_name, post_id, snippet, dedupe_key, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT (recipient_id, dedupe_key) DO NOTHING`,
+        )
+        .bind(
+          newId(),
+          alert.recipient,
+          alert.kind,
+          alert.actorId,
+          alert.actorName,
+          alert.postId,
+          alert.snippet,
+          alert.dedupe,
+          event.occurredAt,
+        ),
+    ),
   ]);
-  await signal(env, alert.recipient, { type: "alert" });
+  await Promise.all(alerts.map((alert) => signal(env, alert.recipient, { type: "alert" })));
 }
 
 export async function listAlerts(env: Env, me: string, cursor?: string): Promise<AlertPage> {

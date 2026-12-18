@@ -1,4 +1,4 @@
-import type { FollowState, PeoplePage, Profile, UpdateProfileInput } from "@revo/contracts";
+import type { FollowState, PeoplePage, PersonSummary, Profile, UpdateProfileInput } from "@revo/contracts";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiRequestError, api } from "./client";
 import { SESSION_KEY } from "./session";
@@ -66,5 +66,15 @@ export function useFollows(id: string, direction: "followers" | "following") {
         `/people/id/${id}/${direction}${pageParam ? `?cursor=${encodeURIComponent(pageParam)}` : ""}`,
       ),
     getNextPageParam: (page) => page.nextCursor ?? undefined,
+  });
+}
+
+/** Suggestions for an @mention while typing. */
+export function usePeopleSearch(query: string) {
+  return useQuery({
+    queryKey: ["people", "search", query],
+    queryFn: () => api<PersonSummary[]>("GET", `/people/search?q=${encodeURIComponent(query)}`),
+    enabled: query.length >= 1,
+    staleTime: 30_000,
   });
 }

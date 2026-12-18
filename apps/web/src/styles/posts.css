@@ -262,3 +262,95 @@ a.avatar {
 .alert-kind--like {
   color: var(--signal-ink);
 }
+
+/* Comments: replies, actions, pinned, mentions */
+.comment__main {
+  flex: 1;
+  min-width: 0;
+}
+.comment__bubble--pinned {
+  border-color: var(--signal);
+  border-width: 2px;
+}
+.comment__pinned {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--signal-ink);
+  font-size: 12px;
+  font-weight: 800;
+}
+.comment__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding: 4px var(--space-3) 0;
+}
+.comment__actions button {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.comment__actions button.is-liked {
+  color: var(--signal-ink);
+}
+.comment__actions button.is-danger {
+  color: #b42318;
+}
+.comment-list--replies {
+  margin-top: var(--space-3);
+  padding-inline-start: var(--space-2);
+  border-inline-start: 2px solid var(--line);
+}
+.comment--reply .avatar--small {
+  width: 32px;
+  height: 32px;
+  font-size: 14px;
+}
+.mention {
+  color: var(--signal-ink);
+  font-weight: 700;
+}
+.comment-form__replying {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+  color: var(--muted);
+  font-size: 14px;
+}
+.comment-form__replying button {
+  margin-inline-start: auto;
+  border: 0;
+  background: none;
+  font-size: 20px;
+  cursor: pointer;
+}
+.mention-list {
+  list-style: none;
+  margin: 0 0 var(--space-2);
+  padding: var(--space-1);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--paper-raised);
+}
+.mention-list button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--tap);
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.mention-list button:hover {
+  background: var(--paper);
+}

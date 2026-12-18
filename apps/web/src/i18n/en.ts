@@ -311,6 +311,17 @@ export const en = {
   "alerts.liked": "liked your post",
   "alerts.commented": "commented on your post",
   "alerts.followed": "started following you",
+  "comments.reply": "Reply",
+  "comments.edit": "Edit",
+  "comments.pin": "Pin",
+  "comments.unpin": "Unpin",
+  "comments.pinned": "Pinned by the author",
+  "comments.replyingTo": "Replying to",
+  "comments.writeReply": "Write a reply",
+  "comments.mention": "Mention someone",
+  "alerts.replied": "replied to your comment",
+  "alerts.mentioned": "mentioned you in a comment",
+  "error.comment.parent": "That comment is not here any more",
 } as const;
 
 export type MessageKey = keyof typeof en;

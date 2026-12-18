@@ -248,8 +248,20 @@ test("a driver posts a photo, another driver likes and comments, the author sees
 
   // The author sees one like and one comment.
   await author.reload();
-  await expect(author.getByRole("button", { name: /Like · 1/ })).toBeVisible();
+  await expect(author.getByRole("button", { name: /Like · 1/ }).first()).toBeVisible();
   await expect(author.getByText("Lovely colour!")).toBeVisible();
+
+  // The author replies, likes the comment and pins it.
+  const comment = author.locator("li.comment", { hasText: "Lovely colour!" });
+  await comment.getByRole("button", { name: "Reply" }).first().click();
+  await expect(author.getByText("Replying to Dana Friend")).toBeVisible();
+  await author.getByLabel("Write a comment").fill("Thank you!");
+  await author.getByRole("button", { name: "Send" }).click();
+  await expect(comment.locator(".comment--reply", { hasText: "Thank you!" })).toBeVisible();
+  await comment.getByRole("button", { name: "Like", exact: true }).first().click();
+  await expect(comment.getByRole("button", { name: "Like · 1" }).first()).toBeVisible();
+  await comment.getByRole("button", { name: "Pin" }).click();
+  await expect(author.getByText("Pinned by the author")).toBeVisible();
 });
 
 test("a driver follows another from their post and sees them in the Following feed", async ({ browser }) => {

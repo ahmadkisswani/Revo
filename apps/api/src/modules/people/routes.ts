@@ -6,7 +6,15 @@ import { parseBody } from "../../lib/validation";
 import { rateLimit } from "../../middleware/rate-limit";
 import { callerOf, requireCaller } from "../../middleware/session";
 import { relayOutbox } from "../../lib/outbox";
-import { findById, findByUsername, listFollows, profileFor, setFollow, updateProfile } from "./service";
+import {
+  findById,
+  findByUsername,
+  listFollows,
+  profileFor,
+  searchPeople,
+  setFollow,
+  updateProfile,
+} from "./service";
 
 export const peopleRoutes = new Hono<AppEnv>()
   .use(requireCaller)
@@ -19,6 +27,7 @@ export const peopleRoutes = new Hono<AppEnv>()
     const input = await parseBody(c.req.raw, updateProfileInput);
     return c.json(await updateProfile(c.env, callerOf(c).accountId, input));
   })
+  .get("/search", async (c) => c.json(await searchPeople(c.env, (c.req.query("q") ?? "").slice(0, 40))))
   .get("/id/:id", async (c) => c.json(await profileFor(c.env, c.req.param("id"), callerOf(c).accountId)))
   .get("/id/:id/followers", async (c) =>
     c.json(await listFollows(c.env, c.req.param("id"), "followers", c.req.query("cursor") || undefined)),

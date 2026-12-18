@@ -176,3 +176,21 @@ export async function listFollows(
     nextCursor: results.length > PAGE && last ? btoa(`${last.created_at}|${last.other}`) : null,
   };
 }
+
+/** Suggestions while typing an @mention: names or usernames starting with the text. */
+export async function searchPeople(env: Env, query: string): Promise<PersonSummary[]> {
+  const prefix = query
+    .trim()
+    .replace(/^@/, "")
+    .toLowerCase()
+    .replace(/[\\%_]/g, (m) => `\\${m}`);
+  if (!prefix) return [];
+  const { results } = await env.PEOPLE_DB.prepare(
+    `SELECT id, username, display_name FROM profiles
+      WHERE username LIKE ?1 ESCAPE '\\' OR display_name LIKE ?1 ESCAPE '\\' COLLATE NOCASE
+      ORDER BY followers_count DESC LIMIT 8`,
+  )
+    .bind(`${prefix}%`)
+    .all<{ id: string; username: string; display_name: string }>();
+  return results.map((row) => ({ id: row.id, username: row.username, displayName: row.display_name }));
+}
