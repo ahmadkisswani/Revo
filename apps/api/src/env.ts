@@ -21,8 +21,8 @@ export interface Env {
   MARKET_DB: D1Database;
   /** Posts, likes and comments (see ADR 0008). */
   POSTS_DB: D1Database;
-  /** Alerts: likes, comments and new followers (ADR 0011). */
-  ALERTS_DB: D1Database;
+  /** The alerts service (its own Worker and database), ADR 0014. */
+  ALERTS: Service<import("@revo/alerts").default>;
   /** One LiveHub per person: their open app windows (ADR 0012). */
   LIVE: DurableObjectNamespace<import("./modules/live/hub").LiveHub>;
   /** Car photos (Workers KV until R2 is enabled; see ADR 0005). */

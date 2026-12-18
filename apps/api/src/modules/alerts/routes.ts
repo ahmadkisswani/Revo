@@ -2,15 +2,18 @@ import { Hono } from "hono";
 import type { AppEnv } from "../../env";
 import { rateLimit } from "../../middleware/rate-limit";
 import { callerOf, requireCaller } from "../../middleware/session";
-import { listAlerts, markAllRead, unreadCount } from "./service";
 
+/**
+ * /api/v1/alerts — checked here (session, rate limit), answered by the alerts service over its
+ * service binding. The service trusts the account id it is given, so only this Worker calls it.
+ */
 export const alertsRoutes = new Hono<AppEnv>()
   .use(requireCaller)
   .get("/", async (c) =>
-    c.json(await listAlerts(c.env, callerOf(c).accountId, c.req.query("cursor") || undefined)),
+    c.json(await c.env.ALERTS.list(callerOf(c).accountId, c.req.query("cursor") || undefined)),
   )
-  .get("/unread", async (c) => c.json({ count: await unreadCount(c.env, callerOf(c).accountId) }))
+  .get("/unread", async (c) => c.json({ count: await c.env.ALERTS.unreadCount(callerOf(c).accountId) }))
   .post("/read", rateLimit("WRITE_LIMITER", "alerts"), async (c) => {
-    await markAllRead(c.env, callerOf(c).accountId);
+    await c.env.ALERTS.markAllRead(callerOf(c).accountId);
     return c.body(null, 204);
   });

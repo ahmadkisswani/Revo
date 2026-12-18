@@ -1,10 +1,7 @@
 import type { Alert, AlertKind, AlertPage } from "@revo/contracts";
-import type { Env } from "../../env";
-import type { CommentAdded, PersonFollowed, PostLiked } from "../../events";
-import { newId } from "../../lib/crypto";
-import { decodeCursor, encodeCursor } from "../../lib/cursor";
-import { nowIso } from "../../lib/time";
-import { signal } from "../live/hub";
+import type { Env } from "./index";
+import type { CommentAdded, PersonFollowed, PostLiked } from "@revo/contracts/events";
+import { decodeCursor, encodeCursor, newId, nowIso } from "@revo/server-kit";
 
 interface AlertRow {
   id: string;
@@ -37,7 +34,7 @@ const toAlert = (row: AlertRow): Alert => ({
 export async function applyAlertEvent(
   env: Env,
   event: PostLiked | CommentAdded | PersonFollowed,
-): Promise<void> {
+): Promise<string[]> {
   type NewAlert = {
     recipient: string;
     kind: AlertKind;
@@ -134,7 +131,7 @@ export async function applyAlertEvent(
         ),
     ),
   ]);
-  await Promise.all(alerts.map((alert) => signal(env, alert.recipient, { type: "alert" })));
+  return alerts.map((alert) => alert.recipient);
 }
 
 export async function listAlerts(env: Env, me: string, cursor?: string): Promise<AlertPage> {

@@ -34,9 +34,21 @@ async function waitForHealth(timeoutMs = 120_000) {
 export async function setup() {
   rmSync(PERSIST_DIR, { recursive: true, force: true });
   mkdirSync(path.resolve(process.cwd(), "../web/dist"), { recursive: true });
-  for (const db of ["AUTH_DB", "PEOPLE_DB", "GARAGE_DB", "MARKET_DB", "POSTS_DB", "ALERTS_DB"]) {
+  for (const db of ["AUTH_DB", "PEOPLE_DB", "GARAGE_DB", "MARKET_DB", "POSTS_DB"]) {
     wrangler(["d1", "migrations", "apply", db, "--local", "--persist-to", PERSIST_DIR]);
   }
+  // Services in their own Workers keep their own databases (ADR 0014).
+  wrangler([
+    "d1",
+    "migrations",
+    "apply",
+    "ALERTS_DB",
+    "--local",
+    "--persist-to",
+    PERSIST_DIR,
+    "-c",
+    "../alerts/wrangler.jsonc",
+  ]);
   // A throwaway signing key: the Worker trusts its public half (development only), and tests
   // sign fake Google tokens with the private half.
   const { publicKey, privateKey } = await generateKeyPair("RS256", { extractable: true });
@@ -59,6 +71,11 @@ export async function setup() {
     [
       WRANGLER,
       "dev",
+      // The main Worker first, then each service Worker it calls.
+      "-c",
+      "wrangler.jsonc",
+      "-c",
+      "../alerts/wrangler.jsonc",
       "--port",
       String(TEST_PORT),
       "--ip",

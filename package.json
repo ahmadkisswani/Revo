@@ -18,7 +18,10 @@
     "build": "npm run build -w @revo/web && npm run build -w @revo/api",
     "dev:api": "npm run dev -w @revo/api",
     "dev:web": "npm run dev -w @revo/web",
-    "test:e2e": "playwright test -c e2e/playwright.config.ts"
+    "test:e2e": "playwright test -c e2e/playwright.config.ts",
+    "deploy:staging": "npm run deploy:staging -w @revo/alerts && npm run deploy:staging -w @revo/api",
+    "deploy:production": "npm run deploy:production -w @revo/alerts && npm run deploy:production -w @revo/api",
+    "db:migrate:local": "npm run db:migrate:local -w @revo/alerts && npm run db:migrate:local -w @revo/api"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",
