@@ -250,3 +250,42 @@ test("a driver posts a photo, another driver likes and comments, the author sees
   await expect(author.getByRole("button", { name: /Like · 1/ })).toBeVisible();
   await expect(author.getByText("Lovely colour!")).toBeVisible();
 });
+
+test("a driver follows another from their post and sees them in the Following feed", async ({ browser }) => {
+  const text = `Track day ${Date.now()}`;
+  const author = await (await browser.newContext()).newPage();
+  const fan = await (await browser.newContext()).newPage();
+  for (const [page, name] of [
+    [author, "Hala Racer"],
+    [fan, "Fadi Fan"],
+  ] as const) {
+    await page.goto("/sign-up");
+    await page.getByLabel("Your name").fill(name);
+    await page.getByLabel("Email").fill(uniqueEmail());
+    await page.getByLabel("Password", { exact: true }).fill(password);
+    await page.getByRole("button", { name: "Create account" }).click();
+    await expect(page).toHaveURL(/\/home$/);
+  }
+
+  await author.getByRole("link", { name: "What's new with your car?" }).click();
+  await author.getByPlaceholder("What's new with your car?").fill(text);
+  await author.getByRole("button", { name: "Share" }).click();
+  await expect(author).toHaveURL(/\/posts\//);
+
+  // The fan opens the author's profile from the post and follows them.
+  await fan.reload();
+  await fan.locator("article.post", { hasText: text }).getByRole("link", { name: "Hala Racer" }).click();
+  await expect(fan.getByRole("heading", { name: "Hala Racer" }).first()).toBeVisible();
+  await fan.getByRole("button", { name: "Follow" }).click();
+  await expect(fan.getByRole("button", { name: "Following" })).toBeVisible();
+  await expect(fan.getByRole("link", { name: "1 follower", exact: true })).toBeVisible();
+  await expect(fan.getByText(text)).toBeVisible();
+
+  // The author's post shows up in the fan's Following feed.
+  await fan.getByRole("link", { name: "Home", exact: true }).click();
+  await fan.getByRole("tab", { name: "Following" }).click();
+  await expect(async () => {
+    await fan.reload();
+    await expect(fan.getByText(text)).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
+});

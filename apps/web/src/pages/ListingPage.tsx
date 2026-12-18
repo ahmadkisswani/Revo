@@ -56,7 +56,7 @@ function ListingDetails({ listing, isMine }: { listing: Listing; isMine: boolean
     const fits = [listing.part.fitsMake, listing.part.fitsModel].filter(Boolean).join(" ");
     if (fits) facts.push(["market.fits", fits]);
   }
-  facts.push(["market.seller", listing.seller.name]);
+  const sellerLink = `/people/${listing.seller.id}`;
 
   return (
     <div className="listing-layout">
@@ -82,6 +82,16 @@ function ListingDetails({ listing, isMine }: { listing: Listing; isMine: boolean
             </div>
           ))}
         </dl>
+
+        <Link to={sellerLink} className="me-link">
+          <span className="avatar avatar--small" aria-hidden="true">
+            {listing.seller.name.slice(0, 1).toUpperCase()}
+          </span>
+          <span dir="auto">
+            {t("market.seller")}: {listing.seller.name}
+          </span>
+          <span aria-hidden="true">›</span>
+        </Link>
 
         {listing.description && (
           <p className="listing-description" dir="auto">

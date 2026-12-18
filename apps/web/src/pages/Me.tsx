@@ -58,6 +58,11 @@ export function Me() {
           </p>
         </div>
 
+        <Link to={`/people/${user.id}`} className="me-link">
+          <Icon name="me" size={24} />
+          <span>{t("profile.view")}</span>
+          <span aria-hidden="true">›</span>
+        </Link>
         <Link to="/garage" className="me-link">
           <Icon name="garage" size={24} />
           <span>{t("garage.title")}</span>

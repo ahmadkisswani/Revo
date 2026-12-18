@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router";
 import { useFeed } from "../api/posts";
 import { useSession } from "../api/session";
@@ -10,7 +11,22 @@ import { useI18n } from "../i18n";
 export function Home() {
   const { t } = useI18n();
   const { data: user } = useSession();
-  const feed = useFeed();
+  const [scope, setScope] = useState<"everyone" | "following">(() => {
+    try {
+      return localStorage.getItem("revo.feedScope") === "following" ? "following" : "everyone";
+    } catch {
+      return "everyone";
+    }
+  });
+  const choose = (next: "everyone" | "following") => {
+    setScope(next);
+    try {
+      localStorage.setItem("revo.feedScope", next);
+    } catch {
+      // only for this visit
+    }
+  };
+  const feed = useFeed(scope);
   const posts = feed.data?.pages.flatMap((page) => page.items) ?? [];
 
   return (
@@ -32,6 +48,21 @@ export function Home() {
           <Icon name="plus" size={20} />
         </Link>
 
+        <div className="chips" role="tablist" aria-label={t("tabs.home")}>
+          {(["everyone", "following"] as const).map((item) => (
+            <button
+              key={item}
+              type="button"
+              role="tab"
+              aria-selected={scope === item}
+              className="chip"
+              onClick={() => choose(item)}
+            >
+              {t(item === "everyone" ? "feed.everyone" : "feed.following")}
+            </button>
+          ))}
+        </div>
+
         {feed.isPending && (
           <div aria-busy="true" className="stack">
             <div className="skeleton post post--skeleton" />
@@ -51,8 +82,12 @@ export function Home() {
         {feed.isSuccess && posts.length === 0 && (
           <div className="empty">
             <Icon name="post" size={40} />
-            <h1 className="empty__title">{t("posts.empty")}</h1>
-            <p className="empty__text">{t("posts.emptyText")}</p>
+            <h1 className="empty__title">
+              {t(scope === "following" ? "feed.followingEmpty" : "posts.empty")}
+            </h1>
+            <p className="empty__text">
+              {t(scope === "following" ? "feed.followingEmptyText" : "posts.emptyText")}
+            </p>
             <Link to="/post/new" className="button button--primary">
               {t("posts.new")}
             </Link>

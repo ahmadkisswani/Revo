@@ -16,13 +16,18 @@ export function PostCard({ post, linkToPost = true }: { post: Post; linkToPost?:
   return (
     <article className="post" aria-labelledby={`post-${post.id}`}>
       <header className="post__head">
-        <span className="avatar avatar--small" aria-hidden="true">
+        <Link
+          to={`/people/${post.author.id}`}
+          className="avatar avatar--small"
+          aria-hidden="true"
+          tabIndex={-1}
+        >
           {post.author.name.slice(0, 1).toUpperCase()}
-        </span>
+        </Link>
         <span className="post__who">
-          <strong id={`post-${post.id}`} dir="auto">
+          <Link to={`/people/${post.author.id}`} className="post__author" id={`post-${post.id}`} dir="auto">
             {post.author.name}
-          </strong>
+          </Link>
           <span className="post__meta">
             {timeAgo(post.createdAt, language)}
             {post.editedAt && ` · ${t("posts.edited")}`}

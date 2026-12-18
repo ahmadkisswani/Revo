@@ -10,6 +10,14 @@ export function useMyCars() {
   return useQuery({ queryKey: MY_CARS_KEY, queryFn: () => api<Car[]>("GET", "/garage/me") });
 }
 
+/** Someone else's garage (their profile page). */
+export function usePersonCars(accountId: string) {
+  return useQuery({
+    queryKey: ["garage", "person", accountId],
+    queryFn: () => api<Car[]>("GET", `/garage/people/${accountId}`),
+  });
+}
+
 export function useCar(id: string) {
   return useQuery({ queryKey: carKey(id), queryFn: () => api<Car>("GET", `/garage/cars/${id}`) });
 }

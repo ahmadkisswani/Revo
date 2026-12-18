@@ -278,6 +278,16 @@ export async function getListing(env: Env, id: string): Promise<Listing> {
   return listing;
 }
 
+/** What a person has on the market now (their profile page). */
+export async function activeListingsBy(env: Env, sellerId: string): Promise<Listing[]> {
+  const { results } = await env.MARKET_DB.prepare(
+    `SELECT ${LISTING_COLUMNS} FROM listings WHERE seller_id = ? AND status = 'active' ORDER BY created_at DESC LIMIT 50`,
+  )
+    .bind(sellerId)
+    .all<ListingRow>();
+  return toListings(env, results);
+}
+
 export async function myListings(env: Env, sellerId: string): Promise<Listing[]> {
   const { results } = await env.MARKET_DB.prepare(
     `SELECT ${LISTING_COLUMNS} FROM listings WHERE seller_id = ? ORDER BY created_at DESC LIMIT 50`,

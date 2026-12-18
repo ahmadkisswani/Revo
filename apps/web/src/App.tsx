@@ -9,6 +9,8 @@ import { Garage } from "./pages/Garage";
 import { Home } from "./pages/Home";
 import { NewPost } from "./pages/NewPost";
 import { PostPage } from "./pages/PostPage";
+import { ProfilePage } from "./pages/ProfilePage";
+import { FollowsPage } from "./pages/FollowsPage";
 import { Me } from "./pages/Me";
 import { Inbox } from "./pages/Inbox";
 import { ListingPage } from "./pages/ListingPage";
@@ -82,6 +84,9 @@ export function App() {
         <Route path="/garage/new" element={<AddCar />} />
         <Route path="/post/new" element={<NewPost />} />
         <Route path="/posts/:id" element={<PostPage />} />
+        <Route path="/people/:id" element={<ProfilePage />} />
+        <Route path="/people/:id/followers" element={<FollowsPage direction="followers" />} />
+        <Route path="/people/:id/following" element={<FollowsPage direction="following" />} />
         <Route path="/cars/:id" element={<CarPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

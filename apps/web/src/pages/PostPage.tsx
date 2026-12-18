@@ -95,7 +95,9 @@ export function PostPage() {
                   </span>
                   <div className="comment__bubble">
                     <span className="comment__top">
-                      <strong dir="auto">{comment.author.name}</strong>
+                      <Link to={`/people/${comment.author.id}`} className="post__author" dir="auto">
+                        {comment.author.name}
+                      </Link>
                       <span className="post__meta">{timeAgo(comment.createdAt, language)}</span>
                     </span>
                     <p dir="auto">{comment.body}</p>

@@ -1,5 +1,5 @@
-import type { Profile, UpdateProfileInput } from "@revo/contracts";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { FollowState, PeoplePage, Profile, UpdateProfileInput } from "@revo/contracts";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiRequestError, api } from "./client";
 import { SESSION_KEY } from "./session";
 
@@ -23,5 +23,48 @@ export function useUpdateProfile() {
       queryClient.setQueryData(MY_PROFILE_KEY, profile);
       queryClient.invalidateQueries({ queryKey: SESSION_KEY });
     },
+  });
+}
+
+const profileKey = (id: string) => ["people", "profile", id] as const;
+
+/** Someone's public profile, with "do I follow them". */
+export function useProfile(id: string) {
+  return useQuery({ queryKey: profileKey(id), queryFn: () => api<Profile>("GET", `/people/id/${id}`) });
+}
+
+/** Follow or unfollow, shown at once and put right if the server disagrees. */
+export function useToggleFollow(id: string) {
+  const queryClient = useQueryClient();
+  const set = (change: (profile: Profile) => Profile) =>
+    queryClient.setQueryData<Profile>(profileKey(id), (profile) => (profile ? change(profile) : profile));
+  return useMutation({
+    mutationFn: (following: boolean) =>
+      api<FollowState>(following ? "PUT" : "DELETE", `/people/id/${id}/follow`),
+    onMutate: (following) =>
+      set((profile) => ({
+        ...profile,
+        followedByMe: following,
+        followersCount: Math.max(0, profile.followersCount + (following ? 1 : -1)),
+      })),
+    onSuccess: (state) => {
+      set((profile) => ({ ...profile, ...state }));
+      // The Following feed changes once the follow reaches the posts module.
+      setTimeout(() => queryClient.invalidateQueries({ queryKey: ["posts", "feed"] }), 1500);
+    },
+    onError: () => queryClient.invalidateQueries({ queryKey: profileKey(id) }),
+  });
+}
+
+export function useFollows(id: string, direction: "followers" | "following") {
+  return useInfiniteQuery({
+    queryKey: ["people", direction, id],
+    initialPageParam: "",
+    queryFn: ({ pageParam }) =>
+      api<PeoplePage>(
+        "GET",
+        `/people/id/${id}/${direction}${pageParam ? `?cursor=${encodeURIComponent(pageParam)}` : ""}`,
+      ),
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
   });
 }

@@ -7,6 +7,7 @@ import { rateLimit } from "../../middleware/rate-limit";
 import { callerOf, requireCaller } from "../../middleware/session";
 import {
   addListingPhoto,
+  activeListingsBy,
   browseListings,
   closeListing,
   createListing,
@@ -45,6 +46,9 @@ export const marketRoutes = new Hono<AppEnv>()
     return c.json(await createListing(c.env, callerOf(c), input), 201);
   })
   .get("/listings/mine", async (c) => c.json(await myListings(c.env, callerOf(c).accountId)))
+  .get("/people/:accountId/listings", async (c) =>
+    c.json(await activeListingsBy(c.env, c.req.param("accountId"))),
+  )
   .get("/listings/:id", async (c) => c.json(await getListing(c.env, c.req.param("id"))))
   .patch("/listings/:id", rateLimit("WRITE_LIMITER", "listing"), async (c) => {
     const input = await parseBody(c.req.raw, updateListingInput);

@@ -1,11 +1,12 @@
 import { updateProfileInput } from "@revo/contracts";
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import type { AppEnv } from "../../env";
 import { ApiError } from "../../lib/errors";
 import { parseBody } from "../../lib/validation";
 import { rateLimit } from "../../middleware/rate-limit";
 import { callerOf, requireCaller } from "../../middleware/session";
-import { findById, findByUsername, updateProfile } from "./service";
+import { relayOutbox } from "../../lib/outbox";
+import { findById, findByUsername, listFollows, profileFor, setFollow, updateProfile } from "./service";
 
 export const peopleRoutes = new Hono<AppEnv>()
   .use(requireCaller)
@@ -18,4 +19,19 @@ export const peopleRoutes = new Hono<AppEnv>()
     const input = await parseBody(c.req.raw, updateProfileInput);
     return c.json(await updateProfile(c.env, callerOf(c).accountId, input));
   })
+  .get("/id/:id", async (c) => c.json(await profileFor(c.env, c.req.param("id"), callerOf(c).accountId)))
+  .get("/id/:id/followers", async (c) =>
+    c.json(await listFollows(c.env, c.req.param("id"), "followers", c.req.query("cursor") || undefined)),
+  )
+  .get("/id/:id/following", async (c) =>
+    c.json(await listFollows(c.env, c.req.param("id"), "following", c.req.query("cursor") || undefined)),
+  )
+  .put("/id/:id/follow", rateLimit("WRITE_LIMITER", "follow"), async (c) => follow(c, true))
+  .delete("/id/:id/follow", rateLimit("WRITE_LIMITER", "follow"), async (c) => follow(c, false))
   .get("/:username", async (c) => c.json(await findByUsername(c.env, c.req.param("username"))));
+
+async function follow(c: Context<AppEnv>, following: boolean) {
+  const { state, eventId } = await setFollow(c.env, callerOf(c).accountId, c.req.param("id")!, following);
+  c.executionCtx.waitUntil(relayOutbox(c.env, "PEOPLE_DB", [eventId]).catch(() => undefined));
+  return c.json(state);
+}

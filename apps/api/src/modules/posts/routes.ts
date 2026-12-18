@@ -55,7 +55,14 @@ async function readNewPost(request: Request) {
 export const postsRoutes = new Hono<AppEnv>()
   .use(requireCaller)
   .get("/feed", async (c) =>
-    c.json(await feed(c.env, callerOf(c).accountId, c.req.query("cursor") || undefined)),
+    c.json(
+      await feed(
+        c.env,
+        callerOf(c).accountId,
+        c.req.query("cursor") || undefined,
+        c.req.query("scope") === "following" ? "following" : "everyone",
+      ),
+    ),
   )
   .get("/people/:accountId", async (c) =>
     c.json(
