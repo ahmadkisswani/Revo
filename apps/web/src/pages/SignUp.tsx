@@ -1,13 +1,14 @@
 import { signUpInput } from "@revo/contracts";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
-import { ApiRequestError } from "../api/client";
 import { useSignUp } from "../api/session";
 import { Field } from "../components/Field";
-import { fieldErrors } from "./form-errors";
+import { useI18n } from "../i18n";
+import { fieldErrors, requestErrors } from "./form-errors";
 
 /** One screen: name, email, password. Nothing else is asked before people get in. */
 export function SignUp() {
+  const { t, error } = useI18n();
   const navigate = useNavigate();
   const signUp = useSignUp();
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -28,47 +29,54 @@ export function SignUp() {
     try {
       await signUp.mutateAsync(parsed.data);
       navigate("/home", { replace: true });
-    } catch (error) {
-      if (error instanceof ApiRequestError) setErrors({ ...error.fields, form: error.message });
+    } catch (failure) {
+      setErrors(requestErrors(failure));
     }
   }
 
   return (
     <div className="app-frame">
       <header className="topbar">
-        <Link to="/" className="wordmark" aria-label="Revo home">
+        <Link to="/" className="wordmark" aria-label={t("welcome.home")}>
           REVO
         </Link>
       </header>
       <form className="page__body" onSubmit={onSubmit} noValidate>
-        <h1>Join Revo</h1>
-        {errors.form && !Object.keys(errors).some((key) => key !== "form") && (
+        <h1>{t("signUp.title")}</h1>
+        {errors.form && (
           <p className="notice" role="alert">
-            {errors.form}
+            {error(errors.form)}
           </p>
         )}
-        <Field label="Your name" name="displayName" autoComplete="name" error={errors.displayName} />
         <Field
-          label="Email"
+          label={t("signUp.name")}
+          name="displayName"
+          autoComplete="name"
+          error={errors.displayName && error(errors.displayName)}
+        />
+        <Field
+          label={t("field.email")}
           name="email"
           type="email"
           autoComplete="email"
           inputMode="email"
-          error={errors.email}
+          dir="ltr"
+          error={errors.email && error(errors.email)}
         />
         <Field
-          label="Password"
+          label={t("field.password")}
           name="password"
           type="password"
           autoComplete="new-password"
-          hint="At least 8 characters."
-          error={errors.password}
+          dir="ltr"
+          hint={t("signUp.passwordHint")}
+          error={errors.password && error(errors.password)}
         />
         <button className="button button--primary button--block" type="submit" disabled={signUp.isPending}>
-          {signUp.isPending ? "Creating your account…" : "Create account"}
+          {signUp.isPending ? t("signUp.submitting") : t("signUp.submit")}
         </button>
         <p>
-          Already on Revo? <Link to="/sign-in">Sign in</Link>
+          {t("signUp.haveAccount")} <Link to="/sign-in">{t("signUp.signInLink")}</Link>
         </p>
       </form>
     </div>

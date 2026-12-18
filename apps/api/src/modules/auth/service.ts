@@ -48,7 +48,7 @@ export async function signUp(env: Env, input: SignUpInput) {
     .first();
   if (existing) {
     throw ApiError.conflict("An account with this email already exists", {
-      email: "This email already has an account. Try signing in.",
+      email: "email.taken",
     });
   }
 
@@ -82,7 +82,7 @@ export async function signUp(env: Env, input: SignUpInput) {
       const message = String(error);
       if (message.includes("accounts.email")) {
         throw ApiError.conflict("An account with this email already exists", {
-          email: "This email already has an account. Try signing in.",
+          email: "email.taken",
         });
       }
       if (!message.includes("accounts.username")) throw error;

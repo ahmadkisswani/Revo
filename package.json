@@ -17,7 +17,8 @@
     "test": "npm run test --workspaces --if-present",
     "build": "npm run build -w @revo/web && npm run build -w @revo/api",
     "dev:api": "npm run dev -w @revo/api",
-    "dev:web": "npm run dev -w @revo/web"
+    "dev:web": "npm run dev -w @revo/web",
+    "test:e2e": "playwright test -c e2e/playwright.config.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",
@@ -26,6 +27,7 @@
     "globals": "^16.0.0",
     "prettier": "^3.6.2",
     "typescript": "~5.9.3",
-    "typescript-eslint": "^8.72.2"
+    "typescript-eslint": "^8.72.2",
+    "@playwright/test": "^1.66.1"
   }
 }

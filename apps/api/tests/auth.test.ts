@@ -42,7 +42,7 @@ describe("sign-up", () => {
 
     expect(res.status).toBe(409);
     expect(res.body.code).toBe("conflict");
-    expect(res.body.fields.email).toBeDefined();
+    expect(res.body.fields.email).toBe("email.taken");
   });
 
   it("explains every invalid field in plain words", async () => {
@@ -54,7 +54,11 @@ describe("sign-up", () => {
 
     expect(res.status).toBe(400);
     expect(res.headers.get("content-type")).toContain("application/problem+json");
-    expect(Object.keys(res.body.fields).sort()).toEqual(["displayName", "email", "password"]);
+    expect(res.body.fields).toEqual({
+      displayName: "name.required",
+      email: "email.invalid",
+      password: "password.tooShort",
+    });
   });
 });
 

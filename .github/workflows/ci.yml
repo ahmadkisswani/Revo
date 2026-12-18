@@ -47,3 +47,35 @@ jobs:
 
       - name: Build web app and Worker bundle
         run: npm run build
+
+  end-to-end:
+    name: End-to-end (real browser, real Worker)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - name: Install the browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Build the web app the Worker serves
+        run: npm run build -w @revo/web
+
+      - name: Sign up, edit profile, sign out and in, Arabic
+        run: npm run test:e2e
+        env:
+          CI: "true"
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: e2e/playwright-report
+          retention-days: 7

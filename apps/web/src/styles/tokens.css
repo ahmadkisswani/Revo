@@ -29,3 +29,9 @@
   --tap: 48px;
   --app-width: 480px;
 }
+
+/* Arabic: Archivo has no Arabic letters, so Arabic text uses IBM Plex Sans Arabic. */
+:root:lang(ar) {
+  --font: "IBM Plex Sans Arabic", "Archivo Variable", system-ui, sans-serif;
+  --display-stretch: 100%;
+}
