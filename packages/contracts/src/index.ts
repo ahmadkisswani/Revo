@@ -50,6 +50,8 @@ export interface Profile {
   followingCount: number;
   /** Whether the person asking follows this profile (false on your own profile). */
   followedByMe: boolean;
+  /** Profile picture, or null for the letter circle. */
+  avatarUrl: string | null;
 }
 
 /** A person in a followers or following list. */

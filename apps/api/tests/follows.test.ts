@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { Client, eventually, uniqueEmail } from "./helpers";
+import { CLIENT_HEADER, CLIENT_HEADER_VALUE } from "@revo/contracts";
+import { BASE, Client, eventually, uniqueEmail } from "./helpers";
 
 async function person(name: string) {
   const client = new Client();
@@ -97,5 +98,53 @@ describe("following", () => {
     });
     const listings = await viewer.client.call("GET", `/market/people/${seller.id}/listings`);
     expect(listings.body.map((l: { title: string }) => l.title)).toEqual(["Brake pads"]);
+  });
+});
+
+describe("profile pictures", () => {
+  const PNG = Uint8Array.from(
+    atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="),
+    (char) => char.charCodeAt(0),
+  );
+  const upload = (client: Client) =>
+    fetch(`${BASE}/people/me/avatar`, {
+      method: "PUT",
+      headers: { Cookie: client.cookie, [CLIENT_HEADER]: CLIENT_HEADER_VALUE, "Content-Type": "image/png" },
+      body: PNG,
+    });
+
+  it("sets, shows and removes a profile picture", async () => {
+    const me = await person("Face");
+    const other = await person("Viewer");
+
+    const noAvatar = await fetch(`${BASE}/avatars/${me.id}`, { redirect: "manual" });
+    expect(noAvatar.status).toBe(404);
+
+    const res = await upload(me.client);
+    const profile = (await res.json()) as { avatarUrl: string };
+    expect(profile.avatarUrl).toMatch(/^\/api\/v1\/photos\//);
+    expect((await other.client.call("GET", `/people/id/${me.id}`)).body.avatarUrl).toBe(profile.avatarUrl);
+
+    const link = await fetch(`${BASE}/avatars/${me.id}`, { redirect: "manual" });
+    expect(link.status).toBe(302);
+    expect(link.headers.get("location")).toBe(`${profile.avatarUrl}?w=320`);
+
+    const removed = await me.client.call("DELETE", "/people/me/avatar");
+    expect(removed.body.avatarUrl).toBeNull();
+    expect((await fetch(`${BASE}/avatars/${me.id}`, { redirect: "manual" })).status).toBe(404);
+  });
+
+  it("refuses a file that is not a photo", async () => {
+    const me = await person("Sneaky");
+    const res = await fetch(`${BASE}/people/me/avatar`, {
+      method: "PUT",
+      headers: {
+        Cookie: me.client.cookie,
+        [CLIENT_HEADER]: CLIENT_HEADER_VALUE,
+        "Content-Type": "image/png",
+      },
+      body: "<svg onload=alert(1)>",
+    });
+    expect(res.status).toBe(400);
   });
 });

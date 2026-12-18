@@ -6,6 +6,7 @@ import { Icon, type IconName } from "../components/Icon";
 import { useI18n } from "../i18n";
 import type { MessageKey } from "../i18n/en";
 import { timeAgo } from "../lib/time";
+import { Avatar } from "../components/Avatar";
 
 const TEXT: Record<Alert["kind"], MessageKey> = {
   like: "alerts.liked",
@@ -58,9 +59,7 @@ export function Alerts() {
                 to={alert.postId ? `/posts/${alert.postId}` : `/people/${alert.actor.id}`}
                 className={`conversation${alert.read ? "" : " conversation--unread"}`}
               >
-                <span className="avatar" aria-hidden="true">
-                  {alert.actor.name.slice(0, 1).toUpperCase()}
-                </span>
+                <Avatar id={alert.actor.id} name={alert.actor.name} />
                 <span className="conversation__text">
                   <span>
                     <strong dir="auto">{alert.actor.name}</strong> {t(TEXT[alert.kind])}

@@ -1,5 +1,7 @@
 import type { FollowState, PeoplePage, PersonSummary, Profile, UpdateProfileInput } from "@revo/contracts";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { CLIENT_HEADER, CLIENT_HEADER_VALUE, type ApiProblem } from "@revo/contracts";
+import { bumpAvatar } from "../components/Avatar";
 import { ApiRequestError, api } from "./client";
 import { SESSION_KEY } from "./session";
 
@@ -76,5 +78,38 @@ export function usePeopleSearch(query: string) {
     queryFn: () => api<PersonSummary[]>("GET", `/people/search?q=${encodeURIComponent(query)}`),
     enabled: query.length >= 1,
     staleTime: 30_000,
+  });
+}
+
+/** Upload or remove my profile picture. */
+export function useSetAvatar(myId: string | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (photo: Blob | null) => {
+      if (!photo) return api<Profile>("DELETE", "/people/me/avatar");
+      let response: Response;
+      try {
+        response = await fetch("/api/v1/people/me/avatar", {
+          method: "PUT",
+          credentials: "same-origin",
+          headers: { [CLIENT_HEADER]: CLIENT_HEADER_VALUE, "Content-Type": photo.type || "image/jpeg" },
+          body: photo,
+        });
+      } catch {
+        throw new ApiRequestError({
+          type: "about:blank",
+          title: "No connection",
+          status: 0,
+          code: "internal",
+        });
+      }
+      const data = await response.json().catch(() => null);
+      if (!response.ok) throw new ApiRequestError(data as ApiProblem);
+      return data as Profile;
+    },
+    onSuccess: (profile) => {
+      queryClient.setQueryData(MY_PROFILE_KEY, profile);
+      if (myId) bumpAvatar(myId);
+    },
   });
 }

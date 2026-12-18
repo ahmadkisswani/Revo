@@ -5,6 +5,7 @@ import { useI18n } from "../i18n";
 import { timeAgo } from "../lib/time";
 import { Gallery } from "./Gallery";
 import { Icon } from "./Icon";
+import { Avatar } from "./Avatar";
 
 /** One post in the feed or on its own page: who, when, words, photos, likes and comments. */
 export function PostCard({ post, linkToPost = true }: { post: Post; linkToPost?: boolean }) {
@@ -16,13 +17,8 @@ export function PostCard({ post, linkToPost = true }: { post: Post; linkToPost?:
   return (
     <article className="post" aria-labelledby={`post-${post.id}`}>
       <header className="post__head">
-        <Link
-          to={`/people/${post.author.id}`}
-          className="avatar avatar--small"
-          aria-hidden="true"
-          tabIndex={-1}
-        >
-          {post.author.name.slice(0, 1).toUpperCase()}
+        <Link to={`/people/${post.author.id}`} className="avatar-link" tabIndex={-1} aria-hidden="true">
+          <Avatar id={post.author.id} name={post.author.name} size="small" />
         </Link>
         <span className="post__who">
           <Link to={`/people/${post.author.id}`} className="post__author" id={`post-${post.id}`} dir="auto">

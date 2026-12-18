@@ -6,11 +6,15 @@ import { parseBody } from "../../lib/validation";
 import { rateLimit } from "../../middleware/rate-limit";
 import { callerOf, requireCaller } from "../../middleware/session";
 import { relayOutbox } from "../../lib/outbox";
+import { photoStore, readPhoto } from "../../lib/photos";
 import {
+  avatarPhotoId,
   findById,
   findByUsername,
   listFollows,
   profileFor,
+  removeAvatar,
+  setAvatar,
   searchPeople,
   setFollow,
   updateProfile,
@@ -27,6 +31,13 @@ export const peopleRoutes = new Hono<AppEnv>()
     const input = await parseBody(c.req.raw, updateProfileInput);
     return c.json(await updateProfile(c.env, callerOf(c).accountId, input));
   })
+  .put("/me/avatar", rateLimit("WRITE_LIMITER", "avatar"), async (c) => {
+    const photo = await readPhoto(c.req.raw);
+    return c.json(await setAvatar(c.env, photoStore(c.env), callerOf(c).accountId, photo));
+  })
+  .delete("/me/avatar", rateLimit("WRITE_LIMITER", "avatar"), async (c) =>
+    c.json(await removeAvatar(c.env, photoStore(c.env), callerOf(c).accountId)),
+  )
   .get("/search", async (c) => c.json(await searchPeople(c.env, (c.req.query("q") ?? "").slice(0, 40))))
   .get("/id/:id", async (c) => c.json(await profileFor(c.env, c.req.param("id"), callerOf(c).accountId)))
   .get("/id/:id/followers", async (c) =>
@@ -51,3 +62,19 @@ async function follow(c: Context<AppEnv>, following: boolean) {
   c.executionCtx.waitUntil(relayOutbox(c.env, "PEOPLE_DB", [eventId]).catch(() => undefined));
   return c.json(state);
 }
+
+/**
+ * GET /api/v1/avatars/:id — anyone's profile picture by account id, so every place that shows a
+ * name can show the face without knowing the photo id. Sends the browser to the photo itself
+ * (cached for a year, small copy); answers 404 when there is none. Rechecked every 5 minutes.
+ */
+export const avatarRoutes = new Hono<AppEnv>().get("/:id", async (c) => {
+  const photoId = await avatarPhotoId(c.env, c.req.param("id"));
+  const cache = { "Cache-Control": "public, max-age=300" };
+  if (!photoId) return new Response(null, { status: 404, headers: cache });
+  // 320 px is sharp enough for every avatar size on a phone screen.
+  return new Response(null, {
+    status: 302,
+    headers: { ...cache, Location: `/api/v1/photos/${photoId}?w=320` },
+  });
+});

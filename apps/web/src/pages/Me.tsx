@@ -1,9 +1,11 @@
 import { updateProfileInput } from "@revo/contracts";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
-import { useMyProfile, useUpdateProfile } from "../api/people";
+import { useMyProfile, useSetAvatar, useUpdateProfile } from "../api/people";
 import { useSession, useSignOut } from "../api/session";
+import { Avatar } from "../components/Avatar";
 import { Field } from "../components/Field";
+import { prepareAvatar } from "../lib/image";
 import { Icon } from "../components/Icon";
 import { LanguageSwitch } from "../components/LanguageSwitch";
 import { PasskeysPanel } from "../components/PasskeysPanel";
@@ -15,6 +17,7 @@ export function Me() {
   const navigate = useNavigate();
   const { data: user } = useSession();
   const profile = useMyProfile();
+  const avatar = useSetAvatar(user?.id);
   const update = useUpdateProfile();
   const signOut = useSignOut();
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -49,13 +52,49 @@ export function Me() {
         <h1 className="topbar__title">{t("me.title")}</h1>
       </header>
       <div className="page__body">
-        <div>
-          <h2 className="me__name" dir="auto">
-            {profile.data?.displayName ?? user.displayName}
-          </h2>
-          <p className="me__handle" dir="ltr">
-            @{user.username}
-          </p>
+        <div className="avatar-edit">
+          <Avatar id={user.id} name={profile.data?.displayName ?? user.displayName} size="large" />
+          <div className="stack stack--tight">
+            <h2 className="me__name" dir="auto">
+              {profile.data?.displayName ?? user.displayName}
+            </h2>
+            <p className="me__handle" dir="ltr">
+              @{user.username}
+            </p>
+            <span className="row">
+              <label className="button button--small">
+                {avatar.isPending
+                  ? t("me.saving")
+                  : t(profile.data?.avatarUrl ? "me.changePhoto" : "me.addPhoto")}
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="visually-hidden"
+                  disabled={avatar.isPending}
+                  onChange={async (event) => {
+                    const file = event.target.files?.[0];
+                    event.target.value = "";
+                    if (file) avatar.mutate(await prepareAvatar(file));
+                  }}
+                />
+              </label>
+              {profile.data?.avatarUrl && (
+                <button
+                  type="button"
+                  className="button button--quiet button--small"
+                  disabled={avatar.isPending}
+                  onClick={() => avatar.mutate(null)}
+                >
+                  {t("me.removePhoto")}
+                </button>
+              )}
+            </span>
+            {avatar.isError && (
+              <p className="field__error" role="alert">
+                {error(Object.values(requestErrors(avatar.error))[0] ?? "generic")}
+              </p>
+            )}
+          </div>
         </div>
 
         <Link to={`/people/${user.id}`} className="me-link">

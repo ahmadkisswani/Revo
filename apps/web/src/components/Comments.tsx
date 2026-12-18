@@ -14,6 +14,7 @@ import { useI18n } from "../i18n";
 import { timeAgo } from "../lib/time";
 import { requestErrors } from "../pages/form-errors";
 import { Icon } from "./Icon";
+import { Avatar } from "./Avatar";
 
 /** Shows @mentions in a comment as highlighted words. */
 function WithMentions({ text }: { text: string }) {
@@ -63,13 +64,8 @@ function CommentItem({ comment, postId, canPin, onReply }: { comment: PostCommen
 
   return (
     <li className={`comment${comment.parentId ? " comment--reply" : ""}`}>
-      <Link
-        to={`/people/${comment.author.id}`}
-        className="avatar avatar--small"
-        aria-hidden="true"
-        tabIndex={-1}
-      >
-        {comment.author.name.slice(0, 1).toUpperCase()}
+      <Link to={`/people/${comment.author.id}`} className="avatar-link" tabIndex={-1} aria-hidden="true">
+        <Avatar id={comment.author.id} name={comment.author.name} size="small" />
       </Link>
       <div className="comment__main">
         <div className={`comment__bubble${comment.pinned ? " comment__bubble--pinned" : ""}`}>
@@ -253,9 +249,7 @@ export function Comments({ postId }: { postId: string }) {
             {suggestions.data!.map((person) => (
               <li key={person.id}>
                 <button type="button" role="option" aria-selected="false" onClick={() => pick(person)}>
-                  <span className="avatar avatar--small" aria-hidden="true">
-                    {person.displayName.slice(0, 1).toUpperCase()}
-                  </span>
+                  <Avatar id={person.id} name={person.displayName} size="small" />
                   <span dir="auto">{person.displayName}</span>
                   <span className="post__meta" dir="ltr">
                     @{person.username}
