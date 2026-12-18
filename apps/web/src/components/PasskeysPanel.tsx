@@ -2,11 +2,15 @@ import { useState } from "react";
 import {
   SignInProblem,
   passkeysSupported,
+  useAuthConfig,
+  useConnectGoogle,
+  useGoogleIdentity,
   useAddPasskey,
   usePasskeys,
   useRemovePasskey,
 } from "../api/easy-sign-in";
 import { useI18n } from "../i18n";
+import { GoogleLogo } from "./GoogleLogo";
 import { Icon } from "./Icon";
 
 /** Me → Passkeys: add one for this device, see where they are, remove old ones. */
@@ -88,7 +92,51 @@ export function PasskeysPanel() {
       ) : (
         <p className="field__hint">{t("passkeys.unsupported")}</p>
       )}
+      <GoogleConnection />
     </section>
+  );
+}
+
+/** Google as another way into this account: shows the connected Google email, or connects one. */
+function GoogleConnection() {
+  const { t, error } = useI18n();
+  const config = useAuthConfig();
+  const identity = useGoogleIdentity();
+  const connect = useConnectGoogle();
+  if (!config.data?.google || !identity.data) return null;
+  const problem = connect.error instanceof SignInProblem ? connect.error.code : null;
+
+  return (
+    <div className="stack stack--tight google-connection">
+      <h4 className="field__label">{t("google.title")}</h4>
+      {identity.data.google ? (
+        <p className="passkey">
+          <GoogleLogo />
+          <span className="passkey__text">
+            <strong>{t("google.connected")}</strong>
+            <span dir="ltr">{identity.data.google.email}</span>
+          </span>
+        </p>
+      ) : (
+        <>
+          <p className="field__hint">{t("google.connectText")}</p>
+          {problem && !problem.endsWith("cancelled") && (
+            <p className="notice" role="alert">
+              {error(problem)}
+            </p>
+          )}
+          <button
+            type="button"
+            className="button button--google button--block"
+            disabled={connect.isPending}
+            onClick={() => connect.mutate()}
+          >
+            <GoogleLogo />
+            <span>{connect.isPending ? t("easy.working") : t("google.connect")}</span>
+          </button>
+        </>
+      )}
+    </div>
   );
 }
 

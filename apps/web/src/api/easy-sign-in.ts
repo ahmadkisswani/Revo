@@ -36,6 +36,19 @@ function codeOf(failure: unknown, fallback: string) {
   return fallback;
 }
 
+/**
+ * The server no longer has this passkey (it was removed). Where the browser supports it, ask the
+ * phone or password manager to drop it too, so it stops being offered for Revo.
+ */
+function forgetPasskey(credentialId: string) {
+  const signal = (
+    window.PublicKeyCredential as unknown as {
+      signalUnknownCredential?: (options: { rpId: string; credentialId: string }) => Promise<void>;
+    }
+  )?.signalUnknownCredential;
+  signal?.({ rpId: location.hostname, credentialId }).catch(() => undefined);
+}
+
 export function passkeysSupported() {
   return typeof window !== "undefined" && "PublicKeyCredential" in window;
 }
@@ -61,7 +74,12 @@ export function usePasskeySignIn() {
           "/auth/passkeys/sign-in/options",
         );
         const response = await startAuthentication({ optionsJSON });
-        return await api<SessionUser>("POST", "/auth/passkeys/sign-in/verify", { response });
+        try {
+          return await api<SessionUser>("POST", "/auth/passkeys/sign-in/verify", { response });
+        } catch (failure) {
+          if (codeOf(failure, "") === "passkey.unknown") forgetPasskey(response.id);
+          throw failure;
+        }
       } catch (failure) {
         throw new SignInProblem(codeOf(failure, "passkey.failed"));
       }
@@ -167,5 +185,42 @@ export function useGoogleSignIn() {
     onSuccess: (user) => {
       if (user) signedIn(user);
     },
+  });
+}
+
+/** The Google account connected to this Revo account (Me page). */
+export function useGoogleIdentity() {
+  return useQuery({
+    queryKey: ["auth", "google"],
+    queryFn: () => api<{ google: { email: string } | null }>("GET", "/auth/google"),
+  });
+}
+
+/** Me → Connect Google: a Google window, then the server adds it to the signed-in account. */
+export function useConnectGoogle() {
+  const queryClient = useQueryClient();
+  const { data } = useAuthConfig();
+  return useMutation({
+    mutationFn: async () => {
+      const config = data?.google;
+      if (!config) throw new SignInProblem("google.failed");
+      const { auth, instance } = await firebaseAuth(config);
+      try {
+        const provider = new auth.GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: "select_account" });
+        const credential = await auth.signInWithPopup(instance, provider);
+        const input: GoogleSignInInput = { idToken: await credential.user.getIdToken() };
+        return await api<{ email: string }>("POST", "/auth/google/link", input);
+      } catch (failure) {
+        const code = (failure as { code?: string }).code;
+        if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
+          throw new SignInProblem("google.cancelled");
+        }
+        throw new SignInProblem(codeOf(failure, "google.failed"));
+      } finally {
+        await auth.signOut(instance).catch(() => undefined);
+      }
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["auth", "google"] }),
   });
 }
