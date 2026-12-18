@@ -3,8 +3,14 @@ import type { Env } from "./env";
 import type { RevoEvent } from "./events";
 import { relayAllOutboxes } from "./lib/outbox";
 import { handlePeopleEvent } from "./modules/people/consumer";
-import { applyAlertEvent } from "./modules/alerts/service";
+import { signal } from "./modules/live/hub";
 import { handleFollowEvent, handlePostsEvent } from "./modules/posts/consumer";
+
+/** The alerts service saves the alerts; whoever got one is told at once over the live connection. */
+async function alert(env: Env, event: Parameters<Env["ALERTS"]["apply"]>[0]): Promise<void> {
+  const recipients = await env.ALERTS.apply(event);
+  await Promise.all([...new Set(recipients)].map((id) => signal(env, id, { type: "alert" })));
+}
 
 /** Which module reacts to which event. Events nobody handles yet are acknowledged and dropped. */
 async function dispatch(env: Env, event: RevoEvent): Promise<void> {
@@ -19,11 +25,11 @@ async function dispatch(env: Env, event: RevoEvent): Promise<void> {
     case "person.followed":
       // Both are idempotent, so a retry after a failure in the second one is safe.
       await handleFollowEvent(env, event);
-      await applyAlertEvent(env, event);
+      await alert(env, event);
       return;
     case "post.liked":
     case "comment.added":
-      await applyAlertEvent(env, event);
+      await alert(env, event);
       return;
     case "post.created":
       // The alerts module will subscribe in sprint 5.

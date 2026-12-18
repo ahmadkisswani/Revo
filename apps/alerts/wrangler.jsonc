@@ -1,0 +1,44 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  // The alerts service. It has no public address: the main Worker calls it through a service
+  // binding (an in-process call), and only it can. See ADR 0014.
+  "name": "revo-alerts-dev",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "observability": { "enabled": true },
+  "d1_databases": [
+    {
+      "binding": "ALERTS_DB",
+      "database_name": "revo-alerts-local",
+      "database_id": "00000000-0000-0000-0000-000000000006",
+      "migrations_dir": "migrations",
+    },
+  ],
+  "env": {
+    "staging": {
+      "name": "revo-alerts-staging",
+      "workers_dev": false,
+      "d1_databases": [
+        {
+          "binding": "ALERTS_DB",
+          "database_name": "revo-alerts-staging",
+          "database_id": "a4d3423a-e6fb-43ba-9185-471f47b75c83",
+          "migrations_dir": "migrations",
+        },
+      ],
+    },
+    "production": {
+      "name": "revo-alerts",
+      "workers_dev": false,
+      "d1_databases": [
+        {
+          "binding": "ALERTS_DB",
+          "database_name": "revo-alerts",
+          "database_id": "664e3d61-5e1a-4232-9738-d1de7b82f7ef",
+          "migrations_dir": "migrations",
+        },
+      ],
+    },
+  },
+}

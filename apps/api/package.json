@@ -4,22 +4,24 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "wrangler dev",
+    "dev": "wrangler dev -c wrangler.jsonc -c ../alerts/wrangler.jsonc",
     "typecheck": "tsc --noEmit -p . && tsc --noEmit -p tsconfig.tests.json",
     "test": "vitest run",
     "build": "wrangler deploy --dry-run --outdir dist",
-    "db:migrate:local": "wrangler d1 migrations apply AUTH_DB --local && wrangler d1 migrations apply PEOPLE_DB --local && wrangler d1 migrations apply GARAGE_DB --local && wrangler d1 migrations apply MARKET_DB --local && wrangler d1 migrations apply POSTS_DB --local && wrangler d1 migrations apply ALERTS_DB --local",
-    "db:migrate:staging": "wrangler d1 migrations apply AUTH_DB --remote --env staging && wrangler d1 migrations apply PEOPLE_DB --remote --env staging && wrangler d1 migrations apply GARAGE_DB --remote --env staging && wrangler d1 migrations apply MARKET_DB --remote --env staging && wrangler d1 migrations apply POSTS_DB --remote --env staging && wrangler d1 migrations apply ALERTS_DB --remote --env staging",
-    "db:migrate:production": "wrangler d1 migrations apply AUTH_DB --remote --env production && wrangler d1 migrations apply PEOPLE_DB --remote --env production && wrangler d1 migrations apply GARAGE_DB --remote --env production && wrangler d1 migrations apply MARKET_DB --remote --env production && wrangler d1 migrations apply POSTS_DB --remote --env production && wrangler d1 migrations apply ALERTS_DB --remote --env production",
-    "deploy:staging": "wrangler deploy --env staging",
-    "deploy:production": "wrangler deploy --env production"
+    "db:migrate:local": "wrangler d1 migrations apply AUTH_DB --local && wrangler d1 migrations apply PEOPLE_DB --local && wrangler d1 migrations apply GARAGE_DB --local && wrangler d1 migrations apply MARKET_DB --local && wrangler d1 migrations apply POSTS_DB --local",
+    "db:migrate:staging": "wrangler d1 migrations apply AUTH_DB --remote --env staging && wrangler d1 migrations apply PEOPLE_DB --remote --env staging && wrangler d1 migrations apply GARAGE_DB --remote --env staging && wrangler d1 migrations apply MARKET_DB --remote --env staging && wrangler d1 migrations apply POSTS_DB --remote --env staging",
+    "db:migrate:production": "wrangler d1 migrations apply AUTH_DB --remote --env production && wrangler d1 migrations apply PEOPLE_DB --remote --env production && wrangler d1 migrations apply GARAGE_DB --remote --env production && wrangler d1 migrations apply MARKET_DB --remote --env production && wrangler d1 migrations apply POSTS_DB --remote --env production",
+    "deploy:staging": "npm run db:migrate:staging && wrangler deploy --env staging",
+    "deploy:production": "npm run db:migrate:production && wrangler deploy --env production"
   },
   "dependencies": {
     "@revo/contracts": "0.1.0",
     "@simplewebauthn/server": "^13.3.3",
     "hono": "^4.13.27",
     "jose": "^6.3.1",
-    "zod": "^4.6.7"
+    "zod": "^4.6.7",
+    "@revo/alerts": "0.1.0",
+    "@revo/server-kit": "0.1.0"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261216.1",

@@ -52,6 +52,7 @@ flowchart TB
 ```
 
 - **One Worker** serves the web app and the API. Cloudflare runs it close to every user and adds copies as traffic grows.
+- **Services in their own Workers**, split out one at a time (ADR 0014): alerts runs as its own Worker with its own database; the main Worker is the front door and calls it through a service binding.
 - **A module per area** (auth, people, garage, market, posts, alerts; posts, feed and alerts come next), each with **its own D1 database**. Modules never read each other's tables; they talk through **events on a Queue**.
 - **No lost events:** an account and its `user.registered` event are written in one D1 transaction (outbox). A relay sends it right away, and a cron job retries anything that failed. Consumers record each event id, so a repeated message changes nothing.
 

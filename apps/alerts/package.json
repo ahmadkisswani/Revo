@@ -1,0 +1,26 @@
+{
+  "name": "@revo/alerts",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The alerts service: its own Worker and database. Other Workers call it through a service binding.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p .",
+    "db:migrate:local": "wrangler d1 migrations apply ALERTS_DB --local",
+    "db:migrate:staging": "wrangler d1 migrations apply ALERTS_DB --remote --env staging",
+    "db:migrate:production": "wrangler d1 migrations apply ALERTS_DB --remote --env production",
+    "deploy:staging": "npm run db:migrate:staging && wrangler deploy --env staging",
+    "deploy:production": "npm run db:migrate:production && wrangler deploy --env production"
+  },
+  "dependencies": {
+    "@revo/contracts": "0.1.0",
+    "@revo/server-kit": "0.1.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261216.1",
+    "wrangler": "^4.176.0"
+  }
+}

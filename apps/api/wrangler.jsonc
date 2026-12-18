@@ -49,12 +49,6 @@
       "database_id": "00000000-0000-0000-0000-000000000005",
       "migrations_dir": "migrations/posts",
     },
-    {
-      "binding": "ALERTS_DB",
-      "database_name": "revo-alerts-local",
-      "database_id": "00000000-0000-0000-0000-000000000006",
-      "migrations_dir": "migrations/alerts",
-    },
   ],
   "kv_namespaces": [{ "binding": "PHOTOS", "id": "local-photos-ns" }],
   // New photos go to R2; KV is only read for photos uploaded before the move (ADR 0009).
@@ -64,6 +58,8 @@
   // Live updates: one Durable Object per person (ADR 0012).
   "durable_objects": { "bindings": [{ "name": "LIVE", "class_name": "LiveHub" }] },
   "migrations": [{ "tag": "v1-live", "new_sqlite_classes": ["LiveHub"] }],
+  // Services split out into their own Workers (ADR 0014).
+  "services": [{ "binding": "ALERTS", "service": "revo-alerts-dev" }],
   "queues": {
     "producers": [{ "binding": "EVENTS", "queue": "revo-events-local" }],
     "consumers": [
@@ -115,18 +111,13 @@
           "database_id": "d8818c2b-5840-4448-9783-06da0e82dcca",
           "migrations_dir": "migrations/posts",
         },
-        {
-          "binding": "ALERTS_DB",
-          "database_name": "revo-alerts-staging",
-          "database_id": "a4d3423a-e6fb-43ba-9185-471f47b75c83",
-          "migrations_dir": "migrations/alerts",
-        },
       ],
       "kv_namespaces": [{ "binding": "PHOTOS", "id": "bbffd2073f514e7884a96a89afe77508" }],
       "r2_buckets": [{ "binding": "PHOTOS_R2", "bucket_name": "revo-photos-staging" }],
       "images": { "binding": "IMAGES" },
       "durable_objects": { "bindings": [{ "name": "LIVE", "class_name": "LiveHub" }] },
       "migrations": [{ "tag": "v1-live", "new_sqlite_classes": ["LiveHub"] }],
+      "services": [{ "binding": "ALERTS", "service": "revo-alerts-staging" }],
       "queues": {
         "producers": [{ "binding": "EVENTS", "queue": "revo-events-staging" }],
         "consumers": [
@@ -182,18 +173,13 @@
           "database_id": "29060238-bef1-4df2-b9d7-06c21e28f66e",
           "migrations_dir": "migrations/posts",
         },
-        {
-          "binding": "ALERTS_DB",
-          "database_name": "revo-alerts",
-          "database_id": "664e3d61-5e1a-4232-9738-d1de7b82f7ef",
-          "migrations_dir": "migrations/alerts",
-        },
       ],
       "kv_namespaces": [{ "binding": "PHOTOS", "id": "421c3c8f5f3d4a8893c4aa960c03d550" }],
       "r2_buckets": [{ "binding": "PHOTOS_R2", "bucket_name": "revo-photos" }],
       "images": { "binding": "IMAGES" },
       "durable_objects": { "bindings": [{ "name": "LIVE", "class_name": "LiveHub" }] },
       "migrations": [{ "tag": "v1-live", "new_sqlite_classes": ["LiveHub"] }],
+      "services": [{ "binding": "ALERTS", "service": "revo-alerts" }],
       "queues": {
         "producers": [{ "binding": "EVENTS", "queue": "revo-events" }],
         "consumers": [
