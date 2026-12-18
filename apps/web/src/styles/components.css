@@ -250,3 +250,145 @@
   background: var(--paper);
   color: var(--ink);
 }
+
+.topbar__back {
+  min-width: 64px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  font-weight: 700;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.section-head__title {
+  font-size: 26px;
+}
+
+/* Garage cards: the photo is the hero, the words sit under it. */
+.car-list {
+  display: grid;
+  gap: var(--space-4);
+}
+.car-card {
+  display: block;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--paper-raised);
+  color: var(--ink);
+  text-decoration: none;
+  overflow: hidden;
+}
+.car-card__photo {
+  aspect-ratio: 16 / 10;
+  display: grid;
+  place-items: center;
+  background: var(--ink);
+  color: var(--signal);
+}
+.car-card__photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.car-card__body {
+  padding: var(--space-3) var(--space-4);
+  border-top: 4px solid var(--signal);
+}
+.car-card__nickname {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--signal-ink);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.car-card__title {
+  font-stretch: 112%;
+  font-weight: 800;
+  font-size: 20px;
+}
+
+.car-hero {
+  aspect-ratio: 4 / 3;
+  display: grid;
+  place-items: center;
+  background: var(--ink);
+  color: var(--signal);
+}
+.car-hero img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.car-page__title {
+  font-size: 30px;
+}
+
+.photo-picker {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 10;
+  border: 2px dashed var(--ink-soft);
+  border-radius: var(--radius);
+  background: var(--paper-raised);
+  cursor: pointer;
+  overflow: hidden;
+}
+.photo-picker img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.photo-picker__empty {
+  font-weight: 700;
+}
+.photo-picker:focus-within {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.vin {
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  padding: var(--space-3) var(--space-4);
+}
+.vin summary {
+  cursor: pointer;
+  font-weight: 700;
+  min-height: 32px;
+}
+.vin__row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.button--quiet {
+  border-color: transparent;
+  color: var(--danger);
+}
+.button--danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
+}
+
+.skeleton {
+  min-height: 220px;
+  background: linear-gradient(90deg, var(--line) 0%, var(--paper-raised) 50%, var(--line) 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.2s linear infinite;
+}
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}

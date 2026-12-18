@@ -1,0 +1,137 @@
+/*
+ * Wider screens. Phones get the single column; tablets and computers get a side menu,
+ * wider pages and a card grid. Logical properties keep it correct in Arabic (RTL).
+ */
+
+@media (min-width: 720px) {
+  .car-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* Sign-up, sign-in and the like: a card on the asphalt instead of a phone column. */
+  .app-frame:not(.shell):not(.welcome) {
+    min-height: auto;
+    margin-block: var(--space-7);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+}
+
+@media (min-width: 960px) {
+  .shell {
+    max-width: 1180px;
+    display: grid;
+    grid-template-columns: 240px minmax(0, 1fr);
+    min-height: 100dvh;
+  }
+
+  .shell__main {
+    grid-column: 2;
+    grid-row: 1;
+    width: 100%;
+    max-width: 820px;
+    margin-inline: auto;
+    padding-inline: var(--space-5);
+  }
+
+  .shell .tabbar {
+    grid-column: 1;
+    grid-row: 1;
+    position: sticky;
+    top: 0;
+    align-self: start;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-5) var(--space-3);
+    border-top: 0;
+    border-inline-end: 2px solid var(--ink);
+  }
+  .tabbar__brand {
+    display: block;
+    padding: 0 var(--space-3) var(--space-5);
+  }
+  .shell .tabbar__link {
+    flex-direction: row;
+    gap: var(--space-3);
+    min-height: 48px;
+    padding: 0 var(--space-3);
+    border-radius: var(--radius);
+    font-size: 16px;
+  }
+  .shell .tabbar__link:hover {
+    background: var(--paper);
+  }
+  .shell .tabbar__link[aria-current="page"] {
+    box-shadow: inset 4px 0 0 var(--signal);
+    background: var(--paper);
+  }
+  :root[dir="rtl"] .shell .tabbar__link[aria-current="page"] {
+    box-shadow: inset -4px 0 0 var(--signal);
+  }
+
+  /* A bar that only carries the wordmark is redundant next to the side menu. */
+  .shell .topbar--brand {
+    display: none;
+  }
+  .shell .topbar .wordmark {
+    visibility: hidden;
+  }
+  .shell .page__body {
+    padding-top: var(--space-6);
+  }
+
+  .car-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .car-hero {
+    aspect-ratio: 16 / 7;
+    border-radius: 12px;
+    overflow: hidden;
+    margin-top: var(--space-4);
+  }
+
+  /* Welcome: the promise on one side, the two buttons on the other. */
+  .welcome {
+    max-width: none;
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(360px, 1fr);
+    grid-template-rows: auto 1fr auto;
+  }
+  .welcome__top {
+    grid-column: 1 / -1;
+    padding: var(--space-5) var(--space-7) 0;
+  }
+  .welcome__hero {
+    grid-column: 1;
+    grid-row: 2;
+    justify-content: center;
+    padding: var(--space-7);
+  }
+  .welcome__title {
+    font-size: clamp(64px, 7vw, 112px);
+  }
+  .welcome__text {
+    font-size: 21px;
+  }
+  .welcome__actions {
+    grid-column: 2;
+    grid-row: 2;
+    align-self: center;
+    max-width: 400px;
+    padding: var(--space-7);
+  }
+  .welcome .stripe {
+    grid-column: 1 / -1;
+    grid-row: 3;
+  }
+}
+
+/* The brand in the side menu only shows on wide screens. */
+@media (max-width: 959px) {
+  .tabbar__brand {
+    display: none;
+  }
+}

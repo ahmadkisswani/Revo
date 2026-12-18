@@ -5,7 +5,7 @@ import { hashPassword, newId, randomToken, sha256Hex, verifyPassword } from "../
 import { ApiError } from "../../lib/errors";
 import { nowIso } from "../../lib/time";
 import { SESSION_TTL_MS } from "../../middleware/session";
-import { outboxInsert } from "./outbox";
+import { outboxInsert } from "../../lib/outbox";
 
 interface AccountRow {
   id: string;

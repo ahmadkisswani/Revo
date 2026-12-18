@@ -14,6 +14,8 @@ Revo is serverless on Cloudflare: it costs close to nothing while small, and gro
 - Sessions that stay signed in while you use the app (30 days, sliding) and really end on sign-out.
 - A profile for every new account, created through an event, so modules stay independent; edit your name and bio on Me.
 - English and Arabic, with a right-to-left layout and an Arabic typeface; the choice is remembered.
+- **My Garage:** add up to five cars (make, model, year, nickname) with a photo; a VIN can fill in the details. Photos are resized on the phone and lose their location data before upload.
+- Works on phones and computers: a bottom tab bar on phones, a side menu and a card grid on wider screens.
 - The app shell: four tabs (Home, Post, Alerts, Me), built mobile-first with Revo's own design.
 
 ## Architecture
@@ -24,12 +26,16 @@ flowchart TB
   subgraph worker["API Worker (Hono)"]
     auth["auth module"]
     people["people module"]
+    garage["garage module"]
   end
   auth -->|"account + event in one transaction"| authdb[("D1: revo-auth\naccounts, sessions, outbox")]
   auth -->|"outbox relay"| queue[["Queue: revo-events"]]
   cron["Cron, every 5 min"] -->|"retries unsent events"| queue
   queue -->|"user.registered"| people
   people --> peopledb[("D1: revo-people\nprofiles, processed events")]
+  garage -->|"car + car.added in one transaction"| garagedb[("D1: revo-garage\ncars, outbox")]
+  garage --> photos[("KV: revo-photos\ncar photos")]
+  garage -->|"outbox relay"| queue
   queue -.->|"after 5 failed tries"| dlq[["Dead-letter queue"]]
 ```
 

@@ -62,3 +62,39 @@ test("signed-out visitors cannot open app pages", async ({ page }) => {
   await page.goto("/me");
   await expect(page).toHaveURL(/\/$/);
 });
+
+test("a driver adds a car with a photo and removes it", async ({ page }) => {
+  await page.goto("/sign-up");
+  await page.getByLabel("Your name").fill("Omar Saleh");
+  await page.getByLabel("Email").fill(uniqueEmail());
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Create account" }).click();
+
+  await page.getByRole("link", { name: "Add your car" }).click();
+  await page.getByRole("button", { name: "Save car" }).click();
+  await expect(page.getByText("Enter the make")).toBeVisible();
+
+  // A real (tiny) photo; the app resizes it and strips its metadata before upload.
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "car.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+      "base64",
+    ),
+  });
+  await page.getByLabel("Make").fill("BMW");
+  await page.getByLabel("Model").fill("330i");
+  await page.getByLabel("Year").selectOption("2003");
+  await page.getByLabel("Nickname").fill("The silver one");
+  await page.getByRole("button", { name: "Save car" }).click();
+
+  await expect(page.getByRole("heading", { name: "My garage" })).toBeVisible();
+  const card = page.getByRole("link", { name: /2003 BMW 330i/ });
+  await expect(card.locator("img")).toBeVisible();
+
+  await card.click();
+  await page.getByRole("button", { name: "Remove from garage" }).click();
+  await page.getByRole("button", { name: "Yes, remove it" }).click();
+  await expect(page.getByRole("link", { name: "Add your car" })).toBeVisible();
+});

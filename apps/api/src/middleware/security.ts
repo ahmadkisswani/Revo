@@ -19,7 +19,7 @@ export const requestContext: MiddlewareHandler<AppEnv> = async (c, next) => {
   c.set("caller", null);
   await next();
   c.header("X-Request-Id", requestId);
-  c.header("Cache-Control", "no-store");
+  if (!c.res.headers.has("Cache-Control")) c.header("Cache-Control", "no-store");
   c.header("X-Content-Type-Options", "nosniff");
   c.header("Referrer-Policy", "no-referrer");
   if (new URL(c.req.url).protocol === "https:") {

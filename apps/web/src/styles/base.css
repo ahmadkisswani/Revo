@@ -76,3 +76,6 @@ textarea {
     transition: none !important;
   }
 }
+.nowrap {
+  white-space: nowrap;
+}

@@ -84,4 +84,99 @@ export type FieldErrorCode =
   | "password.tooLong"
   | "bio.tooLong"
   | "profile.nothingToUpdate"
-  | "body.invalid";
+  | "body.invalid"
+  | "car.make.required"
+  | "car.make.tooLong"
+  | "car.model.required"
+  | "car.model.tooLong"
+  | "car.year.invalid"
+  | "car.nickname.tooLong"
+  | "garage.full"
+  | "photo.type"
+  | "photo.tooBig"
+  | "vin.invalid";
+
+// ---------------------------------------------------------------- garage
+
+/** The makes most people pick, offered first. Anything else can be typed. */
+export const POPULAR_MAKES = [
+  "Toyota",
+  "Hyundai",
+  "Kia",
+  "Nissan",
+  "Honda",
+  "Mercedes-Benz",
+  "BMW",
+  "Volkswagen",
+  "Ford",
+  "Chevrolet",
+  "Mitsubishi",
+  "Lexus",
+  "Mazda",
+  "Audi",
+  "Jeep",
+  "Land Rover",
+  "Porsche",
+  "Subaru",
+  "Peugeot",
+  "Renault",
+  "Tesla",
+  "Volvo",
+  "Dodge",
+  "GMC",
+  "Suzuki",
+  "Skoda",
+  "Fiat",
+  "Jaguar",
+  "Infiniti",
+  "Genesis",
+  "BYD",
+  "Chery",
+  "Geely",
+  "MG",
+] as const;
+
+export const MAX_CARS_PER_GARAGE = 5;
+export const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
+
+export const carInput = z.object({
+  make: z.string().trim().min(1, "car.make.required").max(40, "car.make.tooLong"),
+  model: z.string().trim().min(1, "car.model.required").max(60, "car.model.tooLong"),
+  year: z.coerce
+    .number({ message: "car.year.invalid" })
+    .int("car.year.invalid")
+    .min(1900, "car.year.invalid")
+    // Checked at call time: Workers report 1970 at start-up, so a module-level "this year" is wrong.
+    .refine((year) => year <= new Date().getUTCFullYear() + 1, "car.year.invalid"),
+  nickname: z
+    .string()
+    .trim()
+    .max(40, "car.nickname.tooLong")
+    .optional()
+    .transform((value) => (value ? value : undefined)),
+});
+export type CarInput = z.infer<typeof carInput>;
+
+export const updateCarInput = carInput.partial();
+export type UpdateCarInput = z.infer<typeof updateCarInput>;
+
+export interface Car {
+  id: string;
+  ownerId: string;
+  make: string;
+  model: string;
+  year: number;
+  nickname: string | null;
+  /** Path to the photo, served by the API, or null. */
+  photoUrl: string | null;
+  createdAt: string;
+}
+
+/** What a VIN tells us; every field may be missing for older or non-US cars. */
+export interface VinDetails {
+  vin: string;
+  make: string | null;
+  model: string | null;
+  year: number | null;
+}

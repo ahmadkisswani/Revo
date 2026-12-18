@@ -3,6 +3,8 @@ import { Navigate, Route, Routes } from "react-router";
 import { useSession } from "./api/session";
 import { useI18n } from "./i18n";
 import { AppShell } from "./layouts/AppShell";
+import { AddCar } from "./pages/AddCar";
+import { CarPage } from "./pages/CarPage";
 import { Home } from "./pages/Home";
 import { Me } from "./pages/Me";
 import { Placeholder } from "./pages/Placeholder";
@@ -66,6 +68,8 @@ export function App() {
         <Route path="/post" element={<Placeholder title="tabs.post" text="post.text" />} />
         <Route path="/alerts" element={<Placeholder title="tabs.alerts" text="alerts.text" />} />
         <Route path="/me" element={<Me />} />
+        <Route path="/garage/new" element={<AddCar />} />
+        <Route path="/cars/:id" element={<CarPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

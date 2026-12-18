@@ -31,7 +31,14 @@
       "database_id": "00000000-0000-0000-0000-000000000002",
       "migrations_dir": "migrations/people",
     },
+    {
+      "binding": "GARAGE_DB",
+      "database_name": "revo-garage-local",
+      "database_id": "00000000-0000-0000-0000-000000000003",
+      "migrations_dir": "migrations/garage",
+    },
   ],
+  "kv_namespaces": [{ "binding": "PHOTOS", "id": "local-photos-ns" }],
   "queues": {
     "producers": [{ "binding": "EVENTS", "queue": "revo-events-local" }],
     "consumers": [
@@ -65,7 +72,14 @@
           "database_id": "9ee37a54-be14-4338-b34d-9c79c1d40520",
           "migrations_dir": "migrations/people",
         },
+        {
+          "binding": "GARAGE_DB",
+          "database_name": "revo-garage-staging",
+          "database_id": "9ea0df5d-b554-4ee3-ac37-2663fb867869",
+          "migrations_dir": "migrations/garage",
+        },
       ],
+      "kv_namespaces": [{ "binding": "PHOTOS", "id": "bbffd2073f514e7884a96a89afe77508" }],
       "queues": {
         "producers": [{ "binding": "EVENTS", "queue": "revo-events-staging" }],
         "consumers": [
@@ -103,7 +117,14 @@
           "database_id": "9cd1459e-590e-476e-84c1-17e64d4441f3",
           "migrations_dir": "migrations/people",
         },
+        {
+          "binding": "GARAGE_DB",
+          "database_name": "revo-garage",
+          "database_id": "47b5181b-51e3-48ae-a17e-46ddd9f4c0a0",
+          "migrations_dir": "migrations/garage",
+        },
       ],
+      "kv_namespaces": [{ "binding": "PHOTOS", "id": "421c3c8f5f3d4a8893c4aa960c03d550" }],
       "queues": {
         "producers": [{ "binding": "EVENTS", "queue": "revo-events" }],
         "consumers": [

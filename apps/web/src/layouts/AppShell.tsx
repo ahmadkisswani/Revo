@@ -10,15 +10,21 @@ const TABS: { to: string; label: MessageKey; icon: IconName }[] = [
   { to: "/me", label: "tabs.me", icon: "me" },
 ];
 
-/** Signed-in layout: the screen, then four tabs. Labels are always visible. */
+/**
+ * Signed-in layout. Phones: the screen, then four tabs at the bottom.
+ * Wider screens: the same tabs become a side menu and the page gets room to breathe.
+ */
 export function AppShell() {
   const { t } = useI18n();
   return (
-    <div className="app-frame">
-      <main className="page">
+    <div className="app-frame shell">
+      <main className="page shell__main">
         <Outlet />
       </main>
       <nav className="tabbar" aria-label={t("tabs.main")}>
+        <span className="tabbar__brand wordmark" aria-hidden="true">
+          REVO
+        </span>
         {TABS.map((tab) => (
           <NavLink key={tab.to} to={tab.to} className="tabbar__link">
             <Icon name={tab.icon} />
