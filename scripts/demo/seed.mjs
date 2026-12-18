@@ -290,7 +290,6 @@ const PEOPLE = [
           title: "Racing bucket seats, pair",
           partType: "interior",
           condition: "used",
-          fitsMake: "Volkswagen",
         },
         photos: "seats",
         count: 1,
