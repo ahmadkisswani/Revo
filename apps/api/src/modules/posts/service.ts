@@ -1,0 +1,425 @@
+import { MAX_POST_PHOTOS } from "@revo/contracts";
+import type {
+  CommentPage,
+  LikeState,
+  Post,
+  PostComment,
+  PostInput,
+  PostKind,
+  PostPage,
+} from "@revo/contracts";
+import type { Caller, Env } from "../../env";
+import type { CarAdded, PostCreated } from "../../events";
+import { newId } from "../../lib/crypto";
+import { decodeCursor, encodeCursor } from "../../lib/cursor";
+import { ApiError } from "../../lib/errors";
+import { outboxInsert } from "../../lib/outbox";
+import type { PhotoStore, PhotoType } from "../../lib/photos";
+import { nowIso } from "../../lib/time";
+import { carsByIds } from "../garage/public";
+
+export const FEED_PAGE_SIZE = 20;
+export const COMMENT_PAGE_SIZE = 50;
+
+interface PostRow {
+  id: string;
+  kind: PostKind;
+  author_id: string;
+  author_name: string;
+  body: string | null;
+  car_id: string | null;
+  car_title: string | null;
+  like_count: number;
+  comment_count: number;
+  created_at: string;
+  edited_at: string | null;
+}
+
+interface CommentRow {
+  id: string;
+  post_id: string;
+  author_id: string;
+  author_name: string;
+  body: string;
+  created_at: string;
+}
+
+const POST_COLUMNS =
+  "id, kind, author_id, author_name, body, car_id, car_title, like_count, comment_count, created_at, edited_at";
+const COMMENT_COLUMNS = "id, post_id, author_id, author_name, body, created_at";
+
+const photoUrl = (photoId: string) => `/api/v1/photos/${photoId}`;
+const placeholders = (count: number) => Array.from({ length: count }, () => "?").join(",");
+
+/**
+ * Turns a page of rows into posts with a fixed number of queries, whatever the page size:
+ * galleries and "did I like these?" in one D1 batch, and the cars' current photos in one call
+ * to the garage module.
+ */
+async function toPosts(env: Env, rows: PostRow[], me: string): Promise<Post[]> {
+  if (rows.length === 0) return [];
+  const db = env.POSTS_DB;
+  const ids = rows.map((row) => row.id);
+  const carIds = rows.flatMap((row) => (row.car_id ? [row.car_id] : []));
+  const [[photoResult, likeResult], cars] = await Promise.all([
+    db.batch([
+      db
+        .prepare(
+          `SELECT post_id, photo_id FROM post_photos WHERE post_id IN (${placeholders(ids.length)})
+            ORDER BY post_id, position`,
+        )
+        .bind(...ids),
+      db
+        .prepare(
+          `SELECT post_id FROM likes WHERE account_id = ? AND post_id IN (${placeholders(ids.length)})`,
+        )
+        .bind(me, ...ids),
+    ]),
+    carsByIds(env, carIds),
+  ]);
+
+  const galleries = new Map<string, string[]>();
+  for (const row of (photoResult?.results ?? []) as { post_id: string; photo_id: string }[]) {
+    galleries.set(row.post_id, [...(galleries.get(row.post_id) ?? []), photoUrl(row.photo_id)]);
+  }
+  const liked = new Set(((likeResult?.results ?? []) as { post_id: string }[]).map((row) => row.post_id));
+
+  return rows.map((row) => ({
+    id: row.id,
+    kind: row.kind,
+    author: { id: row.author_id, name: row.author_name },
+    body: row.body,
+    photoUrls: galleries.get(row.id) ?? [],
+    car:
+      row.car_id && row.car_title
+        ? { id: row.car_id, title: row.car_title, photoUrl: cars.get(row.car_id)?.photoUrl ?? null }
+        : null,
+    likeCount: row.like_count,
+    commentCount: row.comment_count,
+    likedByMe: liked.has(row.id),
+    createdAt: row.created_at,
+    editedAt: row.edited_at,
+  }));
+}
+
+async function findPostRow(env: Env, id: string): Promise<PostRow> {
+  const row = await env.POSTS_DB.prepare(
+    `SELECT ${POST_COLUMNS} FROM posts WHERE id = ? AND deleted_at IS NULL`,
+  )
+    .bind(id)
+    .first<PostRow>();
+  if (!row) throw ApiError.notFound("No such post");
+  return row;
+}
+
+/** Only the author may change a post; for anyone else it looks like it does not exist. */
+async function findOwnPostRow(env: Env, id: string, me: string): Promise<PostRow> {
+  const row = await findPostRow(env, id);
+  if (row.author_id !== me) throw ApiError.notFound("No such post");
+  return row;
+}
+
+export async function getPost(env: Env, id: string, me: string): Promise<Post> {
+  return (await toPosts(env, [await findPostRow(env, id)], me))[0]!;
+}
+
+async function page(env: Env, me: string, filter: { authorId?: string; cursor?: string }): Promise<PostPage> {
+  const where = ["deleted_at IS NULL"];
+  const params: string[] = [];
+  if (filter.authorId) {
+    where.push("author_id = ?");
+    params.push(filter.authorId);
+  }
+  const after = decodeCursor(filter.cursor);
+  if (after) {
+    where.push("(created_at < ? OR (created_at = ? AND id < ?))");
+    params.push(after.createdAt, after.createdAt, after.id);
+  }
+  const { results } = await env.POSTS_DB.prepare(
+    `SELECT ${POST_COLUMNS} FROM posts WHERE ${where.join(" AND ")}
+      ORDER BY created_at DESC, id DESC LIMIT ?`,
+  )
+    .bind(...params, FEED_PAGE_SIZE + 1)
+    .all<PostRow>();
+  const rows = results.slice(0, FEED_PAGE_SIZE);
+  const last = rows.at(-1);
+  return {
+    items: await toPosts(env, rows, me),
+    nextCursor: results.length > FEED_PAGE_SIZE && last ? encodeCursor(last) : null,
+  };
+}
+
+/** Newest posts from everyone. Follows arrive in sprint 5 and narrow this down. */
+export function feed(env: Env, me: string, cursor?: string): Promise<PostPage> {
+  return page(env, me, { cursor });
+}
+
+export function postsBy(env: Env, authorId: string, me: string, cursor?: string): Promise<PostPage> {
+  return page(env, me, { authorId, cursor });
+}
+
+export async function createPost(
+  env: Env,
+  photos: PhotoStore,
+  caller: Caller,
+  input: PostInput,
+  files: { bytes: ArrayBuffer; type: PhotoType }[],
+): Promise<{ post: Post; eventId: string }> {
+  const db = env.POSTS_DB;
+  if (files.length > MAX_POST_PHOTOS) throw ApiError.validation({ photos: "post.photos.full" });
+  if (!input.body && files.length === 0) throw ApiError.validation({ body: "post.empty" });
+
+  let car: { id: string; title: string } | null = null;
+  if (input.carId) {
+    const found = (await carsByIds(env, [input.carId])).get(input.carId);
+    if (!found || found.ownerId !== caller.accountId) {
+      throw ApiError.validation({ carId: "post.car.notYours" });
+    }
+    car = { id: found.id, title: `${found.year} ${found.make} ${found.model}` };
+  }
+
+  const photoIds = await Promise.all(files.map((file) => photos.put(file.bytes, file.type)));
+  const now = nowIso();
+  const postId = newId();
+  const event: PostCreated = {
+    id: newId(),
+    type: "post.created",
+    version: 1,
+    occurredAt: now,
+    data: {
+      postId,
+      authorId: caller.accountId,
+      kind: "post",
+      carId: car?.id ?? null,
+      photoCount: photoIds.length,
+    },
+  };
+  try {
+    // The post, its gallery and its event are saved together or not at all.
+    await db.batch([
+      db
+        .prepare(
+          `INSERT INTO posts (id, kind, author_id, author_name, body, car_id, car_title, created_at, updated_at)
+           VALUES (?, 'post', ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .bind(
+          postId,
+          caller.accountId,
+          caller.displayName,
+          input.body ?? null,
+          car?.id ?? null,
+          car?.title ?? null,
+          now,
+          now,
+        ),
+      ...photoIds.map((photoId, position) =>
+        db
+          .prepare("INSERT INTO post_photos (post_id, photo_id, position) VALUES (?, ?, ?)")
+          .bind(postId, photoId, position),
+      ),
+      outboxInsert(db, event),
+    ]);
+  } catch (error) {
+    await Promise.all(photoIds.map((photoId) => photos.delete(photoId)));
+    throw error;
+  }
+  return { post: await getPost(env, postId, caller.accountId), eventId: event.id };
+}
+
+export async function updatePost(env: Env, me: string, id: string, body: string): Promise<Post> {
+  const db = env.POSTS_DB;
+  const row = await findOwnPostRow(env, id, me);
+  if (!body && row.kind === "post") {
+    const count = await db
+      .prepare("SELECT COUNT(*) AS n FROM post_photos WHERE post_id = ?")
+      .bind(id)
+      .first<{ n: number }>();
+    if ((count?.n ?? 0) === 0) throw ApiError.validation({ body: "post.empty" });
+  }
+  const now = nowIso();
+  await db
+    .prepare("UPDATE posts SET body = ?, edited_at = ?, updated_at = ? WHERE id = ?")
+    .bind(body || null, now, now, id)
+    .run();
+  return getPost(env, id, me);
+}
+
+/** Soft delete: the post disappears everywhere at once; its photos are removed from storage. */
+export async function deletePost(env: Env, photos: PhotoStore, me: string, id: string): Promise<void> {
+  const db = env.POSTS_DB;
+  await findOwnPostRow(env, id, me);
+  const now = nowIso();
+  const [gallery] = await db.batch<{ photo_id: string }>([
+    db.prepare("DELETE FROM post_photos WHERE post_id = ? RETURNING photo_id").bind(id),
+    db.prepare("UPDATE posts SET deleted_at = ?, updated_at = ? WHERE id = ?").bind(now, now, id),
+  ]);
+  await Promise.all((gallery?.results ?? []).map((row) => photos.delete(row.photo_id)));
+}
+
+// ---------------------------------------------------------------- likes
+
+/**
+ * Like or unlike. Both are idempotent: liking twice keeps one like. The count on the post is
+ * recounted in the same transaction, so it can never drift from the likes table.
+ */
+export async function setLike(env: Env, me: string, postId: string, liked: boolean): Promise<LikeState> {
+  const db = env.POSTS_DB;
+  await findPostRow(env, postId);
+  const change = liked
+    ? db
+        .prepare(
+          "INSERT INTO likes (post_id, account_id, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
+        )
+        .bind(postId, me, nowIso())
+    : db.prepare("DELETE FROM likes WHERE post_id = ? AND account_id = ?").bind(postId, me);
+  const [, counted] = await db.batch<{ like_count: number }>([
+    change,
+    db
+      .prepare(
+        `UPDATE posts SET like_count = (SELECT COUNT(*) FROM likes WHERE post_id = ?1)
+          WHERE id = ?1 RETURNING like_count`,
+      )
+      .bind(postId),
+  ]);
+  return { likeCount: counted?.results[0]?.like_count ?? 0, likedByMe: liked };
+}
+
+// ---------------------------------------------------------------- comments
+
+const toComment = (row: CommentRow, me: string, postAuthorId: string): PostComment => ({
+  id: row.id,
+  postId: row.post_id,
+  author: { id: row.author_id, name: row.author_name },
+  body: row.body,
+  createdAt: row.created_at,
+  canDelete: row.author_id === me || postAuthorId === me,
+});
+
+const recountComments = (db: D1Database, postId: string) =>
+  db
+    .prepare(
+      `UPDATE posts SET comment_count = (SELECT COUNT(*) FROM comments WHERE post_id = ?1 AND deleted_at IS NULL)
+        WHERE id = ?1`,
+    )
+    .bind(postId);
+
+/** Oldest first, so a conversation reads top to bottom. */
+export async function listComments(
+  env: Env,
+  me: string,
+  postId: string,
+  cursor?: string,
+): Promise<CommentPage> {
+  const post = await findPostRow(env, postId);
+  const after = decodeCursor(cursor);
+  const { results } = await env.POSTS_DB.prepare(
+    `SELECT ${COMMENT_COLUMNS} FROM comments
+      WHERE post_id = ? AND deleted_at IS NULL ${after ? "AND (created_at > ? OR (created_at = ? AND id > ?))" : ""}
+      ORDER BY created_at, id LIMIT ?`,
+  )
+    .bind(postId, ...(after ? [after.createdAt, after.createdAt, after.id] : []), COMMENT_PAGE_SIZE + 1)
+    .all<CommentRow>();
+  const rows = results.slice(0, COMMENT_PAGE_SIZE);
+  const last = rows.at(-1);
+  return {
+    items: rows.map((row) => toComment(row, me, post.author_id)),
+    nextCursor: results.length > COMMENT_PAGE_SIZE && last ? encodeCursor(last) : null,
+  };
+}
+
+export async function addComment(
+  env: Env,
+  caller: Caller,
+  postId: string,
+  body: string,
+): Promise<PostComment> {
+  const db = env.POSTS_DB;
+  const post = await findPostRow(env, postId);
+  const row: CommentRow = {
+    id: newId(),
+    post_id: postId,
+    author_id: caller.accountId,
+    author_name: caller.displayName,
+    body,
+    created_at: nowIso(),
+  };
+  await db.batch([
+    db
+      .prepare(`INSERT INTO comments (${COMMENT_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?)`)
+      .bind(row.id, row.post_id, row.author_id, row.author_name, row.body, row.created_at),
+    recountComments(db, postId),
+  ]);
+  return toComment(row, caller.accountId, post.author_id);
+}
+
+/** The comment's writer, or the author of the post it is on, may delete it. */
+export async function deleteComment(env: Env, me: string, postId: string, commentId: string): Promise<void> {
+  const db = env.POSTS_DB;
+  const post = await findPostRow(env, postId);
+  const comment = await db
+    .prepare(`SELECT ${COMMENT_COLUMNS} FROM comments WHERE id = ? AND post_id = ? AND deleted_at IS NULL`)
+    .bind(commentId, postId)
+    .first<CommentRow>();
+  if (!comment || !toComment(comment, me, post.author_id).canDelete) {
+    throw ApiError.notFound("No such comment");
+  }
+  await db.batch([
+    db.prepare("UPDATE comments SET deleted_at = ? WHERE id = ?").bind(nowIso(), commentId),
+    recountComments(db, postId),
+  ]);
+}
+
+// ---------------------------------------------------------------- events
+
+/**
+ * car.added → an automatic "added a car to their garage" post, exactly once.
+ * The event id goes into processed_events in the same transaction as the post and its own
+ * post.created event; a second delivery hits the unique key and the whole batch rolls back.
+ * Returns the id of the post.created event to relay, or null when nothing was done.
+ */
+export async function applyCarAdded(env: Env, event: CarAdded): Promise<string | null> {
+  const db = env.POSTS_DB;
+  const seen = await db
+    .prepare("SELECT 1 AS seen FROM processed_events WHERE event_id = ?")
+    .bind(event.id)
+    .first();
+  if (seen) return null;
+
+  const now = nowIso();
+  const postId = newId();
+  const { carId, ownerId, make, model, year, ownerName } = event.data;
+  const created: PostCreated = {
+    id: newId(),
+    type: "post.created",
+    version: 1,
+    occurredAt: now,
+    data: { postId, authorId: ownerId, kind: "car_added", carId, photoCount: 0 },
+  };
+  try {
+    await db.batch([
+      db.prepare("INSERT INTO processed_events (event_id, processed_at) VALUES (?, ?)").bind(event.id, now),
+      db
+        .prepare(
+          `INSERT INTO posts (id, kind, author_id, author_name, body, car_id, car_title, source_event_id,
+                              created_at, updated_at)
+           VALUES (?, 'car_added', ?, ?, NULL, ?, ?, ?, ?, ?)`,
+        )
+        .bind(
+          postId,
+          ownerId,
+          ownerName ?? "",
+          carId,
+          `${year} ${make} ${model}`,
+          event.id,
+          event.occurredAt,
+          now,
+        ),
+      outboxInsert(db, created),
+    ]);
+  } catch (error) {
+    // Another delivery of the same event got there first; nothing was saved twice.
+    if (String(error).includes("UNIQUE")) return null;
+    throw error;
+  }
+  return created.id;
+}

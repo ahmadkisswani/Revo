@@ -43,6 +43,12 @@
       "database_id": "00000000-0000-0000-0000-000000000004",
       "migrations_dir": "migrations/market",
     },
+    {
+      "binding": "POSTS_DB",
+      "database_name": "revo-posts-local",
+      "database_id": "00000000-0000-0000-0000-000000000005",
+      "migrations_dir": "migrations/posts",
+    },
   ],
   "kv_namespaces": [{ "binding": "PHOTOS", "id": "local-photos-ns" }],
   "queues": {
@@ -89,6 +95,12 @@
           "database_name": "revo-market-staging",
           "database_id": "d0067410-5d05-4a0d-8401-1b647cdeea24",
           "migrations_dir": "migrations/market",
+        },
+        {
+          "binding": "POSTS_DB",
+          "database_name": "revo-posts-staging",
+          "database_id": "d8818c2b-5840-4448-9783-06da0e82dcca",
+          "migrations_dir": "migrations/posts",
         },
       ],
       "kv_namespaces": [{ "binding": "PHOTOS", "id": "bbffd2073f514e7884a96a89afe77508" }],
@@ -140,6 +152,12 @@
           "database_name": "revo-market",
           "database_id": "a1438f68-6d0c-4be6-93f2-f8429ea03767",
           "migrations_dir": "migrations/market",
+        },
+        {
+          "binding": "POSTS_DB",
+          "database_name": "revo-posts",
+          "database_id": "29060238-bef1-4df2-b9d7-06c21e28f66e",
+          "migrations_dir": "migrations/posts",
         },
       ],
       "kv_namespaces": [{ "binding": "PHOTOS", "id": "421c3c8f5f3d4a8893c4aa960c03d550" }],

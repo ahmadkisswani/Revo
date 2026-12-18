@@ -1,0 +1,103 @@
+import { commentInput, MAX_PHOTO_BYTES, MAX_POST_PHOTOS, postInput, updatePostInput } from "@revo/contracts";
+import { Hono } from "hono";
+import type { AppEnv } from "../../env";
+import { ApiError } from "../../lib/errors";
+import { relayOutbox } from "../../lib/outbox";
+import { checkPhoto, kvPhotoStore, type PhotoType } from "../../lib/photos";
+import { parseBody, parseValue } from "../../lib/validation";
+import { rateLimit } from "../../middleware/rate-limit";
+import { callerOf, requireCaller } from "../../middleware/session";
+import {
+  addComment,
+  createPost,
+  deleteComment,
+  deletePost,
+  feed,
+  getPost,
+  listComments,
+  postsBy,
+  setLike,
+  updatePost,
+} from "./service";
+
+/** Room for four full-size photos plus the text fields. */
+const MAX_POST_REQUEST_BYTES = MAX_POST_PHOTOS * MAX_PHOTO_BYTES + 64 * 1024;
+
+/**
+ * A new post arrives as a multipart form (fields `body`, `carId`, files `photos`), so words and
+ * photos are saved in one go. Text-only posts may also be sent as JSON.
+ */
+async function readNewPost(request: Request) {
+  if ((request.headers.get("content-type") ?? "").includes("application/json")) {
+    return { input: await parseBody(request, postInput), files: [] };
+  }
+  if (Number(request.headers.get("content-length") ?? 0) > MAX_POST_REQUEST_BYTES) {
+    throw ApiError.validation({ photos: "photo.tooBig" });
+  }
+  let form: FormData;
+  try {
+    form = await request.formData();
+  } catch {
+    throw ApiError.validation({ body: "body.invalid" });
+  }
+  const text = (name: string) => {
+    const value = form.get(name);
+    return typeof value === "string" ? value : undefined;
+  };
+  const input = parseValue({ body: text("body"), carId: text("carId") }, postInput);
+  const uploads = form.getAll("photos").filter((value): value is File => typeof value !== "string");
+  if (uploads.length > MAX_POST_PHOTOS) throw ApiError.validation({ photos: "post.photos.full" });
+  const files: { bytes: ArrayBuffer; type: PhotoType }[] = [];
+  for (const upload of uploads) files.push(checkPhoto(await upload.arrayBuffer(), "photos"));
+  return { input, files };
+}
+
+export const postsRoutes = new Hono<AppEnv>()
+  .use(requireCaller)
+  .get("/feed", async (c) =>
+    c.json(await feed(c.env, callerOf(c).accountId, c.req.query("cursor") || undefined)),
+  )
+  .get("/people/:accountId", async (c) =>
+    c.json(
+      await postsBy(
+        c.env,
+        c.req.param("accountId"),
+        callerOf(c).accountId,
+        c.req.query("cursor") || undefined,
+      ),
+    ),
+  )
+  .post("/", rateLimit("WRITE_LIMITER", "post"), async (c) => {
+    const { input, files } = await readNewPost(c.req.raw);
+    const { post, eventId } = await createPost(c.env, kvPhotoStore(c.env.PHOTOS), callerOf(c), input, files);
+    c.executionCtx.waitUntil(relayOutbox(c.env, "POSTS_DB", [eventId]).catch(() => undefined));
+    return c.json(post, 201);
+  })
+  .get("/:id", async (c) => c.json(await getPost(c.env, c.req.param("id"), callerOf(c).accountId)))
+  .patch("/:id", rateLimit("WRITE_LIMITER", "post"), async (c) => {
+    const { body } = await parseBody(c.req.raw, updatePostInput);
+    return c.json(await updatePost(c.env, callerOf(c).accountId, c.req.param("id"), body));
+  })
+  .delete("/:id", rateLimit("WRITE_LIMITER", "post"), async (c) => {
+    await deletePost(c.env, kvPhotoStore(c.env.PHOTOS), callerOf(c).accountId, c.req.param("id"));
+    return c.body(null, 204);
+  })
+  .put("/:id/like", rateLimit("WRITE_LIMITER", "like"), async (c) =>
+    c.json(await setLike(c.env, callerOf(c).accountId, c.req.param("id"), true)),
+  )
+  .delete("/:id/like", rateLimit("WRITE_LIMITER", "like"), async (c) =>
+    c.json(await setLike(c.env, callerOf(c).accountId, c.req.param("id"), false)),
+  )
+  .get("/:id/comments", async (c) =>
+    c.json(
+      await listComments(c.env, callerOf(c).accountId, c.req.param("id"), c.req.query("cursor") || undefined),
+    ),
+  )
+  .post("/:id/comments", rateLimit("WRITE_LIMITER", "comment"), async (c) => {
+    const { body } = await parseBody(c.req.raw, commentInput);
+    return c.json(await addComment(c.env, callerOf(c), c.req.param("id"), body), 201);
+  })
+  .delete("/:id/comments/:commentId", rateLimit("WRITE_LIMITER", "comment"), async (c) => {
+    await deleteComment(c.env, callerOf(c).accountId, c.req.param("id"), c.req.param("commentId"));
+    return c.body(null, 204);
+  });

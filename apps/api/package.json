@@ -8,9 +8,9 @@
     "typecheck": "tsc --noEmit -p . && tsc --noEmit -p tsconfig.tests.json",
     "test": "vitest run",
     "build": "wrangler deploy --dry-run --outdir dist",
-    "db:migrate:local": "wrangler d1 migrations apply AUTH_DB --local && wrangler d1 migrations apply PEOPLE_DB --local && wrangler d1 migrations apply GARAGE_DB --local && wrangler d1 migrations apply MARKET_DB --local",
-    "db:migrate:staging": "wrangler d1 migrations apply AUTH_DB --remote --env staging && wrangler d1 migrations apply PEOPLE_DB --remote --env staging && wrangler d1 migrations apply GARAGE_DB --remote --env staging && wrangler d1 migrations apply MARKET_DB --remote --env staging",
-    "db:migrate:production": "wrangler d1 migrations apply AUTH_DB --remote --env production && wrangler d1 migrations apply PEOPLE_DB --remote --env production && wrangler d1 migrations apply GARAGE_DB --remote --env production && wrangler d1 migrations apply MARKET_DB --remote --env production",
+    "db:migrate:local": "wrangler d1 migrations apply AUTH_DB --local && wrangler d1 migrations apply PEOPLE_DB --local && wrangler d1 migrations apply GARAGE_DB --local && wrangler d1 migrations apply MARKET_DB --local && wrangler d1 migrations apply POSTS_DB --local",
+    "db:migrate:staging": "wrangler d1 migrations apply AUTH_DB --remote --env staging && wrangler d1 migrations apply PEOPLE_DB --remote --env staging && wrangler d1 migrations apply GARAGE_DB --remote --env staging && wrangler d1 migrations apply MARKET_DB --remote --env staging && wrangler d1 migrations apply POSTS_DB --remote --env staging",
+    "db:migrate:production": "wrangler d1 migrations apply AUTH_DB --remote --env production && wrangler d1 migrations apply PEOPLE_DB --remote --env production && wrangler d1 migrations apply GARAGE_DB --remote --env production && wrangler d1 migrations apply MARKET_DB --remote --env production && wrangler d1 migrations apply POSTS_DB --remote --env production",
     "deploy:staging": "wrangler deploy --env staging",
     "deploy:production": "wrangler deploy --env production"
   },

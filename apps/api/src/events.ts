@@ -17,7 +17,20 @@ export type UserRegistered = EventEnvelope<
 
 export type CarAdded = EventEnvelope<
   "car.added",
-  { carId: string; ownerId: string; make: string; model: string; year: number }
+  {
+    carId: string;
+    ownerId: string;
+    make: string;
+    model: string;
+    year: number;
+    /** The owner's name when the car was added. Missing on events sent before sprint 4. */
+    ownerName?: string;
+  }
 >;
 
-export type RevoEvent = UserRegistered | CarAdded;
+export type PostCreated = EventEnvelope<
+  "post.created",
+  { postId: string; authorId: string; kind: "post" | "car_added"; carId: string | null; photoCount: number }
+>;
+
+export type RevoEvent = UserRegistered | CarAdded | PostCreated;

@@ -19,7 +19,8 @@ export const garageRoutes = new Hono<AppEnv>()
   )
   .post("/cars", rateLimit("WRITE_LIMITER", "car"), async (c) => {
     const input = await parseBody(c.req.raw, carInput);
-    const { car, eventId } = await addCar(c.env, callerOf(c).accountId, input);
+    const caller = callerOf(c);
+    const { car, eventId } = await addCar(c.env, caller.accountId, input, caller.displayName);
     c.executionCtx.waitUntil(relayOutbox(c.env, "GARAGE_DB", [eventId]).catch(() => undefined));
     return c.json(car, 201);
   })
