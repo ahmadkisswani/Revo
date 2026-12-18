@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { useSignUp } from "../api/session";
 import { Field } from "../components/Field";
+import { AuthLayout } from "../layouts/AuthLayout";
 import { useI18n } from "../i18n";
 import { fieldErrors, requestErrors } from "./form-errors";
 
@@ -35,7 +36,7 @@ export function SignUp() {
   }
 
   return (
-    <div className="app-frame">
+    <AuthLayout>
       <header className="topbar">
         <Link to="/" className="wordmark" aria-label={t("welcome.home")}>
           REVO
@@ -79,6 +80,6 @@ export function SignUp() {
           {t("signUp.haveAccount")} <Link to="/sign-in">{t("signUp.signInLink")}</Link>
         </p>
       </form>
-    </div>
+    </AuthLayout>
   );
 }

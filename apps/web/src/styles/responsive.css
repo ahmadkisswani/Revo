@@ -7,17 +7,9 @@
   .car-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-
-  /* Sign-up, sign-in and the like: a card on the asphalt instead of a phone column. */
-  .app-frame:not(.shell):not(.welcome) {
-    min-height: auto;
-    margin-block: var(--space-7);
-    border-radius: 12px;
-    overflow: hidden;
-  }
 }
 
-@media (min-width: 960px) {
+@media (min-width: 840px) {
   .shell {
     max-width: 1180px;
     display: grid;
@@ -130,8 +122,70 @@
 }
 
 /* The brand in the side menu only shows on wide screens. */
-@media (max-width: 959px) {
+@media (max-width: 839px) {
   .tabbar__brand {
     display: none;
+  }
+}
+
+/* Sign-in and sign-up: the brand side only appears on wider screens. */
+.auth__brand {
+  display: none;
+}
+@media (min-width: 840px) {
+  .auth {
+    min-height: 100dvh;
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(420px, 1fr);
+    background: var(--paper);
+  }
+  .auth__brand {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: var(--space-5);
+    padding: var(--space-6) var(--space-7) 0;
+    background: var(--ink);
+    color: var(--paper);
+  }
+  .auth__brand .wordmark {
+    color: var(--signal);
+  }
+  .auth__title {
+    font-stretch: var(--display-stretch);
+    font-weight: 800;
+    font-size: clamp(56px, 6vw, 96px);
+    line-height: 1.02;
+  }
+  .auth__text {
+    max-width: 32ch;
+    font-size: 20px;
+    color: #cfcac2;
+  }
+  .auth__brand .stripe {
+    margin-inline: calc(-1 * var(--space-7));
+  }
+  .auth__panel {
+    width: 100%;
+    max-width: 520px;
+    min-height: 100dvh;
+    margin-inline: auto;
+    justify-content: center;
+  }
+  .auth__panel .topbar {
+    display: none;
+  }
+}
+
+@media (min-width: 840px) {
+  /* Centre the form in its column instead of stretching it to the top. */
+  .auth__panel .page__body {
+    flex: 0 0 auto;
+    padding-block: var(--space-7);
+  }
+  /* On wide pages, buttons in an empty state keep their natural width. */
+  .shell .empty {
+    align-items: flex-start;
+    padding-inline: 0;
   }
 }
