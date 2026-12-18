@@ -99,7 +99,7 @@ The API tests start the real Worker locally (D1, Queues and rate limits included
   - Every push to `main` installs, builds the web app, applies D1 migrations, and deploys `revo-staging`.
   - Build logs are in the Cloudflare dashboard under Workers & Pages → revo-staging → Deployments.
   - No API tokens are stored in GitHub.
-- **Demo data on staging:** the "Seed staging demo data" workflow (Actions tab, Run workflow) adds demo people, cars, parts, listings with photos and chats through the public API. Locally: `node scripts/demo/seed.mjs http://127.0.0.1:8787`.
+- **Demo data on staging:** the "Seed staging demo data" workflow (Actions tab, Run workflow) adds demo people, cars, parts, listings and chats through the public API, with real, freely licensed photos from Wikimedia Commons (each listing credits its photos). It has a dry-run option that only lists the photos. Locally: `node scripts/demo/seed.mjs http://127.0.0.1:8787`.
 - **Production** (`revo`) will be wired the same way, with a manual trigger, before the private beta.
 - **Google sign-in setup (once, by hand):**
   1. In the Firebase console, open the project → Authentication → Sign-in method → enable **Google**.
