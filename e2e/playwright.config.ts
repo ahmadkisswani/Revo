@@ -20,6 +20,7 @@ export default defineConfig({
       "npx wrangler d1 migrations apply AUTH_DB --local --persist-to .wrangler/e2e-state && " +
       "npx wrangler d1 migrations apply PEOPLE_DB --local --persist-to .wrangler/e2e-state && " +
       "npx wrangler d1 migrations apply GARAGE_DB --local --persist-to .wrangler/e2e-state && " +
+      "npx wrangler d1 migrations apply MARKET_DB --local --persist-to .wrangler/e2e-state && " +
       "npx wrangler dev --port 8788 --ip 127.0.0.1 --local --persist-to .wrangler/e2e-state",
     cwd: "../apps/api",
     url: "http://127.0.0.1:8788/api/v1/health",

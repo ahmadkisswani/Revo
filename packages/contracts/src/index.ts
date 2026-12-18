@@ -94,7 +94,29 @@ export type FieldErrorCode =
   | "garage.full"
   | "photo.type"
   | "photo.tooBig"
-  | "vin.invalid";
+  | "vin.invalid"
+  | "listing.category.required"
+  | "listing.car.required"
+  | "listing.car.notYours"
+  | "listing.car.alreadyListed"
+  | "listing.kind.required"
+  | "listing.price.invalid"
+  | "listing.currency.invalid"
+  | "listing.rentPeriod.required"
+  | "listing.city.required"
+  | "listing.city.tooLong"
+  | "listing.description.tooLong"
+  | "listing.closed"
+  | "listing.ownListing"
+  | "listing.title.required"
+  | "listing.title.tooLong"
+  | "listing.partType.required"
+  | "listing.condition.required"
+  | "listing.fits.tooLong"
+  | "listing.phone.invalid"
+  | "listing.photos.full"
+  | "message.required"
+  | "message.tooLong";
 
 // ---------------------------------------------------------------- garage
 
@@ -179,4 +201,166 @@ export interface VinDetails {
   make: string | null;
   model: string | null;
   year: number | null;
+}
+
+// ---------------------------------------------------------------- marketplace
+
+export const CURRENCIES = [
+  "JOD",
+  "SAR",
+  "AED",
+  "KWD",
+  "QAR",
+  "BHD",
+  "OMR",
+  "EGP",
+  "USD",
+  "EUR",
+  "GBP",
+] as const;
+export type Currency = (typeof CURRENCIES)[number];
+export const RENT_PERIODS = ["day", "week", "month"] as const;
+export type RentPeriod = (typeof RENT_PERIODS)[number];
+export type ListingKind = "sale" | "rent";
+export type ListingCategory = "car" | "part";
+export const PART_TYPES = [
+  "wheels",
+  "body",
+  "engine",
+  "gearbox",
+  "interior",
+  "electronics",
+  "lights",
+  "other",
+] as const;
+export type PartType = (typeof PART_TYPES)[number];
+export type PartCondition = "new" | "used";
+export const MAX_LISTING_PHOTOS = 8;
+
+const price = z.coerce
+  .number({ message: "listing.price.invalid" })
+  .int("listing.price.invalid")
+  .positive("listing.price.invalid")
+  .max(100_000_000, "listing.price.invalid");
+
+const city = z.string().trim().min(1, "listing.city.required").max(60, "listing.city.tooLong");
+const optionalText = (max: number, code: FieldErrorCode) =>
+  z
+    .string()
+    .trim()
+    .max(max, code)
+    .optional()
+    .transform((value) => (value ? value : undefined));
+const description = optionalText(2000, "listing.description.tooLong");
+/** Digits with an optional leading +, spaces and dashes allowed while typing; stored without them. */
+const phone = z
+  .string()
+  .trim()
+  .optional()
+  .transform((value) => (value ? value.replace(/[\s-]/g, "") : undefined))
+  .refine((value) => value === undefined || /^\+?[0-9]{7,15}$/.test(value), "listing.phone.invalid");
+
+const common = {
+  price,
+  currency: z.enum(CURRENCIES, { message: "listing.currency.invalid" }),
+  city,
+  description,
+  phone,
+  /** The seller also answers on WhatsApp at that number. */
+  whatsapp: z.boolean().optional().default(false),
+};
+
+const carListing = z
+  .object({
+    category: z.literal("car"),
+    carId: z.string().min(1, "listing.car.required"),
+    kind: z.enum(["sale", "rent"], { message: "listing.kind.required" }),
+    rentPeriod: z.enum(RENT_PERIODS).optional(),
+    ...common,
+  })
+  .refine((value) => value.kind === "sale" || value.rentPeriod !== undefined, {
+    message: "listing.rentPeriod.required",
+    path: ["rentPeriod"],
+  });
+
+const partListing = z.object({
+  category: z.literal("part"),
+  title: z.string().trim().min(2, "listing.title.required").max(80, "listing.title.tooLong"),
+  partType: z.enum(PART_TYPES, { message: "listing.partType.required" }),
+  condition: z.enum(["new", "used"], { message: "listing.condition.required" }),
+  fitsMake: optionalText(40, "listing.fits.tooLong"),
+  fitsModel: optionalText(40, "listing.fits.tooLong"),
+  ...common,
+});
+
+export const listingInput = z.discriminatedUnion("category", [carListing, partListing], {
+  message: "listing.category.required",
+});
+export type ListingInput = z.infer<typeof listingInput>;
+
+export const updateListingInput = z.object({
+  price: price.optional(),
+  city: city.optional(),
+  description,
+  phone,
+  whatsapp: z.boolean().optional(),
+});
+export type UpdateListingInput = z.infer<typeof updateListingInput>;
+
+export const messageInput = z.object({
+  body: z.string().trim().min(1, "message.required").max(1000, "message.tooLong"),
+});
+export type MessageInput = z.infer<typeof messageInput>;
+
+export interface Listing {
+  id: string;
+  category: ListingCategory;
+  kind: ListingKind;
+  title: string;
+  price: number;
+  currency: Currency;
+  rentPeriod: RentPeriod | null;
+  city: string;
+  description: string | null;
+  /** Only sent to signed-in people; null when the seller prefers messages. */
+  phone: string | null;
+  whatsapp: boolean;
+  status: "active" | "closed";
+  seller: { id: string; name: string };
+  /** Car listings: the car as it is now in the seller's garage. */
+  car: Car | null;
+  /** Part listings. */
+  part: {
+    type: PartType;
+    condition: PartCondition;
+    fitsMake: string | null;
+    fitsModel: string | null;
+  } | null;
+  /** Gallery in order; the first one is the cover. */
+  photoUrls: string[];
+  createdAt: string;
+}
+
+export interface ListingPage {
+  items: Listing[];
+  /** Pass back as `cursor` for the next page; null on the last page. */
+  nextCursor: string | null;
+}
+
+export interface Conversation {
+  id: string;
+  listingId: string;
+  listingTitle: string;
+  /** The other person in the conversation. */
+  with: { id: string; name: string };
+  myRole: "buyer" | "seller";
+  lastMessage: { body: string; fromMe: boolean; at: string };
+  unread: boolean;
+}
+
+export interface Message {
+  id: string;
+  fromMe: boolean;
+  body: string;
+  createdAt: string;
 }

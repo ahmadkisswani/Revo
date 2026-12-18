@@ -1,0 +1,95 @@
+import { listingInput, messageInput, PART_TYPES, type PartType, updateListingInput } from "@revo/contracts";
+import { Hono } from "hono";
+import type { AppEnv } from "../../env";
+import { kvPhotoStore, readPhoto } from "../../lib/photos";
+import { parseBody } from "../../lib/validation";
+import { rateLimit } from "../../middleware/rate-limit";
+import { callerOf, requireCaller } from "../../middleware/session";
+import {
+  addListingPhoto,
+  browseListings,
+  closeListing,
+  createListing,
+  getListing,
+  listConversations,
+  messageSeller,
+  myListings,
+  readMessages,
+  removeListingPhoto,
+  reply,
+  unreadCount,
+  updateListing,
+} from "./service";
+
+export const marketRoutes = new Hono<AppEnv>()
+  .use(requireCaller)
+  .get("/listings", async (c) => {
+    const kind = c.req.query("kind");
+    const category = c.req.query("category");
+    const partType = c.req.query("partType");
+    return c.json(
+      await browseListings(c.env, {
+        kind: kind === "sale" || kind === "rent" ? kind : undefined,
+        category: category === "car" || category === "part" ? category : undefined,
+        partType: (PART_TYPES as readonly string[]).includes(partType ?? "")
+          ? (partType as PartType)
+          : undefined,
+        q: c.req.query("q")?.slice(0, 80) || undefined,
+        make: c.req.query("make") || undefined,
+        cursor: c.req.query("cursor") || undefined,
+      }),
+    );
+  })
+  .post("/listings", rateLimit("WRITE_LIMITER", "listing"), async (c) => {
+    const input = await parseBody(c.req.raw, listingInput);
+    return c.json(await createListing(c.env, callerOf(c), input), 201);
+  })
+  .get("/listings/mine", async (c) => c.json(await myListings(c.env, callerOf(c).accountId)))
+  .get("/listings/:id", async (c) => c.json(await getListing(c.env, c.req.param("id"))))
+  .patch("/listings/:id", rateLimit("WRITE_LIMITER", "listing"), async (c) => {
+    const input = await parseBody(c.req.raw, updateListingInput);
+    return c.json(await updateListing(c.env, callerOf(c).accountId, c.req.param("id"), input));
+  })
+  .post("/listings/:id/close", rateLimit("WRITE_LIMITER", "listing"), async (c) => {
+    await closeListing(c.env, callerOf(c).accountId, c.req.param("id"));
+    return c.body(null, 204);
+  })
+  .post("/listings/:id/messages", rateLimit("WRITE_LIMITER", "message"), async (c) => {
+    const { body } = await parseBody(c.req.raw, messageInput);
+    return c.json(await messageSeller(c.env, callerOf(c), c.req.param("id"), body), 201);
+  })
+  .post("/listings/:id/photos", rateLimit("WRITE_LIMITER", "photo"), async (c) => {
+    const photo = await readPhoto(c.req.raw);
+    return c.json(
+      await addListingPhoto(
+        c.env,
+        kvPhotoStore(c.env.PHOTOS),
+        callerOf(c).accountId,
+        c.req.param("id"),
+        photo,
+      ),
+      201,
+    );
+  })
+  .delete("/listings/:id/photos/:photoId", rateLimit("WRITE_LIMITER", "photo"), async (c) =>
+    c.json(
+      await removeListingPhoto(
+        c.env,
+        kvPhotoStore(c.env.PHOTOS),
+        callerOf(c).accountId,
+        c.req.param("id"),
+        c.req.param("photoId"),
+      ),
+    ),
+  )
+  .get("/conversations", async (c) => c.json(await listConversations(c.env, callerOf(c).accountId)))
+  .get("/conversations/unread", async (c) =>
+    c.json({ count: await unreadCount(c.env, callerOf(c).accountId) }),
+  )
+  .get("/conversations/:id/messages", async (c) =>
+    c.json(await readMessages(c.env, callerOf(c), c.req.param("id"), c.req.query("after") || undefined)),
+  )
+  .post("/conversations/:id/messages", rateLimit("WRITE_LIMITER", "message"), async (c) => {
+    const { body } = await parseBody(c.req.raw, messageInput);
+    return c.json(await reply(c.env, callerOf(c), c.req.param("id"), body), 201);
+  });

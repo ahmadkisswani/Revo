@@ -98,3 +98,55 @@ test("a driver adds a car with a photo and removes it", async ({ page }) => {
   await page.getByRole("button", { name: "Yes, remove it" }).click();
   await expect(page.getByRole("link", { name: "Add your car" })).toBeVisible();
 });
+
+test("a seller lists a part, a buyer messages them, and the seller replies", async ({ browser }) => {
+  const title = `Recaro seats ${Date.now()}`;
+  const seller = await (await browser.newContext()).newPage();
+  const buyer = await (await browser.newContext()).newPage();
+
+  for (const [page, name] of [
+    [seller, "Rami Seller"],
+    [buyer, "Dana Buyer"],
+  ] as const) {
+    await page.goto("/sign-up");
+    await page.getByLabel("Your name").fill(name);
+    await page.getByLabel("Email").fill(uniqueEmail());
+    await page.getByLabel("Password", { exact: true }).fill(password);
+    await page.getByRole("button", { name: "Create account" }).click();
+    await expect(page).toHaveURL(/\/home$/);
+  }
+
+  // The seller lists a part with a phone number they also use on WhatsApp.
+  await seller.getByRole("link", { name: "Market", exact: true }).click();
+  await seller.getByRole("link", { name: "Sell or rent" }).click();
+  await seller.getByText("A part", { exact: true }).click();
+  await seller.getByLabel("What is it?").fill(title);
+  await seller.getByLabel("Type").selectOption("interior");
+  await seller.getByLabel("Price").fill("700");
+  await seller.getByLabel("City").fill("Amman");
+  await seller.getByLabel("Phone number").fill("+962 79 000 0000");
+  await seller.getByText("I also answer on WhatsApp").click();
+  await seller.getByRole("button", { name: "Publish" }).click();
+  await expect(seller.getByRole("heading", { name: title })).toBeVisible();
+  await expect(seller.getByText("This is your listing.")).toBeVisible();
+
+  // The buyer finds it, sees the contact options and sends a message.
+  await buyer.getByRole("link", { name: "Market", exact: true }).click();
+  await buyer.getByRole("tab", { name: "Parts" }).click();
+  await buyer.getByLabel("Search the market").fill(title);
+  await buyer.getByText(title).click();
+  await expect(buyer.getByRole("link", { name: "WhatsApp" })).toHaveAttribute("href", /wa\.me\/962790000000/);
+  await buyer.getByRole("button", { name: "Send" }).click();
+  await expect(buyer).toHaveURL(/\/inbox\//);
+  await expect(buyer.getByText("Hi, is it still available?")).toBeVisible();
+
+  // The seller sees an unread chat and answers.
+  await seller.getByRole("link", { name: /Inbox/ }).click();
+  await seller.getByText("Dana Buyer").click();
+  await seller.getByLabel("Write a message").fill("Yes, come see them today.");
+  await seller.getByRole("button", { name: "Send" }).click();
+  await expect(seller.getByText("Yes, come see them today.")).toBeVisible();
+
+  // The buyer gets the reply without refreshing.
+  await expect(buyer.getByText("Yes, come see them today.")).toBeVisible({ timeout: 15_000 });
+});

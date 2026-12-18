@@ -7,7 +7,11 @@ import { AddCar } from "./pages/AddCar";
 import { CarPage } from "./pages/CarPage";
 import { Home } from "./pages/Home";
 import { Me } from "./pages/Me";
-import { Placeholder } from "./pages/Placeholder";
+import { Inbox } from "./pages/Inbox";
+import { ListingPage } from "./pages/ListingPage";
+import { Market } from "./pages/Market";
+import { NewListing } from "./pages/NewListing";
+import { Thread } from "./pages/Thread";
 import { SignIn } from "./pages/SignIn";
 import { SignUp } from "./pages/SignUp";
 import { Welcome } from "./pages/Welcome";
@@ -65,8 +69,11 @@ export function App() {
         }
       >
         <Route path="/home" element={<Home />} />
-        <Route path="/post" element={<Placeholder title="tabs.post" text="post.text" />} />
-        <Route path="/alerts" element={<Placeholder title="tabs.alerts" text="alerts.text" />} />
+        <Route path="/market" element={<Market />} />
+        <Route path="/market/new" element={<NewListing />} />
+        <Route path="/market/:id" element={<ListingPage />} />
+        <Route path="/inbox" element={<Inbox />} />
+        <Route path="/inbox/:id" element={<Thread />} />
         <Route path="/me" element={<Me />} />
         <Route path="/garage/new" element={<AddCar />} />
         <Route path="/cars/:id" element={<CarPage />} />

@@ -6,7 +6,7 @@ import { relayOutbox } from "../../lib/outbox";
 import { parseBody } from "../../lib/validation";
 import { rateLimit } from "../../middleware/rate-limit";
 import { callerOf, requireCaller } from "../../middleware/session";
-import { kvPhotoStore, readPhoto } from "./photos";
+import { kvPhotoStore, readPhoto } from "../../lib/photos";
 import { addCar, getCar, listCars, removeCar, setPhoto, updateCar } from "./service";
 import { decodeVin } from "./vin";
 
