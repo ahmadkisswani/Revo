@@ -31,10 +31,10 @@ export async function commonsPhotos(search, count = 1, titleMust = []) {
     iiprop: "url|size|mime|extmetadata",
     iiurlwidth: "1600",
   });
-  // The search sometimes answers empty under load; one retry is enough.
+  // The search sometimes answers empty under load, so it is retried a few times.
   let pages = [];
-  for (let attempt = 0; attempt < 2 && pages.length === 0; attempt++) {
-    if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, 2_000));
+  for (let attempt = 0; attempt < 4 && pages.length === 0; attempt++) {
+    if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, 3_000 * attempt));
     const response = await fetch(`${API}?${params}`, { headers: HEADERS });
     if (!response.ok) throw new Error(`Commons search failed: ${response.status}`);
     pages = Object.values((await response.json()).query?.pages ?? {}).sort((a, b) => a.index - b.index);

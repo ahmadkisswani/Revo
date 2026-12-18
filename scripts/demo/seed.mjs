@@ -236,7 +236,7 @@ const PEOPLE = [
         currency: "AED",
         city: "Dubai",
         description:
-          "LE Platinum, GCC specs, 62,000 km. Dealer serviced with full history, warranty until next year. Pearl white, no paint work.",
+          "LE Platinum, GCC specs, 62,000 km. Dealer serviced with full history, warranty until next year. No paint work.",
       },
     ],
   },
@@ -320,7 +320,7 @@ const PEOPLE = [
       {
         make: "Honda",
         model: "Civic",
-        year: 2020,
+        year: 2021,
         photos: [["Honda Civic sedan", ["civic", "sedan"]]],
         art: "civic",
       },
@@ -336,7 +336,7 @@ const PEOPLE = [
         currency: "JOD",
         city: "Amman",
         description:
-          "1.5 turbo, one owner, 55,000 km, every service at the agency. White, original paint, two keys. Licence valid until next summer.",
+          "1.5 turbo, one owner, 41,000 km, every service at the agency. Original paint, two keys. Licence valid until next summer.",
         phone: "+962790000106",
         whatsapp: true,
       },
