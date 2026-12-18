@@ -9,6 +9,7 @@ import {
   usePasskeySignIn,
 } from "../api/easy-sign-in";
 import { useI18n } from "../i18n";
+import { GoogleLogo } from "./GoogleLogo";
 import { Icon } from "./Icon";
 
 /** "Continue with Google" and "Sign in with a passkey", above the email form. */
@@ -45,16 +46,14 @@ export function EasySignIn({ passkey = false }: { passkey?: boolean }) {
       {hasGoogle && (
         <button
           type="button"
-          className="button button--block button--google"
+          className="button--google"
           disabled={busy}
           onClick={() =>
             google.mutate("popup", { onSuccess: (user) => user && navigate("/home", { replace: true }) })
           }
         >
-          <span className="google-mark" aria-hidden="true">
-            G
-          </span>
-          {google.isPending ? t("easy.working") : t("easy.google")}
+          <GoogleLogo />
+          <span>{google.isPending ? t("easy.working") : t("easy.google")}</span>
         </button>
       )}
       {showPasskey && (
