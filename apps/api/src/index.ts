@@ -31,6 +31,8 @@ async function dispatch(env: Env, event: RevoEvent): Promise<void> {
   }
 }
 
+export { LiveHub } from "./modules/live/hub";
+
 export default {
   fetch: app.fetch,
 

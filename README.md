@@ -20,6 +20,7 @@ Revo is serverless on Cloudflare: it costs close to nothing while small, and gro
 - **Market:** sell or rent a car from your garage, or sell a part (wheels, body, engine, gearbox, interior, electronics, lights). Up to 8 swipeable photos per listing, filters for cars for sale, cars for rent and parts, and search by words.
 - **Talk to the seller:** private chat inside Revo with an unread badge on the Inbox tab; sellers can also add a phone number for calls and WhatsApp. No payments in the app.
 - **Fast photos:** stored in R2, smaller copies for phones (320–1600 px WebP, made once), cached at the edge.
+- **Live updates:** new chat messages and alerts appear at once (Durable Objects + WebSockets).
 - **Alerts:** likes, comments and new followers, with a number on the Alerts tab.
 - **Follow people:** profile pages with posts, garage and listings; follower counts; an Everyone / Following switch on the feed.
 - **Feed:** posts with words and up to 4 photos, tagged with a car from your garage, with likes and comments. Adding a car to your garage makes an automatic post.

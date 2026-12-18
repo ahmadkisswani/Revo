@@ -1,5 +1,6 @@
 import { NavLink, Outlet } from "react-router";
 import { useUnreadAlerts } from "../api/alerts";
+import { useLiveUpdates } from "../api/live";
 import { useUnreadCount } from "../api/market";
 import { Icon, type IconName } from "../components/Icon";
 import { useI18n } from "../i18n";
@@ -19,6 +20,7 @@ const TABS: { to: string; label: MessageKey; icon: IconName }[] = [
  */
 export function AppShell() {
   const { t } = useI18n();
+  useLiveUpdates();
   const unreadMessages = useUnreadCount();
   const unreadAlerts = useUnreadAlerts();
   const badges: Record<string, number | undefined> = {

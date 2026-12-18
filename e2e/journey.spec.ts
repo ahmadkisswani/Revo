@@ -152,7 +152,8 @@ test("a seller lists a part, a buyer messages them, and the seller replies", asy
   await expect(seller.getByText("Yes, come see them today.")).toBeVisible();
 
   // The buyer gets the reply without refreshing.
-  await expect(buyer.getByText("Yes, come see them today.")).toBeVisible({ timeout: 15_000 });
+  // Live updates: it arrives without the 20-second safety check.
+  await expect(buyer.getByText("Yes, come see them today.")).toBeVisible({ timeout: 5_000 });
 });
 
 test("a driver adds a passkey, signs out and signs back in with it, no password", async ({ page }) => {
