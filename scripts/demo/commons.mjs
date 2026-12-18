@@ -31,9 +31,14 @@ export async function commonsPhotos(search, count = 1, titleMust = []) {
     iiprop: "url|size|mime|extmetadata",
     iiurlwidth: "1600",
   });
-  const response = await fetch(`${API}?${params}`, { headers: HEADERS });
-  if (!response.ok) throw new Error(`Commons search failed: ${response.status}`);
-  const pages = Object.values((await response.json()).query?.pages ?? {}).sort((a, b) => a.index - b.index);
+  // The search sometimes answers empty under load; one retry is enough.
+  let pages = [];
+  for (let attempt = 0; attempt < 2 && pages.length === 0; attempt++) {
+    if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, 2_000));
+    const response = await fetch(`${API}?${params}`, { headers: HEADERS });
+    if (!response.ok) throw new Error(`Commons search failed: ${response.status}`);
+    pages = Object.values((await response.json()).query?.pages ?? {}).sort((a, b) => a.index - b.index);
+  }
 
   const photos = [];
   const skipped = { title: 0, format: 0, license: 0, noInfo: 0 };
