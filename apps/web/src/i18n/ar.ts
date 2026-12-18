@@ -320,4 +320,7 @@ export const ar: Record<MessageKey, string> = {
   "alerts.replied": "ردّ على تعليقك",
   "alerts.mentioned": "ذكرك في تعليق",
   "error.comment.parent": "هذا التعليق لم يعد موجوداً",
+  "me.addPhoto": "أضف صورة",
+  "me.changePhoto": "غيّر الصورة",
+  "me.removePhoto": "احذف",
 };

@@ -6,6 +6,7 @@ import { Icon } from "../components/Icon";
 import { PasskeyNudge } from "../components/PasskeysPanel";
 import { PostCard } from "../components/PostCard";
 import { useI18n } from "../i18n";
+import { Avatar } from "../components/Avatar";
 
 /** Home is the feed: the newest posts from the whole community. */
 export function Home() {
@@ -41,9 +42,7 @@ export function Home() {
       <section className="page__body feed">
         <PasskeyNudge />
         <Link to="/post/new" className="composer-prompt">
-          <span className="avatar avatar--small" aria-hidden="true">
-            {user?.displayName.slice(0, 1).toUpperCase()}
-          </span>
+          <Avatar id={user?.id} name={user?.displayName} size="small" />
           <span>{t("posts.prompt")}</span>
           <Icon name="plus" size={20} />
         </Link>

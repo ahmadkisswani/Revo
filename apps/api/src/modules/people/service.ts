@@ -4,6 +4,7 @@ import type { PersonFollowed, UserRegistered } from "../../events";
 import { newId } from "../../lib/crypto";
 import { ApiError } from "../../lib/errors";
 import { outboxInsert } from "../../lib/outbox";
+import type { PhotoStore, PhotoType } from "../../lib/photos";
 import { nowIso } from "../../lib/time";
 
 interface ProfileRow {
@@ -14,9 +15,11 @@ interface ProfileRow {
   created_at: string;
   followers_count: number;
   following_count: number;
+  avatar_photo_id: string | null;
 }
 
-const PROFILE_COLUMNS = "id, username, display_name, bio, created_at, followers_count, following_count";
+const PROFILE_COLUMNS =
+  "id, username, display_name, bio, created_at, followers_count, following_count, avatar_photo_id";
 
 const toProfile = (row: ProfileRow, followedByMe = false): Profile => ({
   id: row.id,
@@ -27,6 +30,7 @@ const toProfile = (row: ProfileRow, followedByMe = false): Profile => ({
   followersCount: row.followers_count,
   followingCount: row.following_count,
   followedByMe,
+  avatarUrl: row.avatar_photo_id ? `/api/v1/photos/${row.avatar_photo_id}` : null,
 });
 
 export async function findByUsername(env: Env, username: string): Promise<Profile> {
@@ -193,4 +197,49 @@ export async function searchPeople(env: Env, query: string): Promise<PersonSumma
     .bind(`${prefix}%`)
     .all<{ id: string; username: string; display_name: string }>();
   return results.map((row) => ({ id: row.id, username: row.username, displayName: row.display_name }));
+}
+
+// ---------------------------------------------------------------- profile pictures
+
+/** Sets a new profile picture; the old one is deleted. */
+export async function setAvatar(
+  env: Env,
+  photos: PhotoStore,
+  id: string,
+  photo: { bytes: ArrayBuffer; type: PhotoType },
+): Promise<Profile> {
+  const old = await env.PEOPLE_DB.prepare("SELECT avatar_photo_id FROM profiles WHERE id = ?")
+    .bind(id)
+    .first<{ avatar_photo_id: string | null }>();
+  if (!old) throw ApiError.notFound("Your profile is still being set up. Try again in a moment.");
+  const photoId = await photos.put(photo.bytes, photo.type);
+  const row = await env.PEOPLE_DB.prepare(
+    `UPDATE profiles SET avatar_photo_id = ?, updated_at = ? WHERE id = ? RETURNING ${PROFILE_COLUMNS}`,
+  )
+    .bind(photoId, nowIso(), id)
+    .first<ProfileRow>();
+  if (old.avatar_photo_id) await photos.delete(old.avatar_photo_id);
+  return toProfile(row!);
+}
+
+export async function removeAvatar(env: Env, photos: PhotoStore, id: string): Promise<Profile> {
+  const old = await env.PEOPLE_DB.prepare("SELECT avatar_photo_id FROM profiles WHERE id = ?")
+    .bind(id)
+    .first<{ avatar_photo_id: string | null }>();
+  const row = await env.PEOPLE_DB.prepare(
+    `UPDATE profiles SET avatar_photo_id = NULL, updated_at = ? WHERE id = ? RETURNING ${PROFILE_COLUMNS}`,
+  )
+    .bind(nowIso(), id)
+    .first<ProfileRow>();
+  if (!row) throw ApiError.notFound("No profile");
+  if (old?.avatar_photo_id) await photos.delete(old.avatar_photo_id);
+  return toProfile(row);
+}
+
+/** The current profile picture's photo id, for the avatar link that every name uses. */
+export async function avatarPhotoId(env: Env, id: string): Promise<string | null> {
+  const row = await env.PEOPLE_DB.prepare("SELECT avatar_photo_id FROM profiles WHERE id = ?")
+    .bind(id)
+    .first<{ avatar_photo_id: string | null }>();
+  return row?.avatar_photo_id ?? null;
 }

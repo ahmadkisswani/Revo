@@ -10,6 +10,7 @@ import { ListingCard } from "../components/ListingCard";
 import { PostCard } from "../components/PostCard";
 import { useI18n } from "../i18n";
 import type { MessageKey } from "../i18n/en";
+import { Avatar } from "../components/Avatar";
 
 type Tab = "posts" | "garage" | "market";
 const TABS: { id: Tab; label: MessageKey }[] = [
@@ -45,9 +46,7 @@ export function ProfilePage() {
         {profile.isError && <p className="notice">{t("profile.notFound")}</p>}
         {p && (
           <div className="profile__head">
-            <span className="avatar avatar--large" aria-hidden="true">
-              {p.displayName.slice(0, 1).toUpperCase()}
-            </span>
+            <Avatar id={p.id} name={p.displayName} size="large" />
             <div className="profile__who">
               <h2 className="me__name" dir="auto">
                 {p.displayName}

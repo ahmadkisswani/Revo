@@ -30,6 +30,21 @@ test("a new driver signs up, edits their profile, signs out and back in", async 
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("status")).toHaveText("Saved");
 
+  // A profile picture, shown in the circle at once.
+  await page.locator(".avatar-edit input[type=file]").setInputFiles({
+    name: "me.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+      "base64",
+    ),
+  });
+  await expect(page.getByText("Change photo")).toBeVisible();
+  await expect(page.locator(".avatar-edit .avatar img")).toHaveJSProperty("complete", true);
+  expect(
+    await page.locator(".avatar-edit .avatar img").evaluate((img: HTMLImageElement) => img.naturalWidth),
+  ).toBeGreaterThan(0);
+
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/$/);
 

@@ -2,6 +2,7 @@ import { Link } from "react-router";
 import { useConversations } from "../api/market";
 import { Icon } from "../components/Icon";
 import { useI18n } from "../i18n";
+import { Avatar } from "../components/Avatar";
 
 export function Inbox() {
   const { t, language } = useI18n();
@@ -32,9 +33,7 @@ export function Inbox() {
                 to={`/inbox/${conversation.id}`}
                 className={`conversation${conversation.unread ? " conversation--unread" : ""}`}
               >
-                <span className="avatar" aria-hidden="true">
-                  {conversation.with.name.slice(0, 1).toUpperCase()}
-                </span>
+                <Avatar id={conversation.with.id} name={conversation.with.name} />
                 <span className="conversation__text">
                   <span className="conversation__top">
                     <strong dir="auto">{conversation.with.name}</strong>

@@ -322,6 +322,9 @@ export const en = {
   "alerts.replied": "replied to your comment",
   "alerts.mentioned": "mentioned you in a comment",
   "error.comment.parent": "That comment is not here any more",
+  "me.addPhoto": "Add a photo",
+  "me.changePhoto": "Change photo",
+  "me.removePhoto": "Remove",
 } as const;
 
 export type MessageKey = keyof typeof en;

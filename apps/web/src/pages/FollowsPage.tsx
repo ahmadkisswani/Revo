@@ -1,6 +1,7 @@
 import { Link, useParams } from "react-router";
 import { useFollows, useProfile } from "../api/people";
 import { useI18n } from "../i18n";
+import { Avatar } from "../components/Avatar";
 
 /** Who follows a person, or whom they follow. */
 export function FollowsPage({ direction }: { direction: "followers" | "following" }) {
@@ -32,9 +33,7 @@ export function FollowsPage({ direction }: { direction: "followers" | "following
           {items.map((person) => (
             <li key={person.id}>
               <Link to={`/people/${person.id}`} className="conversation">
-                <span className="avatar" aria-hidden="true">
-                  {person.displayName.slice(0, 1).toUpperCase()}
-                </span>
+                <Avatar id={person.id} name={person.displayName} />
                 <span className="conversation__text">
                   <strong dir="auto">{person.displayName}</strong>
                   <span className="conversation__listing" dir="ltr">

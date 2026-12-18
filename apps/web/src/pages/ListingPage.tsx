@@ -18,6 +18,7 @@ import type { MessageKey } from "../i18n/en";
 import { prepareForUpload } from "../lib/image";
 import { requestErrors } from "./form-errors";
 import { SIZES, photoSources } from "../lib/photos";
+import { Avatar } from "../components/Avatar";
 
 export function ListingPage() {
   const { t } = useI18n();
@@ -84,9 +85,7 @@ function ListingDetails({ listing, isMine }: { listing: Listing; isMine: boolean
         </dl>
 
         <Link to={sellerLink} className="me-link">
-          <span className="avatar avatar--small" aria-hidden="true">
-            {listing.seller.name.slice(0, 1).toUpperCase()}
-          </span>
+          <Avatar id={listing.seller.id} name={listing.seller.name} size="small" />
           <span dir="auto">
             {t("market.seller")}: {listing.seller.name}
           </span>
