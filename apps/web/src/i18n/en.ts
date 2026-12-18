@@ -307,6 +307,10 @@ export const en = {
   "error.follow.self": "You can't follow yourself",
   "profile.garage": "Garage",
   "profile.follower": "follower",
+  "alerts.empty": "No alerts yet",
+  "alerts.liked": "liked your post",
+  "alerts.commented": "commented on your post",
+  "alerts.followed": "started following you",
 } as const;
 
 export type MessageKey = keyof typeof en;

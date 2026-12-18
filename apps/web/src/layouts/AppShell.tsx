@@ -1,4 +1,5 @@
 import { NavLink, Outlet } from "react-router";
+import { useUnreadAlerts } from "../api/alerts";
 import { useUnreadCount } from "../api/market";
 import { Icon, type IconName } from "../components/Icon";
 import { useI18n } from "../i18n";
@@ -7,17 +8,23 @@ import type { MessageKey } from "../i18n/en";
 const TABS: { to: string; label: MessageKey; icon: IconName }[] = [
   { to: "/home", label: "tabs.home", icon: "home" },
   { to: "/market", label: "tabs.market", icon: "market" },
+  { to: "/alerts", label: "tabs.alerts", icon: "alerts" },
   { to: "/inbox", label: "tabs.inbox", icon: "inbox" },
   { to: "/me", label: "tabs.me", icon: "me" },
 ];
 
 /**
- * Signed-in layout. Phones: the screen, then four tabs at the bottom.
+ * Signed-in layout. Phones: the screen, then five tabs at the bottom.
  * Wider screens: the same tabs become a side menu and the page gets room to breathe.
  */
 export function AppShell() {
   const { t } = useI18n();
-  const unread = useUnreadCount();
+  const unreadMessages = useUnreadCount();
+  const unreadAlerts = useUnreadAlerts();
+  const badges: Record<string, number | undefined> = {
+    "/inbox": unreadMessages.data,
+    "/alerts": unreadAlerts.data,
+  };
   return (
     <div className="app-frame shell">
       <main className="page shell__main">
@@ -31,8 +38,8 @@ export function AppShell() {
           <NavLink key={tab.to} to={tab.to} className="tabbar__link">
             <span className="tabbar__icon">
               <Icon name={tab.icon} />
-              {tab.to === "/inbox" && (unread.data ?? 0) > 0 && (
-                <span className="tabbar__badge">{unread.data}</span>
+              {(badges[tab.to] ?? 0) > 0 && (
+                <span className="tabbar__badge">{Math.min(badges[tab.to]!, 99)}</span>
               )}
             </span>
             {t(tab.label)}

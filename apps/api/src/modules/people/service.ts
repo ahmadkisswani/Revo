@@ -103,6 +103,7 @@ export async function setFollow(
   me: string,
   targetId: string,
   following: boolean,
+  followerName?: string,
 ): Promise<{ state: FollowState; eventId: string }> {
   if (me === targetId) throw ApiError.validation({ person: "follow.self" });
   const target = await env.PEOPLE_DB.prepare("SELECT id FROM profiles WHERE id = ?").bind(targetId).first();
@@ -114,7 +115,7 @@ export async function setFollow(
     type: "person.followed",
     version: 1,
     occurredAt: now,
-    data: { followerId: me, followeeId: targetId, following },
+    data: { followerId: me, followeeId: targetId, following, followerName },
   };
   const recount = (id: string) =>
     db

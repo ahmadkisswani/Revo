@@ -31,7 +31,14 @@ export const peopleRoutes = new Hono<AppEnv>()
   .get("/:username", async (c) => c.json(await findByUsername(c.env, c.req.param("username"))));
 
 async function follow(c: Context<AppEnv>, following: boolean) {
-  const { state, eventId } = await setFollow(c.env, callerOf(c).accountId, c.req.param("id")!, following);
+  const caller = callerOf(c);
+  const { state, eventId } = await setFollow(
+    c.env,
+    caller.accountId,
+    c.req.param("id")!,
+    following,
+    caller.displayName,
+  );
   c.executionCtx.waitUntil(relayOutbox(c.env, "PEOPLE_DB", [eventId]).catch(() => undefined));
   return c.json(state);
 }

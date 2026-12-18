@@ -1,5 +1,5 @@
 import { commentInput, MAX_PHOTO_BYTES, MAX_POST_PHOTOS, postInput, updatePostInput } from "@revo/contracts";
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import type { AppEnv } from "../../env";
 import { ApiError } from "../../lib/errors";
 import { relayOutbox } from "../../lib/outbox";
@@ -89,12 +89,8 @@ export const postsRoutes = new Hono<AppEnv>()
     await deletePost(c.env, photoStore(c.env), callerOf(c).accountId, c.req.param("id"));
     return c.body(null, 204);
   })
-  .put("/:id/like", rateLimit("WRITE_LIMITER", "like"), async (c) =>
-    c.json(await setLike(c.env, callerOf(c).accountId, c.req.param("id"), true)),
-  )
-  .delete("/:id/like", rateLimit("WRITE_LIMITER", "like"), async (c) =>
-    c.json(await setLike(c.env, callerOf(c).accountId, c.req.param("id"), false)),
-  )
+  .put("/:id/like", rateLimit("WRITE_LIMITER", "like"), async (c) => like(c, true))
+  .delete("/:id/like", rateLimit("WRITE_LIMITER", "like"), async (c) => like(c, false))
   .get("/:id/comments", async (c) =>
     c.json(
       await listComments(c.env, callerOf(c).accountId, c.req.param("id"), c.req.query("cursor") || undefined),
@@ -102,9 +98,22 @@ export const postsRoutes = new Hono<AppEnv>()
   )
   .post("/:id/comments", rateLimit("WRITE_LIMITER", "comment"), async (c) => {
     const { body } = await parseBody(c.req.raw, commentInput);
-    return c.json(await addComment(c.env, callerOf(c), c.req.param("id"), body), 201);
+    const { comment, eventId } = await addComment(c.env, callerOf(c), c.req.param("id"), body);
+    sendSoon(c, eventId);
+    return c.json(comment, 201);
   })
   .delete("/:id/comments/:commentId", rateLimit("WRITE_LIMITER", "comment"), async (c) => {
     await deleteComment(c.env, callerOf(c).accountId, c.req.param("id"), c.req.param("commentId"));
     return c.body(null, 204);
   });
+
+/** Sends a fresh event right away; the cron relay is the safety net if this fails. */
+function sendSoon(c: Context<AppEnv>, eventId: string | undefined) {
+  if (eventId) c.executionCtx.waitUntil(relayOutbox(c.env, "POSTS_DB", [eventId]).catch(() => undefined));
+}
+
+async function like(c: Context<AppEnv>, liked: boolean) {
+  const { state, eventId } = await setLike(c.env, callerOf(c), c.req.param("id")!, liked);
+  sendSoon(c, eventId);
+  return c.json(state);
+}

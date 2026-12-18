@@ -247,3 +247,18 @@ a.avatar {
 .profile__counts a {
   white-space: nowrap;
 }
+
+/* Alerts */
+.alert-kind {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+}
+.alert-kind--like {
+  color: var(--signal-ink);
+}

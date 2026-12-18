@@ -36,7 +36,26 @@ export type PostCreated = EventEnvelope<
 /** Someone followed (following: true) or unfollowed (false) someone. */
 export type PersonFollowed = EventEnvelope<
   "person.followed",
-  { followerId: string; followeeId: string; following: boolean }
+  { followerId: string; followeeId: string; following: boolean; followerName?: string }
 >;
 
-export type RevoEvent = UserRegistered | CarAdded | PostCreated | PersonFollowed;
+/** Someone liked a post (not their own). */
+export type PostLiked = EventEnvelope<
+  "post.liked",
+  { postId: string; postAuthorId: string; likerId: string; likerName: string }
+>;
+
+/** Someone commented on a post (not their own). */
+export type CommentAdded = EventEnvelope<
+  "comment.added",
+  {
+    postId: string;
+    postAuthorId: string;
+    commentId: string;
+    commenterId: string;
+    commenterName: string;
+    snippet: string;
+  }
+>;
+
+export type RevoEvent = UserRegistered | CarAdded | PostCreated | PersonFollowed | PostLiked | CommentAdded;

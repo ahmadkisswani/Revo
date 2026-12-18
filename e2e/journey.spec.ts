@@ -281,6 +281,17 @@ test("a driver follows another from their post and sees them in the Following fe
   await expect(fan.getByRole("link", { name: "1 follower", exact: true })).toBeVisible();
   await expect(fan.getByText(text)).toBeVisible();
 
+  // The author gets an alert with a number on the Alerts tab.
+  await expect(async () => {
+    await author.reload();
+    await expect(author.getByRole("link", { name: /Alerts/ }).locator(".tabbar__badge")).toBeVisible({
+      timeout: 1000,
+    });
+  }).toPass({ timeout: 15_000 });
+  await author.getByRole("link", { name: /Alerts/ }).click();
+  await expect(author.getByText("started following you")).toBeVisible();
+  await expect(author.getByRole("link", { name: /Alerts/ }).locator(".tabbar__badge")).toBeHidden();
+
   // The author's post shows up in the fan's Following feed.
   await fan.getByRole("link", { name: "Home", exact: true }).click();
   await fan.getByRole("tab", { name: "Following" }).click();
