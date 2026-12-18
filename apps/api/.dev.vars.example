@@ -1,0 +1,7 @@
+# Local secrets for `wrangler dev`. Copy to .dev.vars and fill in. Never commit .dev.vars.
+PASSWORD_PEPPER=
+# "Continue with Google" through Firebase Authentication (leave empty to hide the button).
+FIREBASE_API_KEY=
+FIREBASE_AUTH_DOMAIN=
+FIREBASE_PROJECT_ID=
+FIREBASE_APP_ID=

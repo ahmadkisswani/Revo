@@ -224,6 +224,35 @@ export const en = {
   "error.listing.photos.full": "A listing can have up to 8 photos",
   "error.message.required": "Write a message first",
   "error.message.tooLong": "Keep it under 1000 characters",
+  "easy.google": "Continue with Google",
+  "easy.passkey": "Sign in with a passkey",
+  "easy.passkeyHint":
+    "Use Face ID, your fingerprint or your phone's screen lock. On a computer you can scan a QR code with your phone.",
+  "easy.or": "or use your email",
+  "easy.working": "One moment…",
+  "passkeys.title": "Passkeys",
+  "passkeys.text":
+    "Sign in with Face ID, your fingerprint or your screen lock instead of a password. Passkeys can't be guessed or stolen by fake websites.",
+  "passkeys.add": "Add a passkey",
+  "passkeys.added": "Passkey added. Next time, just choose “Sign in with a passkey”.",
+  "passkeys.addedOn": "Added",
+  "passkeys.synced": "synced to your other devices",
+  "passkeys.remove": "Remove",
+  "passkeys.removeYes": "Yes, remove",
+  "passkeys.unsupported": "This browser can't use passkeys. Try the latest Chrome, Safari or Edge.",
+  "nudge.title": "Sign in faster next time",
+  "nudge.text": "Add a passkey and sign in with Face ID or your fingerprint. No password to remember.",
+  "nudge.later": "Not now",
+  "error.passkey.failed": "That passkey didn't work. Try again, or sign in with your email.",
+  "error.passkey.cancelled": "Passkey cancelled.",
+  "error.passkey.expired": "That took too long. Try again.",
+  "error.passkey.unknown": "We don't know this passkey. It may have been removed. Sign in another way.",
+  "error.passkey.unsupported": "This browser can't use passkeys.",
+  "error.passkey.exists": "This device already has a passkey for your account.",
+  "error.google.failed": "Google sign-in didn't work. Try again, or use your email.",
+  "error.google.cancelled": "Google sign-in cancelled.",
+  "error.google.emailNotVerified":
+    "Your Google email isn't verified yet. Verify it with Google, then try again.",
 } as const;
 
 export type MessageKey = keyof typeof en;

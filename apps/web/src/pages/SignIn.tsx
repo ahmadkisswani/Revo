@@ -2,6 +2,7 @@ import { signInInput } from "@revo/contracts";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { useSignIn } from "../api/session";
+import { EasySignIn } from "../components/EasySignIn";
 import { Field } from "../components/Field";
 import { AuthLayout } from "../layouts/AuthLayout";
 import { useI18n } from "../i18n";
@@ -41,6 +42,7 @@ export function SignIn() {
       </header>
       <form className="page__body" onSubmit={onSubmit} noValidate>
         <h1>{t("signIn.title")}</h1>
+        <EasySignIn passkey />
         {formMessage && (
           <p className="notice" role="alert">
             {formMessage}

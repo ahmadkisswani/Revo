@@ -11,6 +11,7 @@ Revo is serverless on Cloudflare: it costs close to nothing while small, and gro
 ## What works today
 
 - One-screen sign-up (name, email, password) and sign-in, with errors in plain words under each field.
+- **Easy sign-in:** "Continue with Google" (through Firebase Authentication) and **passkeys**: sign in with Face ID, a fingerprint or the screen lock, or scan a QR code with your phone on a computer. Add and remove passkeys on Me.
 - Sessions that stay signed in while you use the app (30 days, sliding) and really end on sign-out.
 - A profile for every new account, created through an event, so modules stay independent; edit your name and bio on Me.
 - English and Arabic, with a right-to-left layout and an Arabic typeface; the choice is remembered.
@@ -98,8 +99,13 @@ The API tests start the real Worker locally (D1, Queues and rate limits included
   - Every push to `main` installs, builds the web app, applies D1 migrations, and deploys `revo-staging`.
   - Build logs are in the Cloudflare dashboard under Workers & Pages → revo-staging → Deployments.
   - No API tokens are stored in GitHub.
-- **Demo data on staging:** the "Seed staging demo data" workflow (Actions tab, Run workflow) adds demo people, cars, parts, listings with photos and chats through the public API. Locally: `node scripts/demo/seed.mjs http://127.0.0.1:8787`.
+- **Demo data on staging:** the "Seed staging demo data" workflow (Actions tab, Run workflow) adds demo people, cars, parts, listings and chats through the public API, with real, freely licensed photos from Wikimedia Commons (each listing credits its photos). It has a dry-run option that only lists the photos. Locally: `node scripts/demo/seed.mjs http://127.0.0.1:8787`.
 - **Production** (`revo`) will be wired the same way, with a manual trigger, before the private beta.
+- **Google sign-in setup (once, by hand):**
+  1. In the Firebase console, open the project → Authentication → Sign-in method → enable **Google**.
+  2. Authentication → Settings → Authorized domains → add `revo-staging.ahmadkisswanisite.workers.dev` (and the production domain later).
+  3. Project settings → Your apps → Web app: copy the four values into Worker secrets on `revo-staging`: `FIREBASE_API_KEY`, `FIREBASE_AUTH_DOMAIN`, `FIREBASE_PROJECT_ID`, `FIREBASE_APP_ID` (`npx wrangler secret put <NAME> --env staging`). They are never committed; until they are set the Google button stays hidden.
+  - Locally, copy `apps/api/.dev.vars.example` to `.dev.vars` and fill it in.
 - **Secrets:** `PASSWORD_PEPPER` is stored only on the Worker; it was generated inside Cloudflare and never shown. Never change it once people have signed up.
 
 | Environment | URL                                                       |

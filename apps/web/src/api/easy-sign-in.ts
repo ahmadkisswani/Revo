@@ -1,0 +1,171 @@
+import type { GoogleSignInInput, Passkey, SessionUser } from "@revo/contracts";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ApiRequestError, api } from "./client";
+import { SESSION_KEY } from "./session";
+
+const PASSKEYS_KEY = ["auth", "passkeys"] as const;
+
+export interface GoogleConfig {
+  apiKey: string;
+  authDomain: string;
+  projectId: string;
+  appId: string;
+}
+
+/** Public sign-in settings from the server. Google stays hidden until it is set up there. */
+export function useAuthConfig() {
+  return useQuery({
+    queryKey: ["auth", "config"],
+    queryFn: () => api<{ google: GoogleConfig | null }>("GET", "/auth/config"),
+    staleTime: 5 * 60_000,
+  });
+}
+
+/** A failed passkey or Google step, as an error code the page can translate. */
+export class SignInProblem extends Error {
+  constructor(readonly code: string) {
+    super(code);
+  }
+}
+
+function codeOf(failure: unknown, fallback: string) {
+  if (failure instanceof SignInProblem) return failure.code;
+  if (failure instanceof ApiRequestError) return Object.values(failure.fields)[0] ?? fallback;
+  // The person closed the browser's passkey sheet or the Google window.
+  if (failure instanceof Error && failure.name === "NotAllowedError") return "passkey.cancelled";
+  return fallback;
+}
+
+export function passkeysSupported() {
+  return typeof window !== "undefined" && "PublicKeyCredential" in window;
+}
+
+/** Shared ending of every sign-in: Revo's own session is now set by the server. */
+function useSignedIn() {
+  const queryClient = useQueryClient();
+  return (user: SessionUser) => {
+    queryClient.clear();
+    queryClient.setQueryData(SESSION_KEY, user);
+  };
+}
+
+export function usePasskeySignIn() {
+  const signedIn = useSignedIn();
+  return useMutation({
+    mutationFn: async () => {
+      // Loaded only when someone taps the button, so the first page stays small.
+      const { startAuthentication } = await import("@simplewebauthn/browser");
+      try {
+        const optionsJSON = await api<Parameters<typeof startAuthentication>[0]["optionsJSON"]>(
+          "POST",
+          "/auth/passkeys/sign-in/options",
+        );
+        const response = await startAuthentication({ optionsJSON });
+        return await api<SessionUser>("POST", "/auth/passkeys/sign-in/verify", { response });
+      } catch (failure) {
+        throw new SignInProblem(codeOf(failure, "passkey.failed"));
+      }
+    },
+    onSuccess: signedIn,
+  });
+}
+
+export function usePasskeys() {
+  return useQuery({ queryKey: PASSKEYS_KEY, queryFn: () => api<Passkey[]>("GET", "/auth/passkeys") });
+}
+
+export function useAddPasskey() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const { startRegistration } = await import("@simplewebauthn/browser");
+      try {
+        const optionsJSON = await api<Parameters<typeof startRegistration>[0]["optionsJSON"]>(
+          "POST",
+          "/auth/passkeys/register/options",
+        );
+        const response = await startRegistration({ optionsJSON });
+        return await api<Passkey>("POST", "/auth/passkeys/register/verify", { response });
+      } catch (failure) {
+        // InvalidStateError: this device already has a Revo passkey for the account.
+        if (failure instanceof Error && failure.name === "InvalidStateError")
+          throw new SignInProblem("passkey.exists");
+        throw new SignInProblem(codeOf(failure, "passkey.failed"));
+      }
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: PASSKEYS_KEY }),
+  });
+}
+
+export function useRemovePasskey() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api<void>("DELETE", `/auth/passkeys/${encodeURIComponent(id)}`),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: PASSKEYS_KEY }),
+  });
+}
+
+/** Set while the person is away at Google after a blocked pop-up. */
+export const GOOGLE_REDIRECT_FLAG = "revo.googleRedirect";
+
+async function firebaseAuth(config: GoogleConfig) {
+  // Firebase is only downloaded when someone chooses Google.
+  const [{ initializeApp, getApps }, auth] = await Promise.all([
+    import("firebase/app"),
+    import("firebase/auth"),
+  ]);
+  const app = getApps()[0] ?? initializeApp(config);
+  return { auth, instance: auth.getAuth(app) };
+}
+
+/**
+ * Google through Firebase Authentication: Firebase shows Google's window and hands back an ID
+ * token, the Worker checks it and starts a normal Revo session, and Firebase is signed out
+ * again straight away, so Revo's session is the only one.
+ */
+export function useGoogleSignIn() {
+  const signedIn = useSignedIn();
+  const { data } = useAuthConfig();
+  return useMutation({
+    mutationFn: async (mode: "popup" | "redirect-result" = "popup") => {
+      const config = data?.google;
+      if (!config) throw new SignInProblem("google.failed");
+      const { auth, instance } = await firebaseAuth(config);
+      try {
+        let credential;
+        if (mode === "redirect-result") {
+          sessionStorage.removeItem(GOOGLE_REDIRECT_FLAG);
+          credential = await auth.getRedirectResult(instance);
+          if (!credential) return null;
+        } else {
+          const provider = new auth.GoogleAuthProvider();
+          provider.setCustomParameters({ prompt: "select_account" });
+          try {
+            credential = await auth.signInWithPopup(instance, provider);
+          } catch (failure) {
+            // Some phones block pop-ups: go to Google in this tab and come back.
+            if ((failure as { code?: string }).code === "auth/popup-blocked") {
+              sessionStorage.setItem(GOOGLE_REDIRECT_FLAG, "1");
+              await auth.signInWithRedirect(instance, provider);
+              return null;
+            }
+            throw failure;
+          }
+        }
+        const input: GoogleSignInInput = { idToken: await credential.user.getIdToken() };
+        return await api<SessionUser>("POST", "/auth/google", input);
+      } catch (failure) {
+        const code = (failure as { code?: string }).code;
+        if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
+          throw new SignInProblem("google.cancelled");
+        }
+        throw new SignInProblem(codeOf(failure, "google.failed"));
+      } finally {
+        await auth.signOut(instance).catch(() => undefined);
+      }
+    },
+    onSuccess: (user) => {
+      if (user) signedIn(user);
+    },
+  });
+}

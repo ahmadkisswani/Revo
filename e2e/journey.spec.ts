@@ -35,11 +35,11 @@ test("a new driver signs up, edits their profile, signs out and back in", async 
   await page.getByRole("link", { name: "I already have one" }).click();
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password", { exact: true }).fill("wrong-password");
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("Email or password is wrong");
 
   await page.getByLabel("Password", { exact: true }).fill(password);
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/home$/);
 
   await page.getByRole("link", { name: "Me", exact: true }).click();
@@ -149,4 +149,52 @@ test("a seller lists a part, a buyer messages them, and the seller replies", asy
 
   // The buyer gets the reply without refreshing.
   await expect(buyer.getByText("Yes, come see them today.")).toBeVisible({ timeout: 15_000 });
+});
+
+test("a driver adds a passkey, signs out and signs back in with it, no password", async ({ page }) => {
+  // Passkeys need a real site name, so this journey uses localhost instead of 127.0.0.1.
+  const site = "http://localhost:8788";
+  // Chrome's built-in test authenticator stands in for Face ID or a fingerprint.
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("WebAuthn.enable");
+  await cdp.send("WebAuthn.addVirtualAuthenticator", {
+    options: {
+      protocol: "ctap2",
+      transport: "internal",
+      hasResidentKey: true,
+      hasUserVerification: true,
+      isUserVerified: true,
+      automaticPresenceSimulation: true,
+    },
+  });
+
+  await page.goto(`${site}/sign-up`);
+  await page.getByLabel("Your name").fill("Yara Passkey");
+  await page.getByLabel("Email").fill(uniqueEmail());
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/home$/);
+
+  // Right after sign-up, Home offers a passkey; it can be skipped and added later on Me.
+  await expect(page.getByRole("heading", { name: "Sign in faster next time" })).toBeVisible();
+  await page.getByRole("button", { name: "Not now" }).click();
+  await expect(page.getByRole("heading", { name: "Sign in faster next time" })).toBeHidden();
+
+  await page.getByRole("link", { name: "Me", exact: true }).click();
+  await page.getByRole("button", { name: "Add a passkey" }).click();
+  await expect(page.getByRole("status")).toContainText("Passkey added");
+  await expect(page.getByText("Android phone")).toBeVisible();
+
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page).toHaveURL(/\/$/);
+
+  await page.getByRole("link", { name: "I already have one" }).click();
+  await page.getByRole("button", { name: "Sign in with a passkey" }).click();
+  await expect(page).toHaveURL(/\/home$/);
+
+  // Removing it: the passkey list is empty again.
+  await page.getByRole("link", { name: "Me", exact: true }).click();
+  await page.getByRole("button", { name: "Remove: Android phone" }).click();
+  await page.getByRole("button", { name: "Yes, remove" }).click();
+  await expect(page.getByText("Android phone")).toBeHidden();
 });

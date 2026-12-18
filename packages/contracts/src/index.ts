@@ -115,6 +115,14 @@ export type FieldErrorCode =
   | "listing.fits.tooLong"
   | "listing.phone.invalid"
   | "listing.photos.full"
+  | "passkey.failed"
+  | "passkey.cancelled"
+  | "passkey.expired"
+  | "passkey.unknown"
+  | "passkey.unsupported"
+  | "google.failed"
+  | "google.cancelled"
+  | "google.emailNotVerified"
   | "message.required"
   | "message.tooLong";
 
@@ -364,3 +372,21 @@ export interface Message {
   body: string;
   createdAt: string;
 }
+
+// ---------------------------------------------------------------- easy sign-in
+
+/** A passkey saved on one of the person's devices or password managers. */
+export interface Passkey {
+  id: string;
+  /** Where it was created, like "iPhone" or "Windows PC". */
+  name: string;
+  /** Synced to the person's other devices (iCloud Keychain, Google Password Manager…). */
+  synced: boolean;
+  createdAt: string;
+  lastUsedAt: string | null;
+}
+
+export const googleSignInInput = z.object({
+  idToken: z.string().min(20, "google.failed").max(8000, "google.failed"),
+});
+export type GoogleSignInInput = z.infer<typeof googleSignInInput>;
