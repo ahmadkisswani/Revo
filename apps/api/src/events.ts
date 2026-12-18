@@ -15,4 +15,9 @@ export type UserRegistered = EventEnvelope<
   { accountId: string; username: string; displayName: string }
 >;
 
-export type RevoEvent = UserRegistered;
+export type CarAdded = EventEnvelope<
+  "car.added",
+  { carId: string; ownerId: string; make: string; model: string; year: number }
+>;
+
+export type RevoEvent = UserRegistered | CarAdded;

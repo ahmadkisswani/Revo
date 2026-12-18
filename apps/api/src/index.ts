@@ -1,8 +1,20 @@
 import { app } from "./app";
 import type { Env } from "./env";
 import type { RevoEvent } from "./events";
-import { relayOutbox } from "./modules/auth/outbox";
+import { relayAllOutboxes } from "./lib/outbox";
 import { handlePeopleEvent } from "./modules/people/consumer";
+
+/** Which module reacts to which event. Events nobody handles yet are acknowledged and dropped. */
+async function dispatch(env: Env, event: RevoEvent): Promise<void> {
+  switch (event.type) {
+    case "user.registered":
+      await handlePeopleEvent(env, event);
+      return;
+    case "car.added":
+      // The feed will subscribe in sprint 4.
+      return;
+  }
+}
 
 export default {
   fetch: app.fetch,
@@ -11,7 +23,7 @@ export default {
   async queue(batch, env) {
     for (const message of batch.messages) {
       try {
-        await handlePeopleEvent(env, message.body);
+        await dispatch(env, message.body);
         message.ack();
       } catch (error) {
         console.error(
@@ -29,6 +41,6 @@ export default {
   },
 
   async scheduled(_controller, env, ctx) {
-    ctx.waitUntil(relayOutbox(env));
+    ctx.waitUntil(relayAllOutboxes(env));
   },
 } satisfies ExportedHandler<Env, RevoEvent>;

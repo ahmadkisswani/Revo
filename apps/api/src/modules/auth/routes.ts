@@ -5,7 +5,7 @@ import { clearSessionCookie, serializeSessionCookie } from "../../lib/cookies";
 import { parseBody } from "../../lib/validation";
 import { rateLimit } from "../../middleware/rate-limit";
 import { SESSION_TTL_MS, callerOf, isSecure, requireCaller } from "../../middleware/session";
-import { relayOutbox } from "./outbox";
+import { relayOutbox } from "../../lib/outbox";
 import { createSession, revokeSession, signIn, signUp, toSessionUser } from "./service";
 
 export const authRoutes = new Hono<AppEnv>()
@@ -14,7 +14,7 @@ export const authRoutes = new Hono<AppEnv>()
     const { account, eventId } = await signUp(c.env, input);
 
     // Fast path for the event; the cron relay retries it if the queue is briefly unavailable.
-    c.executionCtx.waitUntil(relayOutbox(c.env, [eventId]).catch(() => undefined));
+    c.executionCtx.waitUntil(relayOutbox(c.env, "AUTH_DB", [eventId]).catch(() => undefined));
 
     const token = await createSession(c.env, account.id, c.req.header("user-agent"));
     c.header("Set-Cookie", serializeSessionCookie(token, cookieOptions(c.req.url)));

@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { AppEnv } from "./env";
 import { ApiError } from "./lib/errors";
 import { authRoutes } from "./modules/auth/routes";
+import { garageRoutes, photoRoutes } from "./modules/garage/routes";
 import { peopleRoutes } from "./modules/people/routes";
 import { csrfGuard, errorHandler, requestContext } from "./middleware/security";
 import { loadCaller } from "./middleware/session";
@@ -20,3 +21,5 @@ app.notFound((c) => {
 app.get("/health", (c) => c.json({ status: "ok", env: c.env.APP_ENV }));
 app.route("/auth", authRoutes);
 app.route("/people", peopleRoutes);
+app.route("/garage", garageRoutes);
+app.route("/photos", photoRoutes);

@@ -9,6 +9,9 @@ export interface Env {
   ASSETS: Fetcher;
   AUTH_DB: D1Database;
   PEOPLE_DB: D1Database;
+  GARAGE_DB: D1Database;
+  /** Car photos (Workers KV until R2 is enabled; see ADR 0005). */
+  PHOTOS: KVNamespace;
   EVENTS: Queue<RevoEvent>;
   AUTH_LIMITER?: RateLimit;
   WRITE_LIMITER?: RateLimit;
