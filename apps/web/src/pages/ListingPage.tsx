@@ -17,6 +17,7 @@ import { useI18n } from "../i18n";
 import type { MessageKey } from "../i18n/en";
 import { prepareForUpload } from "../lib/image";
 import { requestErrors } from "./form-errors";
+import { SIZES, photoSources } from "../lib/photos";
 
 export function ListingPage() {
   const { t } = useI18n();
@@ -59,7 +60,7 @@ function ListingDetails({ listing, isMine }: { listing: Listing; isMine: boolean
 
   return (
     <div className="listing-layout">
-      <Gallery urls={photos as string[]} fallback={listing.category === "part" ? "part" : "car"} />
+      <Gallery priority urls={photos as string[]} fallback={listing.category === "part" ? "part" : "car"} />
       <section className="page__body">
         <div className="stack stack--tight">
           <span
@@ -209,7 +210,7 @@ function OwnerTools({ listing }: { listing: Listing }) {
         <ul className="thumbs">
           {listing.photoUrls.map((url) => (
             <li key={url}>
-              <img src={url} alt="" />
+              <img {...photoSources(url, SIZES.thumb)} alt="" />
               <button
                 type="button"
                 aria-label={t("market.removePhoto")}
