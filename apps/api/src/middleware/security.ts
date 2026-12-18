@@ -1,0 +1,56 @@
+import { CLIENT_HEADER, CLIENT_HEADER_VALUE } from "@revo/contracts";
+import type { ErrorHandler, MiddlewareHandler } from "hono";
+import type { AppEnv, Env } from "../env";
+import { ApiError, internalProblem } from "../lib/errors";
+import { newId } from "../lib/crypto";
+
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+
+function allowedOrigins(env: Env): string[] {
+  return env.APP_ORIGINS.split(",")
+    .map((origin) => origin.trim().replace(/\/$/, ""))
+    .filter(Boolean);
+}
+
+/** Request id plus security headers on every API response. */
+export const requestContext: MiddlewareHandler<AppEnv> = async (c, next) => {
+  const requestId = c.req.header("cf-ray") ?? newId();
+  c.set("requestId", requestId);
+  c.set("caller", null);
+  await next();
+  c.header("X-Request-Id", requestId);
+  c.header("Cache-Control", "no-store");
+  c.header("X-Content-Type-Options", "nosniff");
+  c.header("Referrer-Policy", "no-referrer");
+  if (new URL(c.req.url).protocol === "https:") {
+    c.header("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  }
+};
+
+/**
+ * CSRF defence for cookie sessions: state-changing requests must carry the client header
+ * (a cross-site form cannot set it) and, when the browser sends an Origin, it must be ours.
+ */
+export const csrfGuard: MiddlewareHandler<AppEnv> = async (c, next) => {
+  if (!SAFE_METHODS.has(c.req.method)) {
+    if (c.req.header(CLIENT_HEADER) !== CLIENT_HEADER_VALUE) {
+      throw ApiError.forbidden("Missing client header");
+    }
+    const origin = c.req.header("origin")?.replace(/\/$/, "");
+    const sameHost = origin && new URL(origin).host === new URL(c.req.url).host;
+    if (origin && !sameHost && !allowedOrigins(c.env).includes(origin)) {
+      throw ApiError.forbidden("Origin not allowed");
+    }
+  }
+  await next();
+};
+
+/** Known errors become problem details; anything else is logged and hidden behind a generic 500. */
+export const errorHandler: ErrorHandler<AppEnv> = (error, c) => {
+  const requestId = c.get("requestId") ?? "unknown";
+  if (error instanceof ApiError) {
+    return c.json(error.toProblem(requestId), error.status, { "Content-Type": "application/problem+json" });
+  }
+  console.error(JSON.stringify({ level: "error", requestId, message: error.message, stack: error.stack }));
+  return c.json(internalProblem(requestId), 500, { "Content-Type": "application/problem+json" });
+};

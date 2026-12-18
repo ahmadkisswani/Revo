@@ -1,0 +1,18 @@
+/**
+ * Events modules use to tell each other what happened.
+ * Every event has a unique id so consumers can ignore a redelivery.
+ */
+export interface EventEnvelope<TType extends string, TData> {
+  id: string;
+  type: TType;
+  version: 1;
+  occurredAt: string;
+  data: TData;
+}
+
+export type UserRegistered = EventEnvelope<
+  "user.registered",
+  { accountId: string; username: string; displayName: string }
+>;
+
+export type RevoEvent = UserRegistered;

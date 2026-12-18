@@ -1,0 +1,126 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // One Worker serves the web app (static assets) and the API under /api.
+  // Top level = local development only; deployments always use --env staging|production.
+  "name": "revo-dev",
+  "account_id": "737ae070da2d92a37f3c9aa5b973c5ef",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "upload_source_maps": true,
+  "observability": { "enabled": true },
+  "assets": {
+    "directory": "../web/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"],
+  },
+  "vars": {
+    "APP_ENV": "development",
+    "APP_ORIGINS": "http://localhost:5173,http://127.0.0.1:5173,http://localhost:8787,http://127.0.0.1:8787,http://127.0.0.1:8799",
+  },
+  "d1_databases": [
+    {
+      "binding": "AUTH_DB",
+      "database_name": "revo-auth-local",
+      "database_id": "00000000-0000-0000-0000-000000000001",
+      "migrations_dir": "migrations/auth",
+    },
+    {
+      "binding": "PEOPLE_DB",
+      "database_name": "revo-people-local",
+      "database_id": "00000000-0000-0000-0000-000000000002",
+      "migrations_dir": "migrations/people",
+    },
+  ],
+  "queues": {
+    "producers": [{ "binding": "EVENTS", "queue": "revo-events-local" }],
+    "consumers": [
+      { "queue": "revo-events-local", "max_batch_size": 10, "max_batch_timeout": 1, "max_retries": 5 },
+    ],
+  },
+  // Generous limits for local development and tests; real limits are in staging and production.
+  "ratelimits": [
+    { "name": "AUTH_LIMITER", "namespace_id": "4101", "simple": { "limit": 1000, "period": 60 } },
+    { "name": "WRITE_LIMITER", "namespace_id": "4102", "simple": { "limit": 1000, "period": 60 } },
+  ],
+  // Relays outbox events that could not be sent right away.
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "env": {
+    "staging": {
+      "name": "revo-staging",
+      "vars": {
+        "APP_ENV": "staging",
+        "APP_ORIGINS": "https://revo-staging.ahmadkisswanisite.workers.dev",
+      },
+      "d1_databases": [
+        {
+          "binding": "AUTH_DB",
+          "database_name": "revo-auth-staging",
+          "database_id": "777b83c1-3e40-4004-a23b-e08e02bb0e80",
+          "migrations_dir": "migrations/auth",
+        },
+        {
+          "binding": "PEOPLE_DB",
+          "database_name": "revo-people-staging",
+          "database_id": "9ee37a54-be14-4338-b34d-9c79c1d40520",
+          "migrations_dir": "migrations/people",
+        },
+      ],
+      "queues": {
+        "producers": [{ "binding": "EVENTS", "queue": "revo-events-staging" }],
+        "consumers": [
+          {
+            "queue": "revo-events-staging",
+            "max_batch_size": 10,
+            "max_batch_timeout": 2,
+            "max_retries": 5,
+            "dead_letter_queue": "revo-events-dlq-staging",
+          },
+        ],
+      },
+      "ratelimits": [
+        { "name": "AUTH_LIMITER", "namespace_id": "4201", "simple": { "limit": 10, "period": 60 } },
+        { "name": "WRITE_LIMITER", "namespace_id": "4202", "simple": { "limit": 60, "period": 60 } },
+      ],
+      "triggers": { "crons": ["*/5 * * * *"] },
+    },
+    "production": {
+      "name": "revo",
+      "vars": {
+        "APP_ENV": "production",
+        "APP_ORIGINS": "https://revo.ahmadkisswanisite.workers.dev",
+      },
+      "d1_databases": [
+        {
+          "binding": "AUTH_DB",
+          "database_name": "revo-auth",
+          "database_id": "fe37d933-6ff5-4872-aa70-be4b7da3beb8",
+          "migrations_dir": "migrations/auth",
+        },
+        {
+          "binding": "PEOPLE_DB",
+          "database_name": "revo-people",
+          "database_id": "9cd1459e-590e-476e-84c1-17e64d4441f3",
+          "migrations_dir": "migrations/people",
+        },
+      ],
+      "queues": {
+        "producers": [{ "binding": "EVENTS", "queue": "revo-events" }],
+        "consumers": [
+          {
+            "queue": "revo-events",
+            "max_batch_size": 10,
+            "max_batch_timeout": 2,
+            "max_retries": 5,
+            "dead_letter_queue": "revo-events-dlq",
+          },
+        ],
+      },
+      "ratelimits": [
+        { "name": "AUTH_LIMITER", "namespace_id": "4301", "simple": { "limit": 10, "period": 60 } },
+        { "name": "WRITE_LIMITER", "namespace_id": "4302", "simple": { "limit": 60, "period": 60 } },
+      ],
+      "triggers": { "crons": ["*/5 * * * *"] },
+    },
+  },
+}

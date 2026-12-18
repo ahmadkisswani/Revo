@@ -1,0 +1,173 @@
+/* Buttons: one solid primary per screen, everything else quiet. */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  padding-inline: var(--space-5);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+  background: transparent;
+  font-weight: 700;
+  font-size: 16px;
+  text-decoration: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+.button--primary {
+  background: var(--ink);
+  color: var(--paper);
+}
+.button--primary:hover {
+  background: var(--ink-soft);
+}
+.button--signal {
+  background: var(--signal);
+  border-color: var(--signal);
+  color: var(--ink);
+}
+.button--block {
+  width: 100%;
+}
+.button[disabled] {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+/* Form fields: big, labelled, errors under the field in words. */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.field__label {
+  font-weight: 700;
+  font-size: 15px;
+}
+.field__control {
+  position: relative;
+}
+.field__input {
+  width: 100%;
+  min-height: 52px;
+  padding: var(--space-3) var(--space-4);
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper-raised);
+  font-size: 17px;
+}
+.field__input:focus {
+  border-color: var(--ink);
+  outline: none;
+}
+.field__input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+.field__toggle {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: var(--space-2);
+  margin-block: auto;
+  height: 40px;
+  padding-inline: var(--space-3);
+  border: 0;
+  background: none;
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.field__hint {
+  font-size: 14px;
+  color: var(--muted);
+}
+.field__error {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--danger);
+}
+
+.notice {
+  padding: var(--space-3) var(--space-4);
+  border-inline-start: 4px solid var(--danger);
+  background: #f6dfda;
+  font-weight: 600;
+}
+
+/* The racing stripe: Revo's one decorative mark. */
+.stripe {
+  height: 6px;
+  background: linear-gradient(to right, var(--signal) 0 70%, transparent 70% 74%, var(--signal) 74% 100%);
+}
+
+/* Bottom tab bar: four tabs, label always visible. */
+.tabbar {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border-top: 2px solid var(--ink);
+  background: var(--paper-raised);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.tabbar__link {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-height: 60px;
+  padding-top: var(--space-2);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.tabbar__link[aria-current="page"] {
+  color: var(--ink);
+  box-shadow: inset 0 3px 0 var(--signal);
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 56px;
+  padding-inline: var(--space-4);
+  border-bottom: 2px solid var(--ink);
+}
+.wordmark {
+  font-stretch: 125%;
+  font-weight: 900;
+  font-size: 22px;
+  letter-spacing: 0.04em;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-6) var(--space-5);
+}
+.empty__title {
+  font-size: 26px;
+}
+.empty__text {
+  color: var(--ink-soft);
+  max-width: 34ch;
+}
+
+.page {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.page__body {
+  flex: 1;
+  padding: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}

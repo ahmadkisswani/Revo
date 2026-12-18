@@ -1,0 +1,22 @@
+import { Hono } from "hono";
+import type { AppEnv } from "./env";
+import { ApiError } from "./lib/errors";
+import { authRoutes } from "./modules/auth/routes";
+import { peopleRoutes } from "./modules/people/routes";
+import { csrfGuard, errorHandler, requestContext } from "./middleware/security";
+import { loadCaller } from "./middleware/session";
+
+export const app = new Hono<AppEnv>().basePath("/api/v1");
+
+app.use(requestContext, csrfGuard, loadCaller);
+app.onError(errorHandler);
+app.notFound((c) => {
+  const error = ApiError.notFound("No such endpoint");
+  return c.json(error.toProblem(c.get("requestId") ?? "unknown"), 404, {
+    "Content-Type": "application/problem+json",
+  });
+});
+
+app.get("/health", (c) => c.json({ status: "ok", env: c.env.APP_ENV }));
+app.route("/auth", authRoutes);
+app.route("/people", peopleRoutes);
