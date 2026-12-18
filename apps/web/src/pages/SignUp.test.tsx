@@ -20,9 +20,18 @@ function renderSignUp(language: "en" | "ar" = "en") {
 
 afterEach(() => vi.unstubAllGlobals());
 
+/** A fake server: sign-in settings without Google, and `onOther` for every other request. */
+function fakeServer(onOther: (url: string) => Response = () => new Response(null, { status: 500 })) {
+  return vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.endsWith("/auth/config")) return new Response(JSON.stringify({ google: null }));
+    return onOther(url);
+  });
+}
+
 describe("SignUp", () => {
   it("explains what to fix without calling the server", async () => {
-    const fetchSpy = vi.fn();
+    const fetchSpy = fakeServer();
     vi.stubGlobal("fetch", fetchSpy);
     renderSignUp();
 
@@ -32,24 +41,25 @@ describe("SignUp", () => {
     expect(screen.getByText("Enter your name")).toBeInTheDocument();
     expect(screen.getByText("Enter a valid email address")).toBeInTheDocument();
     expect(screen.getByLabelText("Email")).toHaveAttribute("aria-invalid", "true");
-    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(fetchSpy.mock.calls.some(([url]) => String(url).includes("/auth/sign-up"))).toBe(false);
   });
 
   it("shows the server's message next to the right field", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue(
-        new Response(
-          JSON.stringify({
-            type: "x",
-            title: "Already exists",
-            status: 409,
-            code: "conflict",
-            detail: "An account with this email already exists",
-            fields: { email: "email.taken" },
-          }),
-          { status: 409, headers: { "Content-Type": "application/problem+json" } },
-        ),
+      fakeServer(
+        () =>
+          new Response(
+            JSON.stringify({
+              type: "x",
+              title: "Already exists",
+              status: 409,
+              code: "conflict",
+              detail: "An account with this email already exists",
+              fields: { email: "email.taken" },
+            }),
+            { status: 409, headers: { "Content-Type": "application/problem+json" } },
+          ),
       ),
     );
     renderSignUp();
@@ -63,6 +73,7 @@ describe("SignUp", () => {
   });
 
   it("lets people see the password they typed", async () => {
+    vi.stubGlobal("fetch", fakeServer());
     renderSignUp();
     const password = screen.getByLabelText("Password");
 
@@ -72,7 +83,7 @@ describe("SignUp", () => {
   });
 
   it("speaks Arabic and lays the page out right to left", async () => {
-    vi.stubGlobal("fetch", vi.fn());
+    vi.stubGlobal("fetch", fakeServer());
     renderSignUp("ar");
 
     await userEvent.click(screen.getByRole("button", { name: "أنشئ الحساب" }));

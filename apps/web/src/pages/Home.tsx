@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { useMyCars } from "../api/garage";
 import { CarCard } from "../components/CarCard";
 import { Icon } from "../components/Icon";
+import { PasskeyNudge } from "../components/PasskeysPanel";
 import { useI18n } from "../i18n";
 
 export function Home() {
@@ -14,6 +15,7 @@ export function Home() {
       <header className="topbar topbar--brand">
         <span className="wordmark">REVO</span>
       </header>
+      <PasskeyNudge />
 
       {cars.isPending && (
         <div className="page__body" aria-busy="true">

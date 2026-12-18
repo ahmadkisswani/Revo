@@ -6,6 +6,13 @@ export interface Env {
   APP_ORIGINS: string;
   /** Secret mixed into every password hash; set with `wrangler secret put`. */
   PASSWORD_PEPPER?: string;
+  /** Firebase web settings for "Continue with Google"; Worker secrets, never in the repo. */
+  FIREBASE_API_KEY?: string;
+  FIREBASE_AUTH_DOMAIN?: string;
+  FIREBASE_PROJECT_ID?: string;
+  FIREBASE_APP_ID?: string;
+  /** Development and tests only: an extra public key (JWKS JSON) for test Google tokens. */
+  FIREBASE_TEST_JWKS?: string;
   ASSETS: Fetcher;
   AUTH_DB: D1Database;
   PEOPLE_DB: D1Database;

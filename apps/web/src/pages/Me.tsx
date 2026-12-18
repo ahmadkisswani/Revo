@@ -5,6 +5,7 @@ import { useMyProfile, useUpdateProfile } from "../api/people";
 import { useSession, useSignOut } from "../api/session";
 import { Field } from "../components/Field";
 import { LanguageSwitch } from "../components/LanguageSwitch";
+import { PasskeysPanel } from "../components/PasskeysPanel";
 import { useI18n } from "../i18n";
 import { fieldErrors, requestErrors } from "./form-errors";
 
@@ -108,6 +109,8 @@ export function Me() {
             </form>
           )}
         </section>
+
+        <PasskeysPanel />
 
         <section aria-labelledby="language-heading" className="panel">
           <h3 id="language-heading" className="panel__title">

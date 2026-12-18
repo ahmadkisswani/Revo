@@ -1,4 +1,5 @@
 import { Link } from "react-router";
+import { EasySignIn } from "../components/EasySignIn";
 import { LanguageSwitch } from "../components/LanguageSwitch";
 import { useI18n } from "../i18n";
 
@@ -22,6 +23,7 @@ export function Welcome() {
       </div>
       <div className="stripe" aria-hidden="true" />
       <div className="welcome__actions">
+        <EasySignIn passkey />
         <Link to="/sign-up" className="button button--primary button--block">
           {t("welcome.create")}
         </Link>

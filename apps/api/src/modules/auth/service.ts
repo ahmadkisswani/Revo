@@ -51,10 +51,27 @@ export async function signUp(env: Env, input: SignUpInput) {
       email: "email.taken",
     });
   }
+  return createAccount(env, {
+    email: input.email,
+    displayName: input.displayName,
+    passwordHash: await hashPassword(input.password, pepperOf(env)),
+    emailVerified: false,
+  });
+}
 
-  const passwordHash = await hashPassword(input.password, pepperOf(env));
+/** Never a valid hash: accounts made through Google or a passkey have no password. */
+export const NO_PASSWORD = "!none";
+
+/**
+ * Creates an account and its `user.registered` event in one transaction. Used by password
+ * sign-up and by Google sign-in, so every new account gets a profile the same way.
+ */
+export async function createAccount(
+  env: Env,
+  input: { email: string; displayName: string; passwordHash: string; emailVerified: boolean },
+  extra: (accountId: string) => D1PreparedStatement[] = () => [],
+) {
   const createdAt = nowIso();
-
   for (let attempt = 0; attempt < 5; attempt++) {
     const account = {
       id: newId(),
@@ -73,9 +90,18 @@ export async function signUp(env: Env, input: SignUpInput) {
       // D1 runs a batch as one transaction: the account and its event are saved together or not at all.
       await env.AUTH_DB.batch([
         env.AUTH_DB.prepare(
-          "INSERT INTO accounts (id, email, username, display_name, password_hash, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-        ).bind(account.id, account.email, account.username, account.display_name, passwordHash, createdAt),
+          "INSERT INTO accounts (id, email, username, display_name, password_hash, email_verified, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        ).bind(
+          account.id,
+          account.email,
+          account.username,
+          account.display_name,
+          input.passwordHash,
+          input.emailVerified ? 1 : 0,
+          createdAt,
+        ),
         outboxInsert(env.AUTH_DB, event),
+        ...extra(account.id),
       ]);
       return { account, eventId: event.id };
     } catch (error) {
@@ -92,6 +118,12 @@ export async function signUp(env: Env, input: SignUpInput) {
   throw new Error("Could not allocate a username");
 }
 
+export async function findAccount(env: Env, accountId: string) {
+  return env.AUTH_DB.prepare("SELECT id, email, username, display_name FROM accounts WHERE id = ?")
+    .bind(accountId)
+    .first<Pick<AccountRow, "id" | "email" | "username" | "display_name">>();
+}
+
 export async function signIn(env: Env, input: SignInInput) {
   const row = await env.AUTH_DB.prepare(
     "SELECT id, email, username, display_name, password_hash FROM accounts WHERE email = ?",
@@ -100,8 +132,9 @@ export async function signIn(env: Env, input: SignInInput) {
     .first<AccountRow>();
 
   const pepper = pepperOf(env);
-  if (!row) {
-    // Same work as a real check, so the response time does not reveal which emails exist.
+  if (!row || row.password_hash === NO_PASSWORD) {
+    // Same work as a real check, so the response time does not reveal which emails exist
+    // or which accounts only use Google or passkeys.
     await verifyPassword(input.password, pepper, DUMMY_HASH);
     throw ApiError.unauthenticated(WRONG_LOGIN);
   }

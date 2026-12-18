@@ -5,6 +5,11 @@ name: Seed staging demo data
 # again: people that already exist are skipped. Never runs against production.
 on:
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only find the photos and list them, change nothing"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -21,4 +26,6 @@ jobs:
       - name: Seed
         env:
           REVO_SEED_PACE: slow
+          REVO_SEED_PHOTOS: commons
+          REVO_SEED_DRY: ${{ inputs.dry_run && '1' || '0' }}
         run: node scripts/demo/seed.mjs https://revo-staging.ahmadkisswanisite.workers.dev

@@ -30,3 +30,18 @@ export function readCookie(header: string | undefined, name: string): string | u
   }
   return undefined;
 }
+
+/** Short-lived, single-purpose cookie that ties a passkey ceremony to its stored challenge. */
+export const PASSKEY_COOKIE = "revo_passkey";
+
+export function serializePasskeyCookie(value: string, maxAgeSeconds: number, secure: boolean): string {
+  const parts = [
+    `${PASSKEY_COOKIE}=${value}`,
+    "Path=/api/v1/auth/passkeys",
+    "HttpOnly",
+    "SameSite=Strict",
+    `Max-Age=${maxAgeSeconds}`,
+  ];
+  if (secure) parts.push("Secure");
+  return parts.join("; ");
+}

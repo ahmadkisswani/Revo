@@ -1,7 +1,11 @@
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
-import { mkdirSync, rmSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { exportJWK, generateKeyPair } from "jose";
 import path from "node:path";
 
+/** Made-up Firebase settings for tests; the real ones only live in Worker secrets. */
+export const TEST_FIREBASE_PROJECT = "revo-test-project";
+export const TEST_KEY_FILE = path.resolve(process.cwd(), ".wrangler/test-google-key.json");
 export const TEST_PORT = Number(process.env.REVO_TEST_PORT ?? 8799);
 const PERSIST_DIR = path.resolve(process.cwd(), ".wrangler/test-state");
 const WRANGLER = path.resolve(process.cwd(), "../../node_modules/wrangler/bin/wrangler.js");
@@ -33,6 +37,23 @@ export async function setup() {
   for (const db of ["AUTH_DB", "PEOPLE_DB", "GARAGE_DB", "MARKET_DB"]) {
     wrangler(["d1", "migrations", "apply", db, "--local", "--persist-to", PERSIST_DIR]);
   }
+  // A throwaway signing key: the Worker trusts its public half (development only), and tests
+  // sign fake Google tokens with the private half.
+  const { publicKey, privateKey } = await generateKeyPair("RS256", { extractable: true });
+  const kid = "revo-test-key";
+  writeFileSync(TEST_KEY_FILE, JSON.stringify({ ...(await exportJWK(privateKey)), kid, alg: "RS256" }));
+  const envFile = path.resolve(PERSIST_DIR, "test.env");
+  writeFileSync(
+    envFile,
+    [
+      "FIREBASE_API_KEY=test-api-key",
+      `FIREBASE_AUTH_DOMAIN=${TEST_FIREBASE_PROJECT}.example.com`,
+      `FIREBASE_PROJECT_ID=${TEST_FIREBASE_PROJECT}`,
+      "FIREBASE_APP_ID=test-app-id",
+      `FIREBASE_TEST_JWKS=${JSON.stringify({ keys: [{ ...(await exportJWK(publicKey)), kid, alg: "RS256", use: "sig" }] })}`,
+    ].join("\n"),
+  );
+
   child = spawn(
     process.execPath,
     [
@@ -45,6 +66,8 @@ export async function setup() {
       "--local",
       "--persist-to",
       PERSIST_DIR,
+      "--env-file",
+      envFile,
     ],
     { stdio: "ignore", env: { ...process.env } },
   );

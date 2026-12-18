@@ -6,7 +6,7 @@ import { newId } from "../lib/crypto";
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
-function allowedOrigins(env: Env): string[] {
+export function allowedOrigins(env: Env): string[] {
   return env.APP_ORIGINS.split(",")
     .map((origin) => origin.trim().replace(/\/$/, ""))
     .filter(Boolean);

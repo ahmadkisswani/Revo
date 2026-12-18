@@ -4,7 +4,12 @@ export const BASE = `http://127.0.0.1:${process.env.REVO_TEST_PORT ?? 8799}/api/
 
 /** A tiny client that keeps the session cookie, like a browser would. */
 export class Client {
-  cookie = "";
+  private jar = new Map<string, string>();
+
+  /** The Cookie header a browser would send. */
+  get cookie() {
+    return [...this.jar].map(([name, value]) => `${name}=${value}`).join("; ");
+  }
 
   async call(method: string, path: string, body?: unknown, headers: Record<string, string> = {}) {
     const response = await fetch(`${BASE}${path}`, {
@@ -17,10 +22,12 @@ export class Client {
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
-    const setCookie = response.headers.get("set-cookie");
-    if (setCookie) {
-      const pair = setCookie.split(";")[0]!;
-      this.cookie = pair.endsWith("=") ? "" : pair;
+    for (const header of response.headers.getSetCookie()) {
+      const pair = header.split(";")[0]!;
+      const index = pair.indexOf("=");
+      const [name, value] = [pair.slice(0, index), pair.slice(index + 1)];
+      if (value) this.jar.set(name, value);
+      else this.jar.delete(name);
     }
     const text = await response.text();
     return { status: response.status, headers: response.headers, body: text ? JSON.parse(text) : null };
