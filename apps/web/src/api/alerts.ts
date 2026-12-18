@@ -19,7 +19,7 @@ export function useUnreadAlerts() {
   return useQuery({
     queryKey: UNREAD_KEY,
     queryFn: () => api<{ count: number }>("GET", "/alerts/unread"),
-    refetchInterval: 30_000,
+    refetchInterval: 60_000,
     select: (data) => data.count,
   });
 }

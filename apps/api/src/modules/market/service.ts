@@ -408,7 +408,7 @@ export async function reply(
   caller: Caller,
   conversationId: string,
   body: string,
-): Promise<Message> {
+): Promise<{ message: Message; recipientId: string }> {
   const row = await findParticipantConversation(env, conversationId, caller.accountId);
   const readColumn = row.buyer_id === caller.accountId ? "buyer_last_read_at" : "seller_last_read_at";
   const message: Message = { id: newId(), fromMe: true, body, createdAt: nowIso() };
@@ -421,7 +421,7 @@ export async function reply(
         WHERE id = ?`,
     ).bind(message.createdAt, body, caller.accountId, message.createdAt, conversationId),
   ]);
-  return message;
+  return { message, recipientId: row.buyer_id === caller.accountId ? row.seller_id : row.buyer_id };
 }
 
 export async function listConversations(env: Env, me: string): Promise<Conversation[]> {

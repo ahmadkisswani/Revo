@@ -61,6 +61,9 @@
   "r2_buckets": [{ "binding": "PHOTOS_R2", "bucket_name": "revo-photos-local" }],
   // Resizes photos into smaller copies, once per photo and size.
   "images": { "binding": "IMAGES" },
+  // Live updates: one Durable Object per person (ADR 0012).
+  "durable_objects": { "bindings": [{ "name": "LIVE", "class_name": "LiveHub" }] },
+  "migrations": [{ "tag": "v1-live", "new_sqlite_classes": ["LiveHub"] }],
   "queues": {
     "producers": [{ "binding": "EVENTS", "queue": "revo-events-local" }],
     "consumers": [
@@ -122,6 +125,8 @@
       "kv_namespaces": [{ "binding": "PHOTOS", "id": "bbffd2073f514e7884a96a89afe77508" }],
       "r2_buckets": [{ "binding": "PHOTOS_R2", "bucket_name": "revo-photos-staging" }],
       "images": { "binding": "IMAGES" },
+      "durable_objects": { "bindings": [{ "name": "LIVE", "class_name": "LiveHub" }] },
+      "migrations": [{ "tag": "v1-live", "new_sqlite_classes": ["LiveHub"] }],
       "queues": {
         "producers": [{ "binding": "EVENTS", "queue": "revo-events-staging" }],
         "consumers": [
@@ -187,6 +192,8 @@
       "kv_namespaces": [{ "binding": "PHOTOS", "id": "421c3c8f5f3d4a8893c4aa960c03d550" }],
       "r2_buckets": [{ "binding": "PHOTOS_R2", "bucket_name": "revo-photos" }],
       "images": { "binding": "IMAGES" },
+      "durable_objects": { "bindings": [{ "name": "LIVE", "class_name": "LiveHub" }] },
+      "migrations": [{ "tag": "v1-live", "new_sqlite_classes": ["LiveHub"] }],
       "queues": {
         "producers": [{ "binding": "EVENTS", "queue": "revo-events" }],
         "consumers": [

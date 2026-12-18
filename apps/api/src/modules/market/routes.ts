@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import type { AppEnv } from "../../env";
 import { photoStore, readPhoto } from "../../lib/photos";
 import { parseBody } from "../../lib/validation";
+import { signal } from "../live/hub";
 import { rateLimit } from "../../middleware/rate-limit";
 import { callerOf, requireCaller } from "../../middleware/session";
 import {
@@ -60,7 +61,12 @@ export const marketRoutes = new Hono<AppEnv>()
   })
   .post("/listings/:id/messages", rateLimit("WRITE_LIMITER", "message"), async (c) => {
     const { body } = await parseBody(c.req.raw, messageInput);
-    return c.json(await messageSeller(c.env, callerOf(c), c.req.param("id"), body), 201);
+    const conversation = await messageSeller(c.env, callerOf(c), c.req.param("id"), body);
+    // The seller's open app windows show it at once.
+    c.executionCtx.waitUntil(
+      signal(c.env, conversation.with.id, { type: "message", conversationId: conversation.id }),
+    );
+    return c.json(conversation, 201);
   })
   .post("/listings/:id/photos", rateLimit("WRITE_LIMITER", "photo"), async (c) => {
     const photo = await readPhoto(c.req.raw);
@@ -89,5 +95,9 @@ export const marketRoutes = new Hono<AppEnv>()
   )
   .post("/conversations/:id/messages", rateLimit("WRITE_LIMITER", "message"), async (c) => {
     const { body } = await parseBody(c.req.raw, messageInput);
-    return c.json(await reply(c.env, callerOf(c), c.req.param("id"), body), 201);
+    const { message, recipientId } = await reply(c.env, callerOf(c), c.req.param("id"), body);
+    c.executionCtx.waitUntil(
+      signal(c.env, recipientId, { type: "message", conversationId: c.req.param("id") }),
+    );
+    return c.json(message, 201);
   });

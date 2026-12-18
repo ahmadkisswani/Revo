@@ -116,7 +116,7 @@ export function useConversations() {
   return useQuery({
     queryKey: ["market", "conversations"],
     queryFn: () => api<Conversation[]>("GET", "/market/conversations"),
-    refetchInterval: 15_000,
+    refetchInterval: 60_000,
   });
 }
 
@@ -125,7 +125,7 @@ export function useUnreadCount() {
   return useQuery({
     queryKey: UNREAD_KEY,
     queryFn: () => api<{ count: number }>("GET", "/market/conversations/unread"),
-    refetchInterval: 30_000,
+    refetchInterval: 60_000,
     select: (data) => data.count,
   });
 }
@@ -142,8 +142,8 @@ export function useThread(conversationId: string) {
       queryClient.invalidateQueries({ queryKey: UNREAD_KEY });
       return thread;
     },
-    // A simple, cheap way to see replies while the chat is open.
-    refetchInterval: 5_000,
+    // Live updates bring new messages at once; this is only the safety net.
+    refetchInterval: 20_000,
   });
 }
 

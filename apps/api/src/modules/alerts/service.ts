@@ -4,6 +4,7 @@ import type { CommentAdded, PersonFollowed, PostLiked } from "../../events";
 import { newId } from "../../lib/crypto";
 import { decodeCursor, encodeCursor } from "../../lib/cursor";
 import { nowIso } from "../../lib/time";
+import { signal } from "../live/hub";
 
 interface AlertRow {
   id: string;
@@ -112,6 +113,7 @@ export async function applyAlertEvent(
         event.occurredAt,
       ),
   ]);
+  await signal(env, alert.recipient, { type: "alert" });
 }
 
 export async function listAlerts(env: Env, me: string, cursor?: string): Promise<AlertPage> {
