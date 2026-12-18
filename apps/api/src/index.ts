@@ -3,6 +3,7 @@ import type { Env } from "./env";
 import type { RevoEvent } from "./events";
 import { relayAllOutboxes } from "./lib/outbox";
 import { handlePeopleEvent } from "./modules/people/consumer";
+import { applyAlertEvent } from "./modules/alerts/service";
 import { handleFollowEvent, handlePostsEvent } from "./modules/posts/consumer";
 
 /** Which module reacts to which event. Events nobody handles yet are acknowledged and dropped. */
@@ -16,7 +17,13 @@ async function dispatch(env: Env, event: RevoEvent): Promise<void> {
       await handlePostsEvent(env, event);
       return;
     case "person.followed":
+      // Both are idempotent, so a retry after a failure in the second one is safe.
       await handleFollowEvent(env, event);
+      await applyAlertEvent(env, event);
+      return;
+    case "post.liked":
+    case "comment.added":
+      await applyAlertEvent(env, event);
       return;
     case "post.created":
       // The alerts module will subscribe in sprint 5.

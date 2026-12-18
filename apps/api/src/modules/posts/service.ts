@@ -9,7 +9,7 @@ import type {
   PostPage,
 } from "@revo/contracts";
 import type { Caller, Env } from "../../env";
-import type { CarAdded, PersonFollowed, PostCreated } from "../../events";
+import type { CarAdded, CommentAdded, PersonFollowed, PostCreated, PostLiked } from "../../events";
 import { newId } from "../../lib/crypto";
 import { decodeCursor, encodeCursor } from "../../lib/cursor";
 import { ApiError } from "../../lib/errors";
@@ -298,9 +298,30 @@ export async function deletePost(env: Env, photos: PhotoStore, me: string, id: s
  * Like or unlike. Both are idempotent: liking twice keeps one like. The count on the post is
  * recounted in the same transaction, so it can never drift from the likes table.
  */
-export async function setLike(env: Env, me: string, postId: string, liked: boolean): Promise<LikeState> {
+export async function setLike(
+  env: Env,
+  caller: Caller,
+  postId: string,
+  liked: boolean,
+): Promise<{ state: LikeState; eventId?: string }> {
   const db = env.POSTS_DB;
-  await findPostRow(env, postId);
+  const me = caller.accountId;
+  const post = await findPostRow(env, postId);
+  // Tell the author about a new like (not a repeat tap, not their own post).
+  const already = await db
+    .prepare("SELECT 1 FROM likes WHERE post_id = ? AND account_id = ?")
+    .bind(postId, me)
+    .first();
+  const event: PostLiked | null =
+    liked && !already && post.author_id !== me
+      ? {
+          id: newId(),
+          type: "post.liked",
+          version: 1,
+          occurredAt: nowIso(),
+          data: { postId, postAuthorId: post.author_id, likerId: me, likerName: caller.displayName },
+        }
+      : null;
   const change = liked
     ? db
         .prepare(
@@ -316,8 +337,9 @@ export async function setLike(env: Env, me: string, postId: string, liked: boole
           WHERE id = ?1 RETURNING like_count`,
       )
       .bind(postId),
+    ...(event ? [outboxInsert(db, event)] : []),
   ]);
-  return { likeCount: counted?.results[0]?.like_count ?? 0, likedByMe: liked };
+  return { state: { likeCount: counted?.results[0]?.like_count ?? 0, likedByMe: liked }, eventId: event?.id };
 }
 
 // ---------------------------------------------------------------- comments
@@ -368,7 +390,7 @@ export async function addComment(
   caller: Caller,
   postId: string,
   body: string,
-): Promise<PostComment> {
+): Promise<{ comment: PostComment; eventId?: string }> {
   const db = env.POSTS_DB;
   const post = await findPostRow(env, postId);
   const row: CommentRow = {
@@ -379,13 +401,31 @@ export async function addComment(
     body,
     created_at: nowIso(),
   };
+  const event: CommentAdded | null =
+    post.author_id !== caller.accountId
+      ? {
+          id: newId(),
+          type: "comment.added",
+          version: 1,
+          occurredAt: row.created_at,
+          data: {
+            postId,
+            postAuthorId: post.author_id,
+            commentId: row.id,
+            commenterId: caller.accountId,
+            commenterName: caller.displayName,
+            snippet: body.slice(0, 120),
+          },
+        }
+      : null;
   await db.batch([
     db
       .prepare(`INSERT INTO comments (${COMMENT_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?)`)
       .bind(row.id, row.post_id, row.author_id, row.author_name, row.body, row.created_at),
     recountComments(db, postId),
+    ...(event ? [outboxInsert(db, event)] : []),
   ]);
-  return toComment(row, caller.accountId, post.author_id);
+  return { comment: toComment(row, caller.accountId, post.author_id), eventId: event?.id };
 }
 
 /** The comment's writer, or the author of the post it is on, may delete it. */

@@ -11,6 +11,7 @@ import { NewPost } from "./pages/NewPost";
 import { PostPage } from "./pages/PostPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { FollowsPage } from "./pages/FollowsPage";
+import { Alerts } from "./pages/Alerts";
 import { Me } from "./pages/Me";
 import { Inbox } from "./pages/Inbox";
 import { ListingPage } from "./pages/ListingPage";
@@ -77,6 +78,7 @@ export function App() {
         <Route path="/market" element={<Market />} />
         <Route path="/market/new" element={<NewListing />} />
         <Route path="/market/:id" element={<ListingPage />} />
+        <Route path="/alerts" element={<Alerts />} />
         <Route path="/inbox" element={<Inbox />} />
         <Route path="/inbox/:id" element={<Thread />} />
         <Route path="/me" element={<Me />} />

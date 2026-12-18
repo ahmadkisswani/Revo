@@ -502,3 +502,25 @@ export interface CommentPage {
   items: PostComment[];
   nextCursor: string | null;
 }
+
+// ---------------------------------------------------------------- alerts
+
+export type AlertKind = "like" | "comment" | "follow";
+
+/** "Rami liked your post", "Dana commented: …", "Fadi started following you". */
+export interface Alert {
+  id: string;
+  kind: AlertKind;
+  actor: { id: string; name: string };
+  /** The post it is about (likes and comments). */
+  postId: string | null;
+  /** The start of the comment, for comments. */
+  snippet: string | null;
+  createdAt: string;
+  read: boolean;
+}
+
+export interface AlertPage {
+  items: Alert[];
+  nextCursor: string | null;
+}

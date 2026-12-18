@@ -21,6 +21,8 @@ export interface Env {
   MARKET_DB: D1Database;
   /** Posts, likes and comments (see ADR 0008). */
   POSTS_DB: D1Database;
+  /** Alerts: likes, comments and new followers (ADR 0011). */
+  ALERTS_DB: D1Database;
   /** Car photos (Workers KV until R2 is enabled; see ADR 0005). */
   PHOTOS: KVNamespace;
   /** Photo storage (new photos). */

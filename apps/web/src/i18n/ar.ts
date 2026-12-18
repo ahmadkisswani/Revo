@@ -305,4 +305,8 @@ export const ar: Record<MessageKey, string> = {
   "error.follow.self": "لا يمكنك متابعة نفسك",
   "profile.garage": "الكراج",
   "profile.follower": "متابِع",
+  "alerts.empty": "لا توجد تنبيهات بعد",
+  "alerts.liked": "أعجبه منشورك",
+  "alerts.commented": "علّق على منشورك",
+  "alerts.followed": "بدأ بمتابعتك",
 };

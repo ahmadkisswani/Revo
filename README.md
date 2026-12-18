@@ -20,6 +20,7 @@ Revo is serverless on Cloudflare: it costs close to nothing while small, and gro
 - **Market:** sell or rent a car from your garage, or sell a part (wheels, body, engine, gearbox, interior, electronics, lights). Up to 8 swipeable photos per listing, filters for cars for sale, cars for rent and parts, and search by words.
 - **Talk to the seller:** private chat inside Revo with an unread badge on the Inbox tab; sellers can also add a phone number for calls and WhatsApp. No payments in the app.
 - **Fast photos:** stored in R2, smaller copies for phones (320–1600 px WebP, made once), cached at the edge.
+- **Alerts:** likes, comments and new followers, with a number on the Alerts tab.
 - **Follow people:** profile pages with posts, garage and listings; follower counts; an Everyone / Following switch on the feed.
 - **Feed:** posts with words and up to 4 photos, tagged with a car from your garage, with likes and comments. Adding a car to your garage makes an automatic post.
 - Four tabs: Home (the feed), Market, Inbox, Me (profile, My garage, sign-in methods), built mobile-first with Revo's own design.
@@ -50,7 +51,7 @@ flowchart TB
 ```
 
 - **One Worker** serves the web app and the API. Cloudflare runs it close to every user and adds copies as traffic grows.
-- **A module per area** (auth, people, garage, market, posts; posts, feed and alerts come next), each with **its own D1 database**. Modules never read each other's tables; they talk through **events on a Queue**.
+- **A module per area** (auth, people, garage, market, posts, alerts; posts, feed and alerts come next), each with **its own D1 database**. Modules never read each other's tables; they talk through **events on a Queue**.
 - **No lost events:** an account and its `user.registered` event are written in one D1 transaction (outbox). A relay sends it right away, and a cron job retries anything that failed. Consumers record each event id, so a repeated message changes nothing.
 
 More in [docs/architecture.md](docs/architecture.md) and the decision records in [docs/adr](docs/adr).
