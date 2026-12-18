@@ -1,0 +1,39 @@
+.welcome {
+  background: var(--ink);
+  color: var(--paper);
+}
+.welcome .wordmark {
+  color: var(--signal);
+}
+.welcome__hero {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: var(--space-5);
+  padding: var(--space-6) var(--space-5);
+}
+.welcome__title {
+  font-size: clamp(44px, 13vw, 64px);
+}
+.welcome__text {
+  max-width: 30ch;
+  font-size: 18px;
+  color: #cfcac2;
+}
+.welcome__actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  padding-bottom: calc(var(--space-6) + env(safe-area-inset-bottom));
+}
+.welcome .button {
+  border-color: var(--paper);
+  color: var(--paper);
+}
+.welcome .button--primary {
+  background: var(--signal);
+  border-color: var(--signal);
+  color: var(--ink);
+}

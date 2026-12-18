@@ -1,0 +1,10 @@
+{
+  "name": "Revo",
+  "short_name": "Revo",
+  "description": "The social app for people who love their cars.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#EEEAE3",
+  "theme_color": "#141518",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

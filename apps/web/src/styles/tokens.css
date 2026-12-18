@@ -1,0 +1,31 @@
+/*
+ * Revo design tokens. Car culture, not a template: concrete paper, asphalt ink,
+ * one signal orange. Wide Archivo for display, normal width for reading.
+ */
+:root {
+  --paper: #eeeae3;
+  --paper-raised: #f7f5f1;
+  --ink: #141518;
+  --ink-soft: #3a3c41;
+  --muted: #5a5d63;
+  --line: #d3cdc3;
+  --signal: #ff5b1f;
+  --signal-ink: #a8350a;
+  --danger: #a3221a;
+  --focus: #1f4fd6;
+
+  --font: "Archivo Variable", "Segoe UI", system-ui, sans-serif;
+  --display-stretch: 125%;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  --radius: 6px;
+  --tap: 48px;
+  --app-width: 480px;
+}

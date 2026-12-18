@@ -1,0 +1,95 @@
+# Revo
+
+**The social app for people who love their cars.** Show your car, ask owners of the same model for help, and see what they are building.
+
+Revo is serverless on Cloudflare: it costs close to nothing while small, and grows by itself with traffic. The same product, built as Java microservices, lives in [social-media-platform](https://github.com/ahmadkisswani/social-media-platform).
+
+| Welcome                                    | Sign up                                                            | Home                                 |
+| ------------------------------------------ | ------------------------------------------------------------------ | ------------------------------------ |
+| ![Welcome](docs/screenshots/1-welcome.png) | ![Sign up with field errors](docs/screenshots/2-signup-errors.png) | ![Home](docs/screenshots/3-home.png) |
+
+## What works today (sprint 1)
+
+- One-screen sign-up (name, email, password) and sign-in, with errors in plain words under each field.
+- Sessions that stay signed in while you use the app (30 days, sliding) and really end on sign-out.
+- A profile for every new account, created through an event, so modules stay independent.
+- The app shell: four tabs (Home, Post, Alerts, Me), built mobile-first with Revo's own design.
+
+## Architecture
+
+```mermaid
+flowchart TB
+  web["Web app (React)\nserved as static assets"] -->|"/api/v1, session cookie"| worker
+  subgraph worker["API Worker (Hono)"]
+    auth["auth module"]
+    people["people module"]
+  end
+  auth -->|"account + event in one transaction"| authdb[("D1: revo-auth\naccounts, sessions, outbox")]
+  auth -->|"outbox relay"| queue[["Queue: revo-events"]]
+  cron["Cron, every 5 min"] -->|"retries unsent events"| queue
+  queue -->|"user.registered"| people
+  people --> peopledb[("D1: revo-people\nprofiles, processed events")]
+  queue -.->|"after 5 failed tries"| dlq[["Dead-letter queue"]]
+```
+
+- **One Worker** serves the web app and the API. Cloudflare runs it close to every user and adds copies as traffic grows.
+- **A module per area** (auth, people; garage, posts, feed and alerts come next), each with **its own D1 database**. Modules never read each other's tables; they talk through **events on a Queue**.
+- **No lost events:** an account and its `user.registered` event are written in one D1 transaction (outbox). A relay sends it right away, and a cron job retries anything that failed. Consumers record each event id, so a repeated message changes nothing.
+
+More in [docs/architecture.md](docs/architecture.md) and the decision records in [docs/adr](docs/adr).
+
+## Security
+
+- Passwords: PBKDF2-SHA256 (100,000 rounds) with a per-user salt and a secret pepper kept outside the database.
+- Sessions: a random 256-bit token in an `HttpOnly`, `SameSite=Lax`, `Secure` cookie. Only its SHA-256 is stored, so a database leak gives no working sessions.
+- Same response time and message for a wrong password and an unknown email.
+- CSRF: every write needs the `X-Revo-Client` header and a matching `Origin`.
+- Rate limits: 10 sign-in or sign-up attempts per minute per IP, 60 writes per minute per account.
+- Errors use [problem details](https://www.rfc-editor.org/rfc/rfc9457) with a stable `code`; internal details are logged, never returned.
+
+## Project layout
+
+```
+apps/api            Cloudflare Worker: Hono API, queue consumer, cron; D1 migrations per module
+apps/web            React web app (Vite); Revo's own design, no component kit
+packages/contracts  Request/response schemas (zod) shared by both
+docs                Architecture, decisions, roadmap
+```
+
+## Run it locally
+
+Needs Node 22.
+
+```bash
+npm install
+npm run db:migrate:local -w @revo/api
+npm run dev:api     # API + built web app on http://127.0.0.1:8787
+npm run dev:web     # web app with hot reload on http://localhost:5173
+```
+
+Checks (the same as CI):
+
+```bash
+npm run format:check && npm run lint && npm run typecheck && npm test && npm run build
+```
+
+The API tests start the real Worker locally (D1, Queues and rate limits included) and call it over HTTP.
+
+## Pipelines
+
+- **CI** (`.github/workflows/ci.yml`) runs on every pull request and on `main`: formatting, lint, type check, tests, build.
+- **Deploy** (`.github/workflows/deploy.yml`):
+  - After a green CI run on `main`, it migrates the databases, deploys to **staging** and smoke-tests it.
+  - **Production** deploys only when started by hand.
+- One-time setup in GitHub, under Settings → Environments, for `staging` and `production`, add two secrets:
+  - `CLOUDFLARE_API_TOKEN`: a Cloudflare API token with the "Edit Cloudflare Workers" template, plus D1 Edit.
+  - `PASSWORD_PEPPER`: a long random string. Use a different one per environment and never change it after launch.
+
+| Environment | URL                                                |
+| ----------- | -------------------------------------------------- |
+| Staging     | https://revo-staging.ahmadkisswanisite.workers.dev |
+| Production  | https://revo.ahmadkisswanisite.workers.dev         |
+
+## Roadmap
+
+Nine two-week sprints to a private beta at week 10 and public launch at week 14. See [docs/roadmap.md](docs/roadmap.md).
