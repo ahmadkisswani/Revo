@@ -14,15 +14,19 @@ const plain = (html = "") =>
     .trim()
     .slice(0, 80);
 
-/** Up to `count` landscape JPEG photos for a search, as { bytes, credit }. */
-export async function commonsPhotos(search, count = 1) {
+/**
+ * Up to `count` landscape JPEG photos for a search, as { bytes, credit }. `titleMust` keeps
+ * only files whose name contains every word in it, so a search never returns a lake or a plane.
+ */
+export async function commonsPhotos(search, count = 1, titleMust = []) {
   const params = new URLSearchParams({
     action: "query",
     format: "json",
     generator: "search",
     gsrnamespace: "6",
     gsrsearch: `${search} filetype:bitmap`,
-    gsrlimit: "20",
+    iilimit: "1",
+    gsrlimit: "40",
     prop: "imageinfo",
     iiprop: "url|size|mime|extmetadata",
     iiurlwidth: "1600",
@@ -32,12 +36,28 @@ export async function commonsPhotos(search, count = 1) {
   const pages = Object.values((await response.json()).query?.pages ?? {}).sort((a, b) => a.index - b.index);
 
   const photos = [];
+  const skipped = { title: 0, format: 0, license: 0, noInfo: 0 };
   for (const page of pages) {
+    const name = page.title.toLowerCase();
+    if (!titleMust.every((word) => name.includes(word.toLowerCase()))) {
+      skipped.title++;
+      continue;
+    }
     const info = page.imageinfo?.[0];
+    if (!info) {
+      skipped.noInfo++;
+      continue;
+    }
     const meta = info?.extmetadata ?? {};
     const license = meta.LicenseShortName?.value ?? "";
-    if (!info || info.mime !== "image/jpeg" || info.width < 1200 || info.width < info.height * 1.2) continue;
-    if (!ALLOWED.test(license)) continue;
+    if (info.mime !== "image/jpeg" || info.width < 1000 || info.width < info.height * 1.15) {
+      skipped.format++;
+      continue;
+    }
+    if (!ALLOWED.test(license)) {
+      skipped.license++;
+      continue;
+    }
     const image = await fetch(info.thumburl ?? info.url, { headers: HEADERS });
     if (!image.ok) continue;
     photos.push({
@@ -47,6 +67,9 @@ export async function commonsPhotos(search, count = 1) {
       title: page.title,
     });
     if (photos.length === count) break;
+  }
+  if (process.env.REVO_SEED_DRY === "1") {
+    console.log(`  "${search}": ${pages.length} results, skipped ${JSON.stringify(skipped)}`);
   }
   return photos;
 }

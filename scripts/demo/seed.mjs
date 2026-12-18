@@ -32,11 +32,11 @@ const useCommons = process.env.REVO_SEED_PHOTOS === "commons";
 const photoCache = new Map();
 
 /** Real photos for a search, or the drawn cover when there is no internet or no match. */
-async function photosFor(search, count, art) {
+async function photosFor([search, titleMust], count, art) {
   if (useCommons) {
     const key = `${search}|${count}`;
     if (!photoCache.has(key)) {
-      photoCache.set(key, await commonsPhotos(search, count).catch(() => []));
+      photoCache.set(key, await commonsPhotos(search, count, titleMust).catch(() => []));
     }
     const found = photoCache.get(key);
     if (found.length > 0) return found;
@@ -101,14 +101,14 @@ const PEOPLE = [
         model: "Supra",
         year: 1998,
         nickname: "The A80",
-        photos: "Toyota Supra A80 1998",
+        photos: ["Toyota Supra JZA80", ["supra"]],
         art: "supra",
       },
     ],
     listings: [
       {
         car: 0,
-        photos: "Toyota Supra A80",
+        photos: ["Toyota Supra JZA80", ["supra"]],
         count: 3,
         art: ["supra"],
         kind: "sale",
@@ -127,7 +127,7 @@ const PEOPLE = [
           condition: "used",
           fitsMake: "Toyota",
         },
-        photos: "BBS wheel rim",
+        photos: ["BBS wheel", ["bbs"]],
         count: 2,
         art: ["rims"],
         price: 950,
@@ -147,7 +147,7 @@ const PEOPLE = [
         model: "330i",
         year: 2003,
         nickname: "The silver one",
-        photos: "BMW E46 330i",
+        photos: ["BMW E46 sedan", ["e46"]],
         art: "e46",
       },
     ],
@@ -160,7 +160,7 @@ const PEOPLE = [
           fitsMake: "BMW",
           fitsModel: "3 Series",
         },
-        photos: "BMW E46 headlight",
+        photos: ["BMW E46 headlight", ["e46"]],
         count: 1,
         art: ["lights"],
         price: 180,
@@ -177,13 +177,25 @@ const PEOPLE = [
     name: "Khalid Al-Mansouri",
     bio: "Dunes every winter, Liwa when I can.",
     cars: [
-      { make: "Toyota", model: "Land Cruiser", year: 2021, photos: "Toyota Land Cruiser 300", art: "lc" },
-      { make: "Nissan", model: "Patrol", year: 2019, photos: "Nissan Patrol Y62", art: "patrol" },
+      {
+        make: "Toyota",
+        model: "Land Cruiser",
+        year: 2021,
+        photos: ["Toyota Land Cruiser 300", ["land cru", "300"]],
+        art: "lc",
+      },
+      {
+        make: "Nissan",
+        model: "Patrol",
+        year: 2019,
+        photos: ["Nissan Patrol Y62", ["patrol"]],
+        art: "patrol",
+      },
     ],
     listings: [
       {
         car: 0,
-        photos: "Toyota Land Cruiser 300",
+        photos: ["Toyota Land Cruiser 300", ["land cru", "300"]],
         count: 2,
         art: ["lc"],
         kind: "rent",
@@ -198,7 +210,7 @@ const PEOPLE = [
       },
       {
         car: 1,
-        photos: "Nissan Patrol Y62",
+        photos: ["Nissan Patrol Y62", ["patrol"]],
         count: 2,
         art: ["patrol"],
         kind: "sale",
@@ -213,11 +225,11 @@ const PEOPLE = [
   {
     name: "Maya Fares",
     bio: "Roadster season is every season.",
-    cars: [{ make: "Mazda", model: "MX-5", year: 2016, photos: "Mazda MX-5 ND", art: "mx5" }],
+    cars: [{ make: "Mazda", model: "MX-5", year: 2016, photos: ["Mazda MX-5 ND", ["mx-5"]], art: "mx5" }],
     listings: [
       {
         car: 0,
-        photos: "Mazda MX-5 ND",
+        photos: ["Mazda MX-5 ND", ["mx-5"]],
         count: 2,
         art: ["mx5"],
         kind: "rent",
@@ -234,7 +246,13 @@ const PEOPLE = [
     name: "Omar Saleh",
     bio: "Daily driver, weekend wrench.",
     cars: [
-      { make: "Volkswagen", model: "Golf GTI", year: 2018, photos: "Volkswagen Golf GTI Mk7", art: "golf" },
+      {
+        make: "Volkswagen",
+        model: "Golf GTI",
+        year: 2018,
+        photos: ["Volkswagen Golf GTI Mk7", ["golf", "gti"]],
+        art: "golf",
+      },
     ],
     listings: [
       {
@@ -245,7 +263,7 @@ const PEOPLE = [
           fitsMake: "Volkswagen",
           fitsModel: "Golf",
         },
-        photos: "Volkswagen DSG gearbox",
+        photos: ["DSG gearbox", ["dsg"]],
         count: 1,
         art: ["gearbox"],
         price: 1400,
@@ -263,7 +281,7 @@ const PEOPLE = [
           condition: "used",
           fitsMake: "Volkswagen",
         },
-        photos: "Recaro seat",
+        photos: ["Recaro car seat", ["recaro"]],
         count: 1,
         art: ["seats"],
         price: 600,
@@ -277,11 +295,19 @@ const PEOPLE = [
   {
     name: "Nour Khalil",
     bio: "First car, big plans.",
-    cars: [{ make: "Honda", model: "Civic", year: 2020, photos: "Honda Civic 2020 sedan", art: "civic" }],
+    cars: [
+      {
+        make: "Honda",
+        model: "Civic",
+        year: 2020,
+        photos: ["Honda Civic sedan 2019 2020", ["civic"]],
+        art: "civic",
+      },
+    ],
     listings: [
       {
         car: 0,
-        photos: "Honda Civic tenth generation sedan",
+        photos: ["Honda Civic sedan 2019 2020", ["civic"]],
         count: 2,
         art: ["civic"],
         kind: "sale",
