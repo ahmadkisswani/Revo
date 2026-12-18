@@ -123,6 +123,8 @@ export type FieldErrorCode =
   | "google.failed"
   | "google.cancelled"
   | "google.emailNotVerified"
+  | "google.accountExists"
+  | "google.linkedElsewhere"
   | "message.required"
   | "message.tooLong";
 

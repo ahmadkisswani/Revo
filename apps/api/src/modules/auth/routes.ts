@@ -16,7 +16,7 @@ import { parseBody } from "../../lib/validation";
 import { rateLimit } from "../../middleware/rate-limit";
 import { SESSION_TTL_MS, callerOf, isSecure, requireCaller } from "../../middleware/session";
 import { relayOutbox } from "../../lib/outbox";
-import { googleConfig, signInWithGoogle } from "./google";
+import { googleConfig, googleIdentity, linkGoogle, signInWithGoogle } from "./google";
 import {
   CHALLENGE_TTL_MS,
   listPasskeys,
@@ -67,6 +67,13 @@ export const authRoutes = new Hono<AppEnv>()
     await startSession(c, account.id);
     return c.json(toSessionUser(account), eventId ? 201 : 200);
   })
+  .post("/google/link", requireCaller, rateLimit("AUTH_LIMITER", "google"), async (c) => {
+    const { idToken } = await parseBody(c.req.raw, googleSignInInput);
+    return c.json(await linkGoogle(c.env, callerOf(c).accountId, idToken));
+  })
+  .get("/google", requireCaller, async (c) =>
+    c.json({ google: await googleIdentity(c.env, callerOf(c).accountId) }),
+  )
   .post("/passkeys/sign-in/options", rateLimit("AUTH_LIMITER", "passkey"), async (c) => {
     const { options, challengeId } = await signInOptions(c.env, relyingParty(c));
     setChallengeCookie(c, challengeId);

@@ -251,4 +251,11 @@ export const ar: Record<MessageKey, string> = {
   "error.google.failed": "لم ينجح الدخول عبر Google. حاول مرة أخرى أو استخدم بريدك الإلكتروني.",
   "error.google.cancelled": "تم إلغاء الدخول عبر Google.",
   "error.google.emailNotVerified": "بريدك في Google غير مؤكد بعد. أكّده في Google ثم حاول مرة أخرى.",
+  "google.title": "Google",
+  "google.connected": "مرتبط",
+  "google.connectText": "أضف Google كطريقة أخرى لتسجيل الدخول إلى هذا الحساب.",
+  "google.connect": "اربط Google",
+  "error.google.accountExists":
+    "لديك حساب Revo بهذا البريد. سجّل الدخول بالبريد أو مفتاح المرور، ثم اربط Google من صفحة «أنا».",
+  "error.google.linkedElsewhere": "حساب Google هذا مستخدم في حساب Revo آخر.",
 };

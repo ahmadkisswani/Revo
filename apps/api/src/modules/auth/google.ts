@@ -76,11 +76,12 @@ export async function verifyFirebaseToken(env: Env, idToken: string) {
 type AccountSummary = { id: string; email: string; username: string; display_name: string };
 
 /**
- * Finds or creates the Revo account for a Google sign-in:
+ * Who a Google sign-in belongs to:
  * 1. This Google account was used before: the same Revo account.
- * 2. A Revo account has the same email: link it. Google has proved the email belongs to this
- *    person. If Revo never confirmed that email, someone else could have signed up with it
- *    first, so that account's password, passkeys and sessions are removed before linking.
+ * 2. A Revo account already has this email: Revo does not merge them on its own, because it has
+ *    never confirmed who owns that email. Silently taking the account over would delete the
+ *    owner's password and passkeys (it did, once). The person signs in the usual way and
+ *    connects Google on Me instead (`linkGoogle`).
  * 3. Otherwise a new account, made like a normal sign-up (profile through the outbox).
  */
 export async function signInWithGoogle(
@@ -98,35 +99,11 @@ export async function signInWithGoogle(
   if (linked) return { account: linked };
 
   const now = nowIso();
-  const existing = await env.AUTH_DB.prepare(
-    "SELECT id, email, username, display_name, email_verified FROM accounts WHERE email = ?",
-  )
+  const existing = await env.AUTH_DB.prepare("SELECT id FROM accounts WHERE email = ?")
     .bind(google.email)
-    .first<AccountSummary & { email_verified: number }>();
-
+    .first<{ id: string }>();
   if (existing) {
-    const takeOver =
-      existing.email_verified === 1
-        ? []
-        : [
-            env.AUTH_DB.prepare("UPDATE accounts SET password_hash = ? WHERE id = ?").bind(
-              NO_PASSWORD,
-              existing.id,
-            ),
-            env.AUTH_DB.prepare("DELETE FROM passkeys WHERE account_id = ?").bind(existing.id),
-            env.AUTH_DB.prepare(
-              "UPDATE sessions SET revoked_at = ? WHERE account_id = ? AND revoked_at IS NULL",
-            ).bind(now, existing.id),
-          ];
-    await env.AUTH_DB.batch([
-      ...takeOver,
-      env.AUTH_DB.prepare("UPDATE accounts SET email_verified = 1 WHERE id = ?").bind(existing.id),
-      env.AUTH_DB.prepare(
-        "INSERT OR IGNORE INTO identities (provider, subject, account_id, email, created_at) VALUES ('google', ?, ?, ?, ?)",
-      ).bind(google.subject, existing.id, google.email, now),
-    ]);
-    const { email_verified: _verified, ...account } = existing;
-    return { account };
+    throw ApiError.conflict("An account with this email already exists", { google: "google.accountExists" });
   }
 
   const displayName = (google.name || google.email.split("@")[0] || "Driver").slice(0, 50);
@@ -139,4 +116,41 @@ export async function signInWithGoogle(
       ).bind(google.subject, accountId, google.email, now),
     ],
   );
+}
+
+/** Me → Connect Google: the signed-in person adds Google as another way into their account. */
+export async function linkGoogle(env: Env, accountId: string, idToken: string): Promise<{ email: string }> {
+  const google = await verifyFirebaseToken(env, idToken);
+  const owner = await env.AUTH_DB.prepare(
+    "SELECT account_id FROM identities WHERE provider = 'google' AND subject = ?",
+  )
+    .bind(google.subject)
+    .first<{ account_id: string }>();
+  if (owner && owner.account_id !== accountId) {
+    throw ApiError.conflict("This Google account belongs to another Revo account", {
+      google: "google.linkedElsewhere",
+    });
+  }
+  const now = nowIso();
+  await env.AUTH_DB.batch([
+    env.AUTH_DB.prepare(
+      `INSERT INTO identities (provider, subject, account_id, email, created_at) VALUES ('google', ?, ?, ?, ?)
+       ON CONFLICT (provider, subject) DO NOTHING`,
+    ).bind(google.subject, accountId, google.email, now),
+    // Google has proved this email, so when it is the account's own email Revo now knows it too.
+    env.AUTH_DB.prepare("UPDATE accounts SET email_verified = 1 WHERE id = ? AND email = ?").bind(
+      accountId,
+      google.email,
+    ),
+  ]);
+  return { email: google.email };
+}
+
+/** The Google account connected to this Revo account, if any. */
+export async function googleIdentity(env: Env, accountId: string): Promise<{ email: string } | null> {
+  return env.AUTH_DB.prepare(
+    "SELECT email FROM identities WHERE provider = 'google' AND account_id = ? ORDER BY created_at LIMIT 1",
+  )
+    .bind(accountId)
+    .first<{ email: string }>();
 }

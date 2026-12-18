@@ -59,27 +59,73 @@ describe("Google sign-in", () => {
     expect((await again.call("GET", "/auth/session")).body.id).toBe(first.body.id);
   });
 
-  it("links an account that has the same email and closes what an impostor could have left open", async () => {
+  it("never takes over an existing account with the same email", async () => {
     const email = uniqueEmail();
     const original = new Client();
-    const signUp = await original.call("POST", "/auth/sign-up", {
+    await original.call("POST", "/auth/sign-up", {
       displayName: "Same Email",
       email,
       password: "correct-horse-battery",
     });
 
-    const google = new Client();
-    const res = await google.call("POST", "/auth/google", { idToken: await googleToken({ email }) });
-    expect(res.status).toBe(200);
-    expect(res.body.id).toBe(signUp.body.id);
+    const res = await new Client().call("POST", "/auth/google", { idToken: await googleToken({ email }) });
+    expect(res.status).toBe(409);
+    expect(res.body.fields).toEqual({ google: "google.accountExists" });
 
-    // Revo never confirmed that email, so the old password and sessions stop working.
-    expect((await original.call("GET", "/auth/session")).status).toBe(401);
+    // The owner keeps their session and password.
+    expect((await original.call("GET", "/auth/session")).status).toBe(200);
     const password = await new Client().call("POST", "/auth/sign-in", {
       email,
       password: "correct-horse-battery",
     });
-    expect(password.status).toBe(401);
+    expect(password.status).toBe(200);
+  });
+
+  it("lets a signed-in person connect Google, then sign in with it", async () => {
+    const email = uniqueEmail();
+    const sub = `google-${crypto.randomUUID()}`;
+    const owner = new Client();
+    const signUp = await owner.call("POST", "/auth/sign-up", {
+      displayName: "Connector",
+      email,
+      password: "correct-horse-battery",
+    });
+
+    expect((await owner.call("GET", "/auth/google")).body).toEqual({ google: null });
+    const linked = await owner.call("POST", "/auth/google/link", {
+      idToken: await googleToken({ sub, email }),
+    });
+    expect(linked.status).toBe(200);
+    expect((await owner.call("GET", "/auth/google")).body).toEqual({ google: { email } });
+
+    const viaGoogle = await new Client().call("POST", "/auth/google", {
+      idToken: await googleToken({ sub, email }),
+    });
+    expect(viaGoogle.body.id).toBe(signUp.body.id);
+    // The password still works too.
+    expect(
+      (await new Client().call("POST", "/auth/sign-in", { email, password: "correct-horse-battery" })).status,
+    ).toBe(200);
+  });
+
+  it("refuses to connect a Google account that belongs to someone else", async () => {
+    const sub = `google-${crypto.randomUUID()}`;
+    await new Client().call("POST", "/auth/google", { idToken: await googleToken({ sub }) });
+
+    const other = new Client();
+    await other.call("POST", "/auth/sign-up", {
+      displayName: "Other",
+      email: uniqueEmail(),
+      password: "correct-horse-battery",
+    });
+    const res = await other.call("POST", "/auth/google/link", { idToken: await googleToken({ sub }) });
+    expect(res.status).toBe(409);
+    expect(res.body.fields).toEqual({ google: "google.linkedElsewhere" });
+  });
+
+  it("needs a session to connect Google", async () => {
+    const res = await new Client().call("POST", "/auth/google/link", { idToken: await googleToken() });
+    expect(res.status).toBe(401);
   });
 
   it.each([

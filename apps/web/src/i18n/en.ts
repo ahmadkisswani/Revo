@@ -253,6 +253,13 @@ export const en = {
   "error.google.cancelled": "Google sign-in cancelled.",
   "error.google.emailNotVerified":
     "Your Google email isn't verified yet. Verify it with Google, then try again.",
+  "google.title": "Google",
+  "google.connected": "Connected",
+  "google.connectText": "Add Google as another way to sign in to this account.",
+  "google.connect": "Connect Google",
+  "error.google.accountExists":
+    "You already have a Revo account with this email. Sign in with your email or passkey, then connect Google on the Me page.",
+  "error.google.linkedElsewhere": "This Google account is already used by another Revo account.",
 } as const;
 
 export type MessageKey = keyof typeof en;
