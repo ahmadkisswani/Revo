@@ -197,3 +197,53 @@ a.post__action:hover {
 .feed .nudge {
   margin: 0;
 }
+
+/* Profiles */
+.profile {
+  gap: var(--space-4);
+}
+.profile__head {
+  display: flex;
+  gap: var(--space-4);
+  align-items: flex-start;
+}
+.skeleton.profile__head {
+  height: 140px;
+}
+.avatar--large {
+  width: 72px;
+  height: 72px;
+  font-size: 32px;
+}
+.profile__who {
+  flex: 1;
+  min-width: 0;
+}
+.profile__bio {
+  margin-top: var(--space-2);
+  white-space: pre-line;
+}
+.profile__counts {
+  display: flex;
+  gap: var(--space-4);
+  margin-top: var(--space-2);
+}
+.profile__counts a {
+  color: var(--ink);
+  text-decoration: none;
+}
+.post__author {
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: none;
+}
+.post__author:hover {
+  text-decoration: underline;
+}
+a.avatar {
+  text-decoration: none;
+}
+
+.profile__counts a {
+  white-space: nowrap;
+}

@@ -9,7 +9,7 @@ import type {
   PostPage,
 } from "@revo/contracts";
 import type { Caller, Env } from "../../env";
-import type { CarAdded, PostCreated } from "../../events";
+import type { CarAdded, PersonFollowed, PostCreated } from "../../events";
 import { newId } from "../../lib/crypto";
 import { decodeCursor, encodeCursor } from "../../lib/cursor";
 import { ApiError } from "../../lib/errors";
@@ -123,12 +123,23 @@ export async function getPost(env: Env, id: string, me: string): Promise<Post> {
   return (await toPosts(env, [await findPostRow(env, id)], me))[0]!;
 }
 
-async function page(env: Env, me: string, filter: { authorId?: string; cursor?: string }): Promise<PostPage> {
+async function page(
+  env: Env,
+  me: string,
+  filter: { authorId?: string; followedBy?: string; cursor?: string },
+): Promise<PostPage> {
   const where = ["deleted_at IS NULL"];
   const params: string[] = [];
   if (filter.authorId) {
     where.push("author_id = ?");
     params.push(filter.authorId);
+  }
+  if (filter.followedBy) {
+    // People I follow, plus my own posts.
+    where.push(
+      "(author_id = ? OR author_id IN (SELECT followee_id FROM followings WHERE follower_id = ? AND following = 1))",
+    );
+    params.push(filter.followedBy, filter.followedBy);
   }
   const after = decodeCursor(filter.cursor);
   if (after) {
@@ -149,9 +160,34 @@ async function page(env: Env, me: string, filter: { authorId?: string; cursor?: 
   };
 }
 
-/** Newest posts from everyone. Follows arrive in sprint 5 and narrow this down. */
-export function feed(env: Env, me: string, cursor?: string): Promise<PostPage> {
-  return page(env, me, { cursor });
+/** Newest posts: from everyone, or only from people I follow (and me). */
+export function feed(
+  env: Env,
+  me: string,
+  cursor?: string,
+  scope: "everyone" | "following" = "everyone",
+): Promise<PostPage> {
+  return page(env, me, { cursor, followedBy: scope === "following" ? me : undefined });
+}
+
+/**
+ * Keeps the posts module's copy of follows up to date. Out-of-order events are safe: a change only
+ * applies if it is newer than what is stored, and the event marker is written in the same batch.
+ */
+export async function applyPersonFollowed(env: Env, event: PersonFollowed): Promise<void> {
+  const db = env.POSTS_DB;
+  await db.batch([
+    db
+      .prepare("INSERT INTO processed_events (event_id, processed_at) VALUES (?, ?) ON CONFLICT DO NOTHING")
+      .bind(event.id, nowIso()),
+    db
+      .prepare(
+        `INSERT INTO followings (follower_id, followee_id, following, changed_at) VALUES (?, ?, ?, ?)
+         ON CONFLICT (follower_id, followee_id) DO UPDATE SET following = excluded.following, changed_at = excluded.changed_at
+         WHERE excluded.changed_at > followings.changed_at`,
+      )
+      .bind(event.data.followerId, event.data.followeeId, event.data.following ? 1 : 0, event.occurredAt),
+  ]);
 }
 
 export function postsBy(env: Env, authorId: string, me: string, cursor?: string): Promise<PostPage> {

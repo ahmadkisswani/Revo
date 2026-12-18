@@ -1,0 +1,163 @@
+import { useState } from "react";
+import { Link, useParams } from "react-router";
+import { usePersonCars } from "../api/garage";
+import { usePersonListings } from "../api/market";
+import { useProfile, useToggleFollow } from "../api/people";
+import { usePeoplePosts } from "../api/posts";
+import { useSession } from "../api/session";
+import { CarCard } from "../components/CarCard";
+import { ListingCard } from "../components/ListingCard";
+import { PostCard } from "../components/PostCard";
+import { useI18n } from "../i18n";
+import type { MessageKey } from "../i18n/en";
+
+type Tab = "posts" | "garage" | "market";
+const TABS: { id: Tab; label: MessageKey }[] = [
+  { id: "posts", label: "profile.posts" },
+  { id: "garage", label: "profile.garage" },
+  { id: "market", label: "profile.forSale" },
+];
+
+/** A person's page: who they are, follow them, and their posts, garage and listings. */
+export function ProfilePage() {
+  const { t } = useI18n();
+  const { id = "" } = useParams();
+  const { data: me } = useSession();
+  const profile = useProfile(id);
+  const follow = useToggleFollow(id);
+  const [tab, setTab] = useState<Tab>("posts");
+  const isMe = me?.id === id;
+  const p = profile.data;
+
+  return (
+    <>
+      <header className="topbar">
+        <Link to="/home" className="topbar__back">
+          {t("app.back")}
+        </Link>
+        <h1 className="topbar__title" dir="auto">
+          {p?.displayName ?? ""}
+        </h1>
+        <span aria-hidden="true" />
+      </header>
+      <section className="page__body profile">
+        {profile.isPending && <div className="skeleton profile__head" aria-busy="true" />}
+        {profile.isError && <p className="notice">{t("profile.notFound")}</p>}
+        {p && (
+          <div className="profile__head">
+            <span className="avatar avatar--large" aria-hidden="true">
+              {p.displayName.slice(0, 1).toUpperCase()}
+            </span>
+            <div className="profile__who">
+              <h2 className="me__name" dir="auto">
+                {p.displayName}
+              </h2>
+              <p className="me__handle" dir="ltr">
+                @{p.username}
+              </p>
+              {p.bio && (
+                <p className="profile__bio" dir="auto">
+                  {p.bio}
+                </p>
+              )}
+              <p className="profile__counts">
+                <Link to={`/people/${id}/followers`}>
+                  <strong>{p.followersCount}</strong>{" "}
+                  {t(p.followersCount === 1 ? "profile.follower" : "profile.followers")}
+                </Link>
+                <Link to={`/people/${id}/following`}>
+                  <strong>{p.followingCount}</strong> {t("profile.following")}
+                </Link>
+              </p>
+            </div>
+            {isMe ? (
+              <Link to="/me" className="button button--small">
+                {t("me.editProfile")}
+              </Link>
+            ) : (
+              <button
+                type="button"
+                className={`button button--small ${p.followedByMe ? "" : "button--primary"}`}
+                aria-pressed={p.followedByMe}
+                disabled={follow.isPending}
+                onClick={() => follow.mutate(!p.followedByMe)}
+              >
+                {p.followedByMe ? t("profile.followingButton") : t("profile.follow")}
+              </button>
+            )}
+          </div>
+        )}
+
+        {p && (
+          <>
+            <div className="chips" role="tablist" aria-label={p.displayName}>
+              {TABS.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === item.id}
+                  className="chip"
+                  onClick={() => setTab(item.id)}
+                >
+                  {t(item.label)}
+                </button>
+              ))}
+            </div>
+            {tab === "posts" && <PersonPosts id={id} />}
+            {tab === "garage" && <PersonGarage id={id} />}
+            {tab === "market" && <PersonListings id={id} />}
+          </>
+        )}
+      </section>
+    </>
+  );
+}
+
+function PersonPosts({ id }: { id: string }) {
+  const { t } = useI18n();
+  const posts = usePeoplePosts(id);
+  const items = posts.data?.pages.flatMap((page) => page.items) ?? [];
+  if (posts.isPending) return <div className="skeleton post post--skeleton" aria-busy="true" />;
+  if (items.length === 0) return <p className="field__hint">{t("profile.noPosts")}</p>;
+  return (
+    <div className="stack">
+      {items.map((post) => (
+        <PostCard key={post.id} post={post} />
+      ))}
+      {posts.hasNextPage && (
+        <button type="button" className="button button--block" onClick={() => posts.fetchNextPage()}>
+          {t("market.more")}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function PersonGarage({ id }: { id: string }) {
+  const { t } = useI18n();
+  const cars = usePersonCars(id);
+  if (cars.isPending) return <div className="skeleton car-card" aria-busy="true" />;
+  if (!cars.data?.length) return <p className="field__hint">{t("profile.noCars")}</p>;
+  return (
+    <div className="car-list">
+      {cars.data.map((car) => (
+        <CarCard key={car.id} car={car} />
+      ))}
+    </div>
+  );
+}
+
+function PersonListings({ id }: { id: string }) {
+  const { t } = useI18n();
+  const listings = usePersonListings(id);
+  if (listings.isPending) return <div className="skeleton listing-card" aria-busy="true" />;
+  if (!listings.data?.length) return <p className="field__hint">{t("profile.noListings")}</p>;
+  return (
+    <div className="listing-grid">
+      {listings.data.map((listing) => (
+        <ListingCard key={listing.id} listing={listing} />
+      ))}
+    </div>
+  );
+}

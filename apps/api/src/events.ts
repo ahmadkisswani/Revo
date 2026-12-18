@@ -33,4 +33,10 @@ export type PostCreated = EventEnvelope<
   { postId: string; authorId: string; kind: "post" | "car_added"; carId: string | null; photoCount: number }
 >;
 
-export type RevoEvent = UserRegistered | CarAdded | PostCreated;
+/** Someone followed (following: true) or unfollowed (false) someone. */
+export type PersonFollowed = EventEnvelope<
+  "person.followed",
+  { followerId: string; followeeId: string; following: boolean }
+>;
+
+export type RevoEvent = UserRegistered | CarAdded | PostCreated | PersonFollowed;

@@ -1,7 +1,9 @@
-import type { Profile, UpdateProfileInput } from "@revo/contracts";
+import type { FollowState, PeoplePage, PersonSummary, Profile, UpdateProfileInput } from "@revo/contracts";
 import type { Env } from "../../env";
-import type { UserRegistered } from "../../events";
+import type { PersonFollowed, UserRegistered } from "../../events";
+import { newId } from "../../lib/crypto";
 import { ApiError } from "../../lib/errors";
+import { outboxInsert } from "../../lib/outbox";
 import { nowIso } from "../../lib/time";
 
 interface ProfileRow {
@@ -10,20 +12,25 @@ interface ProfileRow {
   display_name: string;
   bio: string | null;
   created_at: string;
+  followers_count: number;
+  following_count: number;
 }
 
-const toProfile = (row: ProfileRow): Profile => ({
+const PROFILE_COLUMNS = "id, username, display_name, bio, created_at, followers_count, following_count";
+
+const toProfile = (row: ProfileRow, followedByMe = false): Profile => ({
   id: row.id,
   username: row.username,
   displayName: row.display_name,
   bio: row.bio,
   joinedAt: row.created_at,
+  followersCount: row.followers_count,
+  followingCount: row.following_count,
+  followedByMe,
 });
 
 export async function findByUsername(env: Env, username: string): Promise<Profile> {
-  const row = await env.PEOPLE_DB.prepare(
-    "SELECT id, username, display_name, bio, created_at FROM profiles WHERE username = ?",
-  )
+  const row = await env.PEOPLE_DB.prepare(`SELECT ${PROFILE_COLUMNS} FROM profiles WHERE username = ?`)
     .bind(username.toLowerCase())
     .first<ProfileRow>();
   if (!row) throw ApiError.notFound("No one with that username");
@@ -31,9 +38,7 @@ export async function findByUsername(env: Env, username: string): Promise<Profil
 }
 
 export async function findById(env: Env, id: string): Promise<Profile | null> {
-  const row = await env.PEOPLE_DB.prepare(
-    "SELECT id, username, display_name, bio, created_at FROM profiles WHERE id = ?",
-  )
+  const row = await env.PEOPLE_DB.prepare(`SELECT ${PROFILE_COLUMNS} FROM profiles WHERE id = ?`)
     .bind(id)
     .first<ProfileRow>();
   return row ? toProfile(row) : null;
@@ -46,7 +51,7 @@ export async function updateProfile(env: Env, id: string, input: UpdateProfileIn
             bio = COALESCE(?, bio),
             updated_at = ?
       WHERE id = ?
-      RETURNING id, username, display_name, bio, created_at`,
+      RETURNING ${PROFILE_COLUMNS}`,
   )
     .bind(input.displayName ?? null, input.bio ?? null, nowIso(), id)
     .first<ProfileRow>();
@@ -71,4 +76,102 @@ export async function applyUserRegistered(env: Env, event: UserRegistered): Prom
     ).bind(event.data.accountId, event.data.username, event.data.displayName, event.occurredAt, now),
   ]);
   return (marker?.meta.changes ?? 0) > 0;
+}
+
+// ---------------------------------------------------------------- following
+
+/** A profile as someone else sees it, with "do I follow them". */
+export async function profileFor(env: Env, id: string, me: string): Promise<Profile> {
+  const [profile, follow] = await env.PEOPLE_DB.batch([
+    env.PEOPLE_DB.prepare(`SELECT ${PROFILE_COLUMNS} FROM profiles WHERE id = ?`).bind(id),
+    env.PEOPLE_DB.prepare("SELECT 1 AS yes FROM follows WHERE follower_id = ? AND followee_id = ?").bind(
+      me,
+      id,
+    ),
+  ]);
+  const row = profile?.results[0] as ProfileRow | undefined;
+  if (!row) throw ApiError.notFound("No such person");
+  return toProfile(row, (follow?.results.length ?? 0) > 0);
+}
+
+/**
+ * Follow or unfollow. The follow row, both counts (recounted, so they can never drift) and the
+ * person.followed event are saved in one batch. Doing it twice changes nothing.
+ */
+export async function setFollow(
+  env: Env,
+  me: string,
+  targetId: string,
+  following: boolean,
+): Promise<{ state: FollowState; eventId: string }> {
+  if (me === targetId) throw ApiError.validation({ person: "follow.self" });
+  const target = await env.PEOPLE_DB.prepare("SELECT id FROM profiles WHERE id = ?").bind(targetId).first();
+  if (!target) throw ApiError.notFound("No such person");
+  const db = env.PEOPLE_DB;
+  const now = nowIso();
+  const event: PersonFollowed = {
+    id: newId(),
+    type: "person.followed",
+    version: 1,
+    occurredAt: now,
+    data: { followerId: me, followeeId: targetId, following },
+  };
+  const recount = (id: string) =>
+    db
+      .prepare(
+        `UPDATE profiles SET
+           followers_count = (SELECT COUNT(*) FROM follows WHERE followee_id = ?1),
+           following_count = (SELECT COUNT(*) FROM follows WHERE follower_id = ?1)
+         WHERE id = ?1`,
+      )
+      .bind(id);
+  const results = await db.batch([
+    following
+      ? db
+          .prepare(
+            "INSERT INTO follows (follower_id, followee_id, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
+          )
+          .bind(me, targetId, now)
+      : db.prepare("DELETE FROM follows WHERE follower_id = ? AND followee_id = ?").bind(me, targetId),
+    recount(targetId),
+    recount(me),
+    outboxInsert(db, event),
+    db.prepare("SELECT followers_count FROM profiles WHERE id = ?").bind(targetId),
+  ]);
+  const count = (results[4]?.results[0] as { followers_count: number } | undefined)?.followers_count ?? 0;
+  return { state: { followersCount: count, followedByMe: following }, eventId: event.id };
+}
+
+/** Followers (who follows them) or following (whom they follow), newest first, 30 a page. */
+export async function listFollows(
+  env: Env,
+  id: string,
+  direction: "followers" | "following",
+  cursor?: string,
+): Promise<PeoplePage> {
+  const PAGE = 30;
+  const [mine, theirs] =
+    direction === "followers"
+      ? (["followee_id", "follower_id"] as const)
+      : (["follower_id", "followee_id"] as const);
+  const after = cursor ? atob(cursor).split("|") : null;
+  const { results } = await env.PEOPLE_DB.prepare(
+    `SELECT p.id, p.username, p.display_name, f.created_at, f.${theirs} AS other
+       FROM follows f JOIN profiles p ON p.id = f.${theirs}
+      WHERE f.${mine} = ? ${after ? `AND (f.created_at < ? OR (f.created_at = ? AND f.${theirs} < ?))` : ""}
+      ORDER BY f.created_at DESC, f.${theirs} DESC
+      LIMIT ?`,
+  )
+    .bind(id, ...(after ? [after[0], after[0], after[1]] : []), PAGE + 1)
+    .all<{ id: string; username: string; display_name: string; created_at: string; other: string }>();
+  const rows = results.slice(0, PAGE);
+  const last = rows.at(-1);
+  return {
+    items: rows.map((row): PersonSummary => ({
+      id: row.id,
+      username: row.username,
+      displayName: row.display_name,
+    })),
+    nextCursor: results.length > PAGE && last ? btoa(`${last.created_at}|${last.other}`) : null,
+  };
 }

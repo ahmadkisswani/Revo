@@ -41,6 +41,14 @@ export function useListing(id: string) {
   return useQuery({ queryKey: listingKey(id), queryFn: () => api<Listing>("GET", `/market/listings/${id}`) });
 }
 
+/** What a person has on the market now (their profile page). */
+export function usePersonListings(accountId: string) {
+  return useQuery({
+    queryKey: ["market", "person", accountId],
+    queryFn: () => api<Listing[]>("GET", `/market/people/${accountId}/listings`),
+  });
+}
+
 export function useMyListings() {
   return useQuery({
     queryKey: ["market", "mine"],

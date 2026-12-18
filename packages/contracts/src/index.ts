@@ -46,6 +46,27 @@ export interface Profile {
   displayName: string;
   bio: string | null;
   joinedAt: string;
+  followersCount: number;
+  followingCount: number;
+  /** Whether the person asking follows this profile (false on your own profile). */
+  followedByMe: boolean;
+}
+
+/** A person in a followers or following list. */
+export interface PersonSummary {
+  id: string;
+  username: string;
+  displayName: string;
+}
+
+export interface PeoplePage {
+  items: PersonSummary[];
+  nextCursor: string | null;
+}
+
+export interface FollowState {
+  followersCount: number;
+  followedByMe: boolean;
 }
 
 /** Every error has this shape (RFC 9457 problem details, plus a stable code). */
@@ -132,7 +153,8 @@ export type FieldErrorCode =
   | "post.photos.full"
   | "post.car.notYours"
   | "comment.required"
-  | "comment.tooLong";
+  | "comment.tooLong"
+  | "follow.self";
 
 // ---------------------------------------------------------------- garage
 

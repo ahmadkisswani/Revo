@@ -13,12 +13,15 @@ const FEED_KEY = ["posts", "feed"] as const;
 const postKey = (id: string) => ["posts", "post", id] as const;
 const commentsKey = (id: string) => ["posts", "comments", id] as const;
 
-export function useFeed() {
+export function useFeed(scope: "everyone" | "following" = "everyone") {
   return useInfiniteQuery({
-    queryKey: FEED_KEY,
+    queryKey: [...FEED_KEY, scope],
     initialPageParam: "",
     queryFn: ({ pageParam }) =>
-      api<PostPage>("GET", `/posts/feed${pageParam ? `?cursor=${encodeURIComponent(pageParam)}` : ""}`),
+      api<PostPage>(
+        "GET",
+        `/posts/feed?scope=${scope}${pageParam ? `&cursor=${encodeURIComponent(pageParam)}` : ""}`,
+      ),
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   });
 }
