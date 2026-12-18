@@ -1,0 +1,32 @@
+/**
+ * What the garage module offers other modules. They call these functions and never read
+ * the garage's tables, so the garage can change its storage without breaking them.
+ */
+import type { Car } from "@revo/contracts";
+import type { Env } from "../../env";
+import { toCar } from "./service";
+
+interface CarRow {
+  id: string;
+  owner_id: string;
+  make: string;
+  model: string;
+  year: number;
+  nickname: string | null;
+  photo_id: string | null;
+  created_at: string;
+}
+
+const COLUMNS = "id, owner_id, make, model, year, nickname, photo_id, created_at";
+
+/** Cars by id in one query; removed cars are simply missing from the result. */
+export async function carsByIds(env: Env, ids: string[]): Promise<Map<string, Car>> {
+  const unique = [...new Set(ids)];
+  if (unique.length === 0) return new Map();
+  const { results } = await env.GARAGE_DB.prepare(
+    `SELECT ${COLUMNS} FROM cars WHERE deleted_at IS NULL AND id IN (${unique.map(() => "?").join(",")})`,
+  )
+    .bind(...unique)
+    .all<CarRow>();
+  return new Map(results.map((row) => [row.id, toCar(row)]));
+}

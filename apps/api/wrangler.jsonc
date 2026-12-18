@@ -37,6 +37,14 @@
       "database_id": "00000000-0000-0000-0000-000000000003",
       "migrations_dir": "migrations/garage",
     },
+    // Marketplace tables share the garage database (free plan: 10 databases); see ADR 0006.
+    {
+      "binding": "MARKET_DB",
+      "database_name": "revo-garage-local",
+      "database_id": "00000000-0000-0000-0000-000000000003",
+      "migrations_dir": "migrations/market",
+      "migrations_table": "d1_migrations_market",
+    },
   ],
   "kv_namespaces": [{ "binding": "PHOTOS", "id": "local-photos-ns" }],
   "queues": {
@@ -77,6 +85,14 @@
           "database_name": "revo-garage-staging",
           "database_id": "9ea0df5d-b554-4ee3-ac37-2663fb867869",
           "migrations_dir": "migrations/garage",
+        },
+        // Marketplace tables share the garage database (free plan: 10 databases); see ADR 0006.
+        {
+          "binding": "MARKET_DB",
+          "database_name": "revo-garage-staging",
+          "database_id": "9ea0df5d-b554-4ee3-ac37-2663fb867869",
+          "migrations_dir": "migrations/market",
+          "migrations_table": "d1_migrations_market",
         },
       ],
       "kv_namespaces": [{ "binding": "PHOTOS", "id": "bbffd2073f514e7884a96a89afe77508" }],
@@ -122,6 +138,14 @@
           "database_name": "revo-garage",
           "database_id": "47b5181b-51e3-48ae-a17e-46ddd9f4c0a0",
           "migrations_dir": "migrations/garage",
+        },
+        // Marketplace tables share the garage database (free plan: 10 databases); see ADR 0006.
+        {
+          "binding": "MARKET_DB",
+          "database_name": "revo-garage",
+          "database_id": "47b5181b-51e3-48ae-a17e-46ddd9f4c0a0",
+          "migrations_dir": "migrations/market",
+          "migrations_table": "d1_migrations_market",
         },
       ],
       "kv_namespaces": [{ "binding": "PHOTOS", "id": "421c3c8f5f3d4a8893c4aa960c03d550" }],

@@ -1,6 +1,6 @@
 import { MAX_PHOTO_BYTES } from "@revo/contracts";
-import { newId } from "../../lib/crypto";
-import { ApiError } from "../../lib/errors";
+import { newId } from "./crypto";
+import { ApiError } from "./errors";
 
 export type PhotoType = "image/jpeg" | "image/png" | "image/webp";
 

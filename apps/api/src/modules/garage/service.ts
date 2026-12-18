@@ -5,7 +5,7 @@ import { newId } from "../../lib/crypto";
 import { ApiError } from "../../lib/errors";
 import { outboxInsert } from "../../lib/outbox";
 import { nowIso } from "../../lib/time";
-import type { PhotoStore, PhotoType } from "./photos";
+import type { PhotoStore, PhotoType } from "../../lib/photos";
 
 interface CarRow {
   id: string;
