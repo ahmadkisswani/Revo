@@ -74,13 +74,3 @@ CREATE TABLE messages (
   created_at       TEXT NOT NULL
 );
 CREATE INDEX idx_messages_conversation ON messages (conversation_id, created_at, id);
-
--- Same outbox shape as every module, so the marketplace can move to its own database unchanged.
-CREATE TABLE IF NOT EXISTS outbox (
-  id          TEXT PRIMARY KEY,
-  type        TEXT NOT NULL,
-  payload     TEXT NOT NULL,
-  created_at  TEXT NOT NULL,
-  sent_at     TEXT,
-  attempts    INTEGER NOT NULL DEFAULT 0
-);

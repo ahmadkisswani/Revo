@@ -79,6 +79,9 @@ export function CarPage() {
 
             {isMine && (
               <div className="stack">
+                <Link to={`/market/new?car=${id}`} className="button button--signal button--block">
+                  {t("garage.sell")}
+                </Link>
                 <label className="button button--block">
                   {uploading
                     ? t("me.saving")

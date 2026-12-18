@@ -2,7 +2,7 @@
 
 ## Shape
 
-Revo is one Cloudflare Worker made of **modules**. A module owns its routes, its D1 database and its event handlers. Today: `auth` and `people`. Coming next: `garage`, `posts`, `feed`, `alerts`.
+Revo is one Cloudflare Worker made of **modules**. A module owns its routes, its D1 database and its event handlers. Today: `auth`, `people`, `garage` and `market`. Coming next: `posts`, `feed`, `alerts`.
 
 Rules that keep modules independent, so any one can later move into its own Worker:
 

@@ -1,0 +1,24 @@
+name: Seed staging demo data
+
+# Fills staging with demo people, cars, listings, photos and chats through the public API,
+# so the app looks alive when it is shown. Run it by hand from the Actions tab. Safe to run
+# again: people that already exist are skipped. Never runs against production.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  seed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Seed
+        env:
+          REVO_SEED_PACE: slow
+        run: node scripts/demo/seed.mjs https://revo-staging.ahmadkisswanisite.workers.dev

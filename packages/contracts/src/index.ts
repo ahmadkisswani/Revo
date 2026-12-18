@@ -205,13 +205,34 @@ export interface VinDetails {
 
 // ---------------------------------------------------------------- marketplace
 
-export const CURRENCIES = ["JOD", "SAR", "AED", "KWD", "QAR", "BHD", "OMR", "EGP", "USD", "EUR", "GBP"] as const;
+export const CURRENCIES = [
+  "JOD",
+  "SAR",
+  "AED",
+  "KWD",
+  "QAR",
+  "BHD",
+  "OMR",
+  "EGP",
+  "USD",
+  "EUR",
+  "GBP",
+] as const;
 export type Currency = (typeof CURRENCIES)[number];
 export const RENT_PERIODS = ["day", "week", "month"] as const;
 export type RentPeriod = (typeof RENT_PERIODS)[number];
 export type ListingKind = "sale" | "rent";
 export type ListingCategory = "car" | "part";
-export const PART_TYPES = ["wheels", "body", "engine", "gearbox", "interior", "electronics", "lights", "other"] as const;
+export const PART_TYPES = [
+  "wheels",
+  "body",
+  "engine",
+  "gearbox",
+  "interior",
+  "electronics",
+  "lights",
+  "other",
+] as const;
 export type PartType = (typeof PART_TYPES)[number];
 export type PartCondition = "new" | "used";
 export const MAX_LISTING_PHOTOS = 8;
@@ -309,7 +330,12 @@ export interface Listing {
   /** Car listings: the car as it is now in the seller's garage. */
   car: Car | null;
   /** Part listings. */
-  part: { type: PartType; condition: PartCondition; fitsMake: string | null; fitsModel: string | null } | null;
+  part: {
+    type: PartType;
+    condition: PartCondition;
+    fitsMake: string | null;
+    fitsModel: string | null;
+  } | null;
   /** Gallery in order; the first one is the cover. */
   photoUrls: string[];
   createdAt: string;

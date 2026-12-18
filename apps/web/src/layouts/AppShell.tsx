@@ -1,12 +1,13 @@
 import { NavLink, Outlet } from "react-router";
+import { useUnreadCount } from "../api/market";
 import { Icon, type IconName } from "../components/Icon";
 import { useI18n } from "../i18n";
 import type { MessageKey } from "../i18n/en";
 
 const TABS: { to: string; label: MessageKey; icon: IconName }[] = [
   { to: "/home", label: "tabs.home", icon: "home" },
-  { to: "/post", label: "tabs.post", icon: "post" },
-  { to: "/alerts", label: "tabs.alerts", icon: "alerts" },
+  { to: "/market", label: "tabs.market", icon: "market" },
+  { to: "/inbox", label: "tabs.inbox", icon: "inbox" },
   { to: "/me", label: "tabs.me", icon: "me" },
 ];
 
@@ -16,6 +17,7 @@ const TABS: { to: string; label: MessageKey; icon: IconName }[] = [
  */
 export function AppShell() {
   const { t } = useI18n();
+  const unread = useUnreadCount();
   return (
     <div className="app-frame shell">
       <main className="page shell__main">
@@ -27,7 +29,12 @@ export function AppShell() {
         </span>
         {TABS.map((tab) => (
           <NavLink key={tab.to} to={tab.to} className="tabbar__link">
-            <Icon name={tab.icon} />
+            <span className="tabbar__icon">
+              <Icon name={tab.icon} />
+              {tab.to === "/inbox" && (unread.data ?? 0) > 0 && (
+                <span className="tabbar__badge">{unread.data}</span>
+              )}
+            </span>
             {t(tab.label)}
           </NavLink>
         ))}

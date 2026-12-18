@@ -16,7 +16,9 @@ Revo is serverless on Cloudflare: it costs close to nothing while small, and gro
 - English and Arabic, with a right-to-left layout and an Arabic typeface; the choice is remembered.
 - **My Garage:** add up to five cars (make, model, year, nickname) with a photo; a VIN can fill in the details. Photos are resized on the phone and lose their location data before upload.
 - Works on phones and computers: a bottom tab bar on phones, a side menu and a card grid on wider screens.
-- The app shell: four tabs (Home, Post, Alerts, Me), built mobile-first with Revo's own design.
+- **Market:** sell or rent a car from your garage, or sell a part (wheels, body, engine, gearbox, interior, electronics, lights). Up to 8 swipeable photos per listing, filters for cars for sale, cars for rent and parts, and search by words.
+- **Talk to the seller:** private chat inside Revo with an unread badge on the Inbox tab; sellers can also add a phone number for calls and WhatsApp. No payments in the app.
+- Four tabs: Home, Market, Inbox, Me, built mobile-first with Revo's own design.
 
 ## Architecture
 
@@ -27,6 +29,7 @@ flowchart TB
     auth["auth module"]
     people["people module"]
     garage["garage module"]
+    market["market module"]
   end
   auth -->|"account + event in one transaction"| authdb[("D1: revo-auth\naccounts, sessions, outbox")]
   auth -->|"outbox relay"| queue[["Queue: revo-events"]]
@@ -36,11 +39,14 @@ flowchart TB
   garage -->|"car + car.added in one transaction"| garagedb[("D1: revo-garage\ncars, outbox")]
   garage --> photos[("KV: revo-photos\ncar photos")]
   garage -->|"outbox relay"| queue
+  market -->|"listings, gallery, chats"| marketdb[("D1: revo-market\nlistings, photos, conversations, messages")]
+  market -->|"gallery photos"| photos
+  market -->|"carsByIds()"| garage
   queue -.->|"after 5 failed tries"| dlq[["Dead-letter queue"]]
 ```
 
 - **One Worker** serves the web app and the API. Cloudflare runs it close to every user and adds copies as traffic grows.
-- **A module per area** (auth, people; garage, posts, feed and alerts come next), each with **its own D1 database**. Modules never read each other's tables; they talk through **events on a Queue**.
+- **A module per area** (auth, people, garage, market; posts, feed and alerts come next), each with **its own D1 database**. Modules never read each other's tables; they talk through **events on a Queue**.
 - **No lost events:** an account and its `user.registered` event are written in one D1 transaction (outbox). A relay sends it right away, and a cron job retries anything that failed. Consumers record each event id, so a repeated message changes nothing.
 
 More in [docs/architecture.md](docs/architecture.md) and the decision records in [docs/adr](docs/adr).
@@ -92,6 +98,7 @@ The API tests start the real Worker locally (D1, Queues and rate limits included
   - Every push to `main` installs, builds the web app, applies D1 migrations, and deploys `revo-staging`.
   - Build logs are in the Cloudflare dashboard under Workers & Pages → revo-staging → Deployments.
   - No API tokens are stored in GitHub.
+- **Demo data on staging:** the "Seed staging demo data" workflow (Actions tab, Run workflow) adds demo people, cars, parts, listings with photos and chats through the public API. Locally: `node scripts/demo/seed.mjs http://127.0.0.1:8787`.
 - **Production** (`revo`) will be wired the same way, with a manual trigger, before the private beta.
 - **Secrets:** `PASSWORD_PEPPER` is stored only on the Worker; it was generated inside Cloudflare and never shown. Never change it once people have signed up.
 

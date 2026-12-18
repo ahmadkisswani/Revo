@@ -10,7 +10,7 @@ export interface Env {
   AUTH_DB: D1Database;
   PEOPLE_DB: D1Database;
   GARAGE_DB: D1Database;
-  /** Marketplace tables; today the same database as the garage (see ADR 0006). */
+  /** Marketplace: listings, gallery and conversations (see ADR 0006). */
   MARKET_DB: D1Database;
   /** Car photos (Workers KV until R2 is enabled; see ADR 0005). */
   PHOTOS: KVNamespace;

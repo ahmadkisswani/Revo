@@ -148,7 +148,7 @@ describe("listings", () => {
     for (let i = 0; i < 8; i++) expect((await addPhoto(client, listing.id)).status).toBe(201);
     const ninth = await addPhoto(client, listing.id);
     expect(ninth.status).toBe(400);
-    expect((await ninth.json()).fields).toEqual({ photo: "listing.photos.full" });
+    expect(((await ninth.json()) as { fields: unknown }).fields).toEqual({ photo: "listing.photos.full" });
 
     const full = await client.call("GET", `/market/listings/${listing.id}`);
     expect(full.body.photoUrls).toHaveLength(8);
