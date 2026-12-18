@@ -33,11 +33,15 @@ interface PostRow {
   comment_count: number;
   created_at: string;
   edited_at: string | null;
+  pinned_comment_id: string | null;
 }
 
 interface CommentRow {
   id: string;
   post_id: string;
+  parent_id: string | null;
+  edited_at: string | null;
+  like_count: number;
   author_id: string;
   author_name: string;
   body: string;
@@ -45,8 +49,9 @@ interface CommentRow {
 }
 
 const POST_COLUMNS =
-  "id, kind, author_id, author_name, body, car_id, car_title, like_count, comment_count, created_at, edited_at";
-const COMMENT_COLUMNS = "id, post_id, author_id, author_name, body, created_at";
+  "id, kind, author_id, author_name, body, car_id, car_title, like_count, comment_count, created_at, edited_at, pinned_comment_id";
+const COMMENT_COLUMNS =
+  "id, post_id, parent_id, author_id, author_name, body, created_at, edited_at, like_count";
 
 const photoUrl = (photoId: string) => `/api/v1/photos/${photoId}`;
 const placeholders = (count: number) => Array.from({ length: count }, () => "?").join(",");
@@ -344,13 +349,26 @@ export async function setLike(
 
 // ---------------------------------------------------------------- comments
 
-const toComment = (row: CommentRow, me: string, postAuthorId: string): PostComment => ({
+const toComment = (
+  row: CommentRow,
+  me: string,
+  post: { author_id: string; pinned_comment_id: string | null },
+  liked: Set<string>,
+  replies: PostComment[] = [],
+): PostComment => ({
   id: row.id,
   postId: row.post_id,
+  parentId: row.parent_id,
   author: { id: row.author_id, name: row.author_name },
   body: row.body,
   createdAt: row.created_at,
-  canDelete: row.author_id === me || postAuthorId === me,
+  editedAt: row.edited_at,
+  likeCount: row.like_count,
+  likedByMe: liked.has(row.id),
+  pinned: post.pinned_comment_id === row.id,
+  canEdit: row.author_id === me,
+  canDelete: row.author_id === me || post.author_id === me,
+  replies,
 });
 
 const recountComments = (db: D1Database, postId: string) =>
@@ -361,26 +379,87 @@ const recountComments = (db: D1Database, postId: string) =>
     )
     .bind(postId);
 
-/** Oldest first, so a conversation reads top to bottom. */
+async function findComment(env: Env, postId: string, commentId: string): Promise<CommentRow> {
+  const row = await env.POSTS_DB.prepare(
+    `SELECT ${COMMENT_COLUMNS} FROM comments WHERE id = ? AND post_id = ? AND deleted_at IS NULL`,
+  )
+    .bind(commentId, postId)
+    .first<CommentRow>();
+  if (!row) throw ApiError.notFound("No such comment");
+  return row;
+}
+
+/**
+ * Top-level comments oldest first, so a conversation reads top to bottom, each with its replies.
+ * The pinned comment comes first. A fixed number of queries per page: the page, its replies, and
+ * "which of these did I like".
+ */
 export async function listComments(
   env: Env,
   me: string,
   postId: string,
   cursor?: string,
 ): Promise<CommentPage> {
+  const db = env.POSTS_DB;
   const post = await findPostRow(env, postId);
   const after = decodeCursor(cursor);
-  const { results } = await env.POSTS_DB.prepare(
-    `SELECT ${COMMENT_COLUMNS} FROM comments
-      WHERE post_id = ? AND deleted_at IS NULL ${after ? "AND (created_at > ? OR (created_at = ? AND id > ?))" : ""}
-      ORDER BY created_at, id LIMIT ?`,
-  )
+  const { results } = await db
+    .prepare(
+      `SELECT ${COMMENT_COLUMNS} FROM comments
+        WHERE post_id = ? AND parent_id IS NULL AND deleted_at IS NULL
+          ${after ? "AND (created_at > ? OR (created_at = ? AND id > ?))" : ""}
+        ORDER BY created_at, id LIMIT ?`,
+    )
     .bind(postId, ...(after ? [after.createdAt, after.createdAt, after.id] : []), COMMENT_PAGE_SIZE + 1)
     .all<CommentRow>();
-  const rows = results.slice(0, COMMENT_PAGE_SIZE);
+  let rows = results.slice(0, COMMENT_PAGE_SIZE);
   const last = rows.at(-1);
+  // The pinned comment always shows first, on the first page only.
+  if (!after && post.pinned_comment_id) {
+    const pinned =
+      rows.find((row) => row.id === post.pinned_comment_id) ??
+      (await db
+        .prepare(`SELECT ${COMMENT_COLUMNS} FROM comments WHERE id = ? AND deleted_at IS NULL`)
+        .bind(post.pinned_comment_id)
+        .first<CommentRow>());
+    if (pinned) rows = [pinned, ...rows.filter((row) => row.id !== pinned.id)];
+  } else if (post.pinned_comment_id) {
+    rows = rows.filter((row) => row.id !== post.pinned_comment_id);
+  }
+
+  const ids = rows.map((row) => row.id);
+  let replies: CommentRow[] = [];
+  let liked = new Set<string>();
+  if (ids.length > 0) {
+    const [replyResult] = await db.batch([
+      db
+        .prepare(
+          `SELECT ${COMMENT_COLUMNS} FROM comments
+            WHERE parent_id IN (${placeholders(ids.length)}) AND deleted_at IS NULL
+            ORDER BY created_at, id LIMIT 500`,
+        )
+        .bind(...ids),
+    ]);
+    replies = (replyResult?.results ?? []) as CommentRow[];
+    const all = [...ids, ...replies.map((reply) => reply.id)];
+    const { results: likes } = await db
+      .prepare(
+        `SELECT comment_id FROM comment_likes WHERE account_id = ? AND comment_id IN (${placeholders(all.length)})`,
+      )
+      .bind(me, ...all)
+      .all<{ comment_id: string }>();
+    liked = new Set(likes.map((like) => like.comment_id));
+  }
+  const repliesOf = new Map<string, PostComment[]>();
+  for (const reply of replies) {
+    repliesOf.set(reply.parent_id!, [
+      ...(repliesOf.get(reply.parent_id!) ?? []),
+      toComment(reply, me, post, liked),
+    ]);
+  }
   return {
-    items: rows.map((row) => toComment(row, me, post.author_id)),
+    canPin: post.author_id === me,
+    items: rows.map((row) => toComment(row, me, post, liked, repliesOf.get(row.id) ?? [])),
     nextCursor: results.length > COMMENT_PAGE_SIZE && last ? encodeCursor(last) : null,
   };
 }
@@ -389,60 +468,146 @@ export async function addComment(
   env: Env,
   caller: Caller,
   postId: string,
-  body: string,
+  input: { body: string; parentId?: string; mentions?: string[] },
 ): Promise<{ comment: PostComment; eventId?: string }> {
   const db = env.POSTS_DB;
   const post = await findPostRow(env, postId);
+  let parent: CommentRow | null = null;
+  if (input.parentId) {
+    parent = await findComment(env, postId, input.parentId).catch(() => null);
+    // One level of replies: answering a reply answers its top-level comment.
+    if (parent?.parent_id) parent = await findComment(env, postId, parent.parent_id).catch(() => null);
+    if (!parent) throw ApiError.validation({ parentId: "comment.parent" });
+  }
   const row: CommentRow = {
     id: newId(),
     post_id: postId,
+    parent_id: parent?.id ?? null,
     author_id: caller.accountId,
     author_name: caller.displayName,
-    body,
+    body: input.body,
     created_at: nowIso(),
+    edited_at: null,
+    like_count: 0,
   };
-  const event: CommentAdded | null =
-    post.author_id !== caller.accountId
-      ? {
-          id: newId(),
-          type: "comment.added",
-          version: 1,
-          occurredAt: row.created_at,
-          data: {
-            postId,
-            postAuthorId: post.author_id,
-            commentId: row.id,
-            commenterId: caller.accountId,
-            commenterName: caller.displayName,
-            snippet: body.slice(0, 120),
-          },
-        }
-      : null;
+  const mentions = [...new Set(input.mentions ?? [])].filter((id) => id !== caller.accountId);
+  const event: CommentAdded = {
+    id: newId(),
+    type: "comment.added",
+    version: 1,
+    occurredAt: row.created_at,
+    data: {
+      postId,
+      postAuthorId: post.author_id,
+      commentId: row.id,
+      commenterId: caller.accountId,
+      commenterName: caller.displayName,
+      snippet: input.body.slice(0, 120),
+      parentAuthorId: parent?.author_id,
+      mentionIds: mentions,
+    },
+  };
+  // Only worth an event when someone else is told about it.
+  const tellsSomeone =
+    post.author_id !== caller.accountId ||
+    (parent && parent.author_id !== caller.accountId) ||
+    mentions.length > 0;
   await db.batch([
     db
-      .prepare(`INSERT INTO comments (${COMMENT_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?)`)
-      .bind(row.id, row.post_id, row.author_id, row.author_name, row.body, row.created_at),
+      .prepare(
+        `INSERT INTO comments (id, post_id, parent_id, author_id, author_name, body, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .bind(row.id, row.post_id, row.parent_id, row.author_id, row.author_name, row.body, row.created_at),
     recountComments(db, postId),
-    ...(event ? [outboxInsert(db, event)] : []),
+    ...(tellsSomeone ? [outboxInsert(db, event)] : []),
   ]);
-  return { comment: toComment(row, caller.accountId, post.author_id), eventId: event?.id };
+  return {
+    comment: toComment(row, caller.accountId, post, new Set()),
+    eventId: tellsSomeone ? event.id : undefined,
+  };
 }
 
-/** The comment's writer, or the author of the post it is on, may delete it. */
+/** Only the writer may change their comment. */
+export async function editComment(
+  env: Env,
+  me: string,
+  postId: string,
+  commentId: string,
+  body: string,
+): Promise<PostComment> {
+  const post = await findPostRow(env, postId);
+  const comment = await findComment(env, postId, commentId);
+  if (comment.author_id !== me) throw ApiError.notFound("No such comment");
+  const editedAt = nowIso();
+  await env.POSTS_DB.prepare("UPDATE comments SET body = ?, edited_at = ? WHERE id = ?")
+    .bind(body, editedAt, commentId)
+    .run();
+  return toComment({ ...comment, body, edited_at: editedAt }, me, post, new Set());
+}
+
+/** The writer or the post's author may delete. Replies go with their comment. */
 export async function deleteComment(env: Env, me: string, postId: string, commentId: string): Promise<void> {
   const db = env.POSTS_DB;
   const post = await findPostRow(env, postId);
-  const comment = await db
-    .prepare(`SELECT ${COMMENT_COLUMNS} FROM comments WHERE id = ? AND post_id = ? AND deleted_at IS NULL`)
-    .bind(commentId, postId)
-    .first<CommentRow>();
-  if (!comment || !toComment(comment, me, post.author_id).canDelete) {
-    throw ApiError.notFound("No such comment");
-  }
+  const comment = await findComment(env, postId, commentId);
+  if (comment.author_id !== me && post.author_id !== me) throw ApiError.notFound("No such comment");
+  const now = nowIso();
   await db.batch([
-    db.prepare("UPDATE comments SET deleted_at = ? WHERE id = ?").bind(nowIso(), commentId),
+    db
+      .prepare("UPDATE comments SET deleted_at = ?1 WHERE (id = ?2 OR parent_id = ?2) AND deleted_at IS NULL")
+      .bind(now, commentId),
+    db
+      .prepare("UPDATE posts SET pinned_comment_id = NULL WHERE id = ? AND pinned_comment_id = ?")
+      .bind(postId, commentId),
     recountComments(db, postId),
   ]);
+}
+
+/** Like or unlike a comment; the count is recounted in the same batch. */
+export async function setCommentLike(
+  env: Env,
+  me: string,
+  postId: string,
+  commentId: string,
+  liked: boolean,
+): Promise<{ likeCount: number; likedByMe: boolean }> {
+  const db = env.POSTS_DB;
+  await findComment(env, postId, commentId);
+  const [, counted] = await db.batch<{ like_count: number }>([
+    liked
+      ? db
+          .prepare(
+            "INSERT INTO comment_likes (comment_id, account_id, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
+          )
+          .bind(commentId, me, nowIso())
+      : db.prepare("DELETE FROM comment_likes WHERE comment_id = ? AND account_id = ?").bind(commentId, me),
+    db
+      .prepare(
+        `UPDATE comments SET like_count = (SELECT COUNT(*) FROM comment_likes WHERE comment_id = ?1)
+          WHERE id = ?1 RETURNING like_count`,
+      )
+      .bind(commentId),
+  ]);
+  return { likeCount: counted?.results[0]?.like_count ?? 0, likedByMe: liked };
+}
+
+/** The post's author pins one top-level comment (or unpins with null). */
+export async function pinComment(
+  env: Env,
+  me: string,
+  postId: string,
+  commentId: string | null,
+): Promise<void> {
+  const post = await findPostRow(env, postId);
+  if (post.author_id !== me) throw ApiError.notFound("No such post");
+  if (commentId) {
+    const comment = await findComment(env, postId, commentId);
+    if (comment.parent_id) throw ApiError.validation({ commentId: "comment.parent" });
+  }
+  await env.POSTS_DB.prepare("UPDATE posts SET pinned_comment_id = ? WHERE id = ?")
+    .bind(commentId, postId)
+    .run();
 }
 
 // ---------------------------------------------------------------- events

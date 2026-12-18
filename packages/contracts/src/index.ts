@@ -154,7 +154,8 @@ export type FieldErrorCode =
   | "post.car.notYours"
   | "comment.required"
   | "comment.tooLong"
-  | "follow.self";
+  | "follow.self"
+  | "comment.parent";
 
 // ---------------------------------------------------------------- garage
 
@@ -454,7 +455,18 @@ export type UpdatePostInput = z.infer<typeof updatePostInput>;
 
 export const commentInput = z.object({
   body: z.string().trim().min(1, "comment.required").max(MAX_COMMENT_CHARS, "comment.tooLong"),
+  /** Answering another comment (one level of replies). */
+  parentId: z.string().max(64).optional(),
+  /** People @mentioned in the comment, picked from suggestions; each gets an alert. */
+  mentions: z.array(z.string().max(64)).max(10).optional(),
 });
+
+export const updateCommentInput = z.object({
+  body: z.string().trim().min(1, "comment.required").max(MAX_COMMENT_CHARS, "comment.tooLong"),
+});
+export type UpdateCommentInput = z.infer<typeof updateCommentInput>;
+
+export const pinInput = z.object({ commentId: z.string().max(64).nullable() });
 export type CommentInput = z.infer<typeof commentInput>;
 
 /** "post": written by a person. "car_added": made by Revo when someone adds a car to their garage. */
@@ -491,21 +503,34 @@ export interface LikeState {
 export interface PostComment {
   id: string;
   postId: string;
+  /** Set on replies: the comment they answer. */
+  parentId: string | null;
   author: { id: string; name: string };
   body: string;
   createdAt: string;
+  editedAt: string | null;
+  likeCount: number;
+  likedByMe: boolean;
+  /** Pinned to the top by the post's author. */
+  pinned: boolean;
+  /** Only the writer may edit. */
+  canEdit: boolean;
   /** The comment's writer and the post's author may delete it. */
   canDelete: boolean;
+  /** Replies, oldest first (top-level comments only). */
+  replies: PostComment[];
 }
 
 export interface CommentPage {
+  /** The post's author may pin one comment. */
+  canPin: boolean;
   items: PostComment[];
   nextCursor: string | null;
 }
 
 // ---------------------------------------------------------------- alerts
 
-export type AlertKind = "like" | "comment" | "follow";
+export type AlertKind = "like" | "comment" | "follow" | "reply" | "mention";
 
 /** "Rami liked your post", "Dana commented: …", "Fadi started following you". */
 export interface Alert {

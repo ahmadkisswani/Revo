@@ -1,4 +1,12 @@
-import { commentInput, MAX_PHOTO_BYTES, MAX_POST_PHOTOS, postInput, updatePostInput } from "@revo/contracts";
+import {
+  commentInput,
+  MAX_PHOTO_BYTES,
+  MAX_POST_PHOTOS,
+  pinInput,
+  postInput,
+  updateCommentInput,
+  updatePostInput,
+} from "@revo/contracts";
 import { Hono, type Context } from "hono";
 import type { AppEnv } from "../../env";
 import { ApiError } from "../../lib/errors";
@@ -11,6 +19,9 @@ import {
   addComment,
   createPost,
   deleteComment,
+  editComment,
+  pinComment,
+  setCommentLike,
   deletePost,
   feed,
   getPost,
@@ -97,10 +108,31 @@ export const postsRoutes = new Hono<AppEnv>()
     ),
   )
   .post("/:id/comments", rateLimit("WRITE_LIMITER", "comment"), async (c) => {
-    const { body } = await parseBody(c.req.raw, commentInput);
-    const { comment, eventId } = await addComment(c.env, callerOf(c), c.req.param("id"), body);
+    const input = await parseBody(c.req.raw, commentInput);
+    const { comment, eventId } = await addComment(c.env, callerOf(c), c.req.param("id"), input);
     sendSoon(c, eventId);
     return c.json(comment, 201);
+  })
+  .patch("/:id/comments/:commentId", rateLimit("WRITE_LIMITER", "comment"), async (c) => {
+    const { body } = await parseBody(c.req.raw, updateCommentInput);
+    return c.json(
+      await editComment(c.env, callerOf(c).accountId, c.req.param("id"), c.req.param("commentId"), body),
+    );
+  })
+  .put("/:id/comments/:commentId/like", rateLimit("WRITE_LIMITER", "like"), async (c) =>
+    c.json(
+      await setCommentLike(c.env, callerOf(c).accountId, c.req.param("id"), c.req.param("commentId"), true),
+    ),
+  )
+  .delete("/:id/comments/:commentId/like", rateLimit("WRITE_LIMITER", "like"), async (c) =>
+    c.json(
+      await setCommentLike(c.env, callerOf(c).accountId, c.req.param("id"), c.req.param("commentId"), false),
+    ),
+  )
+  .put("/:id/pin", rateLimit("WRITE_LIMITER", "post"), async (c) => {
+    const { commentId } = await parseBody(c.req.raw, pinInput);
+    await pinComment(c.env, callerOf(c).accountId, c.req.param("id"), commentId);
+    return c.body(null, 204);
   })
   .delete("/:id/comments/:commentId", rateLimit("WRITE_LIMITER", "comment"), async (c) => {
     await deleteComment(c.env, callerOf(c).accountId, c.req.param("id"), c.req.param("commentId"));

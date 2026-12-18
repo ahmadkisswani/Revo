@@ -11,8 +11,16 @@ const TEXT: Record<Alert["kind"], MessageKey> = {
   like: "alerts.liked",
   comment: "alerts.commented",
   follow: "alerts.followed",
+  reply: "alerts.replied",
+  mention: "alerts.mentioned",
 };
-const ICON: Record<Alert["kind"], IconName> = { like: "heart", comment: "comment", follow: "me" };
+const ICON: Record<Alert["kind"], IconName> = {
+  like: "heart",
+  comment: "comment",
+  follow: "me",
+  reply: "comment",
+  mention: "comment",
+};
 
 export function Alerts() {
   const { t, language } = useI18n();

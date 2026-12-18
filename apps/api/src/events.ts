@@ -55,6 +55,10 @@ export type CommentAdded = EventEnvelope<
     commenterId: string;
     commenterName: string;
     snippet: string;
+    /** Set on replies: who wrote the comment being answered. */
+    parentAuthorId?: string;
+    /** People @mentioned. */
+    mentionIds?: string[];
   }
 >;
 

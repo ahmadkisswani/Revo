@@ -138,7 +138,8 @@ export function useComments(postId: string) {
 export function useAddComment(postId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: string) => api<PostComment>("POST", `/posts/${postId}/comments`, { body }),
+    mutationFn: (input: { body: string; parentId?: string; mentions?: string[] }) =>
+      api<PostComment>("POST", `/posts/${postId}/comments`, input),
     onSuccess: () => {
       patchPost(queryClient, postId, (post) => ({ ...post, commentCount: post.commentCount + 1 }));
       return queryClient.invalidateQueries({ queryKey: commentsKey(postId) });
@@ -157,5 +158,31 @@ export function useDeleteComment(postId: string) {
       }));
       return queryClient.invalidateQueries({ queryKey: commentsKey(postId) });
     },
+  });
+}
+
+export function useEditComment(postId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: string }) =>
+      api<PostComment>("PATCH", `/posts/${postId}/comments/${id}`, { body }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: commentsKey(postId) }),
+  });
+}
+
+export function useToggleCommentLike(postId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (comment: Pick<PostComment, "id" | "likedByMe">) =>
+      api<LikeState>(comment.likedByMe ? "DELETE" : "PUT", `/posts/${postId}/comments/${comment.id}/like`),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: commentsKey(postId) }),
+  });
+}
+
+export function usePinComment(postId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (commentId: string | null) => api<void>("PUT", `/posts/${postId}/pin`, { commentId }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: commentsKey(postId) }),
   });
 }
