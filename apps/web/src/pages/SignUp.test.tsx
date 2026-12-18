@@ -3,15 +3,18 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { I18nProvider } from "../i18n";
 import { SignUp } from "./SignUp";
 
-function renderSignUp() {
+function renderSignUp(language: "en" | "ar" = "en") {
   return render(
-    <QueryClientProvider client={new QueryClient()}>
-      <MemoryRouter>
-        <SignUp />
-      </MemoryRouter>
-    </QueryClientProvider>,
+    <I18nProvider language={language}>
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <SignUp />
+        </MemoryRouter>
+      </QueryClientProvider>
+    </I18nProvider>,
   );
 }
 
@@ -43,7 +46,7 @@ describe("SignUp", () => {
             status: 409,
             code: "conflict",
             detail: "An account with this email already exists",
-            fields: { email: "This email already has an account. Try signing in." },
+            fields: { email: "email.taken" },
           }),
           { status: 409, headers: { "Content-Type": "application/problem+json" } },
         ),
@@ -66,5 +69,16 @@ describe("SignUp", () => {
     await userEvent.click(screen.getByRole("button", { name: "Show password" }));
 
     expect(password).toHaveAttribute("type", "text");
+  });
+
+  it("speaks Arabic and lays the page out right to left", async () => {
+    vi.stubGlobal("fetch", vi.fn());
+    renderSignUp("ar");
+
+    await userEvent.click(screen.getByRole("button", { name: "أنشئ الحساب" }));
+
+    expect(screen.getByText("اكتب اسمك")).toBeInTheDocument();
+    expect(document.documentElement).toHaveAttribute("dir", "rtl");
+    expect(document.documentElement).toHaveAttribute("lang", "ar");
   });
 });

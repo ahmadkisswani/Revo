@@ -37,3 +37,9 @@
   border-color: var(--signal);
   color: var(--ink);
 }
+.welcome__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-4) var(--space-5) 0;
+}

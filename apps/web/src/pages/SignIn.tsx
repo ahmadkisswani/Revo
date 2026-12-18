@@ -1,12 +1,13 @@
 import { signInInput } from "@revo/contracts";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
-import { ApiRequestError } from "../api/client";
 import { useSignIn } from "../api/session";
 import { Field } from "../components/Field";
-import { fieldErrors } from "./form-errors";
+import { useI18n } from "../i18n";
+import { fieldErrors, requestErrors } from "./form-errors";
 
 export function SignIn() {
+  const { t, error } = useI18n();
   const navigate = useNavigate();
   const signIn = useSignIn();
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -23,45 +24,49 @@ export function SignIn() {
     try {
       await signIn.mutateAsync(parsed.data);
       navigate("/home", { replace: true });
-    } catch (error) {
-      if (error instanceof ApiRequestError) setErrors({ ...error.fields, form: error.message });
+    } catch (failure) {
+      setErrors(requestErrors(failure, "wrongLogin"));
     }
   }
+
+  const formMessage = errors.form === "wrongLogin" ? t("signIn.wrong") : errors.form && error(errors.form);
 
   return (
     <div className="app-frame">
       <header className="topbar">
-        <Link to="/" className="wordmark" aria-label="Revo home">
+        <Link to="/" className="wordmark" aria-label={t("welcome.home")}>
           REVO
         </Link>
       </header>
       <form className="page__body" onSubmit={onSubmit} noValidate>
-        <h1>Welcome back</h1>
-        {errors.form && (
+        <h1>{t("signIn.title")}</h1>
+        {formMessage && (
           <p className="notice" role="alert">
-            {errors.form}
+            {formMessage}
           </p>
         )}
         <Field
-          label="Email"
+          label={t("field.email")}
           name="email"
           type="email"
           autoComplete="email"
           inputMode="email"
-          error={errors.email}
+          dir="ltr"
+          error={errors.email && error(errors.email)}
         />
         <Field
-          label="Password"
+          label={t("field.password")}
           name="password"
           type="password"
           autoComplete="current-password"
-          error={errors.password}
+          dir="ltr"
+          error={errors.password && error(errors.password)}
         />
         <button className="button button--primary button--block" type="submit" disabled={signIn.isPending}>
-          {signIn.isPending ? "Signing in…" : "Sign in"}
+          {signIn.isPending ? t("signIn.submitting") : t("signIn.submit")}
         </button>
         <p>
-          New here? <Link to="/sign-up">Create an account</Link>
+          {t("signIn.new")} <Link to="/sign-up">{t("signIn.createLink")}</Link>
         </p>
       </form>
     </div>

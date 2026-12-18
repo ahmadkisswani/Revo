@@ -1,28 +1,32 @@
 import { Link } from "react-router";
+import { LanguageSwitch } from "../components/LanguageSwitch";
+import { useI18n } from "../i18n";
 
 export function Welcome() {
+  const { t } = useI18n();
   return (
     <div className="app-frame welcome">
-      <div className="welcome__hero">
+      <div className="welcome__top">
         <p className="wordmark" aria-hidden="true">
           REVO
         </p>
+        <LanguageSwitch compact />
+      </div>
+      <div className="welcome__hero">
         <h1 className="welcome__title">
-          Your car.
+          {t("welcome.title1")}
           <br />
-          Your people.
+          {t("welcome.title2")}
         </h1>
-        <p className="welcome__text">
-          Show your car, ask owners of the same model for help, and see what they are building.
-        </p>
+        <p className="welcome__text">{t("welcome.text")}</p>
       </div>
       <div className="stripe" aria-hidden="true" />
       <div className="welcome__actions">
         <Link to="/sign-up" className="button button--primary button--block">
-          Create your account
+          {t("welcome.create")}
         </Link>
         <Link to="/sign-in" className="button button--block">
-          I already have one
+          {t("welcome.signIn")}
         </Link>
       </div>
     </div>

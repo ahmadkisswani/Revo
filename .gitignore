@@ -8,3 +8,5 @@ playwright-report/
 test-results/
 .DS_Store
 apps/api/dist/
+e2e/playwright-report/
+e2e/test-results/

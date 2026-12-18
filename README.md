@@ -8,11 +8,12 @@ Revo is serverless on Cloudflare: it costs close to nothing while small, and gro
 | ------------------------------------------ | ------------------------------------------------------------------ | ------------------------------------ |
 | ![Welcome](docs/screenshots/1-welcome.png) | ![Sign up with field errors](docs/screenshots/2-signup-errors.png) | ![Home](docs/screenshots/3-home.png) |
 
-## What works today (sprint 1)
+## What works today
 
 - One-screen sign-up (name, email, password) and sign-in, with errors in plain words under each field.
 - Sessions that stay signed in while you use the app (30 days, sliding) and really end on sign-out.
-- A profile for every new account, created through an event, so modules stay independent.
+- A profile for every new account, created through an event, so modules stay independent; edit your name and bio on Me.
+- English and Arabic, with a right-to-left layout and an Arabic typeface; the choice is remembered.
 - The app shell: four tabs (Home, Post, Alerts, Me), built mobile-first with Revo's own design.
 
 ## Architecture
@@ -71,24 +72,27 @@ Checks (the same as CI):
 
 ```bash
 npm run format:check && npm run lint && npm run typecheck && npm test && npm run build
+npx playwright install chromium && npm run test:e2e
 ```
 
 The API tests start the real Worker locally (D1, Queues and rate limits included) and call it over HTTP.
 
 ## Pipelines
 
-- **CI** (`.github/workflows/ci.yml`) runs on every pull request and on `main`: formatting, lint, type check, tests, build.
-- **Deploy** (`.github/workflows/deploy.yml`):
-  - After a green CI run on `main`, it migrates the databases, deploys to **staging** and smoke-tests it.
-  - **Production** deploys only when started by hand.
-- One-time setup in GitHub, under Settings → Environments, for `staging` and `production`, add two secrets:
-  - `CLOUDFLARE_API_TOKEN`: a Cloudflare API token with the "Edit Cloudflare Workers" template, plus D1 Edit.
-  - `PASSWORD_PEPPER`: a long random string. Use a different one per environment and never change it after launch.
+- **CI** (`.github/workflows/ci.yml`) runs on every pull request and on `main` in two jobs:
+  - formatting, lint, type check, tests and build;
+  - end-to-end: a real browser signs up, edits the profile, signs out and in, and switches to Arabic, against the real Worker.
+- **Staging deploys through Cloudflare Workers Builds:**
+  - Every push to `main` installs, builds the web app, applies D1 migrations, and deploys `revo-staging`.
+  - Build logs are in the Cloudflare dashboard under Workers & Pages → revo-staging → Deployments.
+  - No API tokens are stored in GitHub.
+- **Production** (`revo`) will be wired the same way, with a manual trigger, before the private beta.
+- **Secrets:** `PASSWORD_PEPPER` is stored only on the Worker; it was generated inside Cloudflare and never shown. Never change it once people have signed up.
 
-| Environment | URL                                                |
-| ----------- | -------------------------------------------------- |
-| Staging     | https://revo-staging.ahmadkisswanisite.workers.dev |
-| Production  | https://revo.ahmadkisswanisite.workers.dev         |
+| Environment | URL                                                       |
+| ----------- | --------------------------------------------------------- |
+| Staging     | https://revo-staging.ahmadkisswanisite.workers.dev        |
+| Production  | https://revo.ahmadkisswanisite.workers.dev (not live yet) |
 
 ## Roadmap
 

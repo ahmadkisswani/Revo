@@ -1,7 +1,9 @@
 import { Icon } from "../components/Icon";
+import { useI18n } from "../i18n";
 
-/** The feed arrives in sprint 4; until then Home says what is coming and why it is empty. */
+/** The feed arrives with the garage; until then Home says what is coming and why it is empty. */
 export function Home() {
+  const { t } = useI18n();
   return (
     <>
       <header className="topbar">
@@ -10,12 +12,9 @@ export function Home() {
       <section className="empty" aria-labelledby="home-empty">
         <Icon name="car" size={40} />
         <h1 id="home-empty" className="empty__title">
-          Your garage comes first
+          {t("home.title")}
         </h1>
-        <p className="empty__text">
-          Soon you can add your car here. Your feed will then show posts and questions from owners of the same
-          model.
-        </p>
+        <p className="empty__text">{t("home.text")}</p>
       </section>
     </>
   );

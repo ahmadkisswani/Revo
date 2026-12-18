@@ -7,7 +7,7 @@ export async function parseBody<T extends z.ZodType>(request: Request, schema: T
   try {
     body = await request.json();
   } catch {
-    throw ApiError.validation({ body: "Send a JSON body" });
+    throw ApiError.validation({ body: "body.invalid" });
   }
   const result = schema.safeParse(body);
   if (!result.success) {

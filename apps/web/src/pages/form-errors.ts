@@ -1,6 +1,7 @@
 import type { z } from "zod";
+import { ApiRequestError } from "../api/client";
 
-/** First message per field, keyed like the server's `fields`. */
+/** First error code per field, keyed like the server's `fields`. */
 export function fieldErrors(issues: z.core.$ZodIssue[]): Record<string, string> {
   const errors: Record<string, string> = {};
   for (const issue of issues) {
@@ -8,4 +9,16 @@ export function fieldErrors(issues: z.core.$ZodIssue[]): Record<string, string> 
     errors[key] ??= issue.message;
   }
   return errors;
+}
+
+/** Turns a failed request into field codes plus one form-level code. */
+export function requestErrors(error: unknown, unauthenticatedCode = "generic"): Record<string, string> {
+  if (!(error instanceof ApiRequestError)) return { form: "generic" };
+  const { status, code } = error.problem;
+  const fields = error.fields;
+  if (Object.keys(fields).length > 0) return fields;
+  if (status === 0) return { form: "offline" };
+  if (code === "rate_limited") return { form: "rate_limited" };
+  if (code === "unauthenticated") return { form: unauthenticatedCode };
+  return { form: "generic" };
 }
