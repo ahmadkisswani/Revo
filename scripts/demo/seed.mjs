@@ -12,7 +12,7 @@
  */
 import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { commonsPhotos } from "./commons.mjs";
+import { commonsFiles } from "./commons.mjs";
 
 const base = process.argv[2];
 if (!base) throw new Error("Usage: seed.mjs <base url>");
@@ -29,24 +29,34 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const PHOTOS = new URL("./photos/", import.meta.url);
 // REVO_SEED_PHOTOS=commons uses real, freely licensed photos (needs internet); else drawn covers.
 const useCommons = process.env.REVO_SEED_PHOTOS === "commons";
+const FILES = {
+  supra: [
+    "File:Toyota Supra mk4.jpg",
+    "File:TOYOTA SUPRA (A80) HONG KONG.jpg",
+    "File:Toyota Supra Turbo - 45324969791.jpg",
+  ],
+  bbs: ["File:BBS wheel of BMW 320 Gruppe 5 in BMW-Museum in Munich, Bayern.JPG"],
+  e46: ["File:Bmw-330d-E46-sedan-M.jpg"],
+  lc: ["File:2021 Toyota Land Cruieser 300 ZX.jpg", "File:Toyota Land Cruiser J300 3.3 ZX 2022 (2).jpg"],
+  patrol: ["File:NISSAN PATROL Y62 China (2).jpg", "File:NISSAN PATROL Y62 China (30).jpg"],
+  mx5: ["File:Mazda MX-5 ND Wien 26 July 2020 JM (1).jpg", "File:Mazda MX-5 (ND) 1X7A7471.jpg"],
+  golf: ["File:VOLKSWAGEN GOLF GTI (Mk7, Typ 5G) MACAU.jpg"],
+  dsg: ["File:VW DSG transmission DTMB.jpg"],
+  seats: ['File:" 10 - FIAT 131 Racing seats yellow and red sport cars.jpg'],
+  civic: [
+    "File:Honda Civic (2021) sedan Sport DSC 7054.jpg",
+    "File:Honda Civic (2021) sedan Sport DSC 7055.jpg",
+  ],
+};
 const photoCache = new Map();
 
 /** Real photos for a search, or the drawn cover when there is no internet or no match. */
-async function photosFor(searches, count, art) {
+async function photosFor(key, count, art) {
   if (useCommons) {
-    const key = `${JSON.stringify(searches)}|${count}`;
-    if (!photoCache.has(key)) {
-      // Try each search in turn until one finds a matching photo.
-      let found = [];
-      for (const [search, titleMust] of searches) {
-        found = await commonsPhotos(search, count, titleMust).catch(() => []);
-        if (found.length > 0) break;
-      }
-      photoCache.set(key, found);
-    }
-    const found = photoCache.get(key);
+    if (!photoCache.has(key)) photoCache.set(key, await commonsFiles(FILES[key]).catch(() => []));
+    const found = photoCache.get(key).slice(0, count);
     if (found.length > 0) return found;
-    console.log(`  (no free photo found for ${JSON.stringify(searches)}, using the drawn cover)`);
+    console.log(`  (no photo for "${key}", using the drawn cover)`);
   }
   return Promise.all(
     art.map(async (file) => ({
@@ -107,20 +117,14 @@ const PEOPLE = [
         model: "Supra",
         year: 1998,
         nickname: "The A80",
-        photos: [
-          ["Toyota Supra Mk4", ["supra"]],
-          ["Toyota Supra A80", ["supra"]],
-        ],
+        photos: "supra",
         art: "supra",
       },
     ],
     listings: [
       {
         car: 0,
-        photos: [
-          ["Toyota Supra Mk4", ["supra"]],
-          ["Toyota Supra A80", ["supra"]],
-        ],
+        photos: "supra",
         count: 3,
         art: ["supra"],
         kind: "sale",
@@ -139,10 +143,7 @@ const PEOPLE = [
           condition: "used",
           fitsMake: "Toyota",
         },
-        photos: [
-          ["BBS alloy wheel", ["bbs"]],
-          ["alloy wheel car", ["wheel"]],
-        ],
+        photos: "bbs",
         count: 2,
         art: ["rims"],
         price: 950,
@@ -162,30 +163,22 @@ const PEOPLE = [
         model: "330i",
         year: 2003,
         nickname: "The silver one",
-        photos: [["BMW E46 sedan", ["e46"]]],
+        photos: "e46",
         art: "e46",
       },
     ],
     listings: [
       {
-        part: {
-          title: "BMW E46 headlights, facelift pair",
-          partType: "lights",
-          condition: "used",
-          fitsMake: "BMW",
-          fitsModel: "3 Series",
-        },
-        photos: [
-          ["BMW E46 headlight", ["headl"]],
-          ["car headlight", ["headl"]],
-        ],
+        car: 0,
+        photos: "e46",
         count: 1,
-        art: ["lights"],
-        price: 180,
+        art: ["e46"],
+        kind: "sale",
+        price: 6900,
         currency: "JOD",
         city: "Irbid",
         description:
-          "Original halogen units from a 2003 sedan. Clear lenses, no moisture inside, all tabs intact. Swapped them for xenon units.",
+          "330i M-Sport, automatic, 212,000 km. Cooling system and suspension bushes done this year, new tyres. Clean interior, AC works perfectly. Moving abroad, so the price is fair.",
         phone: "+962790000102",
         whatsapp: true,
       },
@@ -199,21 +192,21 @@ const PEOPLE = [
         make: "Toyota",
         model: "Land Cruiser",
         year: 2021,
-        photos: [["Toyota Land Cruiser 300", ["land cru", "300"]]],
+        photos: "lc",
         art: "lc",
       },
       {
         make: "Nissan",
         model: "Patrol",
         year: 2019,
-        photos: [["Nissan Patrol Y62", ["patrol"]]],
+        photos: "patrol",
         art: "patrol",
       },
     ],
     listings: [
       {
         car: 0,
-        photos: [["Toyota Land Cruiser 300", ["land cru", "300"]]],
+        photos: "lc",
         count: 2,
         art: ["lc"],
         kind: "rent",
@@ -228,7 +221,7 @@ const PEOPLE = [
       },
       {
         car: 1,
-        photos: [["Nissan Patrol Y62", ["patrol"]]],
+        photos: "patrol",
         count: 2,
         art: ["patrol"],
         kind: "sale",
@@ -243,11 +236,11 @@ const PEOPLE = [
   {
     name: "Maya Fares",
     bio: "Roadster season is every season.",
-    cars: [{ make: "Mazda", model: "MX-5", year: 2016, photos: [["Mazda MX-5 ND", ["mx-5"]]], art: "mx5" }],
+    cars: [{ make: "Mazda", model: "MX-5", year: 2016, photos: "mx5", art: "mx5" }],
     listings: [
       {
         car: 0,
-        photos: [["Mazda MX-5 ND", ["mx-5"]]],
+        photos: "mx5",
         count: 2,
         art: ["mx5"],
         kind: "rent",
@@ -268,7 +261,7 @@ const PEOPLE = [
         make: "Volkswagen",
         model: "Golf GTI",
         year: 2018,
-        photos: [["Volkswagen Golf GTI Mk7", ["golf", "gti"]]],
+        photos: "golf",
         art: "golf",
       },
     ],
@@ -281,7 +274,7 @@ const PEOPLE = [
           fitsMake: "Volkswagen",
           fitsModel: "Golf",
         },
-        photos: [["DSG gearbox", ["dsg"]]],
+        photos: "dsg",
         count: 1,
         art: ["gearbox"],
         price: 1400,
@@ -294,22 +287,19 @@ const PEOPLE = [
       },
       {
         part: {
-          title: "Recaro bucket seats, pair with rails",
+          title: "Racing bucket seats, pair",
           partType: "interior",
           condition: "used",
           fitsMake: "Volkswagen",
         },
-        photos: [
-          ["Recaro seat", ["recaro"]],
-          ["car bucket seat", ["seat"]],
-        ],
+        photos: "seats",
         count: 1,
         art: ["seats"],
         price: 600,
         currency: "JOD",
         city: "Zarqa",
         description:
-          "Cloth, no tears, side bolsters in good shape. Rails fit the Golf Mk7. Selling as a pair only.",
+          "Fabric racing seats in yellow and red, no tears, side bolsters in good shape. Rails not included. Selling as a pair only.",
       },
     ],
   },
@@ -321,14 +311,14 @@ const PEOPLE = [
         make: "Honda",
         model: "Civic",
         year: 2021,
-        photos: [["Honda Civic sedan", ["civic", "sedan"]]],
+        photos: "civic",
         art: "civic",
       },
     ],
     listings: [
       {
         car: 0,
-        photos: [["Honda Civic sedan", ["civic", "sedan"]]],
+        photos: "civic",
         count: 2,
         art: ["civic"],
         kind: "sale",
@@ -359,7 +349,7 @@ const CHATS = [
     from: "Omar Saleh",
     seller: "Sara Nasser",
     listing: 0,
-    lines: ["Would these fit a 2002 sedan?", "Yes, any facelift E46 sedan or touring."],
+    lines: ["Hi Sara, is the price final?", "Close to final. Come and drive it first."],
   },
   {
     from: "Maya Fares",
