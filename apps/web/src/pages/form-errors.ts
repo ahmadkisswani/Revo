@@ -1,4 +1,4 @@
-import type { z } from "zod";
+import type * as z from "zod/mini";
 import { ApiRequestError } from "../api/client";
 
 /** First error code per field, keyed like the server's `fields`. */

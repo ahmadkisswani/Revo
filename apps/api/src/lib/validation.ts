@@ -1,8 +1,8 @@
-import type { z } from "zod";
+import type * as z from "zod/mini";
 import { ApiError } from "./errors";
 
 /** Parses a JSON body with a contract schema; failures become a 400 with per-field messages. */
-export async function parseBody<T extends z.ZodType>(request: Request, schema: T): Promise<z.infer<T>> {
+export async function parseBody<T extends z.ZodMiniType>(request: Request, schema: T): Promise<z.infer<T>> {
   let body: unknown;
   try {
     body = await request.json();
@@ -13,7 +13,7 @@ export async function parseBody<T extends z.ZodType>(request: Request, schema: T
 }
 
 /** Validates any value (a JSON body, form fields) with a contract schema, the same way. */
-export function parseValue<T extends z.ZodType>(value: unknown, schema: T): z.infer<T> {
+export function parseValue<T extends z.ZodMiniType>(value: unknown, schema: T): z.infer<T> {
   const result = schema.safeParse(value);
   if (!result.success) {
     const fields: Record<string, string> = {};

@@ -1,7 +1,7 @@
 import { googleSignInInput, signInInput, signUpInput } from "@revo/contracts";
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from "@simplewebauthn/server";
 import type { Context } from "hono";
-import { z } from "zod";
+import * as z from "zod/mini";
 import { Hono } from "hono";
 import type { AppEnv } from "../../env";
 import {
@@ -32,8 +32,8 @@ import { createSession, revokeSession, signIn, signUp, toSessionUser } from "./s
 /** The browser's WebAuthn answer, checked in detail by the WebAuthn library. */
 const credentialBody = z.object({
   response: z.looseObject({
-    id: z.string().min(1).max(1024),
-    rawId: z.string().min(1).max(1024),
+    id: z.string().check(z.minLength(1), z.maxLength(1024)),
+    rawId: z.string().check(z.minLength(1), z.maxLength(1024)),
     type: z.literal("public-key"),
     response: z.looseObject({}),
   }),
