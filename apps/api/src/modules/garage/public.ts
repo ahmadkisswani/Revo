@@ -44,3 +44,13 @@ export async function carTags(env: Env, ids: string[]): Promise<Map<string, stri
     }),
   );
 }
+
+/** The car makes in someone's garage, lower case and without repeats (For you). */
+export async function garageMakes(env: Env, ownerId: string): Promise<string[]> {
+  const { results } = await env.GARAGE_DB.prepare(
+    "SELECT DISTINCT LOWER(TRIM(make)) AS make FROM cars WHERE owner_id = ? AND deleted_at IS NULL LIMIT 5",
+  )
+    .bind(ownerId)
+    .all<{ make: string }>();
+  return results.map((row) => row.make);
+}

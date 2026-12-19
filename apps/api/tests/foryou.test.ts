@@ -69,3 +69,61 @@ describe("your interests", () => {
     expect((await client.call("GET", "/foryou/interests")).body).toEqual({ interests: [] });
   });
 });
+
+describe("For you feed", () => {
+  type Page = { items: { id: string; author: { id: string } }[]; nextCursor: string | null };
+  const forYou = async (client: Client, cursor?: string) =>
+    (
+      await client.call(
+        "GET",
+        `/posts/feed?scope=foryou&limit=5${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
+      )
+    ).body as Page;
+
+  it("shows a new person others' posts, never their own or a blocked person's", async () => {
+    const me = await driver("Rania");
+    const friend = await driver("Omar");
+    const rude = await driver("Troll");
+    const good = await post(friend.client, "Sunset drive on the Dead Sea road");
+    const bad = await post(rude.client, "Look at my car");
+    await post(me.client, "My own post");
+    // Profiles are made from the sign-up event, so wait until the blocked person exists.
+    await eventually(async () => {
+      const res = await me.client.call("PUT", `/people/id/${rude.id}/block`);
+      return res.status === 200 ? true : undefined;
+    });
+    // Blocks reach the posts module through an event: wait until the newest-posts feed hides them.
+    await eventually(async () => {
+      const page = (await me.client.call("GET", "/posts/feed?limit=20")).body as Page;
+      return page.items.some((item) => item.id === bad) ? undefined : true;
+    });
+
+    const seen: string[] = [];
+    let cursor: string | undefined;
+    for (let i = 0; i < 40; i++) {
+      const page = await forYou(me.client, cursor);
+      seen.push(...page.items.map((item) => item.id));
+      for (const item of page.items) expect(item.author.id).not.toBe(me.id);
+      if (!page.nextCursor || seen.includes(good)) break;
+      cursor = page.nextCursor;
+    }
+    expect(seen).toContain(good);
+    expect(seen).not.toContain(bad);
+  });
+
+  it("keeps going past the For you list into newest posts without repeats", async () => {
+    const me = await driver("Yara");
+    const author = await driver("Sami");
+    for (let i = 0; i < 4; i++) await post(author.client, `Track day photo ${i}`);
+    const ids: string[] = [];
+    let cursor: string | undefined;
+    for (let i = 0; i < 30; i++) {
+      const page = await forYou(me.client, cursor);
+      ids.push(...page.items.map((item) => item.id));
+      if (!page.nextCursor) break;
+      cursor = page.nextCursor;
+    }
+    expect(ids.length).toBeGreaterThan(5);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+});
