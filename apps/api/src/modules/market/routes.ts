@@ -9,7 +9,7 @@ import {
 import { Hono } from "hono";
 import type { AppEnv } from "../../env";
 import { photoStore, readPhoto } from "../../lib/photos";
-import { screen } from "../../lib/moderation";
+import { screen, screenPhotos } from "../../lib/moderation";
 import { parseBody } from "../../lib/validation";
 import { signal } from "../live/hub";
 import { rateLimit } from "../../middleware/rate-limit";
@@ -81,6 +81,7 @@ export const marketRoutes = new Hono<AppEnv>()
   })
   .post("/listings/:id/photos", rateLimit("WRITE_LIMITER", "photo"), async (c) => {
     const photo = await readPhoto(c.req.raw);
+    await screenPhotos(c, [photo]);
     return c.json(
       await addListingPhoto(c.env, photoStore(c.env), callerOf(c).accountId, c.req.param("id"), photo),
       201,

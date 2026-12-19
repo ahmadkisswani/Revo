@@ -1,6 +1,6 @@
 import type { ModerationResult } from "@revo/contracts";
 import { WorkerEntrypoint } from "cloudflare:workers";
-import { findProblem, type CheckEnv } from "./check";
+import { findPhotoProblem, findProblem, type CheckEnv } from "./check";
 import { recordStrike, suspendedUntil } from "./standing";
 
 export type Env = CheckEnv;
@@ -23,6 +23,17 @@ export default class ModerationService extends WorkerEntrypoint<Env> {
     const category = await findProblem(this.env, texts);
     if (!category) return { ok: true };
     const { action, until } = await recordStrike(this.env, me, category, texts.join("\n"));
+    return { ok: false, category, action, until };
+  }
+
+  /**
+   * Checks photos before they are saved (nudity, child abuse, graphic violence). Same strikes
+   * as text. Without OPENAI_API_KEY (local development) photos are not checked.
+   */
+  async checkPhotos(me: string, photos: { bytes: ArrayBuffer; type: string }[]): Promise<ModerationResult> {
+    const category = await findPhotoProblem(this.env, photos);
+    if (!category) return { ok: true };
+    const { action, until } = await recordStrike(this.env, me, category, `[photo, ${photos.length} sent]`);
     return { ok: false, category, action, until };
   }
 

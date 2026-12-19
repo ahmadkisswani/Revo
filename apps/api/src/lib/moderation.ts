@@ -13,3 +13,13 @@ export async function screen(c: Context<AppEnv>, ...texts: (string | null | unde
   const result = await c.env.MODERATION.check(callerOf(c).accountId, present);
   if (!result.ok) throw ApiError.contentBlocked(result.category, result.action, result.until);
 }
+
+/** Asks the moderation service about photos before they are saved (ADR 0016). */
+export async function screenPhotos(
+  c: Context<AppEnv>,
+  photos: { bytes: ArrayBuffer; type: string }[],
+): Promise<void> {
+  if (photos.length === 0) return;
+  const result = await c.env.MODERATION.checkPhotos(callerOf(c).accountId, photos);
+  if (!result.ok) throw ApiError.contentBlocked(result.category, result.action, result.until);
+}

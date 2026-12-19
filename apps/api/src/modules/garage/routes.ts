@@ -3,7 +3,7 @@ import { Hono } from "hono";
 import type { AppEnv } from "../../env";
 import { ApiError } from "../../lib/errors";
 import { relayOutbox } from "../../lib/outbox";
-import { screen } from "../../lib/moderation";
+import { screen, screenPhotos } from "../../lib/moderation";
 import { parseBody } from "../../lib/validation";
 import { rateLimit } from "../../middleware/rate-limit";
 import { callerOf, requireCaller } from "../../middleware/session";
@@ -39,6 +39,7 @@ export const garageRoutes = new Hono<AppEnv>()
   /** The body is the image itself (already resized and stripped of location data by the app). */
   .put("/cars/:id/photo", rateLimit("WRITE_LIMITER", "photo"), async (c) => {
     const photo = await readPhoto(c.req.raw);
+    await screenPhotos(c, [photo]);
     return c.json(await setPhoto(c.env, photoStore(c.env), callerOf(c).accountId, c.req.param("id"), photo));
   });
 

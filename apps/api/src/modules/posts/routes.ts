@@ -12,7 +12,7 @@ import type { AppEnv } from "../../env";
 import { ApiError } from "../../lib/errors";
 import { relayOutbox } from "../../lib/outbox";
 import { checkPhoto, photoStore, type PhotoType } from "../../lib/photos";
-import { screen } from "../../lib/moderation";
+import { screen, screenPhotos } from "../../lib/moderation";
 import { parseBody, parseValue } from "../../lib/validation";
 import { rateLimit } from "../../middleware/rate-limit";
 import { callerOf, requireCaller } from "../../middleware/session";
@@ -89,6 +89,7 @@ export const postsRoutes = new Hono<AppEnv>()
   .post("/", rateLimit("WRITE_LIMITER", "post"), async (c) => {
     const { input, files } = await readNewPost(c.req.raw);
     await screen(c, input.body);
+    await screenPhotos(c, files);
     const { post, eventId } = await createPost(c.env, photoStore(c.env), callerOf(c), input, files);
     c.executionCtx.waitUntil(relayOutbox(c.env, "POSTS_DB", [eventId]).catch(() => undefined));
     return c.json(post, 201);
