@@ -13,7 +13,7 @@ Revo is serverless on Cloudflare: it costs close to nothing while small, and gro
 - One-screen sign-up (name, email, password) and sign-in, with errors in plain words under each field.
 - **Easy sign-in:** "Continue with Google" (through Firebase Authentication) and **passkeys**: sign in with Face ID, a fingerprint or the screen lock, or scan a QR code with your phone on a computer. Add and remove passkeys on Me.
 - **Email codes:** new accounts confirm their email with a 6-digit code, and "Forgot your password?" sends a code to choose a new one (Cloudflare Email Service).
-- **Safe community:** posts, comments, messages, listings and profiles are checked before they are published. Bad words (English and Arabic) and, with AI, racism, sexual content and violence are blocked. Strikes lead to a warning, then suspensions of 3 days, 30 days, then a ban.
+- **Safe community:** posts, comments, messages, listings and profiles are checked before they are published. Bad words (English and Arabic) and, with AI, racism, sexual content and violence are blocked; photos are checked for nudity and graphic violence. Strikes lead to a warning, then suspensions of 3 days, 30 days, then a ban.
 - Sessions that stay signed in while you use the app (30 days, sliding) and really end on sign-out.
 - A profile for every new account, created through an event, so modules stay independent; edit your name and bio on Me.
 - English and Arabic, with a right-to-left layout and an Arabic typeface; the choice is remembered.
@@ -73,7 +73,7 @@ More in [docs/architecture.md](docs/architecture.md) and the decision records in
 - CSRF: every write needs the `X-Revo-Client` header and a matching `Origin`.
 - Rate limits: 10 sign-in or sign-up attempts per minute per IP, 60 writes per minute per account.
 - Email codes: 6 random digits, only a hash stored, 10 minutes, 5 tries, a new one at most once a minute. "Forgot password" answers the same for every email.
-- Moderation (ADR 0016): free by design. The word list always runs; the AI check stops at 300 a day, inside Workers AI's free daily share, and then only the word list runs until midnight UTC.
+- Moderation (ADR 0016): free by design. The word list always runs; Llama Guard stops at 300 checks a day, inside Workers AI's free daily share, and then OpenAI's free moderation model takes over. Photos use OpenAI's model; its key is a secret on the moderation Worker only.
 - Errors use [problem details](https://www.rfc-editor.org/rfc/rfc9457) with a stable `code`; internal details are logged, never returned.
 
 ## Project layout

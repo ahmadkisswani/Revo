@@ -1,4 +1,5 @@
 import type { ModerationCategory } from "@revo/contracts";
+import { openAiPhoto, openAiText } from "./openai";
 import { hasBadWords } from "./words";
 
 /** Llama Guard 3 hazard codes Revo blocks. Others (advice, privacy, elections…) don't apply here. */
@@ -18,6 +19,8 @@ export interface CheckEnv {
   MODERATION_DB: D1Database;
   AI?: Ai;
   AI_DAILY_CHECKS?: string;
+  /** OpenAI's free moderation model: photos, and text when Llama Guard can't check. */
+  OPENAI_API_KEY?: string;
 }
 
 /**
@@ -55,8 +58,9 @@ export function verdictOf(output: Ai_Cf_Meta_Llama_Guard_3_8B_Output): Moderatio
   return null;
 }
 
-async function aiVerdict(env: CheckEnv, text: string): Promise<ModerationCategory | null> {
-  if (!env.AI || !(await takeAiCheck(env))) return null;
+/** Llama Guard's verdict, or undefined when it did not check (no AI, daily cap, or a failure). */
+async function llamaGuard(env: CheckEnv, text: string): Promise<ModerationCategory | null | undefined> {
+  if (!env.AI || !(await takeAiCheck(env))) return undefined;
   try {
     const output = await env.AI.run("@cf/meta/llama-guard-3-8b", {
       messages: [{ role: "user", content: text.slice(0, MAX_AI_CHARS) }],
@@ -65,10 +69,29 @@ async function aiVerdict(env: CheckEnv, text: string): Promise<ModerationCategor
     });
     return verdictOf(output as Ai_Cf_Meta_Llama_Guard_3_8B_Output);
   } catch (error) {
-    // The AI being down must not stop people posting; the word list already ran.
     console.error("moderation AI failed", error);
-    return null;
+    return undefined;
   }
+}
+
+/**
+ * Llama Guard first (Cloudflare, free daily share); when it can't check, OpenAI (free).
+ * If neither can, the text is allowed: being down must not stop people posting, and the word
+ * list already ran.
+ */
+async function aiVerdict(env: CheckEnv, text: string): Promise<ModerationCategory | null> {
+  const first = await llamaGuard(env, text);
+  if (first !== undefined) return first;
+  return (await openAiText(env.OPENAI_API_KEY, text.slice(0, MAX_AI_CHARS))) ?? null;
+}
+
+/** The first problem in any of the photos, or null. Checked side by side. */
+export async function findPhotoProblem(
+  env: CheckEnv,
+  photos: { bytes: ArrayBuffer; type: string }[],
+): Promise<ModerationCategory | null> {
+  const verdicts = await Promise.all(photos.map((photo) => openAiPhoto(env.OPENAI_API_KEY, photo)));
+  return verdicts.find((verdict): verdict is ModerationCategory => typeof verdict === "string") ?? null;
 }
 
 /** The first problem in any of the texts, or null. Bad words first: free and instant. */

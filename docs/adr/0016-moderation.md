@@ -31,9 +31,15 @@ no cost while it is small. It should also be its own service (ADR 0014).
   The app shows a banner with the end date on every screen.
 - **The person is told** what happened: blocked, warned or suspended (422 `content_blocked`).
 
+- **Photos** (posts, listings, car photos, profile pictures) go to OpenAI's free moderation
+  model (`omni-moderation-latest`) before they are saved: nudity, child abuse and graphic
+  violence are blocked, with the same strikes. Plain "violence" is allowed (car crash photos).
+  The key is the Worker secret `OPENAI_API_KEY` on the moderation Worker only.
+- **Text fallback:** when Llama Guard can't check (daily cap reached, or it fails), OpenAI checks
+  the text instead. If neither can answer, the text or photo is allowed and the failure is logged.
+
 ## Next
 
-- Photos: OpenAI's free moderation model (needs a free key, kept as a Worker secret).
 - A Report button, appeals, and a small admin page to review strikes.
 
 ## Consequences
