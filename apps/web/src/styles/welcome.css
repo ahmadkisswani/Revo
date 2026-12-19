@@ -1,9 +1,15 @@
-/* The landing page (signed-out visitors). Revo's colours: ink, paper, signal orange. */
+/*
+ * The landing page (signed-out visitors). It leads with a real car photo and real posts.
+ * The one loud thing is the narrow, heavy headline; number plates name the cars.
+ */
 .landing {
+  --edge: var(--space-4);
   min-height: 100dvh;
   background: var(--paper);
   color: var(--ink);
 }
+
+/* Top bar: sits on the photo, then turns solid when the page scrolls under it. */
 .landing__nav {
   position: sticky;
   top: 0;
@@ -12,15 +18,17 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--line);
-  background: color-mix(in srgb, var(--paper) 88%, transparent);
-  backdrop-filter: blur(8px);
+  padding: var(--space-3) var(--edge);
+  background: color-mix(in srgb, var(--paper) 85%, transparent);
+  backdrop-filter: blur(10px);
 }
 .landing__nav-actions {
   display: flex;
   align-items: center;
   gap: var(--space-3);
+}
+.landing__nav .button {
+  white-space: nowrap;
 }
 .landing__nav-link {
   display: none;
@@ -29,313 +37,305 @@
   text-decoration: none;
 }
 
+/* Hero: the GR86 fills the screen; words sit on the dark lower part of the photo. */
 .landing__hero {
+  position: relative;
   display: grid;
-  gap: var(--space-5);
-  padding: var(--space-6) var(--space-4) var(--space-7);
-  background:
-    radial-gradient(120% 60% at 50% 100%, rgb(255 91 31 / 0.12), transparent 60%),
-    linear-gradient(180deg, #0b0c0e, #121316);
-  color: var(--ink);
+  align-content: end;
+  min-height: min(88svh, 820px);
+  padding: var(--space-7) var(--edge) var(--space-6);
   overflow: hidden;
-  text-align: center;
+  isolation: isolate;
 }
-.landing__intro,
-.landing__actions {
-  display: grid;
-  justify-items: center;
-}
-.landing__car {
+.landing__photo {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
   width: 100%;
-  max-width: 560px;
-  height: auto;
-  margin: 0 auto;
-  border-radius: 20px;
-  mask-image: linear-gradient(180deg, transparent 0, #000 18%, #000 80%, transparent 100%);
+  height: 100%;
+  object-fit: cover;
+  object-position: 62% 40%;
 }
-.landing__eyebrow {
-  margin: 0 0 var(--space-3);
-  color: var(--signal);
-  font-size: 14px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+.landing__hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(180deg, rgb(0 0 0 / 0.15) 0%, rgb(0 0 0 / 0.1) 35%, var(--paper) 96%);
+}
+.landing__hero-text {
+  max-width: 640px;
 }
 .landing__title {
   margin: 0;
-  font-size: clamp(44px, 12vw, 96px);
-  font-weight: 800;
-  line-height: 1;
-  letter-spacing: -0.02em;
-}
-.landing__title span {
-  color: var(--signal);
+  font-size: clamp(56px, 17vw, 132px);
+  font-stretch: 62%;
+  font-weight: 900;
+  line-height: 0.86;
+  letter-spacing: -0.01em;
+  word-spacing: 0.06em;
+  text-wrap: balance;
 }
 .landing__lead {
-  max-width: 34ch;
+  max-width: 34em;
+  text-shadow: 0 1px 12px rgb(0 0 0 / 0.8);
   margin: var(--space-4) 0 0;
-  font-size: 19px;
+  font-size: 18px;
+  line-height: 1.5;
   color: var(--ink-soft);
 }
 .landing__cta {
-  display: grid;
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--space-3);
-  width: 100%;
-  max-width: 420px;
+  margin-top: var(--space-5);
 }
 .landing__ghost {
   border-color: #4a4c52;
-  background: transparent;
+  background: rgb(0 0 0 / 0.35);
   color: var(--ink);
 }
-.landing__note {
-  margin: var(--space-3) 0 0;
-  font-size: 14px;
-  color: #a9a49b;
-}
-.landing__phones {
-  position: relative;
-  height: 430px;
-  max-width: 380px;
-  width: 100%;
-  margin: 0 auto;
-}
-.landing__phone {
-  position: absolute;
-  width: 200px;
-  height: auto;
-  border: 6px solid #2a2c31;
-  border-radius: 28px;
-  background: var(--paper);
-  box-shadow: 0 24px 60px rgb(0 0 0 / 0.45);
-}
-.landing__phone--back {
-  inset-inline-start: 0;
-  top: 40px;
-  rotate: -6deg;
-  opacity: 0.85;
-}
-.landing__phone--front {
-  inset-inline-end: 0;
-  top: 0;
-  rotate: 4deg;
+.landing__credit {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-6) 0 0;
+  font-size: 13px;
+  color: var(--muted);
 }
 
-.landing__section {
-  padding: var(--space-7) var(--space-4);
+/* A number plate: white, black letters, the year small on the left. */
+.plate {
+  display: inline-flex;
+  align-items: stretch;
+  border: 2px solid #111;
+  border-radius: 5px;
+  background: #f3f1ed;
+  color: #111;
+  font-family: "Archivo Variable", system-ui, sans-serif;
+  font-weight: 800;
+  line-height: 1;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.5);
+}
+.plate__year {
+  padding: 5px 6px;
+  border-inline-end: 2px solid #111;
+  font-size: 11px;
+  font-stretch: 80%;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
+.plate__car {
+  padding: 6px 10px;
+  font-size: 18px;
+  font-stretch: 70%;
+  letter-spacing: 0.06em;
+}
+
+/* Posts: real photos with the owner's words under them, like the feed. */
+.landing__posts {
+  padding: var(--space-7) 0 var(--space-6);
 }
 .landing__heading {
-  max-width: 20ch;
-  margin: 0 0 var(--space-5);
-  font-size: clamp(30px, 7vw, 48px);
-  line-height: 1.05;
+  margin: 0 var(--edge) var(--space-5);
+  font-size: 28px;
+  font-stretch: 75%;
+  font-weight: 900;
 }
-.landing__features {
+.landing__post-list {
   display: grid;
-  gap: var(--space-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.landing__feature {
-  padding: var(--space-5);
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background: var(--paper-raised);
-}
-.landing__feature h3 {
-  margin: var(--space-3) 0 var(--space-2);
-  font-size: 20px;
-}
-.landing__feature p {
-  margin: 0;
-  color: var(--ink-soft);
-}
-.landing__feature-icon {
-  display: inline-grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
-  background: rgb(255 91 31 / 0.15);
-  color: var(--signal);
-}
-
-.landing__section--screens {
-  background: #121316;
-}
-.landing__screens {
-  display: flex;
+  grid-auto-flow: column;
+  grid-auto-columns: 82%;
   gap: var(--space-4);
-  margin: 0 calc(-1 * var(--space-4));
-  padding: 0 var(--space-4) var(--space-3);
+  margin: 0;
+  padding: 0 var(--edge) var(--space-2);
   list-style: none;
   overflow-x: auto;
   scroll-snap-type: x mandatory;
+  scroll-padding-inline: var(--edge);
 }
-.landing__screens li {
-  flex: none;
-  display: grid;
-  gap: var(--space-2);
-  justify-items: center;
-  scroll-snap-align: center;
-  font-weight: 700;
+.landing__post {
+  scroll-snap-align: start;
 }
-.landing__screens img {
-  width: 220px;
+.landing__post-photo {
+  position: relative;
+}
+.landing__post-photo img {
+  display: block;
+  width: 100%;
   height: auto;
-  border: 6px solid #2a2c31;
-  border-radius: 28px;
-  background: var(--paper);
-  box-shadow: 0 20px 50px rgb(0 0 0 / 0.5);
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  border-radius: 10px;
 }
-
-.landing__steps {
-  display: grid;
-  gap: var(--space-5);
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.landing__post-photo .plate {
+  position: absolute;
+  inset-block-end: 10px;
+  inset-inline-start: 10px;
 }
-.landing__steps h3 {
-  margin: var(--space-2) 0 var(--space-1);
-  font-size: 20px;
-}
-.landing__steps p {
-  margin: 0;
-  color: var(--ink-soft);
-}
-.landing__step-number {
-  display: inline-grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border: 2px solid var(--signal);
-  border-radius: 999px;
-  color: var(--signal);
-  font-size: 20px;
+.landing__post-who {
+  margin: var(--space-3) 0 var(--space-1);
   font-weight: 800;
 }
+.landing__post-text {
+  margin: 0;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+.landing__post-stats {
+  margin: var(--space-2) 0 0;
+  font-size: 14px;
+  color: var(--muted);
+}
 
-.landing__final {
+/* Three screens, each with one sentence of why. */
+.landing__rows {
   display: grid;
-  justify-items: start;
-  gap: var(--space-3);
-  margin: 0 var(--space-4) var(--space-7);
-  padding: var(--space-6) var(--space-5);
-  border-radius: 18px;
-  background: linear-gradient(135deg, #ff5b1f, #ff7a3d);
+  gap: var(--space-7);
+  padding: var(--space-6) var(--edge) var(--space-7);
+}
+.landing__row {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-5);
+}
+.landing__row img {
+  width: 100%;
+  height: auto;
+  border: 5px solid #2a2c31;
+  border-radius: 20px;
+}
+.landing__row h2 {
+  margin: 0 0 var(--space-2);
+  font-size: 22px;
+  font-stretch: 80%;
+  font-weight: 900;
+  line-height: 1.1;
+}
+.landing__row p {
+  margin: 0;
+  max-width: 32em;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+
+/* The way in, once more, in orange. */
+.landing__final {
+  padding: var(--space-7) var(--edge);
+  background: var(--signal);
   color: #fff;
 }
 .landing__final h2 {
   margin: 0;
-  font-size: clamp(28px, 7vw, 44px);
+  font-size: clamp(40px, 11vw, 88px);
+  font-stretch: 62%;
+  font-weight: 900;
+  line-height: 0.9;
 }
 .landing__final p {
-  margin: 0;
-  max-width: 40ch;
+  margin: var(--space-3) 0 var(--space-5);
+  font-size: 18px;
 }
 .landing__final .button {
-  background: #0e0f11;
-  border-color: #0e0f11;
+  border-color: #111;
+  background: #111;
   color: #fff;
 }
+
 .landing__footer {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  padding: var(--space-5) var(--space-4) calc(var(--space-5) + env(safe-area-inset-bottom));
-  border-top: 1px solid var(--line);
+  padding: var(--space-5) var(--edge) calc(var(--space-5) + env(safe-area-inset-bottom));
   color: var(--muted);
   font-size: 14px;
 }
 
-/* Wider phones and tablets. */
+/* Arabic letters don't narrow, so the headline gets a calmer size and line height. */
+[dir="rtl"] .landing__title,
+[dir="rtl"] .landing__final h2 {
+  font-size: clamp(48px, 13vw, 104px);
+  line-height: 1.1;
+}
+
 @media (min-width: 600px) {
-  .landing__cta {
-    display: flex;
-    flex-wrap: wrap;
-  }
-  .landing__features {
-    grid-template-columns: repeat(2, 1fr);
-  }
-  .landing__steps {
-    grid-template-columns: repeat(3, 1fr);
+  .landing {
+    --edge: var(--space-6);
   }
   .landing__nav-link {
     display: inline;
   }
+  .landing__row {
+    grid-template-columns: 180px minmax(0, 1fr);
+  }
 }
 
-/* Computers: words left, phones right, a wide grid of features. */
+/* Computers: posts side by side (the first one bigger), screens alternate sides. */
 @media (min-width: 960px) {
-  .landing__nav,
-  .landing__section,
-  .landing__footer {
-    padding-inline: max(var(--space-7), calc((100vw - 1180px) / 2));
+  .landing {
+    --edge: max(var(--space-7), calc((100vw - 1180px) / 2));
   }
   .landing__hero {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-    grid-template-areas: "intro car" "actions car";
-    align-items: center;
-    text-align: start;
-    min-height: min(720px, calc(100dvh - 64px));
-    padding: var(--space-7) max(var(--space-7), calc((100vw - 1180px) / 2));
+    padding-bottom: var(--space-7);
   }
-  .landing__lead {
-    font-size: 22px;
+  .landing__hero::after {
+    background:
+      linear-gradient(90deg, rgb(0 0 0 / 0.55) 0%, transparent 60%),
+      linear-gradient(180deg, transparent 55%, var(--paper) 100%);
   }
-  .landing__intro {
-    grid-area: intro;
-    justify-items: start;
-    align-self: end;
+  [dir="rtl"] .landing__hero::after {
+    background:
+      linear-gradient(270deg, rgb(0 0 0 / 0.55) 0%, transparent 60%),
+      linear-gradient(180deg, transparent 55%, var(--paper) 100%);
   }
-  .landing__actions {
-    grid-area: actions;
-    justify-items: start;
-    align-self: start;
-  }
-  .landing__car {
-    grid-area: car;
-    max-width: none;
-    mask-image: linear-gradient(90deg, transparent 0, #000 15%, #000 90%, transparent 100%);
-  }
-  .landing__features {
-    grid-template-columns: repeat(3, 1fr);
-    gap: var(--space-4);
-  }
-  .landing__screens {
-    justify-content: center;
-    flex-wrap: wrap;
+  .landing__post-list {
+    grid-auto-flow: row;
+    grid-template-columns: 1.4fr 1fr 1fr;
+    align-items: start;
     overflow: visible;
   }
-  .landing__screens img {
-    width: 180px;
+  .landing__post:first-child .landing__post-photo img {
+    aspect-ratio: 4 / 3;
+  }
+  .landing__rows {
+    max-width: 980px;
+    margin-inline: auto;
+    padding-inline: var(--space-7);
+  }
+  .landing__row {
+    grid-template-columns: 240px minmax(0, 32em);
+    justify-content: start;
+    gap: var(--space-7);
+  }
+  .landing__row:nth-child(2) {
+    grid-template-columns: minmax(0, 32em) 240px;
+    justify-content: end;
+  }
+  .landing__row:nth-child(2) img {
+    order: 2;
+  }
+  .landing__row h2 {
+    font-size: 40px;
   }
   .landing__final {
-    margin-inline: max(var(--space-7), calc((100vw - 1180px) / 2));
-    padding: var(--space-7);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    column-gap: var(--space-7);
+  }
+  .landing__final p {
+    grid-column: 1;
+  }
+  .landing__final .button {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    align-self: center;
   }
 }
 
-/* The language switch and Join button in the light top bar. */
-.landing__nav .lang--compact {
-  border-color: var(--line);
-}
-.landing__nav .lang--compact .lang__option {
-  min-height: 36px;
-  padding-inline: var(--space-2);
-  color: var(--ink);
-}
-.landing__nav .lang--compact .lang__option[aria-pressed="true"] {
-  background: var(--paper-high);
-  color: var(--ink);
-}
-.landing__nav .button {
-  white-space: nowrap;
-}
 @media (max-width: 380px) {
   .landing__nav .wordmark {
     font-size: 20px;
