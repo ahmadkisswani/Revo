@@ -79,7 +79,20 @@ export interface SessionUser {
   email: string;
   /** False until the person types the code Revo emailed them (Google sign-ups start true). */
   emailVerified: boolean;
+  /** Set while the account is suspended for breaking the rules (a far-future date is a ban). */
+  suspendedUntil: string | null;
 }
+
+// ---------------------------------------------------------------- moderation (ADR 0016)
+
+/** Why something was not published: bad words, or what the AI found. */
+export type ModerationCategory = "words" | "hate" | "sexual" | "child" | "violence";
+
+/** What happened to the account: just blocked, a warning, or a suspension. */
+export type ModerationAction = "blocked" | "warning" | "suspended";
+
+export type ModerationResult =
+  { ok: true } | { ok: false; category: ModerationCategory; action: ModerationAction; until: string | null };
 
 export interface Profile {
   id: string;
@@ -124,6 +137,8 @@ export interface ApiProblem {
 }
 
 export type ApiErrorCode =
+  | "content_blocked"
+  | "suspended"
   | "validation_failed"
   | "unauthenticated"
   | "forbidden"

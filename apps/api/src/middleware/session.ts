@@ -78,18 +78,16 @@ export const requireCaller: MiddlewareHandler<AppEnv> = async (c, next) => {
 const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
 /**
- * Until a new account confirms its email, it can look around but not post, comment, sell or
- * change anything. Sign-in and the email code routes under /auth stay open.
+ * Who may change things. An account that has not confirmed its email, or that is suspended
+ * for breaking the rules (ADR 0016), can look around but not post, comment, sell or change
+ * anything. Sign-in, sign-out and the email code routes under /auth stay open.
  */
-export const requireConfirmedEmailForWrites: MiddlewareHandler<AppEnv> = async (c, next) => {
+export const guardWrites: MiddlewareHandler<AppEnv> = async (c, next) => {
   const caller = c.get("caller");
-  if (
-    caller &&
-    !caller.emailVerified &&
-    !READ_METHODS.has(c.req.method) &&
-    !new URL(c.req.url).pathname.startsWith("/api/v1/auth/")
-  ) {
-    throw ApiError.forbidden("Confirm your email first");
+  if (caller && !READ_METHODS.has(c.req.method) && !new URL(c.req.url).pathname.startsWith("/api/v1/auth/")) {
+    if (!caller.emailVerified) throw ApiError.forbidden("Confirm your email first");
+    const until = await c.env.MODERATION.suspendedUntil(caller.accountId);
+    if (until) throw ApiError.suspended(until);
   }
   await next();
 };

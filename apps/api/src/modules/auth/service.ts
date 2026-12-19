@@ -39,13 +39,14 @@ export function usernameFrom(displayName: string): string {
   return `${base}${suffix}`;
 }
 
-export function toSessionUser(row: AccountSummary): SessionUser {
+export function toSessionUser(row: AccountSummary, suspendedUntil: string | null): SessionUser {
   return {
     id: row.id,
     email: row.email,
     username: row.username,
     displayName: row.display_name,
     emailVerified: row.email_verified === 1,
+    suspendedUntil,
   };
 }
 

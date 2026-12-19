@@ -1,7 +1,15 @@
-import { listingInput, messageInput, PART_TYPES, type PartType, updateListingInput } from "@revo/contracts";
+import {
+  listingInput,
+  messageInput,
+  PART_TYPES,
+  type ListingInput,
+  type PartType,
+  updateListingInput,
+} from "@revo/contracts";
 import { Hono } from "hono";
 import type { AppEnv } from "../../env";
 import { photoStore, readPhoto } from "../../lib/photos";
+import { screen } from "../../lib/moderation";
 import { parseBody } from "../../lib/validation";
 import { signal } from "../live/hub";
 import { rateLimit } from "../../middleware/rate-limit";
@@ -44,6 +52,7 @@ export const marketRoutes = new Hono<AppEnv>()
   })
   .post("/listings", rateLimit("WRITE_LIMITER", "listing"), async (c) => {
     const input = await parseBody(c.req.raw, listingInput);
+    await screen(c, ...listingTexts(input));
     return c.json(await createListing(c.env, callerOf(c), input), 201);
   })
   .get("/listings/mine", async (c) => c.json(await myListings(c.env, callerOf(c).accountId)))
@@ -53,6 +62,7 @@ export const marketRoutes = new Hono<AppEnv>()
   .get("/listings/:id", async (c) => c.json(await getListing(c.env, c.req.param("id"))))
   .patch("/listings/:id", rateLimit("WRITE_LIMITER", "listing"), async (c) => {
     const input = await parseBody(c.req.raw, updateListingInput);
+    await screen(c, input.description);
     return c.json(await updateListing(c.env, callerOf(c).accountId, c.req.param("id"), input));
   })
   .post("/listings/:id/close", rateLimit("WRITE_LIMITER", "listing"), async (c) => {
@@ -61,6 +71,7 @@ export const marketRoutes = new Hono<AppEnv>()
   })
   .post("/listings/:id/messages", rateLimit("WRITE_LIMITER", "message"), async (c) => {
     const { body } = await parseBody(c.req.raw, messageInput);
+    await screen(c, body);
     const conversation = await messageSeller(c.env, callerOf(c), c.req.param("id"), body);
     // The seller's open app windows show it at once.
     c.executionCtx.waitUntil(
@@ -95,9 +106,17 @@ export const marketRoutes = new Hono<AppEnv>()
   )
   .post("/conversations/:id/messages", rateLimit("WRITE_LIMITER", "message"), async (c) => {
     const { body } = await parseBody(c.req.raw, messageInput);
+    await screen(c, body);
     const { message, recipientId } = await reply(c.env, callerOf(c), c.req.param("id"), body);
     c.executionCtx.waitUntil(
       signal(c.env, recipientId, { type: "message", conversationId: c.req.param("id") }),
     );
     return c.json(message, 201);
   });
+
+/** Every text of a new listing that others will read. */
+function listingTexts(input: ListingInput): (string | undefined)[] {
+  return input.category === "part"
+    ? [input.title, input.description, input.fitsMake, input.fitsModel]
+    : [input.description];
+}

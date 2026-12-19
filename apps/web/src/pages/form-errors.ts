@@ -16,6 +16,9 @@ export function requestErrors(error: unknown, unauthenticatedCode = "generic"): 
   if (!(error instanceof ApiRequestError)) return { form: "generic" };
   const { status, code } = error.problem;
   const fields = error.fields;
+  // Moderation (ADR 0016): say what happened, not which field.
+  if (code === "content_blocked") return { form: `content.${fields.action ?? "blocked"}` };
+  if (code === "suspended") return { form: "suspended" };
   if (Object.keys(fields).length > 0) return fields;
   if (status === 0) return { form: "offline" };
   if (code === "rate_limited") return { form: "rate_limited" };

@@ -12,6 +12,8 @@ Revo is serverless on Cloudflare: it costs close to nothing while small, and gro
 
 - One-screen sign-up (name, email, password) and sign-in, with errors in plain words under each field.
 - **Easy sign-in:** "Continue with Google" (through Firebase Authentication) and **passkeys**: sign in with Face ID, a fingerprint or the screen lock, or scan a QR code with your phone on a computer. Add and remove passkeys on Me.
+- **Email codes:** new accounts confirm their email with a 6-digit code, and "Forgot your password?" sends a code to choose a new one (Cloudflare Email Service).
+- **Safe community:** posts, comments, messages, listings and profiles are checked before they are published. Bad words (English and Arabic) and, with AI, racism, sexual content and violence are blocked. Strikes lead to a warning, then suspensions of 3 days, 30 days, then a ban.
 - Sessions that stay signed in while you use the app (30 days, sliding) and really end on sign-out.
 - A profile for every new account, created through an event, so modules stay independent; edit your name and bio on Me.
 - English and Arabic, with a right-to-left layout and an Arabic typeface; the choice is remembered.
@@ -49,10 +51,15 @@ flowchart TB
   market -->|"gallery photos"| photos
   market -->|"carsByIds()"| garage
   queue -.->|"after 5 failed tries"| dlq[["Dead-letter queue"]]
+  worker -->|"service binding"| alerts["Alerts Worker"]
+  alerts --> alertsdb[("D1: revo-alerts")]
+  worker -->|"service binding: check text, suspensions"| moderation["Moderation Worker"]
+  moderation --> moderationdb[("D1: revo-moderation\nstrikes, warnings, suspensions")]
+  moderation -->|"Llama Guard, within the free daily share"| ai["Workers AI"]
 ```
 
 - **One Worker** serves the web app and the API. Cloudflare runs it close to every user and adds copies as traffic grows.
-- **Services in their own Workers**, split out one at a time (ADR 0014): alerts runs as its own Worker with its own database; the main Worker is the front door and calls it through a service binding.
+- **Services in their own Workers**, split out one at a time (ADR 0014): alerts and moderation each run as their own Worker with their own database, with no public address; the main Worker is the front door and calls them through service bindings.
 - **A module per area** (auth, people, garage, market, posts, alerts; posts, feed and alerts come next), each with **its own D1 database**. Modules never read each other's tables; they talk through **events on a Queue**.
 - **No lost events:** an account and its `user.registered` event are written in one D1 transaction (outbox). A relay sends it right away, and a cron job retries anything that failed. Consumers record each event id, so a repeated message changes nothing.
 
@@ -65,12 +72,16 @@ More in [docs/architecture.md](docs/architecture.md) and the decision records in
 - Same response time and message for a wrong password and an unknown email.
 - CSRF: every write needs the `X-Revo-Client` header and a matching `Origin`.
 - Rate limits: 10 sign-in or sign-up attempts per minute per IP, 60 writes per minute per account.
+- Email codes: 6 random digits, only a hash stored, 10 minutes, 5 tries, a new one at most once a minute. "Forgot password" answers the same for every email.
+- Moderation (ADR 0016): free by design. The word list always runs; the AI check stops at 300 a day, inside Workers AI's free daily share, and then only the word list runs until midnight UTC.
 - Errors use [problem details](https://www.rfc-editor.org/rfc/rfc9457) with a stable `code`; internal details are logged, never returned.
 
 ## Project layout
 
 ```
 apps/api            Cloudflare Worker: Hono API, queue consumer, cron; D1 migrations per module
+apps/alerts         Alerts service: its own Worker and D1 database
+apps/moderation     Moderation service: word list + Llama Guard, strikes and suspensions
 apps/web            React web app (Vite); Revo's own design, no component kit
 packages/contracts  Request/response schemas (zod) shared by both
 docs                Architecture, decisions, roadmap
@@ -82,7 +93,7 @@ Needs Node 22.
 
 ```bash
 npm install
-npm run db:migrate:local -w @revo/api
+npm run db:migrate:local   # every Worker's local databases
 npm run dev:api     # API + built web app on http://127.0.0.1:8787
 npm run dev:web     # web app with hot reload on http://localhost:5173
 ```
@@ -94,7 +105,9 @@ npm run format:check && npm run lint && npm run typecheck && npm test && npm run
 npx playwright install chromium && npm run test:e2e
 ```
 
-The API tests start the real Worker locally (D1, Queues and rate limits included) and call it over HTTP.
+Locally no email is sent and every email code is `123456`; the AI check is off, so only the word list runs.
+
+The API tests start the real Workers locally (D1, Queues and rate limits included) and call it over HTTP.
 
 ## Pipelines
 
@@ -102,7 +115,7 @@ The API tests start the real Worker locally (D1, Queues and rate limits included
   - formatting, lint, type check, tests and build;
   - end-to-end: a real browser signs up, edits the profile, signs out and in, and switches to Arabic, against the real Worker.
 - **Staging deploys through Cloudflare Workers Builds:**
-  - Every push to `main` installs, builds the web app, applies D1 migrations, and deploys `revo-staging`.
+  - Every push to `main` installs, builds the web app, then for each Worker (alerts, moderation, then the main one) applies its D1 migrations and deploys it.
   - Build logs are in the Cloudflare dashboard under Workers & Pages → revo-staging → Deployments.
   - No API tokens are stored in GitHub.
 - **Demo data on staging:** the "Seed staging demo data" workflow (Actions tab, Run workflow) adds demo people, cars, parts, listings and chats through the public API, with real, freely licensed photos from Wikimedia Commons (each listing credits its photos). It has a dry-run option that only lists the photos. Locally: `node scripts/demo/seed.mjs http://127.0.0.1:8787`.

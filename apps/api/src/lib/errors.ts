@@ -1,7 +1,9 @@
-import type { ApiErrorCode, ApiProblem } from "@revo/contracts";
+import type { ApiErrorCode, ApiProblem, ModerationAction, ModerationCategory } from "@revo/contracts";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 
 const TITLES: Record<ApiErrorCode, string> = {
+  content_blocked: "This breaks Revo's rules",
+  suspended: "Your account is suspended",
   validation_failed: "Some details need fixing",
   unauthenticated: "Please sign in",
   forbidden: "Not allowed",
@@ -36,6 +38,17 @@ export class ApiError extends Error {
   }
   static conflict(detail: string, fields?: Record<string, string>) {
     return new ApiError(409, "conflict", detail, fields);
+  }
+  /** Not published by moderation; says why and what happened to the account (ADR 0016). */
+  static contentBlocked(reason: ModerationCategory, action: ModerationAction, until: string | null) {
+    return new ApiError(422, "content_blocked", "This can't be published", {
+      reason,
+      action,
+      ...(until ? { until } : {}),
+    });
+  }
+  static suspended(until: string) {
+    return new ApiError(403, "suspended", "Your account is suspended", { until });
   }
   static rateLimited() {
     return new ApiError(429, "rate_limited");

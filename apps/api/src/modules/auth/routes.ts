@@ -2,6 +2,7 @@ import {
   forgotPasswordInput,
   googleSignInInput,
   resetPasswordInput,
+  type SessionUser,
   signInInput,
   signUpInput,
   verifyEmailInput,
@@ -74,7 +75,7 @@ export const authRoutes = new Hono<AppEnv>()
     );
 
     await startSession(c, account.id);
-    return c.json(toSessionUser(account), 201);
+    return c.json(await sessionUser(c, account), 201);
   })
   // Sends a new confirmation code (at most once a minute and 5 times an hour).
   .post("/email/code", requireCaller, rateLimit("AUTH_LIMITER", "email-code"), async (c) => {
@@ -98,7 +99,7 @@ export const authRoutes = new Hono<AppEnv>()
     }
     const account = await findAccount(c.env, caller.accountId);
     if (!account) throw ApiError.unauthenticated();
-    return c.json(toSessionUser(account));
+    return c.json(await sessionUser(c, account));
   })
   // Always the same answer, so nobody can use this to find out which emails have accounts.
   .post("/password/forgot", rateLimit("AUTH_LIMITER", "password-forgot"), async (c) => {
@@ -119,13 +120,13 @@ export const authRoutes = new Hono<AppEnv>()
     await checkCode(c.env, account.id, "reset", code);
     await resetPassword(c.env, account.id, password, [deleteCodes(c.env, account.id)]);
     await startSession(c, account.id);
-    return c.json(toSessionUser({ ...account, email_verified: 1 }));
+    return c.json(await sessionUser(c, { ...account, email_verified: 1 }));
   })
   .post("/sign-in", rateLimit("AUTH_LIMITER", "sign-in"), async (c) => {
     const input = await parseBody(c.req.raw, signInInput);
     const account = await signIn(c.env, input);
     await startSession(c, account.id);
-    return c.json(toSessionUser(account));
+    return c.json(await sessionUser(c, account));
   })
   // Public settings the sign-in page needs; Google is hidden when it is not set up.
   .get("/config", (c) =>
@@ -136,7 +137,7 @@ export const authRoutes = new Hono<AppEnv>()
     const { account, eventId } = await signInWithGoogle(c.env, idToken);
     if (eventId) c.executionCtx.waitUntil(relayOutbox(c.env, "AUTH_DB", [eventId]).catch(() => undefined));
     await startSession(c, account.id);
-    return c.json(toSessionUser(account), eventId ? 201 : 200);
+    return c.json(await sessionUser(c, account), eventId ? 201 : 200);
   })
   .post("/google/link", requireCaller, rateLimit("AUTH_LIMITER", "google"), async (c) => {
     const { idToken } = await parseBody(c.req.raw, googleSignInInput);
@@ -159,7 +160,7 @@ export const authRoutes = new Hono<AppEnv>()
       response as unknown as AuthenticationResponseJSON,
     );
     await startSession(c, account.id);
-    return c.json(toSessionUser(account));
+    return c.json(await sessionUser(c, account));
   })
   .get("/passkeys", requireCaller, async (c) => c.json(await listPasskeys(c.env, callerOf(c).accountId)))
   .post("/passkeys/register/options", requireCaller, rateLimit("AUTH_LIMITER", "passkey"), async (c) => {
@@ -189,16 +190,23 @@ export const authRoutes = new Hono<AppEnv>()
     c.header("Set-Cookie", clearSessionCookie(isSecure(c.req.url)));
     return c.body(null, 204);
   })
-  .get("/session", requireCaller, (c) => {
+  .get("/session", requireCaller, async (c) => {
     const caller = callerOf(c);
-    return c.json({
+    const user: SessionUser = {
       id: caller.accountId,
       email: caller.email,
       username: caller.username,
       displayName: caller.displayName,
       emailVerified: caller.emailVerified,
-    });
+      suspendedUntil: await c.env.MODERATION.suspendedUntil(caller.accountId),
+    };
+    return c.json(user);
   });
+
+/** The signed-in person as the app sees them, with any suspension (ADR 0016). */
+async function sessionUser(c: Context<AppEnv>, account: Parameters<typeof toSessionUser>[0]) {
+  return toSessionUser(account, await c.env.MODERATION.suspendedUntil(account.id));
+}
 
 /** Password, passkey and Google sign-in all end here: one kind of Revo session. */
 async function startSession(c: Context<AppEnv>, accountId: string) {

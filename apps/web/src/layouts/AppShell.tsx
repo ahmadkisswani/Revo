@@ -5,6 +5,7 @@ import { useLiveUpdates } from "../api/live";
 import { useUnreadCount } from "../api/market";
 import { Icon, type IconName } from "../components/Icon";
 import { InstallHint } from "../components/InstallHint";
+import { SuspendedBanner } from "../components/SuspendedBanner";
 import { useI18n } from "../i18n";
 import type { MessageKey } from "../i18n/en";
 
@@ -32,6 +33,7 @@ export function AppShell() {
   return (
     <div className="app-frame shell">
       <main className="page shell__main">
+        <SuspendedBanner />
         <Suspense fallback={<div className="page__body" aria-busy="true" />}>
           <Outlet />
         </Suspense>

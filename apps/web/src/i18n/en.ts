@@ -334,6 +334,17 @@ export const en = {
   "install.notNow": "Not now",
   "install.gotIt": "Got it",
 
+  "error.content.blocked":
+    "This can't be posted: it breaks Revo's rules (bad words, hate or sexual content). Breaking the rules again can get your account suspended.",
+  "error.content.warning":
+    "This can't be posted: it breaks Revo's rules. This is your warning. Next time, your account will be suspended.",
+  "error.content.suspended":
+    "This can't be posted, and your account is now suspended for breaking Revo's rules.",
+  "error.suspended": "Your account is suspended. You can't post or change anything until it ends.",
+  "suspended.until":
+    "Your account is suspended until {date} for breaking Revo's rules. You can still look around.",
+  "suspended.banned": "Your account is banned for breaking Revo's rules.",
+
   "signIn.forgot": "Forgot your password?",
 
   "verify.title": "Check your email",
