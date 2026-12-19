@@ -17,6 +17,7 @@ import { commonsFiles } from "./commons.mjs";
 const base = process.argv[2];
 if (!base) throw new Error("Usage: seed.mjs <base url>");
 const host = new URL(base).hostname;
+const local = host === "localhost" || host === "127.0.0.1";
 if (!["localhost", "127.0.0.1"].includes(host) && !host.includes("staging")) {
   throw new Error("Only local and staging can be seeded, never production.");
 }
@@ -50,11 +51,30 @@ const FILES = {
 };
 const photoCache = new Map();
 
+/** Revo's own photos (in the repo, no credit needed). They come first, before Commons. */
+const OWN = {
+  supra: ["own/supra-white.jpg"],
+  civic: ["own/civic-black.jpg"],
+  gr86: ["own/gr86.jpg"],
+  m4: ["own/m4.jpg"],
+};
+const ownPhotos = (key) =>
+  Promise.all(
+    (OWN[key] ?? []).map(async (file) => ({
+      bytes: await readFile(new URL(file, PHOTOS)),
+      type: "image/jpeg",
+      credit: null,
+      title: file,
+    })),
+  );
+
 /** Real photos for a search, or the drawn cover when there is no internet or no match. */
 async function photosFor(key, count, art) {
+  const own = await ownPhotos(key);
+  if (own.length >= count) return own.slice(0, count);
   if (useCommons) {
     if (!photoCache.has(key)) photoCache.set(key, await commonsFiles(FILES[key]).catch(() => []));
-    const found = photoCache.get(key).slice(0, count);
+    const found = [...own, ...photoCache.get(key)].slice(0, count);
     if (found.length > 0) return found;
     console.log(`  (no photo for "${key}", using the drawn cover)`);
   }
@@ -101,6 +121,23 @@ class Person {
       throw error;
     }
     return data;
+  }
+  /** A post with photos is a multipart form, like the app sends it. */
+  async postWithPhotos(body, photos, carId) {
+    await sleep(WRITE_GAP);
+    const form = new FormData();
+    form.append("body", body);
+    if (carId) form.append("carId", carId);
+    for (const [index, photo] of photos.entries()) {
+      form.append("photos", new Blob([photo.bytes], { type: photo.type }), `photo-${index}.jpg`);
+    }
+    const response = await fetch(`${API}/posts`, {
+      method: "POST",
+      headers: { "X-Revo-Client": "web", Origin: base, Cookie: this.cookie },
+      body: form,
+    });
+    if (!response.ok) throw new Error(`POST /posts → ${response.status}`);
+    return response.json();
   }
   async upload(method, path, photo) {
     return this.call(method, path, undefined, photo.bytes, photo.type);
@@ -156,7 +193,8 @@ const PEOPLE = [
   },
   {
     name: "Sara Nasser",
-    bio: "E46 330i owner, doing my own servicing with a lot of YouTube.",
+    avatarCar: 1,
+    bio: "BMW person: an E46 for weekends and an M4 for the Dead Sea road.",
     cars: [
       {
         make: "BMW",
@@ -166,6 +204,7 @@ const PEOPLE = [
         photos: "e46",
         art: "e46",
       },
+      { make: "BMW", model: "M4", year: 2016, photos: "m4", art: "e46" },
     ],
     listings: [
       {
@@ -331,6 +370,67 @@ const PEOPLE = [
       },
     ],
   },
+  {
+    name: "Yazan Odeh",
+    bio: "GR86 owner in Amman. Canyon roads and coffee runs.",
+    cars: [
+      { make: "Toyota", model: "GR86", year: 2022, nickname: "Night shift", photos: "gr86", art: "supra" },
+    ],
+    listings: [],
+  },
+];
+
+/** Posts with photos (the author's car photo unless named), with likes and comments. */
+const POSTS = [
+  {
+    author: "Sara Nasser",
+    car: 1,
+    body: "Sunday morning run to the Dead Sea road. Who's coming next week?",
+    likes: ["Laith Haddad", "Omar Saleh", "Nour Khalil", "Yazan Odeh", "Maya Fares"],
+    comments: [
+      ["Laith Haddad", "Count me in! I'll bring the Supra."],
+      ["Nour Khalil", "What time are you leaving Amman?"],
+    ],
+  },
+  {
+    author: "Yazan Odeh",
+    body: "Golden hour in Abdoun. The GR86 finally got its new exhaust.",
+    likes: ["Sara Nasser", "Khalid Al-Mansouri", "Laith Haddad"],
+    comments: [["Sara Nasser", "That colour in this light is perfect."]],
+  },
+  {
+    author: "Laith Haddad",
+    body: "Fresh wheels and a full detail before Friday's meet. The 2JZ still pulls hard.",
+    likes: ["Yazan Odeh", "Omar Saleh"],
+    comments: [["Omar Saleh", "Those wheels suit it."]],
+  },
+  {
+    author: "Nour Khalil",
+    body: "Type R front lip fitted. Next: wheels. Any recommendations in Amman?",
+    likes: ["Maya Fares"],
+    comments: [["Laith Haddad", "Try the shop on Mecca Street, they did mine."]],
+  },
+  {
+    author: "Khalid Al-Mansouri",
+    car: 1,
+    body: "Weekend in Wadi Rum. The Patrol didn't miss a beat on the sand.",
+    likes: ["Sara Nasser", "Yazan Odeh"],
+  },
+  {
+    author: "Maya Fares",
+    body: "Roof down, first warm day of the year.",
+    likes: ["Nour Khalil", "Sara Nasser", "Omar Saleh"],
+  },
+];
+
+const FOLLOWS = [
+  ["Yazan Odeh", "Sara Nasser"],
+  ["Sara Nasser", "Yazan Odeh"],
+  ["Laith Haddad", "Yazan Odeh"],
+  ["Nour Khalil", "Laith Haddad"],
+  ["Omar Saleh", "Sara Nasser"],
+  ["Maya Fares", "Nour Khalil"],
+  ["Khalid Al-Mansouri", "Laith Haddad"],
 ];
 
 const CHATS = [
@@ -379,6 +479,7 @@ async function main() {
   if (process.env.REVO_SEED_DRY === "1") return dryRun();
   const people = new Map();
   const listings = new Map();
+  const garages = new Map();
 
   for (const spec of PEOPLE) {
     const person = new Person(spec.name);
@@ -387,12 +488,12 @@ async function main() {
       await sleep(SIGN_UP_GAP);
       await person.call("POST", "/auth/sign-up", {
         displayName: spec.name,
-        email: `demo.${slug}@example.com`,
+        email: `demo.${slug}@revo.demo`,
         password: randomBytes(18).toString("base64url"),
       });
-      // Local development: every email code is 123456 (ADR 0015). Staging sends real emails,
-      // which example.com addresses never receive, so new demo people cannot be added there.
-      await person.call("POST", "/auth/email/verify", { code: "123456" });
+      // Staging confirms @revo.demo addresses by itself (AUTO_VERIFY_EMAIL_DOMAIN). Locally every
+      // email code is 123456 (ADR 0015).
+      if (local) await person.call("POST", "/auth/email/verify", { code: "123456" });
     } catch (error) {
       if (error.code === "email.taken") {
         console.log(`· ${spec.name} already exists, skipped`);
@@ -414,13 +515,19 @@ async function main() {
     }
 
     const cars = [];
+    const covers = [];
     for (const car of spec.cars) {
       const { art, photos: search, ...input } = car;
       const created = await person.call("POST", "/garage/cars", input);
       const [cover] = await photosFor(search, 1, [art]);
       await person.upload("PUT", `/garage/cars/${created.id}/photo`, cover);
       cars.push(created);
+      covers.push({ ...cover, search });
     }
+    // Demo people use their car as their profile picture: no faces of real people.
+    if (covers[spec.avatarCar ?? 0])
+      await person.upload("PUT", "/people/me/avatar", covers[spec.avatarCar ?? 0]);
+    garages.set(spec.name, { cars, covers });
 
     const mine = [];
     for (const item of spec.listings) {
@@ -451,6 +558,32 @@ async function main() {
       await author.call("POST", `/market/conversations/${conversation.id}/messages`, { body });
     }
     console.log(`  chat: ${chat.from} → ${chat.seller}`);
+  }
+  // Posts with photos, then likes, comments and follows, so the feed looks alive.
+  const posts = [];
+  for (const spec of POSTS) {
+    const author = people.get(spec.author);
+    const garage = garages.get(spec.author);
+    if (!author || !garage) continue;
+    const photos = spec.photos
+      ? await photosFor(spec.photos, spec.count ?? 1, [spec.photos])
+      : [garage.covers[spec.car ?? 0]];
+    const post = await author.postWithPhotos(spec.body, photos, garage.cars[spec.car ?? 0]?.id);
+    posts.push({ ...spec, id: post.id });
+    console.log(`  post by ${spec.author}`);
+  }
+  for (const post of posts) {
+    for (const name of post.likes ?? []) await people.get(name)?.call("PUT", `/posts/${post.id}/like`);
+    for (const [name, body] of post.comments ?? []) {
+      await people.get(name)?.call("POST", `/posts/${post.id}/comments`, { body });
+    }
+  }
+  for (const [follower, followee] of FOLLOWS) {
+    const a = people.get(follower);
+    const b = people.get(followee);
+    if (!a || !b) continue;
+    const target = await b.call("GET", "/auth/session");
+    await a.call("PUT", `/people/id/${target.id}/follow`);
   }
   console.log("Demo data ready.");
 }

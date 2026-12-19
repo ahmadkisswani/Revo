@@ -38,6 +38,11 @@ export interface Env {
   EVENTS: Queue<RevoEvent>;
   /** Cloudflare Email Service; staging and production only (local development logs instead). */
   EMAIL?: SendEmail;
+  /**
+   * Staging only: emails at this domain (e.g. "revo.demo") start confirmed, for demo people.
+   * Such addresses can't receive email. Ignored in production.
+   */
+  AUTO_VERIFY_EMAIL_DOMAIN?: string;
   /** The address Revo's emails come from, on a domain onboarded to Email Service. */
   EMAIL_FROM?: string;
   AUTH_LIMITER?: RateLimit;

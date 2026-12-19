@@ -68,11 +68,12 @@ export const authRoutes = new Hono<AppEnv>()
     c.executionCtx.waitUntil(relayOutbox(c.env, "AUTH_DB", [eventId]).catch(() => undefined));
 
     // The confirmation code goes out in the background; "Send again" covers a failure.
-    c.executionCtx.waitUntil(
-      issueCode(c.env, account, "verify", languageOf(c.req.header("accept-language"))).catch((error) =>
-        console.error("sign-up email failed", error),
-      ),
-    );
+    if (!account.email_verified)
+      c.executionCtx.waitUntil(
+        issueCode(c.env, account, "verify", languageOf(c.req.header("accept-language"))).catch((error) =>
+          console.error("sign-up email failed", error),
+        ),
+      );
 
     await startSession(c, account.id);
     return c.json(await sessionUser(c, account), 201);
