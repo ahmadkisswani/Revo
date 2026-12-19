@@ -8,7 +8,8 @@ A merge to `main` starts **Cloudflare Workers Builds** (connected to the `revo-s
 2. Build command: `npm run build -w @revo/web` (the app).
 3. Deploy command: `npm run deploy:staging` (root), which runs, in order and stopping at the first
    failure:
-   1. **each service Worker** (today: `@revo/alerts`): its database migrations, then its deploy;
+   1. **each service Worker** (today: `@revo/alerts`, then `@revo/moderation`): its database
+      migrations, then its deploy;
    2. **the main Worker** (`@revo/api`): its database migrations, then its deploy.
 
 Services go first because the main Worker's service bindings need them to exist. A service's new
@@ -28,10 +29,11 @@ Without that, a service deploy is uploaded as `revo-staging` itself. Cloudflare 
 the service does not export `LiveHub` (error 10064), and nothing changes; that is what happened
 on 18 December 2026.
 
-| Worker                     | Staging               | Production    | Config                       |
-| -------------------------- | --------------------- | ------------- | ---------------------------- |
-| Main (app + API + LiveHub) | `revo-staging`        | `revo`        | `apps/api/wrangler.jsonc`    |
-| Alerts service             | `revo-alerts-staging` | `revo-alerts` | `apps/alerts/wrangler.jsonc` |
+| Worker                     | Staging                   | Production        | Config                           |
+| -------------------------- | ------------------------- | ----------------- | -------------------------------- |
+| Main (app + API + LiveHub) | `revo-staging`            | `revo`            | `apps/api/wrangler.jsonc`        |
+| Alerts service             | `revo-alerts-staging`     | `revo-alerts`     | `apps/alerts/wrangler.jsonc`     |
+| Moderation service         | `revo-moderation-staging` | `revo-moderation` | `apps/moderation/wrangler.jsonc` |
 
 Every deploy script names its environment (`--env staging` / `--env production`), and production
 has no pipeline yet, so a staging build can never deploy to production.

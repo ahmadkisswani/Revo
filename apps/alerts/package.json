@@ -9,7 +9,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
-    "db:migrate:local": "wrangler d1 migrations apply ALERTS_DB --local",
+    "db:migrate:local": "wrangler d1 migrations apply ALERTS_DB --local --persist-to ../api/.wrangler/state",
     "db:migrate:staging": "wrangler d1 migrations apply ALERTS_DB --remote --env staging",
     "db:migrate:production": "wrangler d1 migrations apply ALERTS_DB --remote --env production",
     "deploy:staging": "npm run db:migrate:staging && env -u WRANGLER_CI_OVERRIDE_NAME -u WRANGLER_CI_MATCH_TAG wrangler deploy --env staging",

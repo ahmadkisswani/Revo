@@ -2,6 +2,7 @@ import { updateProfileInput } from "@revo/contracts";
 import { Hono, type Context } from "hono";
 import type { AppEnv } from "../../env";
 import { ApiError } from "../../lib/errors";
+import { screen } from "../../lib/moderation";
 import { parseBody } from "../../lib/validation";
 import { rateLimit } from "../../middleware/rate-limit";
 import { callerOf, requireCaller } from "../../middleware/session";
@@ -29,6 +30,7 @@ export const peopleRoutes = new Hono<AppEnv>()
   })
   .patch("/me", rateLimit("WRITE_LIMITER", "profile"), async (c) => {
     const input = await parseBody(c.req.raw, updateProfileInput);
+    await screen(c, input.displayName, input.bio);
     return c.json(await updateProfile(c.env, callerOf(c).accountId, input));
   })
   .put("/me/avatar", rateLimit("WRITE_LIMITER", "avatar"), async (c) => {

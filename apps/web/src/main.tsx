@@ -11,15 +11,27 @@ import "./styles/posts.css";
 // Catch the browser's install offer as early as possible.
 import "./lib/install";
 import "./styles/responsive.css";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MutationCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
 import { App } from "./App";
+import { ApiRequestError } from "./api/client";
+import { SESSION_KEY } from "./api/session";
 import { I18nProvider } from "./i18n";
 
-const queryClient = new QueryClient({
+const queryClient: QueryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
+  mutationCache: new MutationCache({
+    // A suspension starts or is in force: reload the session so the banner shows at once.
+    onError: (error) => {
+      if (!(error instanceof ApiRequestError)) return;
+      const { code } = error.problem;
+      if (code === "suspended" || (code === "content_blocked" && error.fields.action === "suspended")) {
+        void queryClient.invalidateQueries({ queryKey: SESSION_KEY });
+      }
+    },
+  }),
 });
 
 createRoot(document.getElementById("root")!).render(

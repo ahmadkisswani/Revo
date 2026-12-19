@@ -12,6 +12,7 @@ import type { AppEnv } from "../../env";
 import { ApiError } from "../../lib/errors";
 import { relayOutbox } from "../../lib/outbox";
 import { checkPhoto, photoStore, type PhotoType } from "../../lib/photos";
+import { screen } from "../../lib/moderation";
 import { parseBody, parseValue } from "../../lib/validation";
 import { rateLimit } from "../../middleware/rate-limit";
 import { callerOf, requireCaller } from "../../middleware/session";
@@ -87,6 +88,7 @@ export const postsRoutes = new Hono<AppEnv>()
   )
   .post("/", rateLimit("WRITE_LIMITER", "post"), async (c) => {
     const { input, files } = await readNewPost(c.req.raw);
+    await screen(c, input.body);
     const { post, eventId } = await createPost(c.env, photoStore(c.env), callerOf(c), input, files);
     c.executionCtx.waitUntil(relayOutbox(c.env, "POSTS_DB", [eventId]).catch(() => undefined));
     return c.json(post, 201);
@@ -94,6 +96,7 @@ export const postsRoutes = new Hono<AppEnv>()
   .get("/:id", async (c) => c.json(await getPost(c.env, c.req.param("id"), callerOf(c).accountId)))
   .patch("/:id", rateLimit("WRITE_LIMITER", "post"), async (c) => {
     const { body } = await parseBody(c.req.raw, updatePostInput);
+    await screen(c, body);
     return c.json(await updatePost(c.env, callerOf(c).accountId, c.req.param("id"), body));
   })
   .delete("/:id", rateLimit("WRITE_LIMITER", "post"), async (c) => {
@@ -109,12 +112,14 @@ export const postsRoutes = new Hono<AppEnv>()
   )
   .post("/:id/comments", rateLimit("WRITE_LIMITER", "comment"), async (c) => {
     const input = await parseBody(c.req.raw, commentInput);
+    await screen(c, input.body);
     const { comment, eventId } = await addComment(c.env, callerOf(c), c.req.param("id"), input);
     sendSoon(c, eventId);
     return c.json(comment, 201);
   })
   .patch("/:id/comments/:commentId", rateLimit("WRITE_LIMITER", "comment"), async (c) => {
     const { body } = await parseBody(c.req.raw, updateCommentInput);
+    await screen(c, body);
     return c.json(
       await editComment(c.env, callerOf(c).accountId, c.req.param("id"), c.req.param("commentId"), body),
     );

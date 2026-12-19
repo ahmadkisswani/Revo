@@ -382,3 +382,32 @@ test("a driver who forgot their password gets a code and chooses a new one", asy
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/home$/);
 });
+
+test("rude posts are blocked, then a warning, then a suspension shown on every screen", async ({ page }) => {
+  await page.goto("/sign-up");
+  await page.getByLabel("Your name").fill("Faris Rude");
+  await page.getByLabel("Email").fill(uniqueEmail());
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Create account" }).click();
+  await confirmEmail(page);
+
+  await page.getByRole("link", { name: "What's new with your car?" }).click();
+  const box = page.getByPlaceholder("What's new with your car?");
+  const share = page.getByRole("button", { name: "Share" });
+
+  await box.fill("fuck this traffic");
+  await share.click();
+  await expect(page.getByRole("alert")).toContainText("This can't be posted: it breaks Revo's rules");
+  await share.click();
+  await share.click();
+  await expect(page.getByRole("alert")).toContainText("This is your warning");
+  await share.click();
+  await expect(page.getByRole("alert").first()).toContainText("suspended");
+  await expect(
+    page.getByText(/Your account is suspended until .+ You can still look around\./),
+  ).toBeVisible();
+
+  // Still on every screen.
+  await page.getByRole("link", { name: "Market", exact: true }).click();
+  await expect(page.getByText(/Your account is suspended until/)).toBeVisible();
+});

@@ -519,3 +519,8 @@
 .strong {
   font-weight: 700;
 }
+
+/* Moderation: suspended accounts see this on every screen. */
+.suspended-banner {
+  margin: var(--space-3) var(--space-4) 0;
+}

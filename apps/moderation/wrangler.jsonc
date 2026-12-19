@@ -1,0 +1,49 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  // The moderation service (ADR 0016). No public address: the main Worker calls it through a
+  // service binding. Local development has no AI binding, so only the word list runs there.
+  "name": "revo-moderation-dev",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "observability": { "enabled": true },
+  "d1_databases": [
+    {
+      "binding": "MODERATION_DB",
+      "database_name": "revo-moderation-local",
+      "database_id": "00000000-0000-0000-0000-000000000007",
+      "migrations_dir": "migrations",
+    },
+  ],
+  "env": {
+    "staging": {
+      "name": "revo-moderation-staging",
+      "workers_dev": false,
+      // Llama Guard on Workers AI, capped below the free daily share (AI_DAILY_CHECKS).
+      "ai": { "binding": "AI" },
+      "vars": { "AI_DAILY_CHECKS": "300" },
+      "d1_databases": [
+        {
+          "binding": "MODERATION_DB",
+          "database_name": "revo-moderation-staging",
+          "database_id": "0982db7d-8416-4e2e-8ba1-1f15b7d0a538",
+          "migrations_dir": "migrations",
+        },
+      ],
+    },
+    "production": {
+      "name": "revo-moderation",
+      "workers_dev": false,
+      "ai": { "binding": "AI" },
+      "vars": { "AI_DAILY_CHECKS": "300" },
+      "d1_databases": [
+        {
+          "binding": "MODERATION_DB",
+          "database_name": "revo-moderation",
+          "database_id": "6dd83df0-53c9-4484-b5f3-e47b3c095593",
+          "migrations_dir": "migrations",
+        },
+      ],
+    },
+  },
+}

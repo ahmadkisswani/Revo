@@ -332,6 +332,15 @@ export const ar: Record<MessageKey, string> = {
   "install.notNow": "ليس الآن",
   "install.gotIt": "حسناً",
 
+  "error.content.blocked":
+    "لا يمكن نشر هذا: إنه يخالف قواعد Revo (كلمات مسيئة أو كراهية أو محتوى جنسي). تكرار المخالفة قد يؤدي إلى إيقاف حسابك.",
+  "error.content.warning":
+    "لا يمكن نشر هذا: إنه يخالف قواعد Revo. هذا تحذير لك، وفي المرة القادمة سيتم إيقاف حسابك.",
+  "error.content.suspended": "لا يمكن نشر هذا، وقد تم إيقاف حسابك الآن بسبب مخالفة قواعد Revo.",
+  "error.suspended": "حسابك موقوف. لا يمكنك النشر أو تغيير أي شيء حتى انتهاء الإيقاف.",
+  "suspended.until": "حسابك موقوف حتى {date} بسبب مخالفة قواعد Revo. لا يزال بإمكانك التصفح.",
+  "suspended.banned": "تم حظر حسابك بسبب مخالفة قواعد Revo.",
+
   "signIn.forgot": "نسيت كلمة المرور؟",
 
   "verify.title": "تحقق من بريدك",

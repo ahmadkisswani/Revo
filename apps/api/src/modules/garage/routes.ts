@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import type { AppEnv } from "../../env";
 import { ApiError } from "../../lib/errors";
 import { relayOutbox } from "../../lib/outbox";
+import { screen } from "../../lib/moderation";
 import { parseBody } from "../../lib/validation";
 import { rateLimit } from "../../middleware/rate-limit";
 import { callerOf, requireCaller } from "../../middleware/session";
@@ -19,6 +20,7 @@ export const garageRoutes = new Hono<AppEnv>()
   )
   .post("/cars", rateLimit("WRITE_LIMITER", "car"), async (c) => {
     const input = await parseBody(c.req.raw, carInput);
+    await screen(c, input.nickname);
     const caller = callerOf(c);
     const { car, eventId } = await addCar(c.env, caller.accountId, input, caller.displayName);
     c.executionCtx.waitUntil(relayOutbox(c.env, "GARAGE_DB", [eventId]).catch(() => undefined));
@@ -27,6 +29,7 @@ export const garageRoutes = new Hono<AppEnv>()
   .get("/cars/:id", async (c) => c.json(await getCar(c.env, c.req.param("id"))))
   .patch("/cars/:id", rateLimit("WRITE_LIMITER", "car"), async (c) => {
     const input = await parseBody(c.req.raw, updateCarInput);
+    await screen(c, input.nickname);
     return c.json(await updateCar(c.env, callerOf(c).accountId, c.req.param("id"), input));
   })
   .delete("/cars/:id", rateLimit("WRITE_LIMITER", "car"), async (c) => {
