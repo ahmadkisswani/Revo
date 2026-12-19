@@ -90,8 +90,8 @@
         "EMAIL_FROM": "noreply@ahmadkisswani.site",
         // Demo people on staging (scripts/demo) start with a confirmed email. Not in production.
         "AUTO_VERIFY_EMAIL_DOMAIN": "revo.demo",
-        // Photos load straight from the R2 bucket's own domain (docs/adr/0019-hosting-costs.md).
-        "PHOTO_CDN_URL": "https://revo-photos-staging.ahmadkisswani.site",
+        // Off until the photo bucket's own domain is connected (docs/adr/0019-hosting-costs.md):
+        // "PHOTO_CDN_URL": "https://<photo domain>",
       },
       "d1_databases": [
         {

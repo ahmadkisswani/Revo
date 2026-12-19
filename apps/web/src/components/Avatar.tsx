@@ -26,14 +26,25 @@ export function Avatar({
   size?: "small" | "medium" | "large";
 }) {
   const version = useSyncExternalStore(subscribe, () => (id ? versions.get(id) : undefined));
-  const [failed, setFailed] = useState<string | null>(null);
-  const src = id ? `/api/v1/avatars/${id}${version ? `?v=${version}` : ""}` : null;
+  const [failed, setFailed] = useState<{ src: string; tries: number } | null>(null);
+  const src = id ? `/api/v1/avatars/${id}?v=${version ?? ""}` : null;
+  const tries = failed?.src === src ? failed.tries : 0;
+  // First try may go to the photo domain. If that fails, ask the server for the picture
+  // directly; if that fails too, show the first letter of the name.
+  const shown = src && tries === 1 ? `${src}&direct=1` : src;
   const className = `avatar${size === "medium" ? "" : ` avatar--${size}`}`;
   return (
     <span className={className} aria-hidden="true">
       {name?.slice(0, 1).toUpperCase()}
-      {src && failed !== src && (
-        <img src={src} alt="" loading="lazy" decoding="async" onError={() => setFailed(src)} />
+      {src && shown && tries < 2 && (
+        <img
+          key={shown}
+          src={shown}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          onError={() => setFailed({ src, tries: tries + 1 })}
+        />
       )}
     </span>
   );
