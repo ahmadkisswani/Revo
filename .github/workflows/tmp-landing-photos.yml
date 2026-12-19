@@ -1,0 +1,46 @@
+# Temporary: fetches freely licensed car photos from Wikimedia Commons for the landing page.
+name: tmp landing photos
+on:
+  push:
+    branches: [tmp-landing-photos]
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          mkdir -p out
+          cat > fetch.mjs <<'JS'
+          import { writeFile } from "node:fs/promises";
+          import { commonsFiles } from "./scripts/demo/commons.mjs";
+          const sets = {
+            supra: ["File:Toyota Supra mk4.jpg", "File:TOYOTA SUPRA (A80) HONG KONG.jpg"],
+            e46: ["File:Bmw-330d-E46-sedan-M.jpg"],
+            lc: ["File:2021 Toyota Land Cruieser 300 ZX.jpg"],
+            patrol: ["File:NISSAN PATROL Y62 China (2).jpg"],
+            mx5: ["File:Mazda MX-5 ND Wien 26 July 2020 JM (1).jpg"],
+            civic: ["File:Honda Civic (2021) sedan Sport DSC 7054.jpg"],
+            golf: ["File:VOLKSWAGEN GOLF GTI (Mk7, Typ 5G) MACAU.jpg"],
+            bbs: ["File:BBS wheel of BMW 320 Gruppe 5 in BMW-Museum in Munich, Bayern.JPG"],
+            seats: ['File:" 10 - FIAT 131 Racing seats yellow and red sport cars.jpg'],
+          };
+          const credits = {};
+          for (const [key, titles] of Object.entries(sets)) {
+            const photos = await commonsFiles(titles);
+            for (const [i, photo] of photos.entries()) {
+              const name = `${key}-${i}.jpg`;
+              await writeFile(`out/${name}`, photo.bytes);
+              credits[name] = { credit: photo.credit, title: photo.title };
+            }
+          }
+          await writeFile("out/credits.json", JSON.stringify(credits, null, 2));
+          console.log(credits);
+          JS
+          node fetch.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: landing-photos
+          path: out
