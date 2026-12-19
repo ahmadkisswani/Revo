@@ -13,8 +13,8 @@ import { useI18n } from "../i18n";
 import type { MessageKey } from "../i18n/en";
 import { Avatar } from "../components/Avatar";
 
-type Tab = "posts" | "garage" | "market";
-const TABS: { id: Tab; label: MessageKey }[] = [
+export type Tab = "posts" | "garage" | "market";
+export const TABS: { id: Tab; label: MessageKey }[] = [
   { id: "posts", label: "profile.posts" },
   { id: "garage", label: "profile.garage" },
   { id: "market", label: "profile.forSale" },
@@ -122,7 +122,8 @@ export function ProfilePage() {
             <button
               type="button"
               className="sheet__backdrop"
-              aria-label={t("app.cancel")}
+              aria-hidden="true"
+              tabIndex={-1}
               onClick={() => setConfirmBlock(false)}
             />
             <div className="sheet__panel">
@@ -171,7 +172,7 @@ export function ProfilePage() {
   );
 }
 
-function PersonPosts({ id }: { id: string }) {
+export function PersonPosts({ id }: { id: string }) {
   const { t } = useI18n();
   const posts = usePeoplePosts(id);
   const items = posts.data?.pages.flatMap((page) => page.items) ?? [];
@@ -191,7 +192,7 @@ function PersonPosts({ id }: { id: string }) {
   );
 }
 
-function PersonGarage({ id }: { id: string }) {
+export function PersonGarage({ id }: { id: string }) {
   const { t } = useI18n();
   const cars = usePersonCars(id);
   if (cars.isPending) return <div className="skeleton car-card" aria-busy="true" />;
@@ -205,7 +206,7 @@ function PersonGarage({ id }: { id: string }) {
   );
 }
 
-function PersonListings({ id }: { id: string }) {
+export function PersonListings({ id }: { id: string }) {
   const { t } = useI18n();
   const listings = usePersonListings(id);
   if (listings.isPending) return <div className="skeleton listing-card" aria-busy="true" />;

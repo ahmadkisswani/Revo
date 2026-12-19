@@ -492,132 +492,6 @@ button.topbar__back {
   cursor: pointer;
 }
 
-/* Me page: a card for you, shortcut tiles, then settings that open one at a time. */
-.me {
-  gap: var(--space-4);
-}
-.me-card {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  padding: var(--space-4);
-  border: 2px solid var(--ink);
-  border-radius: var(--radius);
-  background: var(--paper-raised);
-}
-.me-card__photo {
-  position: relative;
-  cursor: pointer;
-}
-.me-card__camera {
-  position: absolute;
-  inset-block-end: 0;
-  inset-inline-end: 0;
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border: 2px solid var(--paper-raised);
-  border-radius: 999px;
-  background: var(--signal);
-  color: var(--ink);
-}
-.me-card__who {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-.me-card__counts {
-  margin: var(--space-1) 0 0;
-  font-size: 14px;
-}
-.me-card__remove {
-  justify-self: start;
-  font-size: 14px;
-}
-.me-tiles {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: var(--space-3);
-}
-.me-tile {
-  display: grid;
-  gap: var(--space-2);
-  align-content: center;
-  min-height: 92px;
-  padding: var(--space-3) var(--space-4);
-  border: 2px solid var(--ink);
-  border-radius: var(--radius);
-  background: var(--paper-raised);
-  color: var(--ink);
-  font-weight: 700;
-  text-decoration: none;
-}
-.me-tile:hover,
-.me-tile:focus-visible {
-  background: var(--signal);
-}
-.me-cards {
-  display: grid;
-  gap: var(--space-3);
-}
-.me-section {
-  border: 2px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--paper-raised);
-}
-.me-section--open {
-  border-color: var(--ink);
-}
-.me-section__head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  width: 100%;
-  min-height: 64px;
-  padding: var(--space-3) var(--space-4);
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-}
-.me-section__text {
-  flex: 1;
-  display: grid;
-  min-width: 0;
-}
-.me-section__summary {
-  overflow: hidden;
-  font-size: 14px;
-  opacity: 0.75;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.me-section__chevron {
-  font-size: 24px;
-  transition: rotate 0.15s;
-}
-.me-section--open .me-section__chevron {
-  rotate: 90deg;
-}
-:root[dir="rtl"] .me-section__chevron {
-  scale: -1 1;
-}
-.me-section__body {
-  padding: 0 var(--space-4) var(--space-4);
-}
-.me-account {
-  display: grid;
-  gap: var(--space-2);
-}
-@media (min-width: 840px) {
-  .me-tiles {
-    grid-template-columns: repeat(4, 1fr);
-  }
-}
-
 /* Blocking (ADR 0018). */
 .profile__safety {
   display: grid;
@@ -701,4 +575,232 @@ button.topbar__back {
   .sheet__panel {
     border-radius: 18px;
   }
+}
+
+/* Me: your profile (inspired layout, Revo's colours). Phones: one column. Computers: card left. */
+.button--outline {
+  border: 2px solid var(--signal);
+  background: transparent;
+  color: var(--ink);
+}
+.button--outline:hover {
+  background: var(--signal);
+}
+.me-profile {
+  gap: var(--space-4);
+}
+.me-profile__card {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  text-align: center;
+}
+.me-profile__photo {
+  position: relative;
+  cursor: pointer;
+}
+.me-profile__photo .avatar--large {
+  width: 104px;
+  height: 104px;
+  font-size: 40px;
+}
+.me-profile__badge {
+  position: absolute;
+  inset-block-end: 2px;
+  inset-inline-end: 2px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 3px solid var(--paper);
+  border-radius: 999px;
+  background: var(--signal);
+  color: var(--ink);
+}
+.me-profile__name {
+  margin: var(--space-1) 0 0;
+  font-size: 24px;
+}
+.me-profile__bio {
+  max-width: 34ch;
+  margin: 0;
+  opacity: 0.8;
+}
+.me-profile__stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(96px, auto));
+  margin: var(--space-2) 0;
+}
+.me-profile__stats a {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  padding: 0 var(--space-4);
+  color: inherit;
+  text-decoration: none;
+}
+.me-profile__stats a + a {
+  border-inline-start: 2px solid var(--line);
+}
+.me-profile__stats dd {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+}
+.me-profile__stats dt {
+  font-size: 13px;
+  opacity: 0.7;
+}
+.me-profile__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+  width: 100%;
+  max-width: 420px;
+}
+.me-profile__content {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+/* Settings: rows with an icon, a name, the current value and ›. */
+.settings {
+  gap: var(--space-4);
+}
+.settings__group {
+  margin: var(--space-2) 0 var(--space-1);
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper-raised);
+  overflow: hidden;
+}
+.rows li + li {
+  border-top: 1px solid var(--line);
+}
+.row-link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 56px;
+  padding: 0 var(--space-4);
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+.row-link:hover,
+.row-link[aria-current="page"] {
+  background: rgb(0 0 0 / 0.05);
+}
+.row-link[aria-current="page"] {
+  box-shadow: inset 4px 0 0 var(--signal);
+}
+.row-link__label {
+  flex: 1;
+  font-weight: 600;
+}
+.row-link__value {
+  font-size: 14px;
+  opacity: 0.65;
+}
+.row-link__chevron {
+  font-size: 22px;
+  opacity: 0.6;
+}
+:root[dir="rtl"] .row-link__chevron {
+  scale: -1 1;
+}
+.row-link--danger {
+  color: var(--danger);
+}
+.radio-dot {
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+}
+[aria-checked="true"] .radio-dot {
+  border: 7px solid var(--signal);
+}
+.settings__photo {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+}
+.settings__email {
+  margin-top: var(--space-3);
+}
+/* Phones: the list, or one part. */
+.settings__detail,
+.settings__pick {
+  display: none;
+}
+.settings--detail .settings__list {
+  display: none;
+}
+.settings--detail .settings__detail {
+  display: block;
+}
+
+@media (min-width: 840px) {
+  .me-profile {
+    display: grid;
+    grid-template-columns: 300px minmax(0, 1fr);
+    align-items: start;
+    gap: var(--space-6, 40px);
+  }
+  .me-profile__card {
+    position: sticky;
+    top: var(--space-4);
+    padding: var(--space-5, 24px);
+    border: 2px solid var(--ink);
+    border-radius: var(--radius);
+    background: var(--paper-raised);
+  }
+  .me-profile__actions {
+    grid-template-columns: 1fr;
+  }
+  /* Computers: list on the left, the chosen part on the right. */
+  .settings,
+  .settings--detail {
+    display: grid;
+    grid-template-columns: 320px minmax(0, 560px);
+    align-items: start;
+    gap: var(--space-6, 40px);
+  }
+  .settings--detail .settings__list,
+  .settings__detail {
+    display: block;
+  }
+  .settings__pick {
+    display: block;
+    padding-top: var(--space-6, 40px);
+  }
+  .settings__back {
+    visibility: hidden;
+  }
+}
+.me-profile__manage {
+  justify-self: start;
+  gap: var(--space-2);
+}
+.me-profile__handle {
+  overflow: hidden;
+  font-size: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

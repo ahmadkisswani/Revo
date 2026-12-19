@@ -4,6 +4,14 @@ const password = "correct-horse-battery";
 /** Local development emails nothing; every code is this one (ADR 0015). */
 const DEV_CODE = "123456";
 
+/** Sign out lives in Settings, with a confirm step. */
+async function signOut(page: Page) {
+  await page.getByRole("link", { name: "Me", exact: true }).click();
+  await page.getByRole("link", { name: "Settings" }).click();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("button", { name: "Yes, sign out" }).click();
+}
+
 /** After sign-up comes the email code screen. */
 async function confirmEmail(page: Page) {
   await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
@@ -41,8 +49,8 @@ test("a new driver signs up, edits their profile, signs out and back in", async 
   await expect(page.getByRole("link", { name: "What's new with your car?" })).toBeVisible();
 
   await page.getByRole("link", { name: "Me", exact: true }).click();
-  // Settings are cards that open one at a time.
-  await page.getByRole("button", { name: /Your profile/ }).click();
+  // Me shows the profile; editing it is one tap away.
+  await page.getByRole("link", { name: "Edit profile" }).click();
   const bio = page.getByLabel("About you and your car");
   await expect(bio).toBeVisible({ timeout: 15_000 });
   await bio.fill("E46 330i, weekend track days");
@@ -58,13 +66,13 @@ test("a new driver signs up, edits their profile, signs out and back in", async 
       "base64",
     ),
   });
-  await expect(page.locator('.me-card__photo[aria-label="Change photo"]')).toBeVisible();
+  await expect(page.locator('.me-profile__photo[aria-label="Change photo"]')).toBeVisible();
   await expect(page.locator(".avatar-edit .avatar img")).toHaveJSProperty("complete", true);
   expect(
     await page.locator(".avatar-edit .avatar img").evaluate((img: HTMLImageElement) => img.naturalWidth),
   ).toBeGreaterThan(0);
 
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await signOut(page);
   await expect(page).toHaveURL(/\/$/);
 
   await page.getByRole("link", { name: "I already have one" }).click();
@@ -78,7 +86,7 @@ test("a new driver signs up, edits their profile, signs out and back in", async 
   await expect(page).toHaveURL(/\/home$/);
 
   await page.getByRole("link", { name: "Me", exact: true }).click();
-  await page.getByRole("button", { name: /Your profile/ }).click();
+  await page.getByRole("link", { name: "Edit profile" }).click();
   await expect(page.getByLabel("About you and your car")).toHaveValue("E46 330i, weekend track days");
 });
 
@@ -109,6 +117,7 @@ test("a driver adds a car with a photo and removes it", async ({ page }) => {
 
   // The garage lives on the Me page.
   await page.getByRole("link", { name: "Me", exact: true }).click();
+  await page.getByRole("tab", { name: "Garage" }).click();
   await page.getByRole("link", { name: "My garage" }).click();
   await page.getByRole("link", { name: "Add your car" }).click();
   await page.getByRole("button", { name: "Save car" }).click();
@@ -222,12 +231,13 @@ test("a driver adds a passkey, signs out and signs back in with it, no password"
   await expect(page.getByRole("heading", { name: "Sign in faster next time" })).toBeHidden();
 
   await page.getByRole("link", { name: "Me", exact: true }).click();
-  await page.getByRole("button", { name: /Sign-in and security/ }).click();
+  await page.getByRole("link", { name: "Settings" }).click();
+  await page.getByRole("link", { name: /Sign-in and security/ }).click();
   await page.getByRole("button", { name: "Add a passkey" }).click();
   await expect(page.getByRole("status")).toContainText("Passkey added");
   await expect(page.getByText("Android phone")).toBeVisible();
 
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await signOut(page);
   await expect(page).toHaveURL(/\/$/);
 
   await page.getByRole("link", { name: "I already have one" }).click();
@@ -236,7 +246,8 @@ test("a driver adds a passkey, signs out and signs back in with it, no password"
 
   // Removing it: the passkey list is empty again.
   await page.getByRole("link", { name: "Me", exact: true }).click();
-  await page.getByRole("button", { name: /Sign-in and security/ }).click();
+  await page.getByRole("link", { name: "Settings" }).click();
+  await page.getByRole("link", { name: /Sign-in and security/ }).click();
   await page.getByRole("button", { name: "Remove: Android phone" }).click();
   await page.getByRole("button", { name: "Yes, remove" }).click();
   await expect(page.getByText("Android phone")).toBeHidden();
@@ -361,7 +372,7 @@ test("a driver who forgot their password gets a code and chooses a new one", asy
   await page.getByRole("button", { name: "Create account" }).click();
   await confirmEmail(page);
   await page.getByRole("link", { name: "Me", exact: true }).click();
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await signOut(page);
   await expect(page).toHaveURL(/\/$/);
 
   await page.getByRole("link", { name: "I already have one" }).click();
@@ -380,7 +391,7 @@ test("a driver who forgot their password gets a code and chooses a new one", asy
   await expect(page).toHaveURL(/\/home$/);
 
   await page.getByRole("link", { name: "Me", exact: true }).click();
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await signOut(page);
   await page.getByRole("link", { name: "I already have one" }).click();
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password", { exact: true }).fill("a-brand-new-password");
