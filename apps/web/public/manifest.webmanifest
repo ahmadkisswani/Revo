@@ -4,8 +4,8 @@
   "description": "The social app for people who love their cars.",
   "start_url": "/home",
   "display": "standalone",
-  "background_color": "#EEEAE3",
-  "theme_color": "#141518",
+  "background_color": "#0E0F11",
+  "theme_color": "#0E0F11",
   "icons": [
     {
       "src": "/icon-192.png",

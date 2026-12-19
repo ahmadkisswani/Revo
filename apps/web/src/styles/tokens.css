@@ -1,21 +1,25 @@
 /*
- * Revo design tokens. Car culture, not a template: concrete paper, asphalt ink,
- * one signal orange. Wide Archivo for display, normal width for reading.
+ * Revo design tokens: a dark app. Night asphalt behind, raised dark cards, light text,
+ * one signal orange for every action. Names stay the same, so every screen follows:
+ * --paper is the page, --paper-raised a card, --ink the text.
  */
 :root {
-  --paper: #eeeae3;
-  --paper-raised: #f7f5f1;
-  --ink: #141518;
-  --ink-soft: #3a3c41;
-  --muted: #5a5d63;
-  --line: #d3cdc3;
+  color-scheme: dark;
+  --paper: #0e0f11;
+  --paper-raised: #1a1b1f;
+  --paper-high: #24262b;
+  --ink: #f3f1ed;
+  --ink-soft: #c9c6c0;
+  --muted: #8d9199;
+  --line: #2c2e34;
   --signal: #ff5b1f;
-  --signal-ink: #a8350a;
-  --danger: #a3221a;
-  --focus: #1f4fd6;
+  --signal-ink: #ff8a5c;
+  --on-signal: #ffffff;
+  --danger: #ff5a4f;
+  --focus: #6ea0ff;
 
   --font: "Archivo Variable", "Segoe UI", system-ui, sans-serif;
-  --display-stretch: 125%;
+  --display-stretch: 100%;
 
   --space-1: 4px;
   --space-2: 8px;
@@ -25,7 +29,7 @@
   --space-6: 32px;
   --space-7: 48px;
 
-  --radius: 6px;
+  --radius: 14px;
   --tap: 48px;
   --app-width: 480px;
 }

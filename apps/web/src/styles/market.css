@@ -56,7 +56,7 @@
   flex: none;
   min-height: 40px;
   padding-inline: var(--space-4);
-  border: 2px solid var(--ink);
+  border: 1px solid var(--line);
   border-radius: 999px;
   background: var(--paper-raised);
   color: var(--ink);
@@ -89,7 +89,7 @@
   aspect-ratio: 1;
   display: grid;
   place-items: center;
-  border: 2px solid var(--ink);
+  border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--paper-raised);
   color: var(--muted);
@@ -156,7 +156,7 @@
 .badge--part {
   background: var(--paper);
   color: var(--ink);
-  border: 2px solid var(--ink);
+  border: 1px solid var(--line);
 }
 .badge--inline {
   position: static;
@@ -175,7 +175,7 @@
   place-items: center;
   background: var(--paper-raised);
   color: var(--muted);
-  border-bottom: 2px solid var(--ink);
+  border-bottom: 1px solid var(--line);
 }
 .gallery__track {
   display: flex;
@@ -314,7 +314,7 @@
   height: 100%;
   object-fit: cover;
   border-radius: var(--radius);
-  border: 2px solid var(--ink);
+  border: 1px solid var(--line);
 }
 .thumbs li:first-child img {
   border-color: var(--signal);
@@ -337,7 +337,7 @@
   display: grid;
   place-items: center;
   height: 100%;
-  border: 2px dashed var(--ink);
+  border: 2px dashed var(--muted);
   border-radius: var(--radius);
   background: var(--paper-raised);
   font-size: 30px;
@@ -357,7 +357,7 @@
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
-  border: 2px solid var(--ink);
+  border: 1px solid var(--line);
   border-radius: var(--radius);
   overflow: hidden;
 }
@@ -378,7 +378,7 @@
   cursor: pointer;
 }
 .choice__option + .choice__option span {
-  border-inline-start: 2px solid var(--ink);
+  border-inline-start: 1px solid var(--line);
 }
 .choice__option input:checked + span {
   background: var(--ink);
@@ -535,7 +535,7 @@
   position: sticky;
   bottom: calc(60px + env(safe-area-inset-bottom));
   padding: var(--space-3) var(--space-4);
-  border-top: 2px solid var(--ink);
+  border-top: 1px solid var(--line);
   background: var(--paper);
 }
 .composer__row {
@@ -589,7 +589,7 @@
   .gallery {
     margin-top: var(--space-5);
     border-radius: 12px;
-    border: 2px solid var(--ink);
+    border: 1px solid var(--line);
   }
   .chips {
     margin-inline: 0;

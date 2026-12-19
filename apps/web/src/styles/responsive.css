@@ -38,7 +38,7 @@
     gap: var(--space-1);
     padding: var(--space-5) var(--space-3);
     border-top: 0;
-    border-inline-end: 2px solid var(--ink);
+    border-inline-end: 1px solid var(--line);
   }
   .tabbar__brand {
     display: block;
@@ -83,41 +83,6 @@
     border-radius: 12px;
     overflow: hidden;
     margin-top: var(--space-4);
-  }
-
-  /* Welcome: the promise on one side, the two buttons on the other. */
-  .welcome {
-    max-width: none;
-    display: grid;
-    grid-template-columns: minmax(0, 1.3fr) minmax(360px, 1fr);
-    grid-template-rows: auto 1fr auto;
-  }
-  .welcome__top {
-    grid-column: 1 / -1;
-    padding: var(--space-5) var(--space-7) 0;
-  }
-  .welcome__hero {
-    grid-column: 1;
-    grid-row: 2;
-    justify-content: center;
-    padding: var(--space-7);
-  }
-  .welcome__title {
-    font-size: clamp(64px, 7vw, 112px);
-  }
-  .welcome__text {
-    font-size: 21px;
-  }
-  .welcome__actions {
-    grid-column: 2;
-    grid-row: 2;
-    align-self: center;
-    max-width: 400px;
-    padding: var(--space-7);
-  }
-  .welcome .stripe {
-    grid-column: 1 / -1;
-    grid-row: 3;
   }
 }
 
