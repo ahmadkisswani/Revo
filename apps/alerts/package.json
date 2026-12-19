@@ -12,8 +12,8 @@
     "db:migrate:local": "wrangler d1 migrations apply ALERTS_DB --local",
     "db:migrate:staging": "wrangler d1 migrations apply ALERTS_DB --remote --env staging",
     "db:migrate:production": "wrangler d1 migrations apply ALERTS_DB --remote --env production",
-    "deploy:staging": "npm run db:migrate:staging && wrangler deploy --env staging",
-    "deploy:production": "npm run db:migrate:production && wrangler deploy --env production"
+    "deploy:staging": "npm run db:migrate:staging && env -u WRANGLER_CI_OVERRIDE_NAME -u WRANGLER_CI_MATCH_TAG wrangler deploy --env staging",
+    "deploy:production": "npm run db:migrate:production && env -u WRANGLER_CI_OVERRIDE_NAME -u WRANGLER_CI_MATCH_TAG wrangler deploy --env production"
   },
   "dependencies": {
     "@revo/contracts": "0.1.0",

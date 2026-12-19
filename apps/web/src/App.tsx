@@ -1,26 +1,31 @@
-import type { ReactNode } from "react";
+import { lazy, type ReactNode } from "react";
 import { Navigate, Route, Routes } from "react-router";
 import { useSession } from "./api/session";
 import { useI18n } from "./i18n";
 import { AppShell } from "./layouts/AppShell";
-import { AddCar } from "./pages/AddCar";
-import { CarPage } from "./pages/CarPage";
-import { Garage } from "./pages/Garage";
 import { Home } from "./pages/Home";
-import { NewPost } from "./pages/NewPost";
-import { PostPage } from "./pages/PostPage";
-import { ProfilePage } from "./pages/ProfilePage";
-import { FollowsPage } from "./pages/FollowsPage";
-import { Alerts } from "./pages/Alerts";
-import { Me } from "./pages/Me";
-import { Inbox } from "./pages/Inbox";
-import { ListingPage } from "./pages/ListingPage";
-import { Market } from "./pages/Market";
-import { NewListing } from "./pages/NewListing";
-import { Thread } from "./pages/Thread";
 import { SignIn } from "./pages/SignIn";
 import { SignUp } from "./pages/SignUp";
 import { Welcome } from "./pages/Welcome";
+
+/**
+ * The first screens (welcome, sign-in, sign-up, the feed) are in the main file; every other page
+ * loads the first time it is opened, so phones download less before anything shows.
+ */
+const AddCar = lazy(() => import("./pages/AddCar").then((m) => ({ default: m.AddCar })));
+const CarPage = lazy(() => import("./pages/CarPage").then((m) => ({ default: m.CarPage })));
+const Garage = lazy(() => import("./pages/Garage").then((m) => ({ default: m.Garage })));
+const NewPost = lazy(() => import("./pages/NewPost").then((m) => ({ default: m.NewPost })));
+const PostPage = lazy(() => import("./pages/PostPage").then((m) => ({ default: m.PostPage })));
+const ProfilePage = lazy(() => import("./pages/ProfilePage").then((m) => ({ default: m.ProfilePage })));
+const FollowsPage = lazy(() => import("./pages/FollowsPage").then((m) => ({ default: m.FollowsPage })));
+const Alerts = lazy(() => import("./pages/Alerts").then((m) => ({ default: m.Alerts })));
+const Me = lazy(() => import("./pages/Me").then((m) => ({ default: m.Me })));
+const Inbox = lazy(() => import("./pages/Inbox").then((m) => ({ default: m.Inbox })));
+const ListingPage = lazy(() => import("./pages/ListingPage").then((m) => ({ default: m.ListingPage })));
+const Market = lazy(() => import("./pages/Market").then((m) => ({ default: m.Market })));
+const NewListing = lazy(() => import("./pages/NewListing").then((m) => ({ default: m.NewListing })));
+const Thread = lazy(() => import("./pages/Thread").then((m) => ({ default: m.Thread })));
 
 function Loading() {
   const { t } = useI18n();
