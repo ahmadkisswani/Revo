@@ -49,7 +49,18 @@ export function PostCard({ post, linkToPost = true }: { post: Post; linkToPost?:
         </Link>
       )}
 
-      {photos.length > 0 && <Gallery urls={photos} fallback="car" priority={!linkToPost} />}
+      {photos.length > 0 && (
+        <Gallery
+          urls={photos}
+          fallback="car"
+          priority={!linkToPost}
+          // Double tap a photo: like it, or take the like back if it's already liked.
+          onDoubleTap={() => {
+            like.mutate(post);
+            return post.likedByMe ? "unliked" : "liked";
+          }}
+        />
+      )}
 
       <footer className="post__actions">
         <button

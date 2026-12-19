@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type PointerEvent } from "react";
 import { useI18n } from "../i18n";
 import { SIZES, photoSources } from "../lib/photos";
 import { Icon, type IconName } from "./Icon";
@@ -11,15 +11,43 @@ export function Gallery({
   urls,
   fallback,
   priority = false,
+  onDoubleTap,
 }: {
   urls: string[];
   fallback: IconName;
   /** True when the gallery is the main thing on the page, so its first photo loads first. */
   priority?: boolean;
+  /**
+   * Double tap on a photo (like Instagram). Returns what it did, so the big heart shows filled
+   * for a like and broken for an unlike.
+   */
+  onDoubleTap?: () => "liked" | "unliked";
 }) {
   const { t, language } = useI18n();
   const track = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
+  const [burst, setBurst] = useState<{ id: number; kind: "liked" | "unliked" } | null>(null);
+  // The last tap and where the finger went down, so a swipe between photos is not a tap.
+  const lastTap = useRef({ time: 0, x: 0, y: 0 });
+  const down = useRef({ x: 0, y: 0 });
+
+  const onPointerDown = (event: PointerEvent) => {
+    down.current = { x: event.clientX, y: event.clientY };
+  };
+  const onPointerUp = (event: PointerEvent) => {
+    if (!onDoubleTap) return;
+    const moved = Math.hypot(event.clientX - down.current.x, event.clientY - down.current.y);
+    if (moved > 10) return;
+    const now = event.timeStamp;
+    const previous = lastTap.current;
+    const near = Math.hypot(event.clientX - previous.x, event.clientY - previous.y) < 40;
+    if (now - previous.time < 300 && near) {
+      lastTap.current = { time: 0, x: 0, y: 0 };
+      setBurst({ id: now, kind: onDoubleTap() });
+    } else {
+      lastTap.current = { time: now, x: event.clientX, y: event.clientY };
+    }
+  };
 
   if (urls.length === 0) {
     return (
@@ -42,7 +70,9 @@ export function Gallery({
     <div className="gallery">
       <div
         ref={track}
-        className="gallery__track"
+        className={`gallery__track${onDoubleTap ? " gallery__track--tappable" : ""}`}
+        onPointerDown={onPointerDown}
+        onPointerUp={onPointerUp}
         onScroll={(event) => {
           const element = event.currentTarget;
           setIndex(Math.round(Math.abs(element.scrollLeft) / element.clientWidth));
@@ -59,6 +89,16 @@ export function Gallery({
           />
         ))}
       </div>
+      {burst && (
+        <span
+          key={burst.id}
+          className={`gallery__burst gallery__burst--${burst.kind}`}
+          aria-hidden="true"
+          onAnimationEnd={() => setBurst(null)}
+        >
+          <Icon name="heart" size={96} />
+        </span>
+      )}
       {urls.length > 1 && (
         <>
           <button
