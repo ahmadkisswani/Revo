@@ -36,9 +36,9 @@
     },
     "production": {
       "name": "revo-moderation",
-      // Run next to the databases (all in Virginia, ENAM): one long trip per request
-      // instead of one per query. See docs/adr/0021-speed.md.
-      "placement": { "region": "aws:us-east-1" },
+      // Run next to the databases (production: Eastern Europe, EEUR, close to Jordan).
+      // See docs/adr/0021-speed.md.
+      "placement": { "region": "aws:eu-central-1" },
       // Keep 1 in 100 log lines: at 500k users, full logs alone would cost ~$280 a month.
       "observability": { "enabled": true, "head_sampling_rate": 0.01 },
       "workers_dev": false,
@@ -48,7 +48,7 @@
         {
           "binding": "MODERATION_DB",
           "database_name": "revo-moderation",
-          "database_id": "6dd83df0-53c9-4484-b5f3-e47b3c095593",
+          "database_id": "104925c4-27ee-4a22-8898-befe4bf8727e",
           "migrations_dir": "migrations",
         },
       ],

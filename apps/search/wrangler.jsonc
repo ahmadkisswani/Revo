@@ -37,9 +37,9 @@
     },
     "production": {
       "name": "revo-search",
-      // Run next to the databases (all in Virginia, ENAM): one long trip per request
-      // instead of one per query. See docs/adr/0021-speed.md.
-      "placement": { "region": "aws:us-east-1" },
+      // Run next to the databases (production: Eastern Europe, EEUR, close to Jordan).
+      // See docs/adr/0021-speed.md.
+      "placement": { "region": "aws:eu-central-1" },
       // Keep 1 in 100 log lines: at 500k users, full logs alone would cost ~$280 a month.
       "observability": { "enabled": true, "head_sampling_rate": 0.01 },
       "workers_dev": false,
@@ -50,7 +50,7 @@
         {
           "binding": "SEARCH_DB",
           "database_name": "revo-search",
-          "database_id": "385e0298-8bc0-476f-9357-1b7e53aab9ab",
+          "database_id": "b439071c-01cb-467b-b4a0-722d62f2ddfa",
           "migrations_dir": "migrations",
         },
       ],
