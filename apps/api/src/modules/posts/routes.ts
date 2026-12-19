@@ -74,6 +74,7 @@ export const postsRoutes = new Hono<AppEnv>()
         callerOf(c).accountId,
         c.req.query("cursor") || undefined,
         c.req.query("scope") === "following" ? "following" : "everyone",
+        Number(c.req.query("limit")) || undefined,
       ),
     ),
   )
@@ -84,6 +85,7 @@ export const postsRoutes = new Hono<AppEnv>()
         c.req.param("accountId"),
         callerOf(c).accountId,
         c.req.query("cursor") || undefined,
+        Number(c.req.query("limit")) || undefined,
       ),
     ),
   )

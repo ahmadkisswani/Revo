@@ -524,3 +524,8 @@
 .suspended-banner {
   margin: var(--space-3) var(--space-4) 0;
 }
+
+/* The "Show more" spot at the end of a list; it also starts loading the next group by itself. */
+.load-more {
+  padding-block: var(--space-3);
+}

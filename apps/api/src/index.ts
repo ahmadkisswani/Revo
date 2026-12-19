@@ -10,7 +10,9 @@ import { backfillSearch, reindex } from "./modules/search/indexer";
 /** The alerts service saves the alerts; whoever got one is told at once over the live connection. */
 async function alert(env: Env, event: Parameters<Env["ALERTS"]["apply"]>[0]): Promise<void> {
   const recipients = await env.ALERTS.apply(event);
-  await Promise.all([...new Set(recipients)].map((id) => signal(env, id, { type: "alert" })));
+  // The post it is about, so an open post page reloads its likes and comments straight away.
+  const postId = "postId" in event.data ? String(event.data.postId) : undefined;
+  await Promise.all([...new Set(recipients)].map((id) => signal(env, id, { type: "alert", postId })));
 }
 
 /** Which module reacts to which event. Events nobody handles yet are acknowledged and dropped. */
