@@ -23,6 +23,8 @@ export interface Env {
   POSTS_DB: D1Database;
   /** The alerts service (its own Worker and database), ADR 0014. */
   ALERTS: Service<import("@revo/alerts").default>;
+  /** The search service: word and meaning search (ADR 0017). */
+  SEARCH: Service<import("@revo/search").default>;
   /** The moderation service: checks text and keeps strikes (ADR 0016). */
   MODERATION: Service<import("@revo/moderation").default>;
   /** One LiveHub per person: their open app windows (ADR 0012). */

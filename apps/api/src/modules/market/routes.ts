@@ -8,6 +8,7 @@ import {
 } from "@revo/contracts";
 import { Hono } from "hono";
 import type { AppEnv } from "../../env";
+import { relaySoon } from "../../lib/outbox";
 import { photoStore, readPhoto } from "../../lib/photos";
 import { screen, screenPhotos } from "../../lib/moderation";
 import { parseBody } from "../../lib/validation";
@@ -53,7 +54,9 @@ export const marketRoutes = new Hono<AppEnv>()
   .post("/listings", rateLimit("WRITE_LIMITER", "listing"), async (c) => {
     const input = await parseBody(c.req.raw, listingInput);
     await screen(c, ...listingTexts(input));
-    return c.json(await createListing(c.env, callerOf(c), input), 201);
+    const listing = await createListing(c.env, callerOf(c), input);
+    relaySoon(c, "MARKET_DB");
+    return c.json(listing, 201);
   })
   .get("/listings/mine", async (c) => c.json(await myListings(c.env, callerOf(c).accountId)))
   .get("/people/:accountId/listings", async (c) =>
@@ -63,10 +66,13 @@ export const marketRoutes = new Hono<AppEnv>()
   .patch("/listings/:id", rateLimit("WRITE_LIMITER", "listing"), async (c) => {
     const input = await parseBody(c.req.raw, updateListingInput);
     await screen(c, input.description);
-    return c.json(await updateListing(c.env, callerOf(c).accountId, c.req.param("id"), input));
+    const listing = await updateListing(c.env, callerOf(c).accountId, c.req.param("id"), input);
+    relaySoon(c, "MARKET_DB");
+    return c.json(listing);
   })
   .post("/listings/:id/close", rateLimit("WRITE_LIMITER", "listing"), async (c) => {
     await closeListing(c.env, callerOf(c).accountId, c.req.param("id"));
+    relaySoon(c, "MARKET_DB");
     return c.body(null, 204);
   })
   .post("/listings/:id/messages", rateLimit("WRITE_LIMITER", "message"), async (c) => {

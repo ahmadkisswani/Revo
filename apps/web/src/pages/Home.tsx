@@ -34,10 +34,15 @@ export function Home() {
     <>
       <header className="topbar topbar--brand">
         <span className="wordmark">REVO</span>
-        <Link to="/post/new" className="button button--signal button--small">
-          <Icon name="plus" size={18} />
-          {t("posts.new")}
-        </Link>
+        <span className="topbar__actions">
+          <Link to="/search" className="icon-button" aria-label={t("search.open")}>
+            <Icon name="search" size={22} />
+          </Link>
+          <Link to="/post/new" className="button button--signal button--small">
+            <Icon name="plus" size={18} />
+            {t("posts.new")}
+          </Link>
+        </span>
       </header>
       <section className="page__body feed">
         <PasskeyNudge />

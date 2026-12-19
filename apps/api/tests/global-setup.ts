@@ -60,6 +60,17 @@ export async function setup() {
     "-c",
     "../moderation/wrangler.jsonc",
   ]);
+  wrangler([
+    "d1",
+    "migrations",
+    "apply",
+    "SEARCH_DB",
+    "--local",
+    "--persist-to",
+    PERSIST_DIR,
+    "-c",
+    "../search/wrangler.jsonc",
+  ]);
   // A throwaway signing key: the Worker trusts its public half (development only), and tests
   // sign fake Google tokens with the private half.
   const { publicKey, privateKey } = await generateKeyPair("RS256", { extractable: true });
@@ -89,6 +100,8 @@ export async function setup() {
       "../alerts/wrangler.jsonc",
       "-c",
       "../moderation/wrangler.jsonc",
+      "-c",
+      "../search/wrangler.jsonc",
       "--port",
       String(TEST_PORT),
       "--ip",

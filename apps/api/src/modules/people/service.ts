@@ -1,9 +1,18 @@
-import type { FollowState, PeoplePage, PersonSummary, Profile, UpdateProfileInput } from "@revo/contracts";
+import type {
+  FollowState,
+  PeoplePage,
+  PersonResult,
+  PersonSummary,
+  Profile,
+  UpdateProfileInput,
+} from "@revo/contracts";
+import type { SearchDoc } from "@revo/search";
 import type { Env } from "../../env";
 import type { PersonFollowed, UserRegistered } from "../../events";
 import { newId } from "../../lib/crypto";
 import { ApiError } from "../../lib/errors";
 import { outboxInsert } from "../../lib/outbox";
+import { searchChanged } from "../search/events";
 import type { PhotoStore, PhotoType } from "../../lib/photos";
 import { nowIso } from "../../lib/time";
 
@@ -49,16 +58,24 @@ export async function findById(env: Env, id: string): Promise<Profile | null> {
 }
 
 export async function updateProfile(env: Env, id: string, input: UpdateProfileInput): Promise<Profile> {
-  const row = await env.PEOPLE_DB.prepare(
-    `UPDATE profiles
-        SET display_name = COALESCE(?, display_name),
-            bio = COALESCE(?, bio),
-            updated_at = ?
-      WHERE id = ?
-      RETURNING ${PROFILE_COLUMNS}`,
-  )
-    .bind(input.displayName ?? null, input.bio ?? null, nowIso(), id)
-    .first<ProfileRow>();
+  const db = env.PEOPLE_DB;
+  const exists = await db.prepare("SELECT 1 FROM profiles WHERE id = ?").bind(id).first();
+  if (!exists) throw ApiError.notFound("Your profile is still being set up. Try again in a moment.");
+  // The change and "look again" for search, in one transaction.
+  const [updated] = await db.batch<ProfileRow>([
+    db
+      .prepare(
+        `UPDATE profiles
+            SET display_name = COALESCE(?, display_name),
+                bio = COALESCE(?, bio),
+                updated_at = ?
+          WHERE id = ?
+          RETURNING ${PROFILE_COLUMNS}`,
+      )
+      .bind(input.displayName ?? null, input.bio ?? null, nowIso(), id),
+    outboxInsert(db, searchChanged("person", id)),
+  ]);
+  const row = updated?.results[0];
   if (!row) throw ApiError.notFound("Your profile is still being set up. Try again in a moment.");
   return toProfile(row);
 }
@@ -242,4 +259,63 @@ export async function avatarPhotoId(env: Env, id: string): Promise<string | null
     .bind(id)
     .first<{ avatar_photo_id: string | null }>();
   return row?.avatar_photo_id ?? null;
+}
+
+// ---------------------------------------------------------------- search (ADR 0017)
+
+/** People by id for search results, in the given order. */
+export async function peopleByIds(env: Env, ids: string[]): Promise<PersonResult[]> {
+  if (ids.length === 0) return [];
+  const { results } = await env.PEOPLE_DB.prepare(
+    `SELECT ${PROFILE_COLUMNS} FROM profiles WHERE id IN (${ids.map(() => "?").join(",")})`,
+  )
+    .bind(...ids)
+    .all<ProfileRow>();
+  const byId = new Map(results.map((row) => [row.id, row]));
+  return ids.flatMap((id) => {
+    const row = byId.get(id);
+    if (!row) return [];
+    const profile = toProfile(row);
+    return [
+      {
+        id: profile.id,
+        username: profile.username,
+        displayName: profile.displayName,
+        bio: profile.bio,
+        avatarUrl: profile.avatarUrl,
+        followersCount: profile.followersCount,
+      },
+    ];
+  });
+}
+
+type SearchRow = Pick<
+  ProfileRow,
+  "id" | "username" | "display_name" | "bio" | "followers_count" | "created_at"
+>;
+const toSearchDoc = (row: SearchRow): SearchDoc => ({
+  kind: "person",
+  id: row.id,
+  text: [row.display_name, row.username, row.bio].filter(Boolean).join("\n"),
+  boost: row.followers_count,
+  createdAt: row.created_at,
+});
+const SEARCH_COLUMNS = "id, username, display_name, bio, followers_count, created_at";
+
+export async function personSearchDoc(env: Env, id: string): Promise<SearchDoc | null> {
+  const row = await env.PEOPLE_DB.prepare(`SELECT ${SEARCH_COLUMNS} FROM profiles WHERE id = ?`)
+    .bind(id)
+    .first<SearchRow>();
+  return row ? toSearchDoc(row) : null;
+}
+
+export async function personSearchDocs(env: Env, after: string | null, limit: number) {
+  const { results } = await env.PEOPLE_DB.prepare(
+    `SELECT ${SEARCH_COLUMNS} FROM profiles WHERE (?1 IS NULL OR created_at || '|' || id > ?1)
+      ORDER BY created_at, id LIMIT ?2`,
+  )
+    .bind(after, limit)
+    .all<SearchRow>();
+  const last = results.at(-1);
+  return { docs: results.map(toSearchDoc), cursor: last ? `${last.created_at}|${last.id}` : after };
 }

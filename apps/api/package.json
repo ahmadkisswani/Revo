@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "wrangler dev -c wrangler.jsonc -c ../alerts/wrangler.jsonc -c ../moderation/wrangler.jsonc",
+    "dev": "wrangler dev -c wrangler.jsonc -c ../alerts/wrangler.jsonc -c ../moderation/wrangler.jsonc -c ../search/wrangler.jsonc",
     "typecheck": "tsc --noEmit -p . && tsc --noEmit -p tsconfig.tests.json",
     "test": "vitest run",
     "build": "wrangler deploy --dry-run --outdir dist",
@@ -17,6 +17,7 @@
   "dependencies": {
     "@revo/alerts": "0.1.0",
     "@revo/moderation": "0.1.0",
+    "@revo/search": "0.1.0",
     "@revo/contracts": "0.1.0",
     "@revo/server-kit": "0.1.0",
     "@simplewebauthn/server": "^13.3.3",

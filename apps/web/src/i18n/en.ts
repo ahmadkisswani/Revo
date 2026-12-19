@@ -334,6 +334,20 @@ export const en = {
   "install.notNow": "Not now",
   "install.gotIt": "Got it",
 
+  "search.open": "Search",
+  "search.label": "Search Revo",
+  "search.placeholder": "Search posts, people, cars, parts…",
+  "search.hint": "Type at least 2 letters. Search finds words and similar meanings, in English and Arabic.",
+  "search.all": "All",
+  "search.posts": "Posts",
+  "search.people": "People",
+  "search.listings": "Market",
+  "search.nothing": "Nothing found for “{q}”. Try other words.",
+  "search.more": "Show more",
+  "search.moreHint": "Pick a tab to see all results of one kind.",
+  "search.followers": "{n} followers",
+  "search.similar": "More like this",
+
   "error.content.blocked":
     "This can't be posted: it breaks Revo's rules (bad words, hate or sexual content). Breaking the rules again can get your account suspended.",
   "error.content.warning":

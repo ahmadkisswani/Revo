@@ -6,7 +6,7 @@ import { screen, screenPhotos } from "../../lib/moderation";
 import { parseBody } from "../../lib/validation";
 import { rateLimit } from "../../middleware/rate-limit";
 import { callerOf, requireCaller } from "../../middleware/session";
-import { relayOutbox } from "../../lib/outbox";
+import { relayOutbox, relaySoon } from "../../lib/outbox";
 import { photoStore, readPhoto } from "../../lib/photos";
 import {
   avatarPhotoId,
@@ -31,7 +31,9 @@ export const peopleRoutes = new Hono<AppEnv>()
   .patch("/me", rateLimit("WRITE_LIMITER", "profile"), async (c) => {
     const input = await parseBody(c.req.raw, updateProfileInput);
     await screen(c, input.displayName, input.bio);
-    return c.json(await updateProfile(c.env, callerOf(c).accountId, input));
+    const profile = await updateProfile(c.env, callerOf(c).accountId, input);
+    relaySoon(c, "PEOPLE_DB");
+    return c.json(profile);
   })
   .put("/me/avatar", rateLimit("WRITE_LIMITER", "avatar"), async (c) => {
     const photo = await readPhoto(c.req.raw);

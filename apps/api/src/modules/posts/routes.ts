@@ -10,13 +10,14 @@ import {
 import { Hono, type Context } from "hono";
 import type { AppEnv } from "../../env";
 import { ApiError } from "../../lib/errors";
-import { relayOutbox } from "../../lib/outbox";
+import { relayOutbox, relaySoon } from "../../lib/outbox";
 import { checkPhoto, photoStore, type PhotoType } from "../../lib/photos";
 import { screen, screenPhotos } from "../../lib/moderation";
 import { parseBody, parseValue } from "../../lib/validation";
 import { rateLimit } from "../../middleware/rate-limit";
 import { callerOf, requireCaller } from "../../middleware/session";
 import {
+  postsByIds,
   addComment,
   createPost,
   deleteComment,
@@ -95,13 +96,27 @@ export const postsRoutes = new Hono<AppEnv>()
     return c.json(post, 201);
   })
   .get("/:id", async (c) => c.json(await getPost(c.env, c.req.param("id"), callerOf(c).accountId)))
+  // "More like this": posts with the closest meaning (ADR 0017).
+  .get("/:id/similar", async (c) => {
+    const hits = await c.env.SEARCH.similar("post", c.req.param("id"), 6);
+    return c.json(
+      await postsByIds(
+        c.env,
+        hits.map((hit) => hit.id),
+        callerOf(c).accountId,
+      ),
+    );
+  })
   .patch("/:id", rateLimit("WRITE_LIMITER", "post"), async (c) => {
     const { body } = await parseBody(c.req.raw, updatePostInput);
     await screen(c, body);
-    return c.json(await updatePost(c.env, callerOf(c).accountId, c.req.param("id"), body));
+    const post = await updatePost(c.env, callerOf(c).accountId, c.req.param("id"), body);
+    relaySoon(c, "POSTS_DB");
+    return c.json(post);
   })
   .delete("/:id", rateLimit("WRITE_LIMITER", "post"), async (c) => {
     await deletePost(c.env, photoStore(c.env), callerOf(c).accountId, c.req.param("id"));
+    relaySoon(c, "POSTS_DB");
     return c.body(null, 204);
   })
   .put("/:id/like", rateLimit("WRITE_LIMITER", "like"), async (c) => like(c, true))

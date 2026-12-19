@@ -62,6 +62,7 @@
   "services": [
     { "binding": "ALERTS", "service": "revo-alerts-dev" },
     { "binding": "MODERATION", "service": "revo-moderation-dev" },
+    { "binding": "SEARCH", "service": "revo-search-dev" },
   ],
   // No EMAIL binding here: local development logs emails and uses the code 123456 (ADR 0015).
   "queues": {
@@ -125,6 +126,7 @@
       "services": [
         { "binding": "ALERTS", "service": "revo-alerts-staging" },
         { "binding": "MODERATION", "service": "revo-moderation-staging" },
+        { "binding": "SEARCH", "service": "revo-search-staging" },
       ],
       // Email codes (ADR 0015). Can only send from Revo's own address.
       "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["noreply@ahmadkisswani.site"] }],
@@ -193,6 +195,7 @@
       "services": [
         { "binding": "ALERTS", "service": "revo-alerts" },
         { "binding": "MODERATION", "service": "revo-moderation" },
+        { "binding": "SEARCH", "service": "revo-search" },
       ],
       "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["noreply@ahmadkisswani.site"] }],
       "queues": {

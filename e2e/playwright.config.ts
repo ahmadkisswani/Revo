@@ -24,7 +24,8 @@ export default defineConfig({
       "npx wrangler d1 migrations apply POSTS_DB --local --persist-to .wrangler/e2e-state && " +
       "npx wrangler d1 migrations apply ALERTS_DB --local --persist-to .wrangler/e2e-state -c ../alerts/wrangler.jsonc && " +
       "npx wrangler d1 migrations apply MODERATION_DB --local --persist-to .wrangler/e2e-state -c ../moderation/wrangler.jsonc && " +
-      "npx wrangler dev -c wrangler.jsonc -c ../alerts/wrangler.jsonc -c ../moderation/wrangler.jsonc --port 8788 --ip 127.0.0.1 --local --persist-to .wrangler/e2e-state",
+      "npx wrangler d1 migrations apply SEARCH_DB --local --persist-to .wrangler/e2e-state -c ../search/wrangler.jsonc && " +
+      "npx wrangler dev -c wrangler.jsonc -c ../alerts/wrangler.jsonc -c ../moderation/wrangler.jsonc -c ../search/wrangler.jsonc --port 8788 --ip 127.0.0.1 --local --persist-to .wrangler/e2e-state",
     cwd: "../apps/api",
     url: "http://127.0.0.1:8788/api/v1/health",
     timeout: 120_000,
