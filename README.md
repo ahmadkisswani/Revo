@@ -14,6 +14,7 @@ Revo is serverless on Cloudflare: it costs close to nothing while small, and gro
 - **Easy sign-in:** "Continue with Google" (through Firebase Authentication) and **passkeys**: sign in with Face ID, a fingerprint or the screen lock, or scan a QR code with your phone on a computer. Add and remove passkeys on Me.
 - **Email codes:** new accounts confirm their email with a 6-digit code, and "Forgot your password?" sends a code to choose a new one (Cloudflare Email Service).
 - **Safe community:** posts, comments, messages, listings and profiles are checked before they are published. Bad words (English and Arabic) and, with AI, racism, sexual content and violence are blocked; photos are checked for nudity and graphic violence. Strikes lead to a warning, then suspensions of 3 days, 30 days, then a ban.
+- **Block people:** they can't comment on your posts, message you or follow you, and you don't see their posts.
 - **Search:** posts, people and listings, by words and by meaning, in English and Arabic, with results while typing; "More like this" under every post.
 - Sessions that stay signed in while you use the app (30 days, sliding) and really end on sign-out.
 - A profile for every new account, created through an event, so modules stay independent; edit your name and bio on Me.

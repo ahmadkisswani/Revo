@@ -127,6 +127,8 @@ export interface Profile {
   followingCount: number;
   /** Whether the person asking follows this profile (false on your own profile). */
   followedByMe: boolean;
+  /** Whether the person asking has blocked this profile (ADR 0018). */
+  blockedByMe: boolean;
   /** Profile picture, or null for the letter circle. */
   avatarUrl: string | null;
 }
@@ -237,6 +239,7 @@ export type FieldErrorCode =
   | "comment.tooLong"
   | "follow.self"
   | "comment.parent"
+  | "person.blocked"
   | "code.invalid"
   | "code.wrong"
   | "code.expired"

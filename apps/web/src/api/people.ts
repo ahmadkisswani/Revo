@@ -113,3 +113,20 @@ export function useSetAvatar(myId: string | undefined) {
     },
   });
 }
+
+/** Block or unblock someone (ADR 0018). Feeds change once the block reaches the posts module. */
+export function useToggleBlock(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (blocking: boolean) =>
+      api<{ blockedByMe: boolean }>(blocking ? "PUT" : "DELETE", `/people/id/${id}/block`),
+    onSuccess: ({ blockedByMe }) => {
+      queryClient.setQueryData<Profile>(profileKey(id), (profile) =>
+        profile
+          ? { ...profile, blockedByMe, followedByMe: blockedByMe ? false : profile.followedByMe }
+          : profile,
+      );
+      setTimeout(() => queryClient.invalidateQueries({ queryKey: ["posts"] }), 1500);
+    },
+  });
+}

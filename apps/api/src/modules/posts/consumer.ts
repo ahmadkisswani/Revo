@@ -1,7 +1,7 @@
 import type { Env } from "../../env";
-import type { CarAdded, PersonFollowed } from "../../events";
+import type { CarAdded, PersonBlocked, PersonFollowed } from "../../events";
 import { relayOutbox } from "../../lib/outbox";
-import { applyCarAdded, applyPersonFollowed } from "./service";
+import { applyCarAdded, applyPersonBlocked, applyPersonFollowed } from "./service";
 
 /** The posts module's part of the queue consumer. */
 export async function handlePostsEvent(env: Env, event: CarAdded): Promise<void> {
@@ -12,4 +12,8 @@ export async function handlePostsEvent(env: Env, event: CarAdded): Promise<void>
 
 export async function handleFollowEvent(env: Env, event: PersonFollowed): Promise<void> {
   await applyPersonFollowed(env, event);
+}
+
+export async function handleBlockEvent(env: Env, event: PersonBlocked): Promise<void> {
+  await applyPersonBlocked(env, event);
 }

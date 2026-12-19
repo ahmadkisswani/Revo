@@ -1,6 +1,7 @@
 import { MAX_LISTING_PHOTOS } from "@revo/contracts";
 import { outboxInsert } from "../../lib/outbox";
 import type { SearchDoc } from "@revo/search";
+import { blockedBetween } from "../people/service";
 import { searchChanged } from "../search/events";
 import type {
   Conversation,
@@ -385,6 +386,8 @@ export async function messageSeller(env: Env, caller: Caller, listingId: string,
   if (listing.seller_id === caller.accountId) {
     throw ApiError.conflict("This is your own listing", { listing: "listing.ownListing" });
   }
+  // Blocked either way: no messages (ADR 0018).
+  if (await blockedBetween(env, caller.accountId, listing.seller_id)) throw ApiError.blocked();
   const now = nowIso();
   await env.MARKET_DB.batch([
     env.MARKET_DB.prepare(
@@ -425,6 +428,8 @@ export async function reply(
   body: string,
 ): Promise<{ message: Message; recipientId: string }> {
   const row = await findParticipantConversation(env, conversationId, caller.accountId);
+  const other = row.buyer_id === caller.accountId ? row.seller_id : row.buyer_id;
+  if (await blockedBetween(env, caller.accountId, other)) throw ApiError.blocked();
   const readColumn = row.buyer_id === caller.accountId ? "buyer_last_read_at" : "seller_last_read_at";
   const message: Message = { id: newId(), fromMe: true, body, createdAt: nowIso() };
   await env.MARKET_DB.batch([
