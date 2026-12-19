@@ -1,0 +1,145 @@
+name: Promote staging to production
+
+# One click: puts the code that staging runs (the latest main) on production.
+# It checks first, then updates the production databases (adds tables and indexes, never
+# deletes), then deploys the four Workers in order: alerts, moderation, search, then the API.
+# Only code moves. Staging's people, posts and photos stay on staging.
+#
+# Needs, in Settings → Environments → production → secrets:
+#   CLOUDFLARE_API_TOKEN   an account API token (see docs/adr/0022-promote.md for its permissions)
+#   CLOUDFLARE_ACCOUNT_ID
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type "production" to confirm'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+# Never two production deploys at once.
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    name: Check and deploy to production
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: production
+      url: https://revo.ahmadkisswanisite.workers.dev
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Confirm
+        if: inputs.confirm != 'production'
+        run: |
+          echo "::error::Type production in the confirm box to deploy."
+          exit 1
+
+      - name: Only from main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Run this from the main branch (that is what staging runs)."
+          exit 1
+
+      - uses: actions/checkout@v4
+
+      - name: CI passed for this commit
+        run: |
+          result=$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" --json status,conclusion \
+            --jq 'map(select(.status == "completed")) | if length == 0 then "none" else (map(.conclusion) | if all(. == "success") then "success" else "failed" end) end')
+          if [ "$result" != "success" ]; then
+            echo "::error::CI has not passed for ${GITHUB_SHA::7} (result: $result). Wait for CI, or fix it, then run this again."
+            exit 1
+          fi
+          echo "CI passed for ${GITHUB_SHA::7}."
+
+      - name: Cloudflare token is set
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID to the production environment secrets."
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build the app
+        run: npm run build -w @revo/web
+
+      - name: Photo storage exists
+        run: npx wrangler r2 bucket info revo-photos
+
+      # The password pepper is made once, inside this run, and never shown. It must never change
+      # after the first person signs up, so it is only created when production has none.
+      - name: Password pepper (first deploy only)
+        id: pepper
+        run: |
+          names=$(npx wrangler secret list --env production -c apps/api/wrangler.jsonc --format json 2>/dev/null || echo "[]")
+          if echo "$names" | grep -q '"PASSWORD_PEPPER"'; then
+            echo "Production already has its pepper; leaving it as it is."
+            echo "file=" >> "$GITHUB_OUTPUT"
+          else
+            file="$RUNNER_TEMP/first-secrets.json"
+            umask 077
+            node -e 'const c=require("crypto");process.stdout.write(JSON.stringify({PASSWORD_PEPPER:c.randomBytes(32).toString("base64url")}))' > "$file"
+            echo "No pepper yet: a new one will be saved with the first deploy."
+            echo "file=$file" >> "$GITHUB_OUTPUT"
+          fi
+          for s in FIREBASE_API_KEY FIREBASE_AUTH_DOMAIN FIREBASE_PROJECT_ID FIREBASE_APP_ID; do
+            echo "$names" | grep -q "\"$s\"" || echo "::warning::$s is not set on production: Continue with Google stays hidden."
+          done
+
+      - name: Deploy alerts
+        run: npm run deploy:production -w @revo/alerts
+
+      - name: Deploy moderation
+        run: |
+          npm run deploy:production -w @revo/moderation
+          names=$(npx wrangler secret list --env production -c apps/moderation/wrangler.jsonc --format json 2>/dev/null || echo "[]")
+          echo "$names" | grep -q '"OPENAI_API_KEY"' || echo "::warning::OPENAI_API_KEY is not set on revo-moderation: photos are not checked."
+
+      - name: Deploy search
+        run: npm run deploy:production -w @revo/search
+
+      - name: Deploy the API and app
+        working-directory: apps/api
+        env:
+          SECRETS_FILE: ${{ steps.pepper.outputs.file }}
+        run: |
+          npm run db:migrate:production
+          if [ -n "$SECRETS_FILE" ]; then
+            npx wrangler deploy --env production --secrets-file "$SECRETS_FILE"
+          else
+            npx wrangler deploy --env production
+          fi
+
+      - name: Forget the pepper file
+        if: always()
+        run: rm -f "$RUNNER_TEMP/first-secrets.json"
+
+      - name: Production answers
+        run: |
+          for i in 1 2 3 4 5 6; do
+            body=$(curl -fsS https://revo.ahmadkisswanisite.workers.dev/api/v1/health || true)
+            if echo "$body" | grep -q '"env":"production"'; then
+              echo "Production is up: $body"
+              echo "### Production is live with ${GITHUB_SHA::7}" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::Production did not answer its health check."
+          exit 1

@@ -157,9 +157,9 @@
     },
     "production": {
       "name": "revo",
-      // Run next to the databases (all in Virginia, ENAM): one long trip per request
-      // instead of one per query. See docs/adr/0021-speed.md.
-      "placement": { "region": "aws:us-east-1" },
+      // Run next to the databases (production: Eastern Europe, EEUR, close to Jordan).
+      // See docs/adr/0021-speed.md.
+      "placement": { "region": "aws:eu-central-1" },
       // Keep 1 in 100 log lines: at 500k users, full logs alone would cost ~$280 a month.
       "observability": { "enabled": true, "head_sampling_rate": 0.01 },
       "vars": {
@@ -172,31 +172,31 @@
         {
           "binding": "AUTH_DB",
           "database_name": "revo-auth",
-          "database_id": "fe37d933-6ff5-4872-aa70-be4b7da3beb8",
+          "database_id": "c69c70ea-f721-4c3a-87fc-63c35d7080b0",
           "migrations_dir": "migrations/auth",
         },
         {
           "binding": "PEOPLE_DB",
           "database_name": "revo-people",
-          "database_id": "9cd1459e-590e-476e-84c1-17e64d4441f3",
+          "database_id": "a70126cc-1cd6-4700-8cf2-635d335cbeff",
           "migrations_dir": "migrations/people",
         },
         {
           "binding": "GARAGE_DB",
           "database_name": "revo-garage",
-          "database_id": "47b5181b-51e3-48ae-a17e-46ddd9f4c0a0",
+          "database_id": "8d9e3960-903c-4b0f-b4ca-81500c9de891",
           "migrations_dir": "migrations/garage",
         },
         {
           "binding": "MARKET_DB",
           "database_name": "revo-market",
-          "database_id": "a1438f68-6d0c-4be6-93f2-f8429ea03767",
+          "database_id": "7eb6cea3-f58b-4900-9e8e-9ca313bba03a",
           "migrations_dir": "migrations/market",
         },
         {
           "binding": "POSTS_DB",
           "database_name": "revo-posts",
-          "database_id": "29060238-bef1-4df2-b9d7-06c21e28f66e",
+          "database_id": "450d4055-cc9a-4eea-9789-02d8cee4df38",
           "migrations_dir": "migrations/posts",
         },
       ],

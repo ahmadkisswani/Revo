@@ -30,6 +30,6 @@ Accepted.
 
 ## Next (needs a decision)
 
-Production databases are empty, so before launch they can be made again in **Europe (EEUR)**,
+Done in ADR 0022: production databases are in **Europe (EEUR)**,
 close to Jordan, with the Workers placed there too. Then the long trip is ~40 ms instead of
 ~140 ms.
