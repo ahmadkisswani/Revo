@@ -30,6 +30,7 @@ const ForgotPassword = lazy(() =>
   import("./pages/ForgotPassword").then((m) => ({ default: m.ForgotPassword })),
 );
 const Search = lazy(() => import("./pages/Search").then((m) => ({ default: m.Search })));
+const Settings = lazy(() => import("./pages/Settings").then((m) => ({ default: m.Settings })));
 const Thread = lazy(() => import("./pages/Thread").then((m) => ({ default: m.Thread })));
 
 function Loading() {
@@ -116,6 +117,8 @@ export function App() {
         <Route path="/inbox" element={<Inbox />} />
         <Route path="/inbox/:id" element={<Thread />} />
         <Route path="/me" element={<Me />} />
+        <Route path="/settings" element={<Settings />} />
+        <Route path="/settings/:part" element={<Settings />} />
         <Route path="/garage" element={<Garage />} />
         <Route path="/garage/new" element={<AddCar />} />
         <Route path="/post/new" element={<NewPost />} />

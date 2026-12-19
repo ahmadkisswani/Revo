@@ -332,6 +332,18 @@ export const ar: Record<MessageKey, string> = {
   "install.notNow": "ليس الآن",
   "install.gotIt": "حسناً",
 
+  "settings.title": "الإعدادات",
+  "settings.account": "الحساب",
+  "settings.more": "المزيد",
+  "settings.pick": "اختر إعدادًا من القائمة.",
+  "settings.signOutAsk": "هل أنت متأكد أنك تريد تسجيل الخروج؟",
+  "settings.signOutYes": "نعم، سجّل الخروج",
+  "me.edit": "تعديل الملف",
+  "me.findPeople": "ابحث عن أشخاص",
+  "me.share": "مشاركة الملف",
+  "me.copied": "تم نسخ الرابط",
+  "me.passkeyCount": "{n} مفاتيح مرور",
+
   "me.profileSummary": "الاسم والصورة ونبذة عنك",
   "me.security": "تسجيل الدخول والأمان",
   "me.securitySummary": "Google ومفاتيح المرور · {n} مفاتيح",

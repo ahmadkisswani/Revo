@@ -334,6 +334,18 @@ export const en = {
   "install.notNow": "Not now",
   "install.gotIt": "Got it",
 
+  "settings.title": "Settings",
+  "settings.account": "Account",
+  "settings.more": "More",
+  "settings.pick": "Choose a setting on the left.",
+  "settings.signOutAsk": "Are you sure you want to sign out?",
+  "settings.signOutYes": "Yes, sign out",
+  "me.edit": "Edit profile",
+  "me.findPeople": "Find people",
+  "me.share": "Share profile",
+  "me.copied": "Link copied",
+  "me.passkeyCount": "{n} passkeys",
+
   "me.profileSummary": "Name, photo and a few words about you",
   "me.security": "Sign-in and security",
   "me.securitySummary": "Google and passkeys · {n} passkeys",
