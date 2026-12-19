@@ -1,8 +1,42 @@
+import type { SyntheticEvent } from "react";
+
 /** The widths the server makes smaller copies at (must match PHOTO_WIDTHS in the API). */
 const WIDTHS = [320, 640, 960, 1600] as const;
 
+const PREFIX = "/api/v1/photos/";
+
 /** Only Revo's own photo URLs have smaller copies; previews of picked files (blob:) do not. */
-const resizable = (url: string) => url.startsWith("/api/v1/photos/");
+const resizable = (url: string) => url.startsWith(PREFIX);
+
+/**
+ * The photo domain from the server's config, or null. Set once at start-up (see main.tsx).
+ * With it, resized copies load straight from the photo bucket and the Worker doesn't run.
+ */
+let photoCdn: string | null = null;
+
+export function setPhotoCdn(url: string | null) {
+  photoCdn = url;
+}
+
+const workerSources = (url: string) => ({
+  src: `${url}?w=640`,
+  srcSet: WIDTHS.map((width) => `${url}?w=${width} ${width}w`).join(", "),
+});
+
+/**
+ * A copy may not be on the photo domain yet (it is made the first time the Worker serves that
+ * size, and old photos may have no copies). Then load through the Worker once, which makes it.
+ */
+function fallBackToWorker(url: string) {
+  return (event: SyntheticEvent<HTMLImageElement>) => {
+    const img = event.currentTarget;
+    if (img.dataset.fallback) return;
+    img.dataset.fallback = "1";
+    const worker = workerSources(url);
+    img.srcset = worker.srcSet;
+    img.src = worker.src;
+  };
+}
 
 /**
  * `srcSet` and `sizes` for a Revo photo, so a phone downloads a 320–640 px copy instead of the
@@ -10,10 +44,14 @@ const resizable = (url: string) => url.startsWith("/api/v1/photos/");
  */
 export function photoSources(url: string, sizes: string) {
   if (!resizable(url)) return { src: url };
+  if (!photoCdn) return { ...workerSources(url), sizes };
+  const id = url.slice(PREFIX.length);
+  const at = (width: number) => `${photoCdn}/variants/${id}/${width}.webp`;
   return {
-    src: `${url}?w=640`,
-    srcSet: WIDTHS.map((width) => `${url}?w=${width} ${width}w`).join(", "),
+    src: at(640),
+    srcSet: WIDTHS.map((width) => `${at(width)} ${width}w`).join(", "),
     sizes,
+    onError: fallBackToWorker(url),
   };
 }
 

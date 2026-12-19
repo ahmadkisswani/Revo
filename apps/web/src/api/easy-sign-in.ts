@@ -12,13 +12,21 @@ export interface GoogleConfig {
   appId: string;
 }
 
-/** Public sign-in settings from the server. Google stays hidden until it is set up there. */
+export interface AuthConfig {
+  google: GoogleConfig | null;
+  /** Where resized photos load from; null means through the Worker. */
+  photoCdn?: string | null;
+}
+
+/** Public settings from the server. Google stays hidden until it is set up there. */
+export const authConfigQuery = {
+  queryKey: ["auth", "config"],
+  queryFn: () => api<AuthConfig>("GET", "/auth/config"),
+  staleTime: 5 * 60_000,
+} as const;
+
 export function useAuthConfig() {
-  return useQuery({
-    queryKey: ["auth", "config"],
-    queryFn: () => api<{ google: GoogleConfig | null }>("GET", "/auth/config"),
-    staleTime: 5 * 60_000,
-  });
+  return useQuery(authConfigQuery);
 }
 
 /** A failed passkey or Google step, as an error code the page can translate. */

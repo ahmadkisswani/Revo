@@ -43,6 +43,12 @@ export interface Env {
    * Such addresses can't receive email. Ignored in production.
    */
   AUTO_VERIFY_EMAIL_DOMAIN?: string;
+  /**
+   * Optional. The public address of the photo bucket (an R2 custom domain), such as
+   * "https://photos.example.com". When set, the app loads resized photos straight from there, so
+   * photo views don't run the Worker. Unset: photos come through /api/v1/photos as before.
+   */
+  PHOTO_CDN_URL?: string;
   /** The address Revo's emails come from, on a domain onboarded to Email Service. */
   EMAIL_FROM?: string;
   AUTH_LIMITER?: RateLimit;
