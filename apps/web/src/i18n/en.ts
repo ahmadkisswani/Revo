@@ -325,6 +325,14 @@ export const en = {
   "me.addPhoto": "Add a photo",
   "me.changePhoto": "Change photo",
   "me.removePhoto": "Remove",
+  "install.title": "Get Revo on your home screen",
+  "install.text": "Install Revo as an app: it opens full screen, faster, from your home screen.",
+  "install.otherBrowser": 'Open your browser menu and choose "Install app" or "Add to Home screen".',
+  "install.iphone1": "Tap",
+  "install.iphone2": 'Share, then "Add to Home Screen".',
+  "install.install": "Install",
+  "install.notNow": "Not now",
+  "install.gotIt": "Got it",
 } as const;
 
 export type MessageKey = keyof typeof en;

@@ -8,6 +8,8 @@ import "./styles/components.css";
 import "./styles/welcome.css";
 import "./styles/market.css";
 import "./styles/posts.css";
+// Catch the browser's install offer as early as possible.
+import "./lib/install";
 import "./styles/responsive.css";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
