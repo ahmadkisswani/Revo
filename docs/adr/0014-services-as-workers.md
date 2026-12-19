@@ -26,7 +26,8 @@ cannot take another down and each can be changed and scaled separately.
   hands alert events to the alerts service, which saves them exactly once and returns who got a
   new alert; the main Worker then tells those people over the live connection.
 - **Deploy order:** services first, then the main Worker (`npm run deploy:staging` at the root);
-  each runs its own database migrations before it deploys.
+  each runs its own database migrations before it deploys. Service deploys clear the Workers
+  Builds name override so they deploy under their own names (see `docs/engineering/deploy.md`).
 - **Local and tests:** `wrangler dev -c apps/api/wrangler.jsonc -c apps/alerts/wrangler.jsonc`
   runs them together, so tests use the same bindings as production.
 

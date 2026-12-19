@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { NavLink, Outlet } from "react-router";
 import { useUnreadAlerts } from "../api/alerts";
 import { useLiveUpdates } from "../api/live";
@@ -30,7 +31,9 @@ export function AppShell() {
   return (
     <div className="app-frame shell">
       <main className="page shell__main">
-        <Outlet />
+        <Suspense fallback={<div className="page__body" aria-busy="true" />}>
+          <Outlet />
+        </Suspense>
       </main>
       <nav className="tabbar" aria-label={t("tabs.main")}>
         <span className="tabbar__brand wordmark" aria-hidden="true">
