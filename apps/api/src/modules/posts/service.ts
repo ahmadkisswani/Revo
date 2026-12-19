@@ -13,6 +13,8 @@ import type { CarAdded, CommentAdded, PersonFollowed, PostCreated, PostLiked } f
 import { newId } from "../../lib/crypto";
 import { decodeCursor, encodeCursor } from "../../lib/cursor";
 import { ApiError } from "../../lib/errors";
+import type { SearchDoc } from "@revo/search";
+import { searchChanged } from "../search/events";
 import { outboxInsert } from "../../lib/outbox";
 import type { PhotoStore, PhotoType } from "../../lib/photos";
 import { nowIso } from "../../lib/time";
@@ -278,10 +280,12 @@ export async function updatePost(env: Env, me: string, id: string, body: string)
     if ((count?.n ?? 0) === 0) throw ApiError.validation({ body: "post.empty" });
   }
   const now = nowIso();
-  await db
-    .prepare("UPDATE posts SET body = ?, edited_at = ?, updated_at = ? WHERE id = ?")
-    .bind(body || null, now, now, id)
-    .run();
+  await db.batch([
+    db
+      .prepare("UPDATE posts SET body = ?, edited_at = ?, updated_at = ? WHERE id = ?")
+      .bind(body || null, now, now, id),
+    outboxInsert(db, searchChanged("post", id)),
+  ]);
   return getPost(env, id, me);
 }
 
@@ -293,6 +297,7 @@ export async function deletePost(env: Env, photos: PhotoStore, me: string, id: s
   const [gallery] = await db.batch<{ photo_id: string }>([
     db.prepare("DELETE FROM post_photos WHERE post_id = ? RETURNING photo_id").bind(id),
     db.prepare("UPDATE posts SET deleted_at = ?, updated_at = ? WHERE id = ?").bind(now, now, id),
+    outboxInsert(db, searchChanged("post", id)),
   ]);
   await Promise.all((gallery?.results ?? []).map((row) => photos.delete(row.photo_id)));
 }
@@ -663,4 +668,54 @@ export async function applyCarAdded(env: Env, event: CarAdded): Promise<string |
     throw error;
   }
   return created.id;
+}
+
+// ---------------------------------------------------------------- search (ADR 0017)
+
+/** Posts by id for search results, in the given order; deleted ones are skipped. */
+export async function postsByIds(env: Env, ids: string[], me: string): Promise<Post[]> {
+  if (ids.length === 0) return [];
+  const { results } = await env.POSTS_DB.prepare(
+    `SELECT ${POST_COLUMNS} FROM posts WHERE deleted_at IS NULL AND id IN (${placeholders(ids.length)})`,
+  )
+    .bind(...ids)
+    .all<PostRow>();
+  const byId = new Map(results.map((row) => [row.id, row]));
+  return toPosts(
+    env,
+    ids.flatMap((id) => byId.get(id) ?? []),
+    me,
+  );
+}
+
+type SearchRow = Pick<PostRow, "id" | "body" | "car_title" | "like_count" | "created_at">;
+const toSearchDoc = (row: SearchRow): SearchDoc => ({
+  kind: "post",
+  id: row.id,
+  text: [row.body, row.car_title].filter(Boolean).join("\n"),
+  boost: row.like_count,
+  createdAt: row.created_at,
+});
+
+/** What search keeps for one post, or null when it is gone. */
+export async function postSearchDoc(env: Env, id: string): Promise<SearchDoc | null> {
+  const row = await env.POSTS_DB.prepare(
+    "SELECT id, body, car_title, like_count, created_at FROM posts WHERE id = ? AND deleted_at IS NULL",
+  )
+    .bind(id)
+    .first<SearchRow>();
+  return row ? toSearchDoc(row) : null;
+}
+
+/** A page of posts for the first fill of the search index, oldest first. */
+export async function postSearchDocs(env: Env, after: string | null, limit: number) {
+  const { results } = await env.POSTS_DB.prepare(
+    `SELECT id, body, car_title, like_count, created_at FROM posts
+      WHERE deleted_at IS NULL AND (?1 IS NULL OR created_at || '|' || id > ?1)
+      ORDER BY created_at, id LIMIT ?2`,
+  )
+    .bind(after, limit)
+    .all<SearchRow>();
+  const last = results.at(-1);
+  return { docs: results.map(toSearchDoc), cursor: last ? `${last.created_at}|${last.id}` : after };
 }

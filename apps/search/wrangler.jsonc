@@ -1,0 +1,51 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  // The search service (ADR 0017). No public address: the main Worker calls it through a
+  // service binding. Local development has no AI or Vectorize, so only word search runs there.
+  "name": "revo-search-dev",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "observability": { "enabled": true },
+  "d1_databases": [
+    {
+      "binding": "SEARCH_DB",
+      "database_name": "revo-search-local",
+      "database_id": "00000000-0000-0000-0000-000000000008",
+      "migrations_dir": "migrations",
+    },
+  ],
+  "env": {
+    "staging": {
+      "name": "revo-search-staging",
+      "workers_dev": false,
+      // Meaning search: EmbeddingGemma on Workers AI, vectors in Vectorize (256 numbers each).
+      "ai": { "binding": "AI" },
+      "vectorize": [{ "binding": "VECTORS", "index_name": "revo-search-staging" }],
+      "vars": { "EMBED_DAILY": "3000" },
+      "d1_databases": [
+        {
+          "binding": "SEARCH_DB",
+          "database_name": "revo-search-staging",
+          "database_id": "55120685-ace9-4cfb-a4da-e0a4ec4958d5",
+          "migrations_dir": "migrations",
+        },
+      ],
+    },
+    "production": {
+      "name": "revo-search",
+      "workers_dev": false,
+      "ai": { "binding": "AI" },
+      "vectorize": [{ "binding": "VECTORS", "index_name": "revo-search" }],
+      "vars": { "EMBED_DAILY": "3000" },
+      "d1_databases": [
+        {
+          "binding": "SEARCH_DB",
+          "database_name": "revo-search",
+          "database_id": "385e0298-8bc0-476f-9357-1b7e53aab9ab",
+          "migrations_dir": "migrations",
+        },
+      ],
+    },
+  },
+}

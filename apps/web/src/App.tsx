@@ -29,6 +29,7 @@ const VerifyEmail = lazy(() => import("./pages/VerifyEmail").then((m) => ({ defa
 const ForgotPassword = lazy(() =>
   import("./pages/ForgotPassword").then((m) => ({ default: m.ForgotPassword })),
 );
+const Search = lazy(() => import("./pages/Search").then((m) => ({ default: m.Search })));
 const Thread = lazy(() => import("./pages/Thread").then((m) => ({ default: m.Thread })));
 
 function Loading() {
@@ -107,6 +108,7 @@ export function App() {
         }
       >
         <Route path="/home" element={<Home />} />
+        <Route path="/search" element={<Search />} />
         <Route path="/market" element={<Market />} />
         <Route path="/market/new" element={<NewListing />} />
         <Route path="/market/:id" element={<ListingPage />} />

@@ -423,3 +423,71 @@ a.avatar {
     animation: none;
   }
 }
+
+/* Search (ADR 0017). */
+.topbar__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  color: inherit;
+}
+.icon-button:hover {
+  background: rgba(0, 0, 0, 0.06);
+}
+.search-bar {
+  gap: var(--space-3);
+}
+.search-bar__field {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--paper-raised);
+}
+.search-bar__field input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 16px;
+  outline: none;
+}
+.search-section {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+.search-section__title {
+  margin: 0;
+  font-size: 18px;
+}
+.search-person__bio {
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 14px;
+  opacity: 0.8;
+}
+/* The back button on search looks like the back links on other pages. */
+button.topbar__back {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  color: inherit;
+  cursor: pointer;
+}

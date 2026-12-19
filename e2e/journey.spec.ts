@@ -411,3 +411,34 @@ test("rude posts are blocked, then a warning, then a suspension shown on every s
   await page.getByRole("link", { name: "Market", exact: true }).click();
   await expect(page.getByText(/Your account is suspended until/)).toBeVisible();
 });
+
+test("search finds a post and its author while typing", async ({ page }) => {
+  const word = `nitrous${Date.now().toString(36)}`;
+  await page.goto("/sign-up");
+  await page.getByLabel("Your name").fill("Search Driver");
+  await page.getByLabel("Email").fill(uniqueEmail());
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Create account" }).click();
+  await confirmEmail(page);
+
+  await page.getByRole("link", { name: "What's new with your car?" }).click();
+  await page.getByPlaceholder("What's new with your car?").fill(`Dyno day with the ${word} kit`);
+  await page.getByRole("button", { name: "Share" }).click();
+  await expect(page).toHaveURL(/\/posts\//);
+
+  await page.getByRole("link", { name: "Home", exact: true }).click();
+  await page.getByRole("link", { name: "Search", exact: true }).click();
+  const box = page.getByRole("searchbox", { name: "Search Revo" });
+  await box.fill(word.slice(0, 8));
+  // The search lives in the address. Half a word is enough; the index updates through an event,
+  // so reload until it has arrived.
+  await expect(page).toHaveURL(new RegExp(`q=${word.slice(0, 8)}`));
+  await expect(async () => {
+    await page.reload();
+    await expect(page.locator("article.post", { hasText: word })).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 20_000 });
+
+  await page.getByRole("tab", { name: "People" }).click();
+  await box.fill("Search Driv");
+  await expect(page.getByRole("link", { name: /Search Driver/ }).first()).toBeVisible({ timeout: 15_000 });
+});

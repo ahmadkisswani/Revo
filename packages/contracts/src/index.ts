@@ -83,6 +83,29 @@ export interface SessionUser {
   suspendedUntil: string | null;
 }
 
+// ---------------------------------------------------------------- search (ADR 0017)
+
+/** A person in search results. */
+export interface PersonResult extends PersonSummary {
+  bio: string | null;
+  avatarUrl: string | null;
+  followersCount: number;
+}
+
+/** "all" shows a few of each; one kind shows a full page with "more". */
+export type SearchTab = "all" | "posts" | "people" | "listings";
+
+export interface SearchResults {
+  posts: Post[];
+  people: PersonResult[];
+  listings: Listing[];
+  /** Set when one kind is searched and there are more results. */
+  nextCursor: string | null;
+}
+
+export const SEARCH_MIN_CHARS = 2;
+export const SEARCH_MAX_CHARS = 100;
+
 // ---------------------------------------------------------------- moderation (ADR 0016)
 
 /** Why something was not published: bad words, or what the AI found. */

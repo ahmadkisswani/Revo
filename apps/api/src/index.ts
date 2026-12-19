@@ -5,6 +5,7 @@ import { relayAllOutboxes } from "./lib/outbox";
 import { handlePeopleEvent } from "./modules/people/consumer";
 import { signal } from "./modules/live/hub";
 import { handleFollowEvent, handlePostsEvent } from "./modules/posts/consumer";
+import { backfillSearch, reindex } from "./modules/search/indexer";
 
 /** The alerts service saves the alerts; whoever got one is told at once over the live connection. */
 async function alert(env: Env, event: Parameters<Env["ALERTS"]["apply"]>[0]): Promise<void> {
@@ -17,6 +18,8 @@ async function dispatch(env: Env, event: RevoEvent): Promise<void> {
   switch (event.type) {
     case "user.registered":
       await handlePeopleEvent(env, event);
+      // The new profile can be found by name.
+      await reindex(env, "person", event.data.accountId);
       return;
     case "car.added":
       // An automatic "added a car to their garage" post.
@@ -32,7 +35,10 @@ async function dispatch(env: Env, event: RevoEvent): Promise<void> {
       await alert(env, event);
       return;
     case "post.created":
-      // The alerts module will subscribe in sprint 5.
+      await reindex(env, "post", event.data.postId);
+      return;
+    case "search.changed":
+      await reindex(env, event.data.kind, event.data.id);
       return;
   }
 }
@@ -65,5 +71,13 @@ export default {
 
   async scheduled(_controller, env, ctx) {
     ctx.waitUntil(relayAllOutboxes(env));
+    // Fills the search index from what already exists, then gives vectors to what waits.
+    ctx.waitUntil(
+      backfillSearch(env).catch((error) =>
+        console.error(
+          JSON.stringify({ level: "error", message: "search backfill failed", error: String(error) }),
+        ),
+      ),
+    );
   },
 } satisfies ExportedHandler<Env, RevoEvent>;

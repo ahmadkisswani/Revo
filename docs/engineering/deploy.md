@@ -8,7 +8,7 @@ A merge to `main` starts **Cloudflare Workers Builds** (connected to the `revo-s
 2. Build command: `npm run build -w @revo/web` (the app).
 3. Deploy command: `npm run deploy:staging` (root), which runs, in order and stopping at the first
    failure:
-   1. **each service Worker** (today: `@revo/alerts`, then `@revo/moderation`): its database
+   1. **each service Worker** (today: `@revo/alerts`, `@revo/moderation`, then `@revo/search`): its database
       migrations, then its deploy;
    2. **the main Worker** (`@revo/api`): its database migrations, then its deploy.
 
@@ -34,6 +34,7 @@ on 18 December 2026.
 | Main (app + API + LiveHub) | `revo-staging`            | `revo`            | `apps/api/wrangler.jsonc`        |
 | Alerts service             | `revo-alerts-staging`     | `revo-alerts`     | `apps/alerts/wrangler.jsonc`     |
 | Moderation service         | `revo-moderation-staging` | `revo-moderation` | `apps/moderation/wrangler.jsonc` |
+| Search service             | `revo-search-staging`     | `revo-search`     | `apps/search/wrangler.jsonc`     |
 
 Every deploy script names its environment (`--env staging` / `--env production`), and production
 has no pipeline yet, so a staging build can never deploy to production.

@@ -8,6 +8,7 @@ import { avatarRoutes, peopleRoutes } from "./modules/people/routes";
 import { alertsRoutes } from "./modules/alerts/routes";
 import { liveRoutes } from "./modules/live/routes";
 import { postsRoutes } from "./modules/posts/routes";
+import { searchRoutes } from "./modules/search/routes";
 import { csrfGuard, errorHandler, requestContext } from "./middleware/security";
 import { guardWrites, loadCaller } from "./middleware/session";
 
@@ -32,3 +33,4 @@ app.route("/posts", postsRoutes);
 app.route("/alerts", alertsRoutes);
 app.route("/live", liveRoutes);
 app.route("/avatars", avatarRoutes);
+app.route("/search", searchRoutes);

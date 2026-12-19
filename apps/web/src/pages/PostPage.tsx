@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useSimilarPosts } from "../api/search";
 import { Link, useNavigate, useParams } from "react-router";
 import { useDeletePost, usePost } from "../api/posts";
 import { useSession } from "../api/session";
@@ -60,7 +61,25 @@ export function PostPage() {
         )}
 
         {post.data && <Comments postId={id} />}
+        {post.data && <MoreLikeThis postId={id} />}
       </section>
     </>
+  );
+}
+
+/** "More like this": posts with the closest meaning (ADR 0017). Hidden when there are none. */
+function MoreLikeThis({ postId }: { postId: string }) {
+  const { t } = useI18n();
+  const similar = useSimilarPosts(postId);
+  if (!similar.data?.length) return null;
+  return (
+    <section className="search-section" aria-label={t("search.similar")}>
+      <h2 className="search-section__title">{t("search.similar")}</h2>
+      <div className="feed">
+        {similar.data.map((post) => (
+          <PostCard key={post.id} post={post} />
+        ))}
+      </div>
+    </section>
   );
 }

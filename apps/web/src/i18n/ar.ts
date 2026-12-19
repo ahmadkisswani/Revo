@@ -332,6 +332,20 @@ export const ar: Record<MessageKey, string> = {
   "install.notNow": "ليس الآن",
   "install.gotIt": "حسناً",
 
+  "search.open": "بحث",
+  "search.label": "ابحث في Revo",
+  "search.placeholder": "ابحث عن منشورات، أشخاص، سيارات، قطع…",
+  "search.hint": "اكتب حرفين على الأقل. البحث يجد الكلمات والمعاني المشابهة، بالعربية والإنجليزية.",
+  "search.all": "الكل",
+  "search.posts": "منشورات",
+  "search.people": "أشخاص",
+  "search.listings": "السوق",
+  "search.nothing": "لا نتائج لـ «{q}». جرّب كلمات أخرى.",
+  "search.more": "عرض المزيد",
+  "search.moreHint": "اختر تبويبًا لرؤية كل النتائج من نوع واحد.",
+  "search.followers": "{n} متابع",
+  "search.similar": "منشورات مشابهة",
+
   "error.content.blocked":
     "لا يمكن نشر هذا: إنه يخالف قواعد Revo (كلمات مسيئة أو كراهية أو محتوى جنسي). تكرار المخالفة قد يؤدي إلى إيقاف حسابك.",
   "error.content.warning":

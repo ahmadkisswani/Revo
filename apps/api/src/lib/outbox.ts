@@ -2,7 +2,7 @@ import type { Env } from "../env";
 import type { RevoEvent } from "../events";
 
 /** Modules that publish events; each has an `outbox` table in its own database. */
-export const OUTBOX_DATABASES = ["AUTH_DB", "GARAGE_DB", "POSTS_DB", "PEOPLE_DB"] as const;
+export const OUTBOX_DATABASES = ["AUTH_DB", "GARAGE_DB", "POSTS_DB", "PEOPLE_DB", "MARKET_DB"] as const;
 export type OutboxDatabase = (typeof OUTBOX_DATABASES)[number];
 
 /** Events claimed per run. Small, so one slow run never holds many events. */
@@ -142,4 +142,12 @@ export async function relayAllOutboxes(env: Env): Promise<void> {
       );
     }
   });
+}
+
+/** Sends a module's pending events soon after the response, without waiting for it. */
+export function relaySoon(
+  c: { env: Env; executionCtx: { waitUntil(promise: Promise<unknown>): void } },
+  database: OutboxDatabase,
+): void {
+  c.executionCtx.waitUntil(relayOutbox(c.env, database).catch(() => undefined));
 }

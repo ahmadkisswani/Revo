@@ -62,4 +62,14 @@ export type CommentAdded = EventEnvelope<
   }
 >;
 
-export type RevoEvent = UserRegistered | CarAdded | PostCreated | PersonFollowed | PostLiked | CommentAdded;
+/** What search can find (ADR 0017). */
+export type SearchKind = "post" | "person" | "listing";
+
+/**
+ * A post, profile or listing changed (edited, deleted, closed). The search index reads its
+ * current state when the event is handled, so events arriving out of order still end right.
+ */
+export type SearchChanged = EventEnvelope<"search.changed", { kind: SearchKind; id: string }>;
+
+export type RevoEvent =
+  UserRegistered | CarAdded | PostCreated | PersonFollowed | PostLiked | CommentAdded | SearchChanged;
