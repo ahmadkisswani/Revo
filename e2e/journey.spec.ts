@@ -41,6 +41,8 @@ test("a new driver signs up, edits their profile, signs out and back in", async 
   await expect(page.getByRole("link", { name: "What's new with your car?" })).toBeVisible();
 
   await page.getByRole("link", { name: "Me", exact: true }).click();
+  // Settings are cards that open one at a time.
+  await page.getByRole("button", { name: /Your profile/ }).click();
   const bio = page.getByLabel("About you and your car");
   await expect(bio).toBeVisible({ timeout: 15_000 });
   await bio.fill("E46 330i, weekend track days");
@@ -56,7 +58,7 @@ test("a new driver signs up, edits their profile, signs out and back in", async 
       "base64",
     ),
   });
-  await expect(page.getByText("Change photo")).toBeVisible();
+  await expect(page.locator('.me-card__photo[aria-label="Change photo"]')).toBeVisible();
   await expect(page.locator(".avatar-edit .avatar img")).toHaveJSProperty("complete", true);
   expect(
     await page.locator(".avatar-edit .avatar img").evaluate((img: HTMLImageElement) => img.naturalWidth),
@@ -76,6 +78,7 @@ test("a new driver signs up, edits their profile, signs out and back in", async 
   await expect(page).toHaveURL(/\/home$/);
 
   await page.getByRole("link", { name: "Me", exact: true }).click();
+  await page.getByRole("button", { name: /Your profile/ }).click();
   await expect(page.getByLabel("About you and your car")).toHaveValue("E46 330i, weekend track days");
 });
 
@@ -219,6 +222,7 @@ test("a driver adds a passkey, signs out and signs back in with it, no password"
   await expect(page.getByRole("heading", { name: "Sign in faster next time" })).toBeHidden();
 
   await page.getByRole("link", { name: "Me", exact: true }).click();
+  await page.getByRole("button", { name: /Sign-in and security/ }).click();
   await page.getByRole("button", { name: "Add a passkey" }).click();
   await expect(page.getByRole("status")).toContainText("Passkey added");
   await expect(page.getByText("Android phone")).toBeVisible();
@@ -232,6 +236,7 @@ test("a driver adds a passkey, signs out and signs back in with it, no password"
 
   // Removing it: the passkey list is empty again.
   await page.getByRole("link", { name: "Me", exact: true }).click();
+  await page.getByRole("button", { name: /Sign-in and security/ }).click();
   await page.getByRole("button", { name: "Remove: Android phone" }).click();
   await page.getByRole("button", { name: "Yes, remove" }).click();
   await expect(page.getByText("Android phone")).toBeHidden();
