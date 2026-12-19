@@ -9,6 +9,7 @@ import { callerOf, requireCaller } from "../../middleware/session";
 import { relayOutbox, relaySoon } from "../../lib/outbox";
 import { photoStore, readPhoto } from "../../lib/photos";
 import {
+  setBlock,
   avatarPhotoId,
   findById,
   findByUsername,
@@ -53,7 +54,15 @@ export const peopleRoutes = new Hono<AppEnv>()
   )
   .put("/id/:id/follow", rateLimit("WRITE_LIMITER", "follow"), async (c) => follow(c, true))
   .delete("/id/:id/follow", rateLimit("WRITE_LIMITER", "follow"), async (c) => follow(c, false))
+  .put("/id/:id/block", rateLimit("WRITE_LIMITER", "block"), async (c) => block(c, true))
+  .delete("/id/:id/block", rateLimit("WRITE_LIMITER", "block"), async (c) => block(c, false))
   .get("/:username", async (c) => c.json(await findByUsername(c.env, c.req.param("username"))));
+
+async function block(c: Context<AppEnv>, blocking: boolean) {
+  const eventIds = await setBlock(c.env, callerOf(c).accountId, c.req.param("id")!, blocking);
+  c.executionCtx.waitUntil(relayOutbox(c.env, "PEOPLE_DB", eventIds).catch(() => undefined));
+  return c.json({ blockedByMe: blocking });
+}
 
 async function follow(c: Context<AppEnv>, following: boolean) {
   const caller = callerOf(c);

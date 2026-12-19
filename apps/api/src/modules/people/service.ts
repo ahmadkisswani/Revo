@@ -8,7 +8,7 @@ import type {
 } from "@revo/contracts";
 import type { SearchDoc } from "@revo/search";
 import type { Env } from "../../env";
-import type { PersonFollowed, UserRegistered } from "../../events";
+import type { PersonBlocked, PersonFollowed, UserRegistered } from "../../events";
 import { newId } from "../../lib/crypto";
 import { ApiError } from "../../lib/errors";
 import { outboxInsert } from "../../lib/outbox";
@@ -30,7 +30,7 @@ interface ProfileRow {
 const PROFILE_COLUMNS =
   "id, username, display_name, bio, created_at, followers_count, following_count, avatar_photo_id";
 
-const toProfile = (row: ProfileRow, followedByMe = false): Profile => ({
+const toProfile = (row: ProfileRow, followedByMe = false, blockedByMe = false): Profile => ({
   id: row.id,
   username: row.username,
   displayName: row.display_name,
@@ -39,6 +39,7 @@ const toProfile = (row: ProfileRow, followedByMe = false): Profile => ({
   followersCount: row.followers_count,
   followingCount: row.following_count,
   followedByMe,
+  blockedByMe,
   avatarUrl: row.avatar_photo_id ? `/api/v1/photos/${row.avatar_photo_id}` : null,
 });
 
@@ -103,16 +104,96 @@ export async function applyUserRegistered(env: Env, event: UserRegistered): Prom
 
 /** A profile as someone else sees it, with "do I follow them". */
 export async function profileFor(env: Env, id: string, me: string): Promise<Profile> {
-  const [profile, follow] = await env.PEOPLE_DB.batch([
-    env.PEOPLE_DB.prepare(`SELECT ${PROFILE_COLUMNS} FROM profiles WHERE id = ?`).bind(id),
-    env.PEOPLE_DB.prepare("SELECT 1 AS yes FROM follows WHERE follower_id = ? AND followee_id = ?").bind(
-      me,
-      id,
-    ),
+  const db = env.PEOPLE_DB;
+  const [profile, follow, blocked] = await db.batch([
+    db.prepare(`SELECT ${PROFILE_COLUMNS} FROM profiles WHERE id = ?`).bind(id),
+    db.prepare("SELECT 1 AS yes FROM follows WHERE follower_id = ? AND followee_id = ?").bind(me, id),
+    db
+      .prepare(
+        "SELECT blocker_id FROM blocks WHERE (blocker_id = ?1 AND blocked_id = ?2) OR (blocker_id = ?2 AND blocked_id = ?1)",
+      )
+      .bind(me, id),
   ]);
   const row = profile?.results[0] as ProfileRow | undefined;
-  if (!row) throw ApiError.notFound("No such person");
-  return toProfile(row, (follow?.results.length ?? 0) > 0);
+  const blockers = ((blocked?.results ?? []) as { blocker_id: string }[]).map((r) => r.blocker_id);
+  // Someone who blocked you looks like they don't exist.
+  if (!row || blockers.includes(id)) throw ApiError.notFound("No such person");
+  return toProfile(row, (follow?.results.length ?? 0) > 0, blockers.includes(me));
+}
+
+/** True when either of the two has blocked the other. Other modules ask this before letting them meet. */
+export async function blockedBetween(env: Env, a: string, b: string): Promise<boolean> {
+  const row = await env.PEOPLE_DB.prepare(
+    "SELECT 1 FROM blocks WHERE (blocker_id = ?1 AND blocked_id = ?2) OR (blocker_id = ?2 AND blocked_id = ?1) LIMIT 1",
+  )
+    .bind(a, b)
+    .first();
+  return row !== null;
+}
+
+/**
+ * Block or unblock. Blocking also ends follows both ways. The block, the follow changes, both
+ * people's counts and the events are saved in one batch; doing it twice changes nothing.
+ */
+export async function setBlock(env: Env, me: string, targetId: string, blocking: boolean): Promise<string[]> {
+  if (me === targetId) throw ApiError.validation({ person: "follow.self" });
+  const db = env.PEOPLE_DB;
+  const target = await db.prepare("SELECT id FROM profiles WHERE id = ?").bind(targetId).first();
+  if (!target) throw ApiError.notFound("No such person");
+  const occurredAt = nowIso();
+  const blocked: PersonBlocked = {
+    id: newId(),
+    type: "person.blocked",
+    version: 1,
+    occurredAt,
+    data: { blockerId: me, blockedId: targetId, blocking },
+  };
+  const statements: D1PreparedStatement[] = [
+    blocking
+      ? db
+          .prepare(
+            "INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
+          )
+          .bind(me, targetId, occurredAt)
+      : db.prepare("DELETE FROM blocks WHERE blocker_id = ? AND blocked_id = ?").bind(me, targetId),
+    outboxInsert(db, blocked),
+  ];
+  const events = [blocked.id];
+  if (blocking) {
+    for (const [followerId, followeeId] of [
+      [me, targetId],
+      [targetId, me],
+    ] as const) {
+      const unfollow: PersonFollowed = {
+        id: newId(),
+        type: "person.followed",
+        version: 1,
+        occurredAt,
+        data: { followerId, followeeId, following: false },
+      };
+      statements.push(
+        db
+          .prepare("DELETE FROM follows WHERE follower_id = ? AND followee_id = ?")
+          .bind(followerId, followeeId),
+        outboxInsert(db, unfollow),
+      );
+      events.push(unfollow.id);
+    }
+    for (const id of [me, targetId]) {
+      statements.push(
+        db
+          .prepare(
+            `UPDATE profiles SET
+               followers_count = (SELECT COUNT(*) FROM follows WHERE followee_id = ?1),
+               following_count = (SELECT COUNT(*) FROM follows WHERE follower_id = ?1)
+             WHERE id = ?1`,
+          )
+          .bind(id),
+      );
+    }
+  }
+  await db.batch(statements);
+  return events;
 }
 
 /**
@@ -129,6 +210,7 @@ export async function setFollow(
   if (me === targetId) throw ApiError.validation({ person: "follow.self" });
   const target = await env.PEOPLE_DB.prepare("SELECT id FROM profiles WHERE id = ?").bind(targetId).first();
   if (!target) throw ApiError.notFound("No such person");
+  if (following && (await blockedBetween(env, me, targetId))) throw ApiError.blocked();
   const db = env.PEOPLE_DB;
   const now = nowIso();
   const event: PersonFollowed = {

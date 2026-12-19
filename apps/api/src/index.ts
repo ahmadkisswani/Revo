@@ -4,7 +4,7 @@ import type { RevoEvent } from "./events";
 import { relayAllOutboxes } from "./lib/outbox";
 import { handlePeopleEvent } from "./modules/people/consumer";
 import { signal } from "./modules/live/hub";
-import { handleFollowEvent, handlePostsEvent } from "./modules/posts/consumer";
+import { handleBlockEvent, handleFollowEvent, handlePostsEvent } from "./modules/posts/consumer";
 import { backfillSearch, reindex } from "./modules/search/indexer";
 
 /** The alerts service saves the alerts; whoever got one is told at once over the live connection. */
@@ -36,6 +36,9 @@ async function dispatch(env: Env, event: RevoEvent): Promise<void> {
       return;
     case "post.created":
       await reindex(env, "post", event.data.postId);
+      return;
+    case "person.blocked":
+      await handleBlockEvent(env, event);
       return;
     case "search.changed":
       await reindex(env, event.data.kind, event.data.id);

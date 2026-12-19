@@ -9,7 +9,14 @@ import type {
   PostPage,
 } from "@revo/contracts";
 import type { Caller, Env } from "../../env";
-import type { CarAdded, CommentAdded, PersonFollowed, PostCreated, PostLiked } from "../../events";
+import type {
+  CarAdded,
+  CommentAdded,
+  PersonFollowed,
+  PostCreated,
+  PostLiked,
+  PersonBlocked,
+} from "../../events";
 import { newId } from "../../lib/crypto";
 import { decodeCursor, encodeCursor } from "../../lib/cursor";
 import { ApiError } from "../../lib/errors";
@@ -57,6 +64,25 @@ const COMMENT_COLUMNS =
 
 const photoUrl = (photoId: string) => `/api/v1/photos/${photoId}`;
 const placeholders = (count: number) => Array.from({ length: count }, () => "?").join(",");
+
+/**
+ * SQL that leaves out authors the viewer blocked or who blocked the viewer (ADR 0018). It uses
+ * this module's own copy of blocks; `?` is the viewer, bound twice.
+ */
+const NOT_BLOCKED = `author_id NOT IN (
+  SELECT blocked_id FROM blocks WHERE blocker_id = ? AND blocking = 1
+  UNION SELECT blocker_id FROM blocks WHERE blocked_id = ? AND blocking = 1)`;
+
+/** Everyone the viewer must not see, either way round. */
+async function hiddenAuthors(env: Env, me: string): Promise<Set<string>> {
+  const { results } = await env.POSTS_DB.prepare(
+    `SELECT blocked_id AS id FROM blocks WHERE blocker_id = ?1 AND blocking = 1
+     UNION SELECT blocker_id FROM blocks WHERE blocked_id = ?1 AND blocking = 1`,
+  )
+    .bind(me)
+    .all<{ id: string }>();
+  return new Set(results.map((row) => row.id));
+}
 
 /**
  * Turns a page of rows into posts with a fixed number of queries, whatever the page size:
@@ -127,7 +153,9 @@ async function findOwnPostRow(env: Env, id: string, me: string): Promise<PostRow
 }
 
 export async function getPost(env: Env, id: string, me: string): Promise<Post> {
-  return (await toPosts(env, [await findPostRow(env, id)], me))[0]!;
+  const row = await findPostRow(env, id);
+  if ((await hiddenAuthors(env, me)).has(row.author_id)) throw ApiError.notFound("No such post");
+  return (await toPosts(env, [row], me))[0]!;
 }
 
 async function page(
@@ -135,8 +163,8 @@ async function page(
   me: string,
   filter: { authorId?: string; followedBy?: string; cursor?: string },
 ): Promise<PostPage> {
-  const where = ["deleted_at IS NULL"];
-  const params: string[] = [];
+  const where = ["deleted_at IS NULL", NOT_BLOCKED];
+  const params: string[] = [me, me];
   if (filter.authorId) {
     where.push("author_id = ?");
     params.push(filter.authorId);
@@ -194,6 +222,23 @@ export async function applyPersonFollowed(env: Env, event: PersonFollowed): Prom
          WHERE excluded.changed_at > followings.changed_at`,
       )
       .bind(event.data.followerId, event.data.followeeId, event.data.following ? 1 : 0, event.occurredAt),
+  ]);
+}
+
+/** Keeps the posts module's copy of blocks up to date; out-of-order events are safe. */
+export async function applyPersonBlocked(env: Env, event: PersonBlocked): Promise<void> {
+  const db = env.POSTS_DB;
+  await db.batch([
+    db
+      .prepare("INSERT INTO processed_events (event_id, processed_at) VALUES (?, ?) ON CONFLICT DO NOTHING")
+      .bind(event.id, nowIso()),
+    db
+      .prepare(
+        `INSERT INTO blocks (blocker_id, blocked_id, blocking, changed_at) VALUES (?, ?, ?, ?)
+         ON CONFLICT (blocker_id, blocked_id) DO UPDATE SET blocking = excluded.blocking, changed_at = excluded.changed_at
+         WHERE excluded.changed_at > blocks.changed_at`,
+      )
+      .bind(event.data.blockerId, event.data.blockedId, event.data.blocking ? 1 : 0, event.occurredAt),
   ]);
 }
 
@@ -432,6 +477,8 @@ export async function listComments(
     rows = rows.filter((row) => row.id !== post.pinned_comment_id);
   }
 
+  const hidden = await hiddenAuthors(env, me);
+  rows = rows.filter((row) => !hidden.has(row.author_id));
   const ids = rows.map((row) => row.id);
   let replies: CommentRow[] = [];
   let liked = new Set<string>();
@@ -445,7 +492,7 @@ export async function listComments(
         )
         .bind(...ids),
     ]);
-    replies = (replyResult?.results ?? []) as CommentRow[];
+    replies = ((replyResult?.results ?? []) as CommentRow[]).filter((reply) => !hidden.has(reply.author_id));
     const all = [...ids, ...replies.map((reply) => reply.id)];
     const { results: likes } = await db
       .prepare(
@@ -477,12 +524,16 @@ export async function addComment(
 ): Promise<{ comment: PostComment; eventId?: string }> {
   const db = env.POSTS_DB;
   const post = await findPostRow(env, postId);
+  const hidden = await hiddenAuthors(env, caller.accountId);
+  // Blocked either way: their posts look gone, and their comments can't be answered.
+  if (hidden.has(post.author_id)) throw ApiError.notFound("No such post");
   let parent: CommentRow | null = null;
   if (input.parentId) {
     parent = await findComment(env, postId, input.parentId).catch(() => null);
     // One level of replies: answering a reply answers its top-level comment.
     if (parent?.parent_id) parent = await findComment(env, postId, parent.parent_id).catch(() => null);
     if (!parent) throw ApiError.validation({ parentId: "comment.parent" });
+    if (hidden.has(parent.author_id)) throw ApiError.blocked();
   }
   const row: CommentRow = {
     id: newId(),
@@ -676,9 +727,9 @@ export async function applyCarAdded(env: Env, event: CarAdded): Promise<string |
 export async function postsByIds(env: Env, ids: string[], me: string): Promise<Post[]> {
   if (ids.length === 0) return [];
   const { results } = await env.POSTS_DB.prepare(
-    `SELECT ${POST_COLUMNS} FROM posts WHERE deleted_at IS NULL AND id IN (${placeholders(ids.length)})`,
+    `SELECT ${POST_COLUMNS} FROM posts WHERE deleted_at IS NULL AND ${NOT_BLOCKED} AND id IN (${placeholders(ids.length)})`,
   )
-    .bind(...ids)
+    .bind(me, me, ...ids)
     .all<PostRow>();
   const byId = new Map(results.map((row) => [row.id, row]));
   return toPosts(

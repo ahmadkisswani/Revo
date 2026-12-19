@@ -71,5 +71,18 @@ export type SearchKind = "post" | "person" | "listing";
  */
 export type SearchChanged = EventEnvelope<"search.changed", { kind: SearchKind; id: string }>;
 
+/** Someone blocked (blocking: true) or unblocked (false) someone (ADR 0018). */
+export type PersonBlocked = EventEnvelope<
+  "person.blocked",
+  { blockerId: string; blockedId: string; blocking: boolean }
+>;
+
 export type RevoEvent =
-  UserRegistered | CarAdded | PostCreated | PersonFollowed | PostLiked | CommentAdded | SearchChanged;
+  | UserRegistered
+  | CarAdded
+  | PostCreated
+  | PersonFollowed
+  | PostLiked
+  | CommentAdded
+  | SearchChanged
+  | PersonBlocked;
