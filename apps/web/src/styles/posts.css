@@ -498,3 +498,81 @@ button.topbar__back {
   gap: var(--space-2);
   justify-items: start;
 }
+
+/* The "⋯" menu and the confirm sheet. */
+.more-menu {
+  position: relative;
+}
+.more-menu__dots {
+  font-size: 26px;
+  line-height: 1;
+}
+.more-menu__list {
+  position: absolute;
+  inset-inline-end: 0;
+  top: calc(100% + 4px);
+  z-index: 30;
+  min-width: 200px;
+  margin: 0;
+  padding: var(--space-1);
+  list-style: none;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: var(--paper-raised);
+  box-shadow: 0 12px 32px rgb(20 21 24 / 0.2);
+}
+.more-menu__item {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  text-align: start;
+  cursor: pointer;
+}
+.more-menu__item:hover,
+.more-menu__item:focus-visible {
+  background: rgb(0 0 0 / 0.06);
+}
+.more-menu__item--danger {
+  color: var(--danger);
+}
+.sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  align-items: end;
+}
+.sheet__backdrop {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: rgb(20 21 24 / 0.45);
+}
+.sheet__panel {
+  position: relative;
+  display: grid;
+  gap: var(--space-3);
+  width: min(100%, 520px);
+  margin: 0 auto;
+  padding: var(--space-5, 24px) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom));
+  border-radius: 18px 18px 0 0;
+  background: var(--paper-raised);
+}
+.sheet__title {
+  margin: 0;
+  font-size: 22px;
+}
+@media (min-width: 840px) {
+  .sheet {
+    align-items: center;
+  }
+  .sheet__panel {
+    border-radius: 18px;
+  }
+}

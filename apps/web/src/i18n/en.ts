@@ -338,10 +338,13 @@ export const en = {
   "block.yes": "Block",
   "block.unblock": "Unblock",
   "block.explain":
-    "Block {name}? They won't be able to comment on your posts, message you or follow you, and you won't see their posts. They aren't told.",
+    "They won't be able to comment on your posts, message you or follow you, and you won't see their posts. They aren't told.",
   "block.blocked":
     "You blocked {name}. You don't see their posts, and they can't comment on yours or message you.",
   "error.person.blocked": "You can't do this with this person.",
+
+  "profile.more": "More options",
+  "block.title": "Block {name}?",
 
   "search.open": "Search",
   "search.label": "Search Revo",

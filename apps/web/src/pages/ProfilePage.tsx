@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { usePersonCars } from "../api/garage";
 import { usePersonListings } from "../api/market";
+import { MoreMenu } from "../components/MoreMenu";
 import { useProfile, useToggleBlock, useToggleFollow } from "../api/people";
 import { usePeoplePosts } from "../api/posts";
 import { useSession } from "../api/session";
@@ -41,7 +42,18 @@ export function ProfilePage() {
         <h1 className="topbar__title" dir="auto">
           {p?.displayName ?? ""}
         </h1>
-        <span aria-hidden="true" />
+        {p && !isMe ? (
+          <MoreMenu
+            label={t("profile.more")}
+            items={[
+              p.blockedByMe
+                ? { label: t("block.unblock"), onSelect: () => block.mutate(false) }
+                : { label: t("block.block"), danger: true, onSelect: () => setConfirmBlock(true) },
+            ]}
+          />
+        ) : (
+          <span aria-hidden="true" />
+        )}
       </header>
       <section className="page__body profile">
         {profile.isPending && <div className="skeleton profile__head" aria-busy="true" />}
@@ -89,52 +101,47 @@ export function ProfilePage() {
           </div>
         )}
 
-        {p && !isMe && (
+        {p && !isMe && p.blockedByMe && (
           <div className="profile__safety">
-            {p.blockedByMe ? (
-              <>
-                <p className="notice notice--quiet" role="status">
-                  {t("block.blocked").replace("{name}", p.displayName)}
-                </p>
-                <button
-                  type="button"
-                  className="button button--small"
-                  disabled={block.isPending}
-                  onClick={() => block.mutate(false)}
-                >
-                  {t("block.unblock")}
-                </button>
-              </>
-            ) : confirmBlock ? (
-              <>
-                <p className="field__hint">{t("block.explain").replace("{name}", p.displayName)}</p>
-                <div className="row">
-                  <button
-                    type="button"
-                    className="button button--danger button--small"
-                    disabled={block.isPending}
-                    onClick={() => block.mutate(true, { onSuccess: () => setConfirmBlock(false) })}
-                  >
-                    {t("block.yes")}
-                  </button>
-                  <button
-                    type="button"
-                    className="button button--small"
-                    onClick={() => setConfirmBlock(false)}
-                  >
-                    {t("app.cancel")}
-                  </button>
-                </div>
-              </>
-            ) : (
+            <p className="notice notice--quiet" role="status">
+              {t("block.blocked").replace("{name}", p.displayName)}
+            </p>
+            <button
+              type="button"
+              className="button button--small"
+              disabled={block.isPending}
+              onClick={() => block.mutate(false)}
+            >
+              {t("block.unblock")}
+            </button>
+          </div>
+        )}
+
+        {p && confirmBlock && (
+          <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="block-title">
+            <button
+              type="button"
+              className="sheet__backdrop"
+              aria-label={t("app.cancel")}
+              onClick={() => setConfirmBlock(false)}
+            />
+            <div className="sheet__panel">
+              <h2 id="block-title" className="sheet__title">
+                {t("block.title").replace("{name}", p.displayName)}
+              </h2>
+              <p>{t("block.explain").replace("{name}", p.displayName)}</p>
               <button
                 type="button"
-                className="button button--quiet button--small"
-                onClick={() => setConfirmBlock(true)}
+                className="button button--danger button--block"
+                disabled={block.isPending}
+                onClick={() => block.mutate(true, { onSuccess: () => setConfirmBlock(false) })}
               >
-                {t("block.block")}
+                {t("block.yes")}
               </button>
-            )}
+              <button type="button" className="button button--block" onClick={() => setConfirmBlock(false)}>
+                {t("app.cancel")}
+              </button>
+            </div>
           </div>
         )}
 
