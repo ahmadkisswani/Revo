@@ -15,6 +15,7 @@ interface SessionRow {
   username: string;
   display_name: string;
   email: string;
+  email_verified: number;
 }
 
 export function isSecure(url: string): boolean {
@@ -30,7 +31,7 @@ export const loadCaller: MiddlewareHandler<AppEnv> = async (c, next) => {
   if (token) {
     const row = await c.env.AUTH_DB.prepare(
       `SELECT s.id AS session_id, s.last_seen_at, s.expires_at,
-              a.id AS account_id, a.username, a.display_name, a.email
+              a.id AS account_id, a.username, a.display_name, a.email, a.email_verified
          FROM sessions s JOIN accounts a ON a.id = s.account_id
         WHERE s.token_hash = ? AND s.revoked_at IS NULL`,
     )
@@ -44,6 +45,7 @@ export const loadCaller: MiddlewareHandler<AppEnv> = async (c, next) => {
         username: row.username,
         displayName: row.display_name,
         email: row.email,
+        emailVerified: row.email_verified === 1,
         sessionId: row.session_id,
       };
       c.set("caller", caller);
@@ -70,6 +72,25 @@ export const loadCaller: MiddlewareHandler<AppEnv> = async (c, next) => {
 
 export const requireCaller: MiddlewareHandler<AppEnv> = async (c, next) => {
   if (!c.get("caller")) throw ApiError.unauthenticated();
+  await next();
+};
+
+const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+
+/**
+ * Until a new account confirms its email, it can look around but not post, comment, sell or
+ * change anything. Sign-in and the email code routes under /auth stay open.
+ */
+export const requireConfirmedEmailForWrites: MiddlewareHandler<AppEnv> = async (c, next) => {
+  const caller = c.get("caller");
+  if (
+    caller &&
+    !caller.emailVerified &&
+    !READ_METHODS.has(c.req.method) &&
+    !new URL(c.req.url).pathname.startsWith("/api/v1/auth/")
+  ) {
+    throw ApiError.forbidden("Confirm your email first");
+  }
   await next();
 };
 

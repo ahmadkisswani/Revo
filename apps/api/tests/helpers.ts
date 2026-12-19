@@ -2,9 +2,18 @@ import { CLIENT_HEADER, CLIENT_HEADER_VALUE } from "@revo/contracts";
 
 export const BASE = `http://127.0.0.1:${process.env.REVO_TEST_PORT ?? 8799}/api/v1`;
 
+/** Local development has no email; every code is this one (ADR 0015). */
+export const DEV_CODE = "123456";
+
 /** A tiny client that keeps the session cookie, like a browser would. */
 export class Client {
   private jar = new Map<string, string>();
+
+  /**
+   * New accounts must confirm their email before they can post. Most tests are about
+   * something else, so by default the client types the code right after sign-up.
+   */
+  constructor(private readonly confirmEmail = true) {}
 
   /** The Cookie header a browser would send. */
   get cookie() {
@@ -30,7 +39,17 @@ export class Client {
       else this.jar.delete(name);
     }
     const text = await response.text();
-    return { status: response.status, headers: response.headers, body: text ? JSON.parse(text) : null };
+    const result = {
+      status: response.status,
+      headers: response.headers,
+      body: text ? JSON.parse(text) : null,
+    };
+    if (this.confirmEmail && method === "POST" && path === "/auth/sign-up" && response.status === 201) {
+      const confirmed = await this.call("POST", "/auth/email/verify", { code: DEV_CODE });
+      if (confirmed.status !== 200) throw new Error(`email confirmation failed: ${confirmed.status}`);
+      result.body = confirmed.body;
+    }
+    return result;
   }
 }
 

@@ -65,6 +65,9 @@ export function SignIn() {
           dir="ltr"
           error={errors.password && error(errors.password)}
         />
+        <p className="auth-link">
+          <Link to="/forgot-password">{t("signIn.forgot")}</Link>
+        </p>
         <button className="button button--primary button--block" type="submit" disabled={signIn.isPending}>
           {signIn.isPending ? t("signIn.submitting") : t("signIn.submit")}
         </button>

@@ -60,6 +60,7 @@
   "migrations": [{ "tag": "v1-live", "new_sqlite_classes": ["LiveHub"] }],
   // Services split out into their own Workers (ADR 0014).
   "services": [{ "binding": "ALERTS", "service": "revo-alerts-dev" }],
+  // No EMAIL binding here: local development logs emails and uses the code 123456 (ADR 0015).
   "queues": {
     "producers": [{ "binding": "EVENTS", "queue": "revo-events-local" }],
     "consumers": [
@@ -79,6 +80,7 @@
       "vars": {
         "APP_ENV": "staging",
         "APP_ORIGINS": "https://revo-staging.ahmadkisswanisite.workers.dev",
+        "EMAIL_FROM": "noreply@ahmadkisswani.site",
       },
       "d1_databases": [
         {
@@ -118,6 +120,8 @@
       "durable_objects": { "bindings": [{ "name": "LIVE", "class_name": "LiveHub" }] },
       "migrations": [{ "tag": "v1-live", "new_sqlite_classes": ["LiveHub"] }],
       "services": [{ "binding": "ALERTS", "service": "revo-alerts-staging" }],
+      // Email codes (ADR 0015). Can only send from Revo's own address.
+      "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["noreply@ahmadkisswani.site"] }],
       "queues": {
         "producers": [{ "binding": "EVENTS", "queue": "revo-events-staging" }],
         "consumers": [
@@ -141,6 +145,7 @@
       "vars": {
         "APP_ENV": "production",
         "APP_ORIGINS": "https://revo.ahmadkisswanisite.workers.dev",
+        "EMAIL_FROM": "noreply@ahmadkisswani.site",
       },
       "d1_databases": [
         {
@@ -180,6 +185,7 @@
       "durable_objects": { "bindings": [{ "name": "LIVE", "class_name": "LiveHub" }] },
       "migrations": [{ "tag": "v1-live", "new_sqlite_classes": ["LiveHub"] }],
       "services": [{ "binding": "ALERTS", "service": "revo-alerts" }],
+      "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["noreply@ahmadkisswani.site"] }],
       "queues": {
         "producers": [{ "binding": "EVENTS", "queue": "revo-events" }],
         "consumers": [

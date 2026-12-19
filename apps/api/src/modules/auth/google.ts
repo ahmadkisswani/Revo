@@ -73,7 +73,13 @@ export async function verifyFirebaseToken(env: Env, idToken: string) {
   return { subject: claims.sub, email: claims.email.toLowerCase(), name: claims.name?.trim() };
 }
 
-type AccountSummary = { id: string; email: string; username: string; display_name: string };
+type AccountSummary = {
+  id: string;
+  email: string;
+  username: string;
+  display_name: string;
+  email_verified: number;
+};
 
 /**
  * Who a Google sign-in belongs to:
@@ -91,7 +97,7 @@ export async function signInWithGoogle(
   const google = await verifyFirebaseToken(env, idToken);
 
   const linked = await env.AUTH_DB.prepare(
-    `SELECT a.id, a.email, a.username, a.display_name FROM identities i JOIN accounts a ON a.id = i.account_id
+    `SELECT a.id, a.email, a.username, a.display_name, a.email_verified FROM identities i JOIN accounts a ON a.id = i.account_id
       WHERE i.provider = 'google' AND i.subject = ?`,
   )
     .bind(google.subject)

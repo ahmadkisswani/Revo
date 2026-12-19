@@ -32,6 +32,10 @@ export interface Env {
   /** Cloudflare Images: resizes photos into smaller copies. */
   IMAGES?: ImagesBinding;
   EVENTS: Queue<RevoEvent>;
+  /** Cloudflare Email Service; staging and production only (local development logs instead). */
+  EMAIL?: SendEmail;
+  /** The address Revo's emails come from, on a domain onboarded to Email Service. */
+  EMAIL_FROM?: string;
   AUTH_LIMITER?: RateLimit;
   WRITE_LIMITER?: RateLimit;
 }
@@ -42,6 +46,7 @@ export interface Caller {
   username: string;
   displayName: string;
   email: string;
+  emailVerified: boolean;
   sessionId: string;
 }
 

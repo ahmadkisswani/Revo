@@ -494,3 +494,28 @@
 .nudge__title {
   font-size: 18px;
 }
+
+/* Email code screens (confirm email, forgot password). */
+.field__input[autocomplete="one-time-code"] {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 0.4em;
+  text-align: center;
+}
+.auth-link {
+  margin: 0;
+  text-align: center;
+}
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.strong {
+  font-weight: 700;
+}

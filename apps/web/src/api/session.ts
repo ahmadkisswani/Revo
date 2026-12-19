@@ -1,4 +1,11 @@
-import type { SessionUser, SignInInput, SignUpInput } from "@revo/contracts";
+import type {
+  ForgotPasswordInput,
+  ResetPasswordInput,
+  SessionUser,
+  SignInInput,
+  SignUpInput,
+  VerifyEmailInput,
+} from "@revo/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiRequestError, api } from "./client";
 
@@ -43,6 +50,37 @@ export function useSignOut() {
     onSettled: () => {
       queryClient.clear();
       queryClient.setQueryData(SESSION_KEY, null);
+    },
+  });
+}
+
+/** Asks for a new confirmation code (once a minute at most). */
+export function useSendEmailCode() {
+  return useMutation({ mutationFn: () => api<void>("POST", "/auth/email/code") });
+}
+
+export function useVerifyEmail() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: VerifyEmailInput) => api<SessionUser>("POST", "/auth/email/verify", input),
+    onSuccess: (user) => queryClient.setQueryData(SESSION_KEY, user),
+  });
+}
+
+export function useForgotPassword() {
+  return useMutation({
+    mutationFn: (input: ForgotPasswordInput) => api<void>("POST", "/auth/password/forgot", input),
+  });
+}
+
+/** A right code sets the new password and signs the person in on this device. */
+export function useResetPassword() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: ResetPasswordInput) => api<SessionUser>("POST", "/auth/password/reset", input),
+    onSuccess: (user) => {
+      queryClient.clear();
+      queryClient.setQueryData(SESSION_KEY, user);
     },
   });
 }

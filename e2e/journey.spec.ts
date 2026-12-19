@@ -1,6 +1,17 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 const password = "correct-horse-battery";
+/** Local development emails nothing; every code is this one (ADR 0015). */
+const DEV_CODE = "123456";
+
+/** After sign-up comes the email code screen. */
+async function confirmEmail(page: Page) {
+  await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
+  await page.getByLabel("6-digit code").fill(DEV_CODE);
+  await page.getByRole("button", { name: "Confirm" }).click();
+  await expect(page).toHaveURL(/\/home$/);
+}
+
 const uniqueEmail = () => `e2e${Date.now()}${Math.floor(Math.random() * 1000)}@example.com`;
 
 test("a new driver signs up, edits their profile, signs out and back in", async ({ page }) => {
@@ -19,7 +30,13 @@ test("a new driver signs up, edits their profile, signs out and back in", async 
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Create account" }).click();
 
-  await expect(page).toHaveURL(/\/home$/);
+  // The email must be confirmed first; a wrong code is explained.
+  await expect(page).toHaveURL(/\/verify-email$/);
+  await expect(page.getByText(email)).toBeVisible();
+  await page.getByLabel("6-digit code").fill("000000");
+  await page.getByRole("button", { name: "Confirm" }).click();
+  await expect(page.getByText("That code isn't right. Check the email and try again.")).toBeVisible();
+  await confirmEmail(page);
   // Home is the feed now.
   await expect(page.getByRole("link", { name: "What's new with your car?" })).toBeVisible();
 
@@ -85,6 +102,7 @@ test("a driver adds a car with a photo and removes it", async ({ page }) => {
   await page.getByLabel("Email").fill(uniqueEmail());
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Create account" }).click();
+  await confirmEmail(page);
 
   // The garage lives on the Me page.
   await page.getByRole("link", { name: "Me", exact: true }).click();
@@ -132,7 +150,7 @@ test("a seller lists a part, a buyer messages them, and the seller replies", asy
     await page.getByLabel("Email").fill(uniqueEmail());
     await page.getByLabel("Password", { exact: true }).fill(password);
     await page.getByRole("button", { name: "Create account" }).click();
-    await expect(page).toHaveURL(/\/home$/);
+    await confirmEmail(page);
   }
 
   // The seller lists a part with a phone number they also use on WhatsApp.
@@ -193,7 +211,7 @@ test("a driver adds a passkey, signs out and signs back in with it, no password"
   await page.getByLabel("Email").fill(uniqueEmail());
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page).toHaveURL(/\/home$/);
+  await confirmEmail(page);
 
   // Right after sign-up, Home offers a passkey; it can be skipped and added later on Me.
   await expect(page.getByRole("heading", { name: "Sign in faster next time" })).toBeVisible();
@@ -232,7 +250,7 @@ test("a driver posts a photo, another driver likes and comments, the author sees
     await page.getByLabel("Email").fill(uniqueEmail());
     await page.getByLabel("Password", { exact: true }).fill(password);
     await page.getByRole("button", { name: "Create account" }).click();
-    await expect(page).toHaveURL(/\/home$/);
+    await confirmEmail(page);
   }
 
   // The author writes a post with a photo.
@@ -292,7 +310,7 @@ test("a driver follows another from their post and sees them in the Following fe
     await page.getByLabel("Email").fill(uniqueEmail());
     await page.getByLabel("Password", { exact: true }).fill(password);
     await page.getByRole("button", { name: "Create account" }).click();
-    await expect(page).toHaveURL(/\/home$/);
+    await confirmEmail(page);
   }
 
   await author.getByRole("link", { name: "What's new with your car?" }).click();
@@ -327,4 +345,40 @@ test("a driver follows another from their post and sees them in the Following fe
     await fan.reload();
     await expect(fan.getByText(text)).toBeVisible({ timeout: 1000 });
   }).toPass({ timeout: 15_000 });
+});
+
+test("a driver who forgot their password gets a code and chooses a new one", async ({ page }) => {
+  const email = uniqueEmail();
+  await page.goto("/sign-up");
+  await page.getByLabel("Your name").fill("Rami Saleh");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Create account" }).click();
+  await confirmEmail(page);
+  await page.getByRole("link", { name: "Me", exact: true }).click();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page).toHaveURL(/\/$/);
+
+  await page.getByRole("link", { name: "I already have one" }).click();
+  await page.getByRole("link", { name: "Forgot your password?" }).click();
+  // The page loads on first use; wait for it so the email goes into its field, not sign-in's.
+  await expect(page.getByRole("heading", { name: "Forgot your password?" })).toBeVisible();
+  await page.getByLabel("Email").fill(email);
+  await page.getByRole("button", { name: "Send code" }).click();
+  await expect(page.getByRole("heading", { name: "Choose a new password" })).toBeVisible();
+  // Asking again too soon is not possible: the button counts down.
+  await expect(page.getByRole("button", { name: /Send a new code in \d+s/ })).toBeDisabled();
+
+  await page.getByLabel("6-digit code").fill(DEV_CODE);
+  await page.getByLabel("New password").fill("a-brand-new-password");
+  await page.getByRole("button", { name: "Change password" }).click();
+  await expect(page).toHaveURL(/\/home$/);
+
+  await page.getByRole("link", { name: "Me", exact: true }).click();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("link", { name: "I already have one" }).click();
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill("a-brand-new-password");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL(/\/home$/);
 });
