@@ -361,6 +361,8 @@ test("a driver who forgot their password gets a code and chooses a new one", asy
 
   await page.getByRole("link", { name: "I already have one" }).click();
   await page.getByRole("link", { name: "Forgot your password?" }).click();
+  // The page loads on first use; wait for it so the email goes into its field, not sign-in's.
+  await expect(page.getByRole("heading", { name: "Forgot your password?" })).toBeVisible();
   await page.getByLabel("Email").fill(email);
   await page.getByRole("button", { name: "Send code" }).click();
   await expect(page.getByRole("heading", { name: "Choose a new password" })).toBeVisible();
