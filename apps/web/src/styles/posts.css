@@ -378,3 +378,48 @@ a.avatar {
   align-items: center;
   gap: var(--space-4);
 }
+
+/* Install as an app (phones, first visit) */
+.install-hint {
+  position: fixed;
+  inset-inline: var(--space-3);
+  bottom: calc(72px + env(safe-area-inset-bottom));
+  z-index: 20;
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  background: var(--paper-raised);
+  box-shadow: 0 12px 32px rgb(20 21 24 / 0.25);
+  animation: install-in 0.25s ease-out;
+}
+.install-hint__icon {
+  flex: none;
+  border-radius: 12px;
+}
+.install-hint__text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.install-hint h2 {
+  font-size: 17px;
+  font-weight: 800;
+}
+.install-hint p svg {
+  display: inline;
+  vertical-align: -4px;
+}
+@keyframes install-in {
+  from {
+    transform: translateY(16px);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .install-hint {
+    animation: none;
+  }
+}

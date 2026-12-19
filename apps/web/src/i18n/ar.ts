@@ -323,4 +323,12 @@ export const ar: Record<MessageKey, string> = {
   "me.addPhoto": "أضف صورة",
   "me.changePhoto": "غيّر الصورة",
   "me.removePhoto": "احذف",
+  "install.title": "ضع Revo على شاشتك الرئيسية",
+  "install.text": "ثبّت Revo كتطبيق: يفتح بملء الشاشة وأسرع، من شاشتك الرئيسية.",
+  "install.otherBrowser": "افتح قائمة المتصفح واختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».",
+  "install.iphone1": "اضغط",
+  "install.iphone2": "مشاركة، ثم «إضافة إلى الشاشة الرئيسية».",
+  "install.install": "تثبيت",
+  "install.notNow": "ليس الآن",
+  "install.gotIt": "حسناً",
 };

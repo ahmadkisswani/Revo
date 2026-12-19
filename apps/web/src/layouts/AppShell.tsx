@@ -4,6 +4,7 @@ import { useUnreadAlerts } from "../api/alerts";
 import { useLiveUpdates } from "../api/live";
 import { useUnreadCount } from "../api/market";
 import { Icon, type IconName } from "../components/Icon";
+import { InstallHint } from "../components/InstallHint";
 import { useI18n } from "../i18n";
 import type { MessageKey } from "../i18n/en";
 
@@ -34,6 +35,7 @@ export function AppShell() {
         <Suspense fallback={<div className="page__body" aria-busy="true" />}>
           <Outlet />
         </Suspense>
+        <InstallHint />
       </main>
       <nav className="tabbar" aria-label={t("tabs.main")}>
         <span className="tabbar__brand wordmark" aria-hidden="true">
