@@ -5,31 +5,57 @@
  * Validation messages are stable codes (e.g. "email.invalid"), not sentences, so every
  * client can show them in its own language. The web app's dictionaries translate them.
  */
-import { z } from "zod";
+// zod/mini: the same rules with a much smaller download for the app (about 7 KB instead of 90 KB
+// compressed). Checks run in the order listed; trim and lowercase change the value first.
+import * as z from "zod/mini";
 
-const email = z.string().trim().toLowerCase().email("email.invalid").max(254, "email.tooLong");
+/** Words with trimming, then a length check, all with Revo's error codes. */
+const text = (min: number, max: number, minCode: string, maxCode: string) =>
+  z.string().check(z.trim(), z.minLength(min, minCode), z.maxLength(max, maxCode));
+/** Optional words: empty becomes "not given". */
+const optionalText = (max: number, code: string) =>
+  z.optional(
+    z.pipe(
+      z.string().check(z.trim(), z.maxLength(max, code)),
+      z.transform((value) => (value ? value : undefined)),
+    ),
+  );
+/** A whole number from a form field (text or number). */
+const wholeNumber = (code: string) =>
+  z.coerce.number({ message: code }).check(z.refine((n) => Number.isInteger(n), code));
 
-const password = z.string().min(8, "password.tooShort").max(72, "password.tooLong");
+const email = z
+  .string()
+  .check(
+    z.trim(),
+    z.toLowerCase(),
+    z.maxLength(254, "email.tooLong"),
+    z.regex(z.regexes.email, "email.invalid"),
+  );
 
-const displayName = z.string().trim().min(1, "name.required").max(50, "name.tooLong");
+const password = z.string().check(z.minLength(8, "password.tooShort"), z.maxLength(72, "password.tooLong"));
+
+const displayName = text(1, 50, "name.required", "name.tooLong");
 
 export const signUpInput = z.object({ displayName, email, password });
 export type SignUpInput = z.infer<typeof signUpInput>;
 
 export const signInInput = z.object({
   email,
-  password: z.string().min(1, "password.required").max(72, "password.tooLong"),
+  password: z.string().check(z.minLength(1, "password.required"), z.maxLength(72, "password.tooLong")),
 });
 export type SignInInput = z.infer<typeof signInInput>;
 
 export const updateProfileInput = z
   .object({
-    displayName: displayName.optional(),
-    bio: z.string().trim().max(280, "bio.tooLong").optional(),
+    displayName: z.optional(displayName),
+    bio: z.optional(z.string().check(z.trim(), z.maxLength(280, "bio.tooLong"))),
   })
-  .refine((value) => value.displayName !== undefined || value.bio !== undefined, {
-    message: "profile.nothingToUpdate",
-  });
+  .check(
+    z.refine((value) => value.displayName !== undefined || value.bio !== undefined, {
+      message: "profile.nothingToUpdate",
+    }),
+  );
 export type UpdateProfileInput = z.infer<typeof updateProfileInput>;
 
 /** The signed-in account. Email is only ever returned to its owner. */
@@ -204,24 +230,18 @@ export const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 
 export const carInput = z.object({
-  make: z.string().trim().min(1, "car.make.required").max(40, "car.make.tooLong"),
-  model: z.string().trim().min(1, "car.model.required").max(60, "car.model.tooLong"),
-  year: z.coerce
-    .number({ message: "car.year.invalid" })
-    .int("car.year.invalid")
-    .min(1900, "car.year.invalid")
+  make: text(1, 40, "car.make.required", "car.make.tooLong"),
+  model: text(1, 60, "car.model.required", "car.model.tooLong"),
+  year: wholeNumber("car.year.invalid").check(
+    z.gte(1900, "car.year.invalid"),
     // Checked at call time: Workers report 1970 at start-up, so a module-level "this year" is wrong.
-    .refine((year) => year <= new Date().getUTCFullYear() + 1, "car.year.invalid"),
-  nickname: z
-    .string()
-    .trim()
-    .max(40, "car.nickname.tooLong")
-    .optional()
-    .transform((value) => (value ? value : undefined)),
+    z.refine((year) => year <= new Date().getUTCFullYear() + 1, "car.year.invalid"),
+  ),
+  nickname: optionalText(40, "car.nickname.tooLong"),
 });
 export type CarInput = z.infer<typeof carInput>;
 
-export const updateCarInput = carInput.partial();
+export const updateCarInput = z.partial(carInput);
 export type UpdateCarInput = z.infer<typeof updateCarInput>;
 
 export interface Car {
@@ -278,28 +298,20 @@ export type PartType = (typeof PART_TYPES)[number];
 export type PartCondition = "new" | "used";
 export const MAX_LISTING_PHOTOS = 8;
 
-const price = z.coerce
-  .number({ message: "listing.price.invalid" })
-  .int("listing.price.invalid")
-  .positive("listing.price.invalid")
-  .max(100_000_000, "listing.price.invalid");
+const price = wholeNumber("listing.price.invalid").check(
+  z.positive("listing.price.invalid"),
+  z.lte(100_000_000, "listing.price.invalid"),
+);
 
-const city = z.string().trim().min(1, "listing.city.required").max(60, "listing.city.tooLong");
-const optionalText = (max: number, code: FieldErrorCode) =>
-  z
-    .string()
-    .trim()
-    .max(max, code)
-    .optional()
-    .transform((value) => (value ? value : undefined));
+const city = text(1, 60, "listing.city.required", "listing.city.tooLong");
 const description = optionalText(2000, "listing.description.tooLong");
 /** Digits with an optional leading +, spaces and dashes allowed while typing; stored without them. */
 const phone = z
-  .string()
-  .trim()
-  .optional()
-  .transform((value) => (value ? value.replace(/[\s-]/g, "") : undefined))
-  .refine((value) => value === undefined || /^\+?[0-9]{7,15}$/.test(value), "listing.phone.invalid");
+  .pipe(
+    z.optional(z.string().check(z.trim())),
+    z.transform((value) => (value ? value.replace(/[\s-]/g, "") : undefined)),
+  )
+  .check(z.refine((value) => value === undefined || /^\+?[0-9]{7,15}$/.test(value), "listing.phone.invalid"));
 
 const common = {
   price,
@@ -308,25 +320,27 @@ const common = {
   description,
   phone,
   /** The seller also answers on WhatsApp at that number. */
-  whatsapp: z.boolean().optional().default(false),
+  whatsapp: z._default(z.boolean(), false),
 };
 
 const carListing = z
   .object({
     category: z.literal("car"),
-    carId: z.string().min(1, "listing.car.required"),
+    carId: z.string().check(z.minLength(1, "listing.car.required")),
     kind: z.enum(["sale", "rent"], { message: "listing.kind.required" }),
-    rentPeriod: z.enum(RENT_PERIODS).optional(),
+    rentPeriod: z.optional(z.enum(RENT_PERIODS)),
     ...common,
   })
-  .refine((value) => value.kind === "sale" || value.rentPeriod !== undefined, {
-    message: "listing.rentPeriod.required",
-    path: ["rentPeriod"],
-  });
+  .check(
+    z.refine((value) => value.kind === "sale" || value.rentPeriod !== undefined, {
+      message: "listing.rentPeriod.required",
+      path: ["rentPeriod"],
+    }),
+  );
 
 const partListing = z.object({
   category: z.literal("part"),
-  title: z.string().trim().min(2, "listing.title.required").max(80, "listing.title.tooLong"),
+  title: text(2, 80, "listing.title.required", "listing.title.tooLong"),
   partType: z.enum(PART_TYPES, { message: "listing.partType.required" }),
   condition: z.enum(["new", "used"], { message: "listing.condition.required" }),
   fitsMake: optionalText(40, "listing.fits.tooLong"),
@@ -340,16 +354,16 @@ export const listingInput = z.discriminatedUnion("category", [carListing, partLi
 export type ListingInput = z.infer<typeof listingInput>;
 
 export const updateListingInput = z.object({
-  price: price.optional(),
-  city: city.optional(),
+  price: z.optional(price),
+  city: z.optional(city),
   description,
   phone,
-  whatsapp: z.boolean().optional(),
+  whatsapp: z.optional(z.boolean()),
 });
 export type UpdateListingInput = z.infer<typeof updateListingInput>;
 
 export const messageInput = z.object({
-  body: z.string().trim().min(1, "message.required").max(1000, "message.tooLong"),
+  body: text(1, 1000, "message.required", "message.tooLong"),
 });
 export type MessageInput = z.infer<typeof messageInput>;
 
@@ -420,7 +434,7 @@ export interface Passkey {
 }
 
 export const googleSignInInput = z.object({
-  idToken: z.string().min(20, "google.failed").max(8000, "google.failed"),
+  idToken: z.string().check(z.minLength(20, "google.failed"), z.maxLength(8000, "google.failed")),
 });
 export type GoogleSignInInput = z.infer<typeof googleSignInInput>;
 
@@ -430,12 +444,7 @@ export const MAX_POST_PHOTOS = 4;
 export const MAX_POST_CHARS = 2000;
 export const MAX_COMMENT_CHARS = 1000;
 
-const postBody = z
-  .string()
-  .trim()
-  .max(MAX_POST_CHARS, "post.body.tooLong")
-  .optional()
-  .transform((value) => (value ? value : undefined));
+const postBody = optionalText(MAX_POST_CHARS, "post.body.tooLong");
 
 /**
  * A new post: words, photos or both. Photos travel in the same request (multipart form), so the
@@ -443,32 +452,29 @@ const postBody = z
  */
 export const postInput = z.object({
   body: postBody,
-  carId: z
-    .string()
-    .trim()
-    .max(64, "post.car.notYours")
-    .optional()
-    .transform((value) => (value ? value : undefined)),
+  carId: optionalText(64, "post.car.notYours"),
 });
 export type PostInput = z.infer<typeof postInput>;
 
-export const updatePostInput = z.object({ body: z.string().trim().max(MAX_POST_CHARS, "post.body.tooLong") });
+export const updatePostInput = z.object({
+  body: z.string().check(z.trim(), z.maxLength(MAX_POST_CHARS, "post.body.tooLong")),
+});
 export type UpdatePostInput = z.infer<typeof updatePostInput>;
 
+const commentBody = text(1, MAX_COMMENT_CHARS, "comment.required", "comment.tooLong");
+
 export const commentInput = z.object({
-  body: z.string().trim().min(1, "comment.required").max(MAX_COMMENT_CHARS, "comment.tooLong"),
+  body: commentBody,
   /** Answering another comment (one level of replies). */
-  parentId: z.string().max(64).optional(),
+  parentId: z.optional(z.string().check(z.maxLength(64))),
   /** People @mentioned in the comment, picked from suggestions; each gets an alert. */
-  mentions: z.array(z.string().max(64)).max(10).optional(),
+  mentions: z.optional(z.array(z.string().check(z.maxLength(64))).check(z.maxLength(10))),
 });
 
-export const updateCommentInput = z.object({
-  body: z.string().trim().min(1, "comment.required").max(MAX_COMMENT_CHARS, "comment.tooLong"),
-});
+export const updateCommentInput = z.object({ body: commentBody });
 export type UpdateCommentInput = z.infer<typeof updateCommentInput>;
 
-export const pinInput = z.object({ commentId: z.string().max(64).nullable() });
+export const pinInput = z.object({ commentId: z.nullable(z.string().check(z.maxLength(64))) });
 export type CommentInput = z.infer<typeof commentInput>;
 
 /** "post": written by a person. "car_added": made by Revo when someone adds a car to their garage. */
