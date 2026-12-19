@@ -24,7 +24,16 @@ import { SESSION_KEY } from "./api/session";
 import { I18nProvider } from "./i18n";
 
 const queryClient: QueryClient = new QueryClient({
-  defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
+  defaultOptions: {
+    queries: {
+      retry: 1,
+      refetchOnWindowFocus: false,
+      // Going back to a screen seen in the last 30 seconds shows it from memory, without asking
+      // the server again. Your own changes refresh what they touch at once; live updates bring
+      // new alerts and messages.
+      staleTime: 30_000,
+    },
+  },
   mutationCache: new MutationCache({
     // A suspension starts or is in force: reload the session so the banner shows at once.
     onError: (error) => {

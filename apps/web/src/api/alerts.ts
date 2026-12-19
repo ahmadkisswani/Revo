@@ -1,6 +1,7 @@
 import type { AlertPage } from "@revo/contracts";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
+import { useSafetyNet } from "./live";
 
 const UNREAD_KEY = ["alerts", "unread"] as const;
 
@@ -16,10 +17,11 @@ export function useAlerts() {
 
 /** Drives the number on the Alerts tab. */
 export function useUnreadAlerts() {
+  const every = useSafetyNet(60_000);
   return useQuery({
     queryKey: UNREAD_KEY,
     queryFn: () => api<{ count: number }>("GET", "/alerts/unread"),
-    refetchInterval: 60_000,
+    refetchInterval: every,
     select: (data) => data.count,
   });
 }

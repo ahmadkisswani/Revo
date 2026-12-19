@@ -1,5 +1,31 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
+
+/**
+ * Whether the live connection is open. While it is, the server tells the app about new alerts and
+ * messages, so the regular checks can be rare; when it drops, they go back to every minute.
+ */
+let liveOpen = false;
+const listeners = new Set<() => void>();
+function setLiveOpen(open: boolean) {
+  if (liveOpen === open) return;
+  liveOpen = open;
+  for (const listener of listeners) listener();
+}
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+/** How often to check for something the live connection would normally announce. */
+export function useSafetyNet(whenClosedMs: number): number {
+  const open = useSyncExternalStore(
+    subscribe,
+    () => liveOpen,
+    () => false,
+  );
+  return open ? 5 * 60_000 : whenClosedMs;
+}
 
 type LiveSignal = { type: "alert" } | { type: "message"; conversationId: string };
 
@@ -34,6 +60,7 @@ export function useLiveUpdates() {
       socket = new WebSocket(url);
       socket.onopen = () => {
         retry = 0;
+        setLiveOpen(true);
         // Mobile networks drop quiet connections; a small ping keeps it open.
         ping = setInterval(() => socket?.readyState === WebSocket.OPEN && socket.send("ping"), 25_000);
       };
@@ -47,6 +74,7 @@ export function useLiveUpdates() {
       };
       socket.onclose = () => {
         clearInterval(ping);
+        setLiveOpen(false);
         if (stopped) return;
         retry++;
         reconnect = setTimeout(open, Math.min(30_000, 1000 * 2 ** retry));
@@ -66,6 +94,7 @@ export function useLiveUpdates() {
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       stopped = true;
+      setLiveOpen(false);
       clearInterval(ping);
       clearTimeout(reconnect);
       document.removeEventListener("visibilitychange", onVisible);

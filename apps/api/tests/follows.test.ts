@@ -46,6 +46,10 @@ describe("following", () => {
     const off = await rami.client.call("DELETE", `/people/id/${dana.id}/follow`);
     expect(off.body).toEqual({ followersCount: 0, followedByMe: false });
     expect((await rami.client.call("DELETE", `/people/id/${dana.id}/follow`)).body.followersCount).toBe(0);
+    expect((await dana.client.call("GET", `/people/id/${rami.id}`)).body).toMatchObject({
+      followersCount: 0,
+      followingCount: 0,
+    });
   });
 
   it("cannot follow yourself or someone who does not exist", async () => {

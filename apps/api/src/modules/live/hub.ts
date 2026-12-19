@@ -9,6 +9,13 @@ export type LiveSignal = { type: "alert" } | { type: "message"; conversationId: 
  * Uses WebSocket hibernation, so an idle connection costs nothing while it waits.
  */
 export class LiveHub extends DurableObject<Env> {
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    // Answer the app's keep-alive "ping" without waking this object, so an open app costs
+    // nothing between real signals (before, every ping every 25 seconds woke it and was billed).
+    this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
+  }
+
   override async fetch(request: Request): Promise<Response> {
     if (request.headers.get("Upgrade") !== "websocket")
       return new Response("Expected WebSocket", { status: 426 });
@@ -32,7 +39,7 @@ export class LiveHub extends DurableObject<Env> {
     return sent;
   }
 
-  /** The app sends "ping" now and then so mobile networks keep the connection open. */
+  /** Pings are answered by the auto-response above; this only runs if one ever gets through. */
   override async webSocketMessage(socket: WebSocket, message: string | ArrayBuffer): Promise<void> {
     if (message === "ping") socket.send("pong");
   }

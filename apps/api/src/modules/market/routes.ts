@@ -1,3 +1,4 @@
+import { sharedCache } from "../../lib/edge-cache";
 import {
   listingInput,
   messageInput,
@@ -38,18 +39,25 @@ export const marketRoutes = new Hono<AppEnv>()
     const kind = c.req.query("kind");
     const category = c.req.query("category");
     const partType = c.req.query("partType");
-    return c.json(
-      await browseListings(c.env, {
-        kind: kind === "sale" || kind === "rent" ? kind : undefined,
-        category: category === "car" || category === "part" ? category : undefined,
-        partType: (PART_TYPES as readonly string[]).includes(partType ?? "")
-          ? (partType as PartType)
-          : undefined,
-        q: c.req.query("q")?.slice(0, 80) || undefined,
-        make: c.req.query("make") || undefined,
-        cursor: c.req.query("cursor") || undefined,
-      }),
-    );
+    const filters = {
+      kind: kind === "sale" || kind === "rent" ? kind : undefined,
+      category: category === "car" || category === "part" ? category : undefined,
+      partType: (PART_TYPES as readonly string[]).includes(partType ?? "")
+        ? (partType as PartType)
+        : undefined,
+      q: c.req.query("q")?.slice(0, 80).trim().toLowerCase() || undefined,
+      make: c.req.query("make")?.trim().toLowerCase() || undefined,
+      cursor: c.req.query("cursor") || undefined,
+    } as const;
+    // The market list is the same for everyone, so busy pages are kept for 30 seconds.
+    // `v` is the app's own "I just changed a listing" marker: it skips copies made before that.
+    const key = `market/v1/browse?${new URLSearchParams(
+      Object.entries({ ...filters, v: c.req.query("v") }).filter(
+        (entry): entry is [string, string] => !!entry[1],
+      ),
+    )}`;
+    const wait = (work: Promise<unknown>) => c.executionCtx.waitUntil(work);
+    return c.json(await sharedCache(c.env, key, 30, () => browseListings(c.env, filters), wait));
   })
   .post("/listings", rateLimit("WRITE_LIMITER", "listing"), async (c) => {
     const input = await parseBody(c.req.raw, listingInput);
