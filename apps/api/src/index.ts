@@ -28,13 +28,18 @@ async function dispatch(env: Env, event: RevoEvent): Promise<void> {
       await handlePostsEvent(env, event);
       return;
     case "person.followed":
-      // Both are idempotent, so a retry after a failure in the second one is safe.
+      // All idempotent enough, so a retry after a failure in a later one is safe.
       await handleFollowEvent(env, event);
       await alert(env, event);
+      if (event.data.following) await learnFollow(env, event.data.followerId, event.data.followeeId);
       return;
     case "post.liked":
+      await alert(env, event);
+      await learnPosts(env, event.data.likerId, [{ postId: event.data.postId, weight: WEIGHTS.like }]);
+      return;
     case "comment.added":
       await alert(env, event);
+      await learnPosts(env, event.data.commenterId, [{ postId: event.data.postId, weight: WEIGHTS.comment }]);
       return;
     case "post.created":
       await reindex(env, "post", event.data.postId);
@@ -47,6 +52,8 @@ async function dispatch(env: Env, event: RevoEvent): Promise<void> {
       return;
   }
 }
+
+import { learnFollow, learnPosts, WEIGHTS } from "./modules/foryou/learn";
 
 export { LiveHub } from "./modules/live/hub";
 

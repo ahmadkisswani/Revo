@@ -784,3 +784,41 @@ export async function postSearchDocs(env: Env, after: string | null, limit: numb
   const last = results.at(-1);
   return { docs: results.map(toSearchDoc), cursor: last ? `${last.created_at}|${last.id}` : after };
 }
+
+/** For learning tastes: which of these posts exist (not deleted), with their author and car. */
+export async function postFacts(
+  env: Env,
+  ids: string[],
+): Promise<Map<string, { authorId: string; carId: string | null }>> {
+  const unique = [...new Set(ids)].slice(0, 100);
+  if (unique.length === 0) return new Map();
+  const { results } = await env.POSTS_DB.prepare(
+    `SELECT id, author_id, car_id FROM posts WHERE deleted_at IS NULL AND id IN (${placeholders(unique.length)})`,
+  )
+    .bind(...unique)
+    .all<{ id: string; author_id: string; car_id: string | null }>();
+  return new Map(results.map((row) => [row.id, { authorId: row.author_id, carId: row.car_id }]));
+}
+
+/** Remembers which posts someone saw and for how long; seen posts rank lower in For you. */
+export async function recordViews(env: Env, me: string, views: { postId: string; ms: number }[]) {
+  if (views.length === 0) return;
+  const db = env.POSTS_DB;
+  const now = new Date().toISOString();
+  await db.batch(
+    views.map((view) =>
+      db
+        .prepare(
+          `INSERT INTO post_views (account_id, post_id, ms, seen_at) VALUES (?, ?, ?, ?)
+           ON CONFLICT (account_id, post_id) DO UPDATE SET ms = MIN(post_views.ms + excluded.ms, 3600000),
+             seen_at = excluded.seen_at`,
+        )
+        .bind(me, view.postId, view.ms, now),
+    ),
+  );
+}
+
+/** Forgets which posts someone saw (Reset on Your interests). */
+export async function forgetViews(env: Env, me: string): Promise<void> {
+  await env.POSTS_DB.prepare("DELETE FROM post_views WHERE account_id = ?").bind(me).run();
+}

@@ -30,3 +30,17 @@ export async function carsByIds(env: Env, ids: string[]): Promise<Map<string, Ca
     .all<CarRow>();
   return new Map(results.map((row) => [row.id, toCar(row)]));
 }
+
+/**
+ * Words for "Your interests" for each car: its make and "make model", lower case
+ * ("toyota", "toyota supra"). Removed cars are missing.
+ */
+export async function carTags(env: Env, ids: string[]): Promise<Map<string, string[]>> {
+  const cars = await carsByIds(env, ids);
+  return new Map(
+    [...cars].map(([id, car]) => {
+      const make = car.make.trim().toLowerCase();
+      return [id, [make, `${make} ${car.model.trim().toLowerCase()}`]];
+    }),
+  );
+}
