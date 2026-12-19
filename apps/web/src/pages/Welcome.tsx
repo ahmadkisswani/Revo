@@ -63,6 +63,17 @@ export function Welcome() {
               <span>{t("welcome.title2")}</span>
             </h1>
             <p className="landing__lead">{t("welcome.text")}</p>
+          </div>
+          <img
+            className="landing__car"
+            src="/landing/hero-car-small.webp"
+            srcSet="/landing/hero-car-small.webp 800w, /landing/hero-car.webp 1344w"
+            sizes="(min-width: 960px) 55vw, 100vw"
+            alt=""
+            width={1344}
+            height={756}
+          />
+          <div className="landing__actions">
             <div className="landing__cta">
               <Link to="/sign-up" className="button button--signal">
                 {t("welcome.create")}
@@ -72,22 +83,6 @@ export function Welcome() {
               </Link>
             </div>
             <p className="landing__note">{t("landing.free")}</p>
-          </div>
-          <div className="landing__phones" aria-hidden="true">
-            <img
-              className="landing__phone landing__phone--back"
-              src={shot("market")}
-              alt=""
-              width={270}
-              height={584}
-            />
-            <img
-              className="landing__phone landing__phone--front"
-              src={shot("feed")}
-              alt=""
-              width={270}
-              height={584}
-            />
           </div>
         </section>
 

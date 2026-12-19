@@ -1,0 +1,204 @@
+/*
+ * The dark design: things that were black on cream become orange actions or raised
+ * cards. Loaded last, so it wins over the older rules.
+ */
+body {
+  background: var(--paper);
+  color: var(--ink);
+}
+.wordmark {
+  font-stretch: 125%;
+  letter-spacing: 0.04em;
+}
+
+/* Every main action is orange, like the design. */
+.button {
+  border-radius: 12px;
+  border-color: var(--line);
+  background: var(--paper-high);
+  color: var(--ink);
+}
+.button:hover {
+  background: #2e3036;
+}
+.button--primary,
+.button--signal {
+  background: var(--signal);
+  border-color: var(--signal);
+  color: var(--on-signal);
+}
+.button--primary:hover,
+.button--signal:hover {
+  background: #ff7038;
+}
+.button--quiet {
+  background: transparent;
+  border-color: transparent;
+  color: var(--ink-soft);
+}
+.button--danger {
+  background: #c8352b;
+  border-color: #c8352b;
+  color: #fff;
+}
+.button--outline {
+  background: transparent;
+  border-color: var(--signal);
+  color: var(--ink);
+}
+
+/* Chips: dark pills, the chosen one orange. */
+.chip {
+  border: 1px solid var(--line);
+  background: var(--paper-raised);
+  color: var(--ink);
+}
+.chip[aria-selected="true"] {
+  background: var(--signal);
+  border-color: var(--signal);
+  color: var(--on-signal);
+}
+
+/* Inputs: dark fields with a soft edge. */
+.field__input,
+textarea,
+input[type="search"] {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper-raised);
+  color: var(--ink);
+}
+.field__input:focus {
+  border-color: var(--signal);
+  outline: none;
+  box-shadow: 0 0 0 3px rgb(255 91 31 / 0.25);
+}
+.field__input::placeholder,
+input::placeholder {
+  color: var(--muted);
+}
+
+/* Bars: no heavy black lines. */
+.topbar {
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+}
+.tabbar {
+  border-top: 1px solid var(--line);
+  background: #121316;
+}
+.tabbar__link {
+  color: var(--muted);
+}
+.tabbar__link[aria-current="page"] {
+  color: var(--signal);
+  box-shadow: none;
+}
+
+/* Cards: raised, rounded, a hairline edge. */
+.post,
+.panel,
+.listing-card,
+.car-card,
+.rows,
+.me-profile__card,
+.me-section,
+.landing__feature,
+.notice--quiet,
+.install-hint,
+.sheet__panel,
+.more-menu__list,
+.composer-prompt,
+.conversation {
+  border-color: var(--line);
+  background: var(--paper-raised);
+  color: var(--ink);
+}
+.post,
+.listing-card,
+.car-card {
+  border-width: 1px;
+  border-radius: 16px;
+  overflow: hidden;
+}
+.notice {
+  border-radius: 12px;
+  background: rgb(255 90 79 / 0.12);
+  color: #ffb4ad;
+}
+.notice--quiet {
+  color: var(--ink);
+}
+.field__error {
+  color: var(--danger);
+}
+.avatar {
+  background: var(--paper-high);
+  color: var(--signal);
+}
+.stripe {
+  background: linear-gradient(to right, var(--signal) 0 70%, transparent 70% 74%, var(--signal) 74% 100%);
+}
+.skeleton {
+  background: linear-gradient(90deg, #1a1b1f, #24262b, #1a1b1f);
+  background-size: 200% 100%;
+}
+a {
+  color: inherit;
+}
+
+/* Photos sit on black and fill their frame, like the design. */
+.gallery,
+.car-card__photo,
+.car-hero {
+  background: #000;
+}
+.gallery__track img {
+  object-fit: cover;
+}
+.gallery--empty {
+  background: var(--paper-raised);
+}
+
+/* Choices (Sell / Rent, car / part): the chosen one is orange. */
+.choice__option input:checked + span {
+  background: var(--signal);
+  color: var(--on-signal);
+}
+.lang__option[aria-pressed="true"] {
+  background: var(--paper-high);
+  color: var(--ink);
+}
+
+/* Chat: my messages orange, theirs dark grey. */
+.bubble {
+  border: 0;
+  border-radius: 18px;
+  background: var(--paper-high);
+  color: var(--ink);
+}
+.bubble--mine {
+  background: var(--signal);
+  color: var(--on-signal);
+}
+
+/* Listing badges: "for sale" filled orange, the others outlined. */
+.badge {
+  border-radius: 8px;
+  background: var(--signal);
+  color: var(--on-signal);
+}
+.badge--rent,
+.badge--part {
+  border: 1.5px solid var(--signal);
+  background: rgb(14 15 17 / 0.75);
+  color: #fff;
+}
+
+/* Sign-in and sign-up on computers: the brand panel is a night photo. */
+.auth__brand {
+  background:
+    linear-gradient(180deg, rgb(14 15 17 / 0.2), rgb(14 15 17 / 0.85)),
+    url("/landing/hero-car.webp") center / cover;
+  color: #fff;
+}

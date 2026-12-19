@@ -13,8 +13,8 @@
   justify-content: space-between;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
-  border-bottom: 2px solid var(--ink);
-  background: color-mix(in srgb, var(--paper) 92%, transparent);
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--paper) 88%, transparent);
   backdrop-filter: blur(8px);
 }
 .landing__nav-actions {
@@ -31,11 +31,27 @@
 
 .landing__hero {
   display: grid;
-  gap: var(--space-6);
+  gap: var(--space-5);
   padding: var(--space-6) var(--space-4) var(--space-7);
-  background: var(--ink);
-  color: var(--paper);
+  background:
+    radial-gradient(120% 60% at 50% 100%, rgb(255 91 31 / 0.12), transparent 60%),
+    linear-gradient(180deg, #0b0c0e, #121316);
+  color: var(--ink);
   overflow: hidden;
+  text-align: center;
+}
+.landing__intro,
+.landing__actions {
+  display: grid;
+  justify-items: center;
+}
+.landing__car {
+  width: 100%;
+  max-width: 560px;
+  height: auto;
+  margin: 0 auto;
+  border-radius: 20px;
+  mask-image: linear-gradient(180deg, transparent 0, #000 18%, #000 80%, transparent 100%);
 }
 .landing__eyebrow {
   margin: 0 0 var(--space-3);
@@ -47,8 +63,10 @@
 }
 .landing__title {
   margin: 0;
-  font-size: clamp(48px, 14vw, 104px);
-  line-height: 0.95;
+  font-size: clamp(44px, 12vw, 96px);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.02em;
 }
 .landing__title span {
   color: var(--signal);
@@ -57,17 +75,18 @@
   max-width: 34ch;
   margin: var(--space-4) 0 0;
   font-size: 19px;
-  color: #d8d3ca;
+  color: var(--ink-soft);
 }
 .landing__cta {
   display: grid;
   gap: var(--space-3);
-  margin-top: var(--space-5);
+  width: 100%;
+  max-width: 420px;
 }
 .landing__ghost {
-  border-color: var(--paper);
+  border-color: #4a4c52;
   background: transparent;
-  color: var(--paper);
+  color: var(--ink);
 }
 .landing__note {
   margin: var(--space-3) 0 0;
@@ -120,8 +139,8 @@
 }
 .landing__feature {
   padding: var(--space-5);
-  border: 2px solid var(--ink);
-  border-radius: 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
   background: var(--paper-raised);
 }
 .landing__feature h3 {
@@ -138,13 +157,12 @@
   width: 48px;
   height: 48px;
   border-radius: 12px;
-  background: var(--signal);
-  color: var(--ink);
+  background: rgb(255 91 31 / 0.15);
+  color: var(--signal);
 }
 
 .landing__section--screens {
-  background: var(--ink);
-  color: var(--paper);
+  background: #121316;
 }
 .landing__screens {
   display: flex;
@@ -169,6 +187,7 @@
   border: 6px solid #2a2c31;
   border-radius: 28px;
   background: var(--paper);
+  box-shadow: 0 20px 50px rgb(0 0 0 / 0.5);
 }
 
 .landing__steps {
@@ -191,8 +210,9 @@
   place-items: center;
   width: 44px;
   height: 44px;
-  border: 2px solid var(--ink);
+  border: 2px solid var(--signal);
   border-radius: 999px;
+  color: var(--signal);
   font-size: 20px;
   font-weight: 800;
 }
@@ -204,8 +224,8 @@
   margin: 0 var(--space-4) var(--space-7);
   padding: var(--space-6) var(--space-5);
   border-radius: 18px;
-  background: var(--signal);
-  color: var(--ink);
+  background: linear-gradient(135deg, #ff5b1f, #ff7a3d);
+  color: #fff;
 }
 .landing__final h2 {
   margin: 0;
@@ -216,9 +236,9 @@
   max-width: 40ch;
 }
 .landing__final .button {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--paper);
+  background: #0e0f11;
+  border-color: #0e0f11;
+  color: #fff;
 }
 .landing__footer {
   display: flex;
@@ -227,7 +247,8 @@
   justify-content: space-between;
   gap: var(--space-3);
   padding: var(--space-5) var(--space-4) calc(var(--space-5) + env(safe-area-inset-bottom));
-  border-top: 2px solid var(--ink);
+  border-top: 1px solid var(--line);
+  color: var(--muted);
   font-size: 14px;
 }
 
@@ -256,20 +277,30 @@
     padding-inline: max(var(--space-7), calc((100vw - 1180px) / 2));
   }
   .landing__hero {
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    grid-template-areas: "intro car" "actions car";
     align-items: center;
+    text-align: start;
     min-height: min(720px, calc(100dvh - 64px));
     padding: var(--space-7) max(var(--space-7), calc((100vw - 1180px) / 2));
   }
   .landing__lead {
     font-size: 22px;
   }
-  .landing__phones {
-    height: 560px;
-    max-width: 480px;
+  .landing__intro {
+    grid-area: intro;
+    justify-items: start;
+    align-self: end;
   }
-  .landing__phone {
-    width: 260px;
+  .landing__actions {
+    grid-area: actions;
+    justify-items: start;
+    align-self: start;
+  }
+  .landing__car {
+    grid-area: car;
+    max-width: none;
+    mask-image: linear-gradient(90deg, transparent 0, #000 15%, #000 90%, transparent 100%);
   }
   .landing__features {
     grid-template-columns: repeat(3, 1fr);
@@ -291,7 +322,7 @@
 
 /* The language switch and Join button in the light top bar. */
 .landing__nav .lang--compact {
-  border-color: var(--ink);
+  border-color: var(--line);
 }
 .landing__nav .lang--compact .lang__option {
   min-height: 36px;
@@ -299,8 +330,8 @@
   color: var(--ink);
 }
 .landing__nav .lang--compact .lang__option[aria-pressed="true"] {
-  background: var(--ink);
-  color: var(--paper);
+  background: var(--paper-high);
+  color: var(--ink);
 }
 .landing__nav .button {
   white-space: nowrap;
