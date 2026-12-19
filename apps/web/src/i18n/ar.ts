@@ -332,6 +332,10 @@ export const ar: Record<MessageKey, string> = {
   "install.notNow": "ليس الآن",
   "install.gotIt": "حسناً",
 
+  "me.profileSummary": "الاسم والصورة ونبذة عنك",
+  "me.security": "تسجيل الدخول والأمان",
+  "me.securitySummary": "Google ومفاتيح المرور · {n} مفاتيح",
+
   "search.open": "بحث",
   "search.label": "ابحث في Revo",
   "search.placeholder": "ابحث عن منشورات، أشخاص، سيارات، قطع…",
