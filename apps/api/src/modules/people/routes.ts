@@ -105,6 +105,8 @@ export const avatarRoutes = new Hono<AppEnv>().get("/:id", async (c) => {
   // 320 px is sharp enough for every avatar size on a phone screen. With a photo domain the
   // browser goes straight there; a copy not made yet comes through the Worker once.
   const cdn = photoCdnUrl(c.env);
-  const location = cdn && onCdn ? `${cdn}/variants/${photoId}/320.webp` : `/api/v1/photos/${photoId}?w=320`;
+  // `direct=1` is the app's second try when the photo domain didn't work: always the Worker.
+  const useCdn = cdn && onCdn && !c.req.query("direct");
+  const location = useCdn ? `${cdn}/variants/${photoId}/320.webp` : `/api/v1/photos/${photoId}?w=320`;
   return new Response(null, { status: 302, headers: { ...cache, Location: location } });
 });
