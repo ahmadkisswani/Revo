@@ -11,6 +11,16 @@ import type {
 import { CLIENT_HEADER, CLIENT_HEADER_VALUE, type ApiProblem } from "@revo/contracts";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiRequestError, api } from "./client";
+import { useSafetyNet } from "./live";
+
+/**
+ * The server keeps market pages for 30 seconds. After this person changes a listing, their next
+ * minute of pages skips those copies, so they see their change at once.
+ */
+let marketChangedAt = 0;
+const marketChanged = () => {
+  marketChangedAt = Date.now();
+};
 
 export interface MarketFilter {
   category?: ListingCategory;
@@ -31,6 +41,7 @@ export function useListings(filter: MarketFilter) {
       if (filter.kind) params.set("kind", filter.kind);
       if (filter.q?.trim()) params.set("q", filter.q.trim());
       if (pageParam) params.set("cursor", pageParam);
+      if (Date.now() - marketChangedAt < 60_000) params.set("v", String(marketChangedAt));
       return api<ListingPage>("GET", `/market/listings?${params}`);
     },
     getNextPageParam: (page) => page.nextCursor ?? undefined,
@@ -60,7 +71,10 @@ export function useCreateListing() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: ListingInput) => api<Listing>("POST", "/market/listings", input),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["market"] }),
+    onSuccess: () => {
+      marketChanged();
+      return queryClient.invalidateQueries({ queryKey: ["market"] });
+    },
   });
 }
 
@@ -68,7 +82,11 @@ export function useUpdateListing(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: UpdateListingInput) => api<Listing>("PATCH", `/market/listings/${id}`, input),
-    onSuccess: (listing) => queryClient.setQueryData(listingKey(id), listing),
+    onSuccess: (listing) => {
+      marketChanged();
+      queryClient.setQueryData(listingKey(id), listing);
+      return queryClient.invalidateQueries({ queryKey: ["market", "browse"] });
+    },
   });
 }
 
@@ -76,7 +94,10 @@ export function useCloseListing(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => api<void>("POST", `/market/listings/${id}/close`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["market"] }),
+    onSuccess: () => {
+      marketChanged();
+      return queryClient.invalidateQueries({ queryKey: ["market"] });
+    },
   });
 }
 
@@ -95,11 +116,13 @@ export async function uploadListingPhoto(listingId: string, photo: Blob): Promis
   }
   const data = await response.json().catch(() => null);
   if (!response.ok) throw new ApiRequestError(data as ApiProblem);
+  marketChanged();
   return data as Listing;
 }
 
 export function removeListingPhoto(listingId: string, photoUrl: string) {
   const photoId = photoUrl.split("/").pop();
+  marketChanged();
   return api<Listing>("DELETE", `/market/listings/${listingId}/photos/${photoId}`);
 }
 
@@ -113,25 +136,28 @@ export function useMessageSeller(listingId: string) {
 }
 
 export function useConversations() {
+  const every = useSafetyNet(60_000);
   return useQuery({
     queryKey: ["market", "conversations"],
     queryFn: () => api<Conversation[]>("GET", "/market/conversations"),
-    refetchInterval: 60_000,
+    refetchInterval: every,
   });
 }
 
 /** Drives the dot on the Inbox tab. */
 export function useUnreadCount() {
+  const every = useSafetyNet(60_000);
   return useQuery({
     queryKey: UNREAD_KEY,
     queryFn: () => api<{ count: number }>("GET", "/market/conversations/unread"),
-    refetchInterval: 60_000,
+    refetchInterval: every,
     select: (data) => data.count,
   });
 }
 
 export function useThread(conversationId: string) {
   const queryClient = useQueryClient();
+  const every = useSafetyNet(20_000);
   return useQuery({
     queryKey: ["market", "thread", conversationId],
     queryFn: async () => {
@@ -143,7 +169,7 @@ export function useThread(conversationId: string) {
       return thread;
     },
     // Live updates bring new messages at once; this is only the safety net.
-    refetchInterval: 20_000,
+    refetchInterval: every,
   });
 }
 

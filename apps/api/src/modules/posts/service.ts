@@ -386,12 +386,7 @@ export async function setLike(
     : db.prepare("DELETE FROM likes WHERE post_id = ? AND account_id = ?").bind(postId, me);
   const [, counted] = await db.batch<{ like_count: number }>([
     change,
-    db
-      .prepare(
-        `UPDATE posts SET like_count = (SELECT COUNT(*) FROM likes WHERE post_id = ?1)
-          WHERE id = ?1 RETURNING like_count`,
-      )
-      .bind(postId),
+    bumpCount(db, "posts", "like_count", postId, liked ? 1 : -1),
     ...(event ? [outboxInsert(db, event)] : []),
   ]);
   return { state: { likeCount: counted?.results[0]?.like_count ?? 0, likedByMe: liked }, eventId: event?.id };
@@ -421,13 +416,18 @@ const toComment = (
   replies,
 });
 
-const recountComments = (db: D1Database, postId: string) =>
+/**
+ * Moves a counter by the rows the statement just before it changed (SQLite's changes()), in the
+ * same batch. A repeat like or an already-deleted comment changes 0 rows, so the count stays
+ * right without counting every like on a popular post again. Must come straight after that
+ * statement in the batch.
+ */
+const bumpCount = (db: D1Database, table: "posts" | "comments", column: string, id: string, sign: 1 | -1) =>
   db
     .prepare(
-      `UPDATE posts SET comment_count = (SELECT COUNT(*) FROM comments WHERE post_id = ?1 AND deleted_at IS NULL)
-        WHERE id = ?1`,
+      `UPDATE ${table} SET ${column} = MAX(0, ${column} + ?2 * changes()) WHERE id = ?1 RETURNING ${column}`,
     )
-    .bind(postId);
+    .bind(id, sign);
 
 async function findComment(env: Env, postId: string, commentId: string): Promise<CommentRow> {
   const row = await env.POSTS_DB.prepare(
@@ -575,7 +575,7 @@ export async function addComment(
          VALUES (?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(row.id, row.post_id, row.parent_id, row.author_id, row.author_name, row.body, row.created_at),
-    recountComments(db, postId),
+    bumpCount(db, "posts", "comment_count", postId, 1),
     ...(tellsSomeone ? [outboxInsert(db, event)] : []),
   ]);
   return {
@@ -613,10 +613,11 @@ export async function deleteComment(env: Env, me: string, postId: string, commen
     db
       .prepare("UPDATE comments SET deleted_at = ?1 WHERE (id = ?2 OR parent_id = ?2) AND deleted_at IS NULL")
       .bind(now, commentId),
+    // Straight after the delete: it removes the comment and its replies from the count.
+    bumpCount(db, "posts", "comment_count", postId, -1),
     db
       .prepare("UPDATE posts SET pinned_comment_id = NULL WHERE id = ? AND pinned_comment_id = ?")
       .bind(postId, commentId),
-    recountComments(db, postId),
   ]);
 }
 
@@ -638,12 +639,7 @@ export async function setCommentLike(
           )
           .bind(commentId, me, nowIso())
       : db.prepare("DELETE FROM comment_likes WHERE comment_id = ? AND account_id = ?").bind(commentId, me),
-    db
-      .prepare(
-        `UPDATE comments SET like_count = (SELECT COUNT(*) FROM comment_likes WHERE comment_id = ?1)
-          WHERE id = ?1 RETURNING like_count`,
-      )
-      .bind(commentId),
+    bumpCount(db, "comments", "like_count", commentId, liked ? 1 : -1),
   ]);
   return { likeCount: counted?.results[0]?.like_count ?? 0, likedByMe: liked };
 }

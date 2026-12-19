@@ -197,8 +197,9 @@ export async function setBlock(env: Env, me: string, targetId: string, blocking:
 }
 
 /**
- * Follow or unfollow. The follow row, both counts (recounted, so they can never drift) and the
- * person.followed event are saved in one batch. Doing it twice changes nothing.
+ * Follow or unfollow. The follow row, both counts and the person.followed event are saved in one
+ * batch. The counts move by the rows the follow change touched (SQLite's changes()), so following
+ * twice changes nothing and a popular person's followers are never counted again one by one.
  */
 export async function setFollow(
   env: Env,
@@ -220,15 +221,6 @@ export async function setFollow(
     occurredAt: now,
     data: { followerId: me, followeeId: targetId, following, followerName },
   };
-  const recount = (id: string) =>
-    db
-      .prepare(
-        `UPDATE profiles SET
-           followers_count = (SELECT COUNT(*) FROM follows WHERE followee_id = ?1),
-           following_count = (SELECT COUNT(*) FROM follows WHERE follower_id = ?1)
-         WHERE id = ?1`,
-      )
-      .bind(id);
   const results = await db.batch([
     following
       ? db
@@ -237,12 +229,19 @@ export async function setFollow(
           )
           .bind(me, targetId, now)
       : db.prepare("DELETE FROM follows WHERE follower_id = ? AND followee_id = ?").bind(me, targetId),
-    recount(targetId),
-    recount(me),
+    // Straight after the follow change, in one statement, so changes() is that change for both rows.
+    db
+      .prepare(
+        `UPDATE profiles SET
+           followers_count = MAX(0, followers_count + CASE WHEN id = ?1 THEN ?3 * changes() ELSE 0 END),
+           following_count = MAX(0, following_count + CASE WHEN id = ?2 THEN ?3 * changes() ELSE 0 END)
+         WHERE id IN (?1, ?2)`,
+      )
+      .bind(targetId, me, following ? 1 : -1),
     outboxInsert(db, event),
     db.prepare("SELECT followers_count FROM profiles WHERE id = ?").bind(targetId),
   ]);
-  const count = (results[4]?.results[0] as { followers_count: number } | undefined)?.followers_count ?? 0;
+  const count = (results[3]?.results[0] as { followers_count: number } | undefined)?.followers_count ?? 0;
   return { state: { followersCount: count, followedByMe: following }, eventId: event.id };
 }
 

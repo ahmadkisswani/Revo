@@ -1,3 +1,4 @@
+import { sharedCache } from "../../lib/edge-cache";
 import { SEARCH_MAX_CHARS, SEARCH_MIN_CHARS, type SearchResults, type SearchTab } from "@revo/contracts";
 import type { SearchHit } from "@revo/search";
 import { Hono } from "hono";
@@ -24,28 +25,9 @@ const PAGE = 20;
  * edge: a popular search is answered without asking the search service again. A new post can
  * take up to that long to show for a search someone just made. Off in local development.
  */
-async function cachedHits(
-  env: Env,
-  query: string,
-  kind: SearchKind | null,
-  wait: (p: Promise<unknown>) => void,
-) {
-  const cacheKey = new Request(
-    `https://search.revo.internal/v1?kind=${kind ?? "all"}&q=${encodeURIComponent(query.toLowerCase())}`,
-  );
-  const cache = env.APP_ENV === "development" || typeof caches === "undefined" ? null : caches.default;
-  const cached = await cache?.match(cacheKey);
-  if (cached) return (await cached.json()) as SearchHit[];
-  const hits = await env.SEARCH.search(query, kind);
-  if (cache) {
-    wait(
-      cache.put(
-        cacheKey,
-        new Response(JSON.stringify(hits), { headers: { "Cache-Control": "public, max-age=30" } }),
-      ),
-    );
-  }
-  return hits;
+function cachedHits(env: Env, query: string, kind: SearchKind | null, wait: (p: Promise<unknown>) => void) {
+  const key = `search/v1?kind=${kind ?? "all"}&q=${encodeURIComponent(query.toLowerCase())}`;
+  return sharedCache<SearchHit[]>(env, key, 30, () => env.SEARCH.search(query, kind), wait);
 }
 
 export const searchRoutes = new Hono<AppEnv>().use(requireCaller).get("/", async (c) => {
