@@ -63,8 +63,14 @@ export async function signUp(env: Env, input: SignUpInput) {
     email: input.email,
     displayName: input.displayName,
     passwordHash: await hashPassword(input.password, pepperOf(env)),
-    emailVerified: false,
+    emailVerified: isDemoEmail(env, input.email),
   });
+}
+
+/** Staging's demo people (ADR 0015): their made-up addresses start confirmed. Never in production. */
+export function isDemoEmail(env: Env, email: string): boolean {
+  const domain = env.AUTO_VERIFY_EMAIL_DOMAIN?.toLowerCase();
+  return env.APP_ENV !== "production" && !!domain && email.toLowerCase().endsWith(`@${domain}`);
 }
 
 /** Never a valid hash: accounts made through Google or a passkey have no password. */

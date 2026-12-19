@@ -85,6 +85,8 @@
         "APP_ENV": "staging",
         "APP_ORIGINS": "https://revo-staging.ahmadkisswanisite.workers.dev",
         "EMAIL_FROM": "noreply@ahmadkisswani.site",
+        // Demo people on staging (scripts/demo) start with a confirmed email. Not in production.
+        "AUTO_VERIFY_EMAIL_DOMAIN": "revo.demo",
       },
       "d1_databases": [
         {
