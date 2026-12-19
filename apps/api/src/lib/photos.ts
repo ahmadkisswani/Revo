@@ -31,6 +31,18 @@ export function kvPhotoStore(kv: KVNamespace): PhotoStore {
 /** Widths the app asks for. Anything else gets the original, so nobody can force endless resizes. */
 export const PHOTO_WIDTHS = [320, 640, 960, 1600] as const;
 
+/**
+ * How long a resized copy may be kept by browsers and Cloudflare's edge when it is loaded from the
+ * photo domain (PHOTO_CDN_URL). One day, so a deleted photo stops showing within a day.
+ */
+export const VARIANT_CACHE = "public, max-age=86400";
+
+/** The photo domain, without a trailing slash, or null when photos come through the Worker. */
+export function photoCdnUrl(env: { PHOTO_CDN_URL?: string }): string | null {
+  const url = env.PHOTO_CDN_URL?.trim().replace(/\/+$/, "");
+  return url && url.startsWith("https://") ? url : null;
+}
+
 const originalKey = (id: string) => `photos/${id}`;
 const variantKey = (id: string, width: number) => `variants/${id}/${width}.webp`;
 
@@ -89,7 +101,9 @@ export async function photoAtWidth(
     const resized = result.response();
     const bytes = await resized.arrayBuffer();
     background(
-      env.PHOTOS_R2.put(variantKey(id, width), bytes, { httpMetadata: { contentType: "image/webp" } }),
+      env.PHOTOS_R2.put(variantKey(id, width), bytes, {
+        httpMetadata: { contentType: "image/webp", cacheControl: VARIANT_CACHE },
+      }),
     );
     return { body: bytes, type: "image/webp" };
   } catch (error) {

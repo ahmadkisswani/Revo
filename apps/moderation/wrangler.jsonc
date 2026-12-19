@@ -33,6 +33,8 @@
     },
     "production": {
       "name": "revo-moderation",
+      // Keep 1 in 100 log lines: at 500k users, full logs alone would cost ~$280 a month.
+      "observability": { "enabled": true, "head_sampling_rate": 0.01 },
       "workers_dev": false,
       "ai": { "binding": "AI" },
       "vars": { "AI_DAILY_CHECKS": "300" },

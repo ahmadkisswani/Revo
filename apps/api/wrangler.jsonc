@@ -152,7 +152,10 @@
     },
     "production": {
       "name": "revo",
+      // Keep 1 in 100 log lines: at 500k users, full logs alone would cost ~$280 a month.
+      "observability": { "enabled": true, "head_sampling_rate": 0.01 },
       "vars": {
+        // Set PHOTO_CDN_URL here once the photo bucket has its own domain (docs/adr/0019).
         "APP_ENV": "production",
         "APP_ORIGINS": "https://revo.ahmadkisswanisite.workers.dev",
         "EMAIL_FROM": "noreply@ahmadkisswani.site",

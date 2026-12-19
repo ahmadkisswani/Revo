@@ -25,6 +25,7 @@ import { parseBody } from "../../lib/validation";
 import { rateLimit } from "../../middleware/rate-limit";
 import { SESSION_TTL_MS, callerOf, isSecure, requireCaller } from "../../middleware/session";
 import { relayOutbox } from "../../lib/outbox";
+import { photoCdnUrl } from "../../lib/photos";
 import { googleConfig, googleIdentity, linkGoogle, signInWithGoogle } from "./google";
 import {
   CHALLENGE_TTL_MS,
@@ -129,9 +130,11 @@ export const authRoutes = new Hono<AppEnv>()
     await startSession(c, account.id);
     return c.json(await sessionUser(c, account));
   })
-  // Public settings the sign-in page needs; Google is hidden when it is not set up.
+  // Public settings the app needs: Google (hidden when not set up) and where photos load from.
   .get("/config", (c) =>
-    c.json({ google: googleConfig(c.env) }, 200, { "Cache-Control": "public, max-age=300" }),
+    c.json({ google: googleConfig(c.env), photoCdn: photoCdnUrl(c.env) }, 200, {
+      "Cache-Control": "public, max-age=300",
+    }),
   )
   .post("/google", rateLimit("AUTH_LIMITER", "google"), async (c) => {
     const { idToken } = await parseBody(c.req.raw, googleSignInInput);

@@ -18,6 +18,8 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
 import { App } from "./App";
 import { ApiRequestError } from "./api/client";
+import { authConfigQuery } from "./api/easy-sign-in";
+import { setPhotoCdn } from "./lib/photos";
 import { SESSION_KEY } from "./api/session";
 import { I18nProvider } from "./i18n";
 
@@ -35,14 +37,25 @@ const queryClient: QueryClient = new QueryClient({
   }),
 });
 
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <I18nProvider>
-        <BrowserRouter>
-          <App />
-        </BrowserRouter>
-      </I18nProvider>
-    </QueryClientProvider>
-  </StrictMode>,
+/**
+ * Learn where photos load from before the first screen, so the first photos already skip the
+ * Worker. Never waits more than a moment: without it, photos still load through the Worker.
+ */
+async function loadPhotoCdn() {
+  const config = queryClient.fetchQuery(authConfigQuery).then((found) => setPhotoCdn(found.photoCdn ?? null));
+  await Promise.race([config.catch(() => undefined), new Promise((done) => setTimeout(done, 800))]);
+}
+
+void loadPhotoCdn().then(() =>
+  createRoot(document.getElementById("root")!).render(
+    <StrictMode>
+      <QueryClientProvider client={queryClient}>
+        <I18nProvider>
+          <BrowserRouter>
+            <App />
+          </BrowserRouter>
+        </I18nProvider>
+      </QueryClientProvider>
+    </StrictMode>,
+  ),
 );

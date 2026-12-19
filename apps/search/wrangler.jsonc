@@ -34,6 +34,8 @@
     },
     "production": {
       "name": "revo-search",
+      // Keep 1 in 100 log lines: at 500k users, full logs alone would cost ~$280 a month.
+      "observability": { "enabled": true, "head_sampling_rate": 0.01 },
       "workers_dev": false,
       "ai": { "binding": "AI" },
       "vectorize": [{ "binding": "VECTORS", "index_name": "revo-search" }],
