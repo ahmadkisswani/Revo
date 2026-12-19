@@ -50,6 +50,10 @@ export class ApiError extends Error {
   static suspended(until: string) {
     return new ApiError(403, "suspended", "Your account is suspended", { until });
   }
+  /** One of the two people blocked the other (ADR 0018). */
+  static blocked() {
+    return new ApiError(403, "forbidden", "Not possible with this person", { person: "person.blocked" });
+  }
   static rateLimited() {
     return new ApiError(429, "rate_limited");
   }

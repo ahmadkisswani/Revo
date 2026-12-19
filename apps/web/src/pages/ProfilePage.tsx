@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { usePersonCars } from "../api/garage";
 import { usePersonListings } from "../api/market";
-import { useProfile, useToggleFollow } from "../api/people";
+import { useProfile, useToggleBlock, useToggleFollow } from "../api/people";
 import { usePeoplePosts } from "../api/posts";
 import { useSession } from "../api/session";
 import { CarCard } from "../components/CarCard";
@@ -26,6 +26,8 @@ export function ProfilePage() {
   const { data: me } = useSession();
   const profile = useProfile(id);
   const follow = useToggleFollow(id);
+  const block = useToggleBlock(id);
+  const [confirmBlock, setConfirmBlock] = useState(false);
   const [tab, setTab] = useState<Tab>("posts");
   const isMe = me?.id === id;
   const p = profile.data;
@@ -73,7 +75,7 @@ export function ProfilePage() {
               <Link to="/me" className="button button--small">
                 {t("me.editProfile")}
               </Link>
-            ) : (
+            ) : p.blockedByMe ? null : (
               <button
                 type="button"
                 className={`button button--small ${p.followedByMe ? "" : "button--primary"}`}
@@ -87,7 +89,56 @@ export function ProfilePage() {
           </div>
         )}
 
-        {p && (
+        {p && !isMe && (
+          <div className="profile__safety">
+            {p.blockedByMe ? (
+              <>
+                <p className="notice notice--quiet" role="status">
+                  {t("block.blocked").replace("{name}", p.displayName)}
+                </p>
+                <button
+                  type="button"
+                  className="button button--small"
+                  disabled={block.isPending}
+                  onClick={() => block.mutate(false)}
+                >
+                  {t("block.unblock")}
+                </button>
+              </>
+            ) : confirmBlock ? (
+              <>
+                <p className="field__hint">{t("block.explain").replace("{name}", p.displayName)}</p>
+                <div className="row">
+                  <button
+                    type="button"
+                    className="button button--danger button--small"
+                    disabled={block.isPending}
+                    onClick={() => block.mutate(true, { onSuccess: () => setConfirmBlock(false) })}
+                  >
+                    {t("block.yes")}
+                  </button>
+                  <button
+                    type="button"
+                    className="button button--small"
+                    onClick={() => setConfirmBlock(false)}
+                  >
+                    {t("app.cancel")}
+                  </button>
+                </div>
+              </>
+            ) : (
+              <button
+                type="button"
+                className="button button--quiet button--small"
+                onClick={() => setConfirmBlock(true)}
+              >
+                {t("block.block")}
+              </button>
+            )}
+          </div>
+        )}
+
+        {p && !p.blockedByMe && (
           <>
             <div className="chips" role="tablist" aria-label={p.displayName}>
               {TABS.map((item) => (

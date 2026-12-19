@@ -334,6 +334,15 @@ export const en = {
   "install.notNow": "Not now",
   "install.gotIt": "Got it",
 
+  "block.block": "Block",
+  "block.yes": "Block",
+  "block.unblock": "Unblock",
+  "block.explain":
+    "Block {name}? They won't be able to comment on your posts, message you or follow you, and you won't see their posts. They aren't told.",
+  "block.blocked":
+    "You blocked {name}. You don't see their posts, and they can't comment on yours or message you.",
+  "error.person.blocked": "You can't do this with this person.",
+
   "search.open": "Search",
   "search.label": "Search Revo",
   "search.placeholder": "Search posts, people, cars, parts…",

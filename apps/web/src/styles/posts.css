@@ -491,3 +491,10 @@ button.topbar__back {
   color: inherit;
   cursor: pointer;
 }
+
+/* Blocking (ADR 0018). */
+.profile__safety {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+}

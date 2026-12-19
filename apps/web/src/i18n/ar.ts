@@ -332,6 +332,14 @@ export const ar: Record<MessageKey, string> = {
   "install.notNow": "ليس الآن",
   "install.gotIt": "حسناً",
 
+  "block.block": "حظر",
+  "block.yes": "حظر",
+  "block.unblock": "إلغاء الحظر",
+  "block.explain":
+    "حظر {name}؟ لن يتمكن من التعليق على منشوراتك أو مراسلتك أو متابعتك، ولن ترى منشوراته. لن يتم إعلامه.",
+  "block.blocked": "لقد حظرت {name}. لا ترى منشوراته، ولا يمكنه التعليق على منشوراتك أو مراسلتك.",
+  "error.person.blocked": "لا يمكنك فعل ذلك مع هذا الشخص.",
+
   "search.open": "بحث",
   "search.label": "ابحث في Revo",
   "search.placeholder": "ابحث عن منشورات، أشخاص، سيارات، قطع…",
