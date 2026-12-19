@@ -10,6 +10,11 @@ import {
 import { ApiRequestError, api } from "./client";
 
 const FEED_KEY = ["posts", "feed"] as const;
+
+/** A small first group so the first screen shows fast, then bigger groups while scrolling. */
+const FIRST_PAGE = 6;
+const NEXT_PAGE = 10;
+const pageLimit = (cursor: string) => `limit=${cursor ? NEXT_PAGE : FIRST_PAGE}`;
 const postKey = (id: string) => ["posts", "post", id] as const;
 const commentsKey = (id: string) => ["posts", "comments", id] as const;
 
@@ -20,7 +25,7 @@ export function useFeed(scope: "everyone" | "following" = "everyone") {
     queryFn: ({ pageParam }) =>
       api<PostPage>(
         "GET",
-        `/posts/feed?scope=${scope}${pageParam ? `&cursor=${encodeURIComponent(pageParam)}` : ""}`,
+        `/posts/feed?scope=${scope}&${pageLimit(pageParam)}${pageParam ? `&cursor=${encodeURIComponent(pageParam)}` : ""}`,
       ),
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   });
@@ -33,7 +38,7 @@ export function usePeoplePosts(accountId: string) {
     queryFn: ({ pageParam }) =>
       api<PostPage>(
         "GET",
-        `/posts/people/${accountId}${pageParam ? `?cursor=${encodeURIComponent(pageParam)}` : ""}`,
+        `/posts/people/${accountId}?${pageLimit(pageParam)}${pageParam ? `&cursor=${encodeURIComponent(pageParam)}` : ""}`,
       ),
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   });
@@ -99,6 +104,19 @@ function patchPost(queryClient: ReturnType<typeof useQueryClient>, id: string, c
   queryClient.setQueryData<Post>(postKey(id), (post) => (post ? change(post) : post));
 }
 
+/**
+ * The newest tap per post or comment. With quick taps (like, unlike, like) an older answer can
+ * arrive last; only the newest tap's answer is shown, so the heart doesn't flicker.
+ */
+const latestTap = new Map<string, number>();
+let taps = 0;
+const tap = (id: string) => {
+  const n = ++taps;
+  latestTap.set(id, n);
+  return n;
+};
+const isLatest = (id: string, n: number | undefined) => latestTap.get(id) === n;
+
 /** Like or unlike, shown straight away and put right if the server disagrees. */
 export function useToggleLike() {
   const queryClient = useQueryClient();
@@ -111,8 +129,12 @@ export function useToggleLike() {
         likedByMe: !post.likedByMe,
         likeCount: Math.max(0, current.likeCount + (post.likedByMe ? -1 : 1)),
       }));
+      return { tap: tap(post.id) };
     },
-    onSuccess: (state, post) => patchPost(queryClient, post.id, (current) => ({ ...current, ...state })),
+    onSuccess: (state, post, context) => {
+      if (isLatest(post.id, context?.tap))
+        patchPost(queryClient, post.id, (current) => ({ ...current, ...state }));
+    },
     onError: (_error, post) =>
       patchPost(queryClient, post.id, (current) => ({
         ...current,
@@ -135,14 +157,61 @@ export function useComments(postId: string) {
   });
 }
 
+type CommentPages = InfiniteData<CommentPage>;
+
+/** Changes one comment (top level or reply) in the cached comment pages of a post. */
+function patchComment(
+  queryClient: ReturnType<typeof useQueryClient>,
+  postId: string,
+  id: string,
+  change: (comment: PostComment) => PostComment,
+) {
+  const visit = (comment: PostComment): PostComment => {
+    const updated = comment.id === id ? change(comment) : comment;
+    return updated.replies.length ? { ...updated, replies: updated.replies.map(visit) } : updated;
+  };
+  queryClient.setQueryData<CommentPages>(commentsKey(postId), (data) =>
+    data ? { ...data, pages: data.pages.map((page) => ({ ...page, items: page.items.map(visit) })) } : data,
+  );
+}
+
+/**
+ * Puts the server's answer for a new comment straight into the list, so it shows without
+ * loading all comments again. Returns false when it can't (the list isn't fully loaded yet).
+ */
+function insertComment(queryClient: ReturnType<typeof useQueryClient>, postId: string, comment: PostComment) {
+  let inserted = false;
+  queryClient.setQueryData<CommentPages>(commentsKey(postId), (data) => {
+    if (!data?.pages.length) return data;
+    if (comment.parentId) {
+      const pages = data.pages.map((page) => ({
+        ...page,
+        items: page.items.map((item) => {
+          if (item.id !== comment.parentId) return item;
+          inserted = true;
+          return { ...item, replies: [...item.replies, comment] };
+        }),
+      }));
+      return inserted ? { ...data, pages } : data;
+    }
+    const last = data.pages[data.pages.length - 1]!;
+    if (last.nextCursor) return data;
+    inserted = true;
+    return { ...data, pages: [...data.pages.slice(0, -1), { ...last, items: [...last.items, comment] }] };
+  });
+  return inserted;
+}
+
 export function useAddComment(postId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: { body: string; parentId?: string; mentions?: string[] }) =>
       api<PostComment>("POST", `/posts/${postId}/comments`, input),
-    onSuccess: () => {
+    onSuccess: (comment) => {
       patchPost(queryClient, postId, (post) => ({ ...post, commentCount: post.commentCount + 1 }));
-      return queryClient.invalidateQueries({ queryKey: commentsKey(postId) });
+      if (!insertComment(queryClient, postId, comment)) {
+        return queryClient.invalidateQueries({ queryKey: commentsKey(postId) });
+      }
     },
   });
 }
@@ -175,7 +244,26 @@ export function useToggleCommentLike(postId: string) {
   return useMutation({
     mutationFn: (comment: Pick<PostComment, "id" | "likedByMe">) =>
       api<LikeState>(comment.likedByMe ? "DELETE" : "PUT", `/posts/${postId}/comments/${comment.id}/like`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: commentsKey(postId) }),
+    // Shown straight away; the server's count replaces it, and a failure puts it back.
+    onMutate: (comment) => {
+      patchComment(queryClient, postId, comment.id, (current) => ({
+        ...current,
+        likedByMe: !comment.likedByMe,
+        likeCount: Math.max(0, current.likeCount + (comment.likedByMe ? -1 : 1)),
+      }));
+      return { tap: tap(comment.id) };
+    },
+    onSuccess: (state, comment, context) => {
+      if (isLatest(comment.id, context?.tap)) {
+        patchComment(queryClient, postId, comment.id, (current) => ({ ...current, ...state }));
+      }
+    },
+    onError: (_error, comment) =>
+      patchComment(queryClient, postId, comment.id, (current) => ({
+        ...current,
+        likedByMe: comment.likedByMe,
+        likeCount: Math.max(0, current.likeCount + (comment.likedByMe ? 1 : -1)),
+      })),
   });
 }
 

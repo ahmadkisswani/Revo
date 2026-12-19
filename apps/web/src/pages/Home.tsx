@@ -1,3 +1,4 @@
+import { LoadMore } from "../components/LoadMore";
 import { useState } from "react";
 import { Link } from "react-router";
 import { useFeed } from "../api/posts";
@@ -100,16 +101,11 @@ export function Home() {
         {posts.map((post) => (
           <PostCard key={post.id} post={post} />
         ))}
-        {feed.hasNextPage && (
-          <button
-            type="button"
-            className="button button--block"
-            onClick={() => feed.fetchNextPage()}
-            disabled={feed.isFetchingNextPage}
-          >
-            {t("market.more")}
-          </button>
-        )}
+        <LoadMore
+          hasMore={!!feed.hasNextPage}
+          loading={feed.isFetchingNextPage}
+          onMore={() => feed.fetchNextPage()}
+        />
       </section>
     </>
   );

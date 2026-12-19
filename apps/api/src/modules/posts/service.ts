@@ -28,6 +28,16 @@ import { nowIso } from "../../lib/time";
 import { carsByIds } from "../garage/public";
 
 export const FEED_PAGE_SIZE = 20;
+
+/**
+ * Posts per page: the app asks for a few at a time while you scroll (like other social apps), so
+ * the first screen comes fast. Between 3 and FEED_PAGE_SIZE; the full size if not asked.
+ */
+export function pageSize(limit?: number): number {
+  return limit && Number.isFinite(limit)
+    ? Math.min(FEED_PAGE_SIZE, Math.max(3, Math.floor(limit)))
+    : FEED_PAGE_SIZE;
+}
 export const COMMENT_PAGE_SIZE = 50;
 
 interface PostRow {
@@ -161,8 +171,9 @@ export async function getPost(env: Env, id: string, me: string): Promise<Post> {
 async function page(
   env: Env,
   me: string,
-  filter: { authorId?: string; followedBy?: string; cursor?: string },
+  filter: { authorId?: string; followedBy?: string; cursor?: string; limit?: number },
 ): Promise<PostPage> {
+  const size = pageSize(filter.limit);
   const where = ["deleted_at IS NULL", NOT_BLOCKED];
   const params: string[] = [me, me];
   if (filter.authorId) {
@@ -185,13 +196,13 @@ async function page(
     `SELECT ${POST_COLUMNS} FROM posts WHERE ${where.join(" AND ")}
       ORDER BY created_at DESC, id DESC LIMIT ?`,
   )
-    .bind(...params, FEED_PAGE_SIZE + 1)
+    .bind(...params, size + 1)
     .all<PostRow>();
-  const rows = results.slice(0, FEED_PAGE_SIZE);
+  const rows = results.slice(0, size);
   const last = rows.at(-1);
   return {
     items: await toPosts(env, rows, me),
-    nextCursor: results.length > FEED_PAGE_SIZE && last ? encodeCursor(last) : null,
+    nextCursor: results.length > size && last ? encodeCursor(last) : null,
   };
 }
 
@@ -201,8 +212,9 @@ export function feed(
   me: string,
   cursor?: string,
   scope: "everyone" | "following" = "everyone",
+  limit?: number,
 ): Promise<PostPage> {
-  return page(env, me, { cursor, followedBy: scope === "following" ? me : undefined });
+  return page(env, me, { cursor, followedBy: scope === "following" ? me : undefined, limit });
 }
 
 /**
@@ -242,8 +254,14 @@ export async function applyPersonBlocked(env: Env, event: PersonBlocked): Promis
   ]);
 }
 
-export function postsBy(env: Env, authorId: string, me: string, cursor?: string): Promise<PostPage> {
-  return page(env, me, { authorId, cursor });
+export function postsBy(
+  env: Env,
+  authorId: string,
+  me: string,
+  cursor?: string,
+  limit?: number,
+): Promise<PostPage> {
+  return page(env, me, { authorId, cursor, limit });
 }
 
 export async function createPost(

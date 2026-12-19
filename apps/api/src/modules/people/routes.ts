@@ -1,3 +1,5 @@
+import { sharedCache } from "../../lib/edge-cache";
+import { photoCdnUrl } from "../../lib/photos";
 import { updateProfileInput } from "@revo/contracts";
 import { Hono, type Context } from "hono";
 import type { AppEnv } from "../../env";
@@ -83,12 +85,26 @@ async function follow(c: Context<AppEnv>, following: boolean) {
  * (cached for a year, small copy); answers 404 when there is none. Rechecked every 5 minutes.
  */
 export const avatarRoutes = new Hono<AppEnv>().get("/:id", async (c) => {
-  const photoId = await avatarPhotoId(c.env, c.req.param("id"));
+  const id = c.req.param("id");
+  // Which photo is someone's avatar, kept 5 minutes so most avatars skip the database trip.
+  const { photoId, onCdn } = await sharedCache(
+    c.env,
+    // `v` changes when the person picks a new picture, so the new one shows at once.
+    `avatars/v1/${encodeURIComponent(id)}?v=${encodeURIComponent(c.req.query("v") ?? "")}`,
+    300,
+    async () => {
+      const photoId = await avatarPhotoId(c.env, id);
+      // Whether the small copy is already on the photo domain; if not, the Worker makes it.
+      const onCdn = !!photoId && !!(await c.env.PHOTOS_R2.head(`variants/${photoId}/320.webp`));
+      return { photoId, onCdn };
+    },
+    (work) => c.executionCtx.waitUntil(work),
+  );
   const cache = { "Cache-Control": "public, max-age=300" };
   if (!photoId) return new Response(null, { status: 404, headers: cache });
-  // 320 px is sharp enough for every avatar size on a phone screen.
-  return new Response(null, {
-    status: 302,
-    headers: { ...cache, Location: `/api/v1/photos/${photoId}?w=320` },
-  });
+  // 320 px is sharp enough for every avatar size on a phone screen. With a photo domain the
+  // browser goes straight there; a copy not made yet comes through the Worker once.
+  const cdn = photoCdnUrl(c.env);
+  const location = cdn && onCdn ? `${cdn}/variants/${photoId}/320.webp` : `/api/v1/photos/${photoId}?w=320`;
+  return new Response(null, { status: 302, headers: { ...cache, Location: location } });
 });

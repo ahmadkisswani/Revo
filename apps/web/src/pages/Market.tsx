@@ -1,3 +1,4 @@
+import { LoadMore } from "../components/LoadMore";
 import { useDeferredValue, useState } from "react";
 import { Link } from "react-router";
 import { useListings, type MarketFilter } from "../api/market";
@@ -85,16 +86,11 @@ export function Market() {
             ))}
           </div>
         )}
-        {listings.hasNextPage && (
-          <button
-            type="button"
-            className="button button--block"
-            onClick={() => listings.fetchNextPage()}
-            disabled={listings.isFetchingNextPage}
-          >
-            {t("market.more")}
-          </button>
-        )}
+        <LoadMore
+          hasMore={!!listings.hasNextPage}
+          loading={listings.isFetchingNextPage}
+          onMore={() => listings.fetchNextPage()}
+        />
       </section>
     </>
   );

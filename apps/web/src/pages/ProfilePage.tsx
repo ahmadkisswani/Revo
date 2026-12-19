@@ -1,3 +1,4 @@
+import { LoadMore } from "../components/LoadMore";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { usePersonCars } from "../api/garage";
@@ -183,11 +184,11 @@ export function PersonPosts({ id }: { id: string }) {
       {items.map((post) => (
         <PostCard key={post.id} post={post} />
       ))}
-      {posts.hasNextPage && (
-        <button type="button" className="button button--block" onClick={() => posts.fetchNextPage()}>
-          {t("market.more")}
-        </button>
-      )}
+      <LoadMore
+        hasMore={!!posts.hasNextPage}
+        loading={posts.isFetchingNextPage}
+        onMore={() => posts.fetchNextPage()}
+      />
     </div>
   );
 }
