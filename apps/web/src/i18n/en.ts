@@ -333,6 +333,38 @@ export const en = {
   "install.install": "Install",
   "install.notNow": "Not now",
   "install.gotIt": "Got it",
+
+  "signIn.forgot": "Forgot your password?",
+
+  "verify.title": "Check your email",
+  "verify.sentTo": "We sent a 6-digit code to",
+  "verify.code": "6-digit code",
+  "verify.submit": "Confirm",
+  "verify.submitting": "Checking…",
+  "verify.noEmail": "No email? Check your spam folder.",
+  "verify.sentAgain": "We sent a new code.",
+  "verify.resend": "Send a new code",
+  "verify.resendIn": "Send a new code in {seconds}s",
+  "verify.wrongEmail": "Wrong email?",
+  "verify.startOver": "Start again",
+
+  "forgot.title": "Forgot your password?",
+  "forgot.text": "Enter your email. We'll send you a code to choose a new password.",
+  "forgot.send": "Send code",
+  "forgot.sending": "Sending…",
+  "forgot.back": "Back to sign in",
+  "forgot.codeTitle": "Choose a new password",
+  "forgot.sentTo": "If there's a Revo account for this email, we sent it a 6-digit code:",
+  "forgot.newPassword": "New password",
+  "forgot.save": "Change password",
+  "forgot.saving": "Saving…",
+  "forgot.otherEmail": "Use a different email",
+
+  "error.code.invalid": "Enter the 6 digits from the email",
+  "error.code.wrong": "That code isn't right. Check the email and try again.",
+  "error.code.expired": "This code has expired. Ask for a new one.",
+  "error.code.tooMany": "Too many wrong tries. Ask for a new code.",
+  "error.code.wait": "Wait a minute before asking for a new code.",
 } as const;
 
 export type MessageKey = keyof typeof en;

@@ -12,12 +12,15 @@ interface AccountRow {
   email: string;
   username: string;
   display_name: string;
+  email_verified: number;
   password_hash: string;
 }
 
+type AccountSummary = Pick<AccountRow, "id" | "email" | "username" | "display_name" | "email_verified">;
+
 const WRONG_LOGIN = "Email or password is wrong";
 
-function pepperOf(env: Env): string {
+export function pepperOf(env: Env): string {
   if (env.PASSWORD_PEPPER) return env.PASSWORD_PEPPER;
   if (env.APP_ENV === "development") return "development-only-pepper";
   // Fail closed: never hash production passwords without the secret.
@@ -36,10 +39,14 @@ export function usernameFrom(displayName: string): string {
   return `${base}${suffix}`;
 }
 
-export function toSessionUser(
-  row: Pick<AccountRow, "id" | "email" | "username" | "display_name">,
-): SessionUser {
-  return { id: row.id, email: row.email, username: row.username, displayName: row.display_name };
+export function toSessionUser(row: AccountSummary): SessionUser {
+  return {
+    id: row.id,
+    email: row.email,
+    username: row.username,
+    displayName: row.display_name,
+    emailVerified: row.email_verified === 1,
+  };
 }
 
 export async function signUp(env: Env, input: SignUpInput) {
@@ -73,11 +80,12 @@ export async function createAccount(
 ) {
   const createdAt = nowIso();
   for (let attempt = 0; attempt < 5; attempt++) {
-    const account = {
+    const account: AccountSummary = {
       id: newId(),
       email: input.email,
       username: usernameFrom(input.displayName),
       display_name: input.displayName,
+      email_verified: input.emailVerified ? 1 : 0,
     };
     const event: UserRegistered = {
       id: newId(),
@@ -97,7 +105,7 @@ export async function createAccount(
           account.username,
           account.display_name,
           input.passwordHash,
-          input.emailVerified ? 1 : 0,
+          account.email_verified,
           createdAt,
         ),
         outboxInsert(env.AUTH_DB, event),
@@ -118,15 +126,52 @@ export async function createAccount(
   throw new Error("Could not allocate a username");
 }
 
+const SUMMARY = "id, email, username, display_name, email_verified";
+
 export async function findAccount(env: Env, accountId: string) {
-  return env.AUTH_DB.prepare("SELECT id, email, username, display_name FROM accounts WHERE id = ?")
+  return env.AUTH_DB.prepare(`SELECT ${SUMMARY} FROM accounts WHERE id = ?`)
     .bind(accountId)
-    .first<Pick<AccountRow, "id" | "email" | "username" | "display_name">>();
+    .first<AccountSummary>();
+}
+
+export async function findAccountByEmail(env: Env, email: string) {
+  return env.AUTH_DB.prepare(`SELECT ${SUMMARY} FROM accounts WHERE email = ?`)
+    .bind(email)
+    .first<AccountSummary>();
+}
+
+/**
+ * A right reset code proves the person owns the email, so: new password, email confirmed,
+ * every old session signed out, and the code used up, all in one transaction.
+ */
+export async function resetPassword(
+  env: Env,
+  accountId: string,
+  password: string,
+  extra: D1PreparedStatement[],
+) {
+  await env.AUTH_DB.batch([
+    env.AUTH_DB.prepare("UPDATE accounts SET password_hash = ?, email_verified = 1 WHERE id = ?").bind(
+      await hashPassword(password, pepperOf(env)),
+      accountId,
+    ),
+    env.AUTH_DB.prepare(
+      "UPDATE sessions SET revoked_at = ? WHERE account_id = ? AND revoked_at IS NULL",
+    ).bind(nowIso(), accountId),
+    ...extra,
+  ]);
+}
+
+export async function markEmailVerified(env: Env, accountId: string, extra: D1PreparedStatement[]) {
+  await env.AUTH_DB.batch([
+    env.AUTH_DB.prepare("UPDATE accounts SET email_verified = 1 WHERE id = ?").bind(accountId),
+    ...extra,
+  ]);
 }
 
 export async function signIn(env: Env, input: SignInInput) {
   const row = await env.AUTH_DB.prepare(
-    "SELECT id, email, username, display_name, password_hash FROM accounts WHERE email = ?",
+    "SELECT id, email, username, display_name, email_verified, password_hash FROM accounts WHERE email = ?",
   )
     .bind(input.email)
     .first<AccountRow>();

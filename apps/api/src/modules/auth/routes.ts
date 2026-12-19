@@ -1,4 +1,11 @@
-import { googleSignInInput, signInInput, signUpInput } from "@revo/contracts";
+import {
+  forgotPasswordInput,
+  googleSignInInput,
+  resetPasswordInput,
+  signInInput,
+  signUpInput,
+  verifyEmailInput,
+} from "@revo/contracts";
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from "@simplewebauthn/server";
 import type { Context } from "hono";
 import * as z from "zod/mini";
@@ -12,6 +19,7 @@ import {
   serializeSessionCookie,
 } from "../../lib/cookies";
 import { allowedOrigins } from "../../middleware/security";
+import { ApiError } from "../../lib/errors";
 import { parseBody } from "../../lib/validation";
 import { rateLimit } from "../../middleware/rate-limit";
 import { SESSION_TTL_MS, callerOf, isSecure, requireCaller } from "../../middleware/session";
@@ -27,7 +35,18 @@ import {
   signInWithPasskey,
   type RelyingParty,
 } from "./passkeys";
-import { createSession, revokeSession, signIn, signUp, toSessionUser } from "./service";
+import { checkCode, deleteCodes, issueCode, languageOf } from "./email-codes";
+import {
+  createSession,
+  findAccount,
+  findAccountByEmail,
+  markEmailVerified,
+  resetPassword,
+  revokeSession,
+  signIn,
+  signUp,
+  toSessionUser,
+} from "./service";
 
 /** The browser's WebAuthn answer, checked in detail by the WebAuthn library. */
 const credentialBody = z.object({
@@ -47,8 +66,60 @@ export const authRoutes = new Hono<AppEnv>()
     // Fast path for the event; the cron relay retries it if the queue is briefly unavailable.
     c.executionCtx.waitUntil(relayOutbox(c.env, "AUTH_DB", [eventId]).catch(() => undefined));
 
+    // The confirmation code goes out in the background; "Send again" covers a failure.
+    c.executionCtx.waitUntil(
+      issueCode(c.env, account, "verify", languageOf(c.req.header("accept-language"))).catch((error) =>
+        console.error("sign-up email failed", error),
+      ),
+    );
+
     await startSession(c, account.id);
     return c.json(toSessionUser(account), 201);
+  })
+  // Sends a new confirmation code (at most once a minute and 5 times an hour).
+  .post("/email/code", requireCaller, rateLimit("AUTH_LIMITER", "email-code"), async (c) => {
+    const caller = callerOf(c);
+    if (caller.emailVerified) return c.body(null, 204);
+    const sent = await issueCode(
+      c.env,
+      { id: caller.accountId, email: caller.email },
+      "verify",
+      languageOf(c.req.header("accept-language")),
+    );
+    if (!sent) throw ApiError.validation({ code: "code.wait" });
+    return c.body(null, 204);
+  })
+  .post("/email/verify", requireCaller, rateLimit("AUTH_LIMITER", "email-verify"), async (c) => {
+    const { code } = await parseBody(c.req.raw, verifyEmailInput);
+    const caller = callerOf(c);
+    if (!caller.emailVerified) {
+      await checkCode(c.env, caller.accountId, "verify", code);
+      await markEmailVerified(c.env, caller.accountId, [deleteCodes(c.env, caller.accountId)]);
+    }
+    const account = await findAccount(c.env, caller.accountId);
+    if (!account) throw ApiError.unauthenticated();
+    return c.json(toSessionUser(account));
+  })
+  // Always the same answer, so nobody can use this to find out which emails have accounts.
+  .post("/password/forgot", rateLimit("AUTH_LIMITER", "password-forgot"), async (c) => {
+    const { email } = await parseBody(c.req.raw, forgotPasswordInput);
+    const language = languageOf(c.req.header("accept-language"));
+    c.executionCtx.waitUntil(
+      findAccountByEmail(c.env, email)
+        .then((account) => (account ? issueCode(c.env, account, "reset", language) : false))
+        .catch((error) => console.error("password reset email failed", error)),
+    );
+    return c.body(null, 204);
+  })
+  .post("/password/reset", rateLimit("AUTH_LIMITER", "password-reset"), async (c) => {
+    const { email, code, password } = await parseBody(c.req.raw, resetPasswordInput);
+    const account = await findAccountByEmail(c.env, email);
+    // An unknown email gets the same answer as an account with no code.
+    if (!account) throw ApiError.validation({ code: "code.expired" });
+    await checkCode(c.env, account.id, "reset", code);
+    await resetPassword(c.env, account.id, password, [deleteCodes(c.env, account.id)]);
+    await startSession(c, account.id);
+    return c.json(toSessionUser({ ...account, email_verified: 1 }));
   })
   .post("/sign-in", rateLimit("AUTH_LIMITER", "sign-in"), async (c) => {
     const input = await parseBody(c.req.raw, signInInput);
@@ -125,6 +196,7 @@ export const authRoutes = new Hono<AppEnv>()
       email: caller.email,
       username: caller.username,
       displayName: caller.displayName,
+      emailVerified: caller.emailVerified,
     });
   });
 

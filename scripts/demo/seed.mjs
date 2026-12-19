@@ -390,6 +390,9 @@ async function main() {
         email: `demo.${slug}@example.com`,
         password: randomBytes(18).toString("base64url"),
       });
+      // Local development: every email code is 123456 (ADR 0015). Staging sends real emails,
+      // which example.com addresses never receive, so new demo people cannot be added there.
+      await person.call("POST", "/auth/email/verify", { code: "123456" });
     } catch (error) {
       if (error.code === "email.taken") {
         console.log(`· ${spec.name} already exists, skipped`);

@@ -46,6 +46,19 @@ export const signInInput = z.object({
 });
 export type SignInInput = z.infer<typeof signInInput>;
 
+/** The 6-digit code Revo emails to confirm an address or reset a password. */
+export const EMAIL_CODE_LENGTH = 6;
+const emailCode = z.string().check(z.trim(), z.regex(/^\d{6}$/, "code.invalid"));
+
+export const verifyEmailInput = z.object({ code: emailCode });
+export type VerifyEmailInput = z.infer<typeof verifyEmailInput>;
+
+export const forgotPasswordInput = z.object({ email });
+export type ForgotPasswordInput = z.infer<typeof forgotPasswordInput>;
+
+export const resetPasswordInput = z.object({ email, code: emailCode, password });
+export type ResetPasswordInput = z.infer<typeof resetPasswordInput>;
+
 export const updateProfileInput = z
   .object({
     displayName: z.optional(displayName),
@@ -64,6 +77,8 @@ export interface SessionUser {
   username: string;
   displayName: string;
   email: string;
+  /** False until the person types the code Revo emailed them (Google sign-ups start true). */
+  emailVerified: boolean;
 }
 
 export interface Profile {
@@ -183,7 +198,12 @@ export type FieldErrorCode =
   | "comment.required"
   | "comment.tooLong"
   | "follow.self"
-  | "comment.parent";
+  | "comment.parent"
+  | "code.invalid"
+  | "code.wrong"
+  | "code.expired"
+  | "code.tooMany"
+  | "code.wait";
 
 // ---------------------------------------------------------------- garage
 

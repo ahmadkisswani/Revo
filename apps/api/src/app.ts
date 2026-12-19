@@ -9,11 +9,11 @@ import { alertsRoutes } from "./modules/alerts/routes";
 import { liveRoutes } from "./modules/live/routes";
 import { postsRoutes } from "./modules/posts/routes";
 import { csrfGuard, errorHandler, requestContext } from "./middleware/security";
-import { loadCaller } from "./middleware/session";
+import { loadCaller, requireConfirmedEmailForWrites } from "./middleware/session";
 
 export const app = new Hono<AppEnv>().basePath("/api/v1");
 
-app.use(requestContext, csrfGuard, loadCaller);
+app.use(requestContext, csrfGuard, loadCaller, requireConfirmedEmailForWrites);
 app.onError(errorHandler);
 app.notFound((c) => {
   const error = ApiError.notFound("No such endpoint");

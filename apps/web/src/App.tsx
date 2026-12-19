@@ -1,4 +1,4 @@
-import { lazy, type ReactNode } from "react";
+import { Suspense, lazy, type ReactNode } from "react";
 import { Navigate, Route, Routes } from "react-router";
 import { useSession } from "./api/session";
 import { useI18n } from "./i18n";
@@ -25,6 +25,10 @@ const Inbox = lazy(() => import("./pages/Inbox").then((m) => ({ default: m.Inbox
 const ListingPage = lazy(() => import("./pages/ListingPage").then((m) => ({ default: m.ListingPage })));
 const Market = lazy(() => import("./pages/Market").then((m) => ({ default: m.Market })));
 const NewListing = lazy(() => import("./pages/NewListing").then((m) => ({ default: m.NewListing })));
+const VerifyEmail = lazy(() => import("./pages/VerifyEmail").then((m) => ({ default: m.VerifyEmail })));
+const ForgotPassword = lazy(() =>
+  import("./pages/ForgotPassword").then((m) => ({ default: m.ForgotPassword })),
+);
 const Thread = lazy(() => import("./pages/Thread").then((m) => ({ default: m.Thread })));
 
 function Loading() {
@@ -36,13 +40,18 @@ function Loading() {
   );
 }
 
-/** Signed-out people see welcome and sign-in; signed-in people go straight to the app. */
-function Gate({ need, children }: { need: "guest" | "user"; children: ReactNode }) {
+/**
+ * Signed-out people see welcome and sign-in; signed-in people go straight to the app.
+ * A new account confirms its email first ("unconfirmed" is the code screen).
+ */
+function Gate({ need, children }: { need: "guest" | "user" | "unconfirmed"; children: ReactNode }) {
   const { data: user, isPending } = useSession();
   if (isPending) return <Loading />;
-  if (need === "user" && !user) return <Navigate to="/" replace />;
-  if (need === "guest" && user) return <Navigate to="/home" replace />;
-  return children;
+  if (need === "guest") return user ? <Navigate to="/home" replace /> : children;
+  if (!user) return <Navigate to="/" replace />;
+  if (need === "user" && !user.emailVerified) return <Navigate to="/verify-email" replace />;
+  if (need === "unconfirmed" && user.emailVerified) return <Navigate to="/home" replace />;
+  return <Suspense fallback={<Loading />}>{children}</Suspense>;
 }
 
 export function App() {
@@ -69,6 +78,24 @@ export function App() {
         element={
           <Gate need="guest">
             <SignIn />
+          </Gate>
+        }
+      />
+      <Route
+        path="/forgot-password"
+        element={
+          <Gate need="guest">
+            <Suspense fallback={<Loading />}>
+              <ForgotPassword />
+            </Suspense>
+          </Gate>
+        }
+      />
+      <Route
+        path="/verify-email"
+        element={
+          <Gate need="unconfirmed">
+            <VerifyEmail />
           </Gate>
         }
       />
