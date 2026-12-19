@@ -334,6 +334,9 @@ export const en = {
   "install.notNow": "Not now",
   "install.gotIt": "Got it",
 
+  "me.profileSummary": "Name, photo and a few words about you",
+  "me.security": "Sign-in and security",
+  "me.securitySummary": "Google and passkeys · {n} passkeys",
   "block.block": "Block",
   "block.yes": "Block",
   "block.unblock": "Unblock",

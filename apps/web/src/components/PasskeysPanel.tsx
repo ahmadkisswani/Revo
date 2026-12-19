@@ -14,7 +14,7 @@ import { GoogleLogo } from "./GoogleLogo";
 import { Icon } from "./Icon";
 
 /** Me → Passkeys: add one for this device, see where they are, remove old ones. */
-export function PasskeysPanel() {
+export function PasskeysPanel({ bare = false }: { bare?: boolean } = {}) {
   const { t, error, language } = useI18n();
   const passkeys = usePasskeys();
   const add = useAddPasskey();
@@ -24,10 +24,15 @@ export function PasskeysPanel() {
   const problem = add.error instanceof SignInProblem ? add.error.code : null;
 
   return (
-    <section aria-labelledby="passkeys-heading" className="panel stack">
-      <h3 id="passkeys-heading" className="panel__title">
-        {t("passkeys.title")}
-      </h3>
+    <section
+      aria-labelledby={bare ? undefined : "passkeys-heading"}
+      className={bare ? "stack" : "panel stack"}
+    >
+      {!bare && (
+        <h3 id="passkeys-heading" className="panel__title">
+          {t("passkeys.title")}
+        </h3>
+      )}
       <p className="field__hint">{t("passkeys.text")}</p>
       {problem && !problem.endsWith("cancelled") && (
         <p className="notice" role="alert">
