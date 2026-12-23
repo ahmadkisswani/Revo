@@ -1,0 +1,86 @@
+import type { ChatMessage, ChatSummary, ChatThread } from "@revo/contracts";
+import { CLIENT_HEADER, CLIENT_HEADER_VALUE, type ApiProblem } from "@revo/contracts";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ApiRequestError, api } from "./client";
+import { useSafetyNet } from "./live";
+
+const CHATS = ["chats"] as const;
+
+/** Your chats, or the requests waiting for your answer (ADR 0029). */
+export function useChats(box: "inbox" | "requests") {
+  const every = useSafetyNet(60_000);
+  return useQuery({
+    queryKey: [...CHATS, "list", box],
+    queryFn: () => api<{ chats: ChatSummary[] }>("GET", `/chats?box=${box}`).then((r) => r.chats),
+    refetchInterval: every,
+  });
+}
+
+export function useChatUnread() {
+  const every = useSafetyNet(60_000);
+  return useQuery({
+    queryKey: [...CHATS, "unread"],
+    queryFn: () => api<{ count: number; requests: number }>("GET", "/chats/unread"),
+    refetchInterval: every,
+  });
+}
+
+export function useChat(id: string) {
+  const every = useSafetyNet(20_000);
+  return useQuery({
+    queryKey: [...CHATS, "thread", id],
+    queryFn: () => api<ChatThread>("GET", `/chats/${id}`),
+    refetchInterval: every,
+  });
+}
+
+/** Opens (or finds) the chat with someone, for the Message button on profiles. */
+export function useOpenChat() {
+  return useMutation({ mutationFn: (to: string) => api<ChatSummary>("POST", "/chats", { to }) });
+}
+
+export function useChatAction(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (action: "read" | "accept" | "decline") => api("POST", `/chats/${id}/${action}`),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: CHATS }),
+  });
+}
+
+export interface Outgoing {
+  body: string;
+  photos: File[];
+  voice?: { blob: Blob; ms: number };
+}
+
+/** Sends text, photos and a voice note in one message; it shows in the chat right away. */
+export function useSendChat(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (out: Outgoing) => {
+      const form = new FormData();
+      form.set("body", out.body);
+      for (const photo of out.photos) form.append("photos", photo);
+      if (out.voice) {
+        form.set("voice", out.voice.blob, "voice");
+        form.set("voiceMs", String(Math.round(out.voice.ms)));
+      }
+      const response = await fetch(`/api/v1/chats/${id}/messages`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { [CLIENT_HEADER]: CLIENT_HEADER_VALUE },
+        body: form,
+        signal: AbortSignal.timeout(60_000),
+      });
+      const data = (await response.json().catch(() => null)) as ChatMessage | ApiProblem | null;
+      if (!response.ok) throw new ApiRequestError(data as ApiProblem);
+      return data as ChatMessage;
+    },
+    onSuccess: (message) => {
+      queryClient.setQueryData<ChatThread>([...CHATS, "thread", id], (thread) =>
+        thread ? { ...thread, items: [...thread.items, message] } : thread,
+      );
+      void queryClient.invalidateQueries({ queryKey: [...CHATS, "list"] });
+    },
+  });
+}

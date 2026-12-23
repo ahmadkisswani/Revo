@@ -693,3 +693,46 @@ export interface AdminOverview {
   /** Per hour, last 48 hours. Requests are estimated from a 1-in-100 sample. */
   health: { hour: string; requests: number; errors: number; avgMs: number }[];
 }
+
+/** Private messages (ADR 0029). */
+export const MAX_CHAT_TEXT = 2000;
+export const MAX_CHAT_PHOTOS = 4;
+export const MAX_VOICE_BYTES = 2 * 1024 * 1024;
+export const MAX_VOICE_MS = 120_000;
+
+export interface ChatMedia {
+  kind: "photo" | "voice";
+  /** Address to load it from (only the two people in the chat can). */
+  url: string;
+  /** Voice notes: length in milliseconds. */
+  ms?: number;
+}
+
+export interface ChatMessage {
+  id: string;
+  senderId: string;
+  body: string;
+  media: ChatMedia[];
+  createdAt: string;
+}
+
+export interface ChatSummary {
+  id: string;
+  with: { id: string; name: string; avatarUrl: string | null };
+  /** open; request: someone you don't follow wrote first; declined. */
+  status: "open" | "request" | "declined";
+  /** True when the other person asked to chat and you haven't answered yet. */
+  needsAnswer: boolean;
+  lastAt: string;
+  preview: string;
+  unread: boolean;
+}
+
+export interface ChatThread {
+  chat: ChatSummary;
+  /** Oldest first. */
+  items: ChatMessage[];
+  nextCursor: string | null;
+  /** When the other person last read the chat (for "Seen"). */
+  otherReadAt: string | null;
+}

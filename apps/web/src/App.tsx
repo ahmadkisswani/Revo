@@ -31,6 +31,7 @@ const ForgotPassword = lazy(() =>
 );
 const Search = lazy(() => import("./pages/Search").then((m) => ({ default: m.Search })));
 const Admin = lazy(() => import("./pages/Admin").then((m) => ({ default: m.Admin })));
+const ChatPage = lazy(() => import("./pages/ChatPage").then((m) => ({ default: m.ChatPage })));
 const Settings = lazy(() => import("./pages/Settings").then((m) => ({ default: m.Settings })));
 const Thread = lazy(() => import("./pages/Thread").then((m) => ({ default: m.Thread })));
 
@@ -117,6 +118,7 @@ export function App() {
         <Route path="/alerts" element={<Alerts />} />
         <Route path="/inbox" element={<Inbox />} />
         <Route path="/inbox/:id" element={<Thread />} />
+        <Route path="/chats/:id" element={<ChatPage />} />
         <Route path="/me" element={<Me />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/admin" element={<Admin />} />

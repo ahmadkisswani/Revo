@@ -50,6 +50,12 @@
       "migrations_dir": "migrations/analytics",
     },
     {
+      "binding": "CHATS_DB",
+      "database_name": "revo-chats-local",
+      "database_id": "00000000-0000-0000-0000-000000000010",
+      "migrations_dir": "migrations/chats",
+    },
+    {
       "binding": "POSTS_DB",
       "database_name": "revo-posts-local",
       "database_id": "00000000-0000-0000-0000-000000000005",
@@ -131,6 +137,12 @@
           "database_name": "revo-analytics-staging",
           "database_id": "30926ee0-f923-4a75-91f4-0aabf1797607",
           "migrations_dir": "migrations/analytics",
+        },
+        {
+          "binding": "CHATS_DB",
+          "database_name": "revo-chats-staging",
+          "database_id": "6651863f-9537-462e-8347-326391396e61",
+          "migrations_dir": "migrations/chats",
         },
         {
           "binding": "POSTS_DB",
@@ -218,6 +230,12 @@
           "database_name": "revo-analytics",
           "database_id": "f93e32dd-3cdc-4ea1-a5bb-8d0553f6bb22",
           "migrations_dir": "migrations/analytics",
+        },
+        {
+          "binding": "CHATS_DB",
+          "database_name": "revo-chats",
+          "database_id": "415ba93d-7c33-4bb2-b145-992db7debea4",
+          "migrations_dir": "migrations/chats",
         },
         {
           "binding": "POSTS_DB",

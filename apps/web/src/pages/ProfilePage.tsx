@@ -1,6 +1,7 @@
+import { useOpenChat } from "../api/chats";
 import { LoadMore } from "../components/LoadMore";
 import { useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useParams, useNavigate } from "react-router";
 import { usePersonCars } from "../api/garage";
 import { usePersonListings } from "../api/market";
 import { MoreMenu } from "../components/MoreMenu";
@@ -32,6 +33,8 @@ export function ProfilePage() {
   const [confirmBlock, setConfirmBlock] = useState(false);
   const [tab, setTab] = useState<Tab>("posts");
   const isMe = me?.id === id;
+  const openChat = useOpenChat();
+  const navigate = useNavigate();
   const p = profile.data;
 
   return (
@@ -97,6 +100,16 @@ export function ProfilePage() {
                 onClick={() => follow.mutate(!p.followedByMe)}
               >
                 {p.followedByMe ? t("profile.followingButton") : t("profile.follow")}
+              </button>
+            )}
+            {!isMe && !p.blockedByMe && (
+              <button
+                type="button"
+                className="button button--small"
+                disabled={openChat.isPending}
+                onClick={() => openChat.mutate(p.id, { onSuccess: (chat) => navigate(`/chats/${chat.id}`) })}
+              >
+                {t("chat.message")}
               </button>
             )}
           </div>

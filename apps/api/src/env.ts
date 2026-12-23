@@ -56,6 +56,8 @@ export interface Env {
   PHOTO_CDN_URL?: string;
   /** Admin dashboard counters (ADR 0025). */
   ANALYTICS_DB: D1Database;
+  /** Private messages between people (ADR 0029). */
+  CHATS_DB: D1Database;
   /** Who may open /admin: account ids or emails, comma separated. Unset: nobody. */
   ADMIN_IDS?: string;
   /** The address Revo's emails come from, on a domain onboarded to Email Service. */
