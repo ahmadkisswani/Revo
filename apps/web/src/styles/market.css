@@ -699,3 +699,12 @@
 .composer__row {
   align-items: center;
 }
+.chat__send,
+.composer__row .button--small {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.conversation__last svg {
+  vertical-align: -2px;
+}

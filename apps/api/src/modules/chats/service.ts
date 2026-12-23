@@ -191,7 +191,8 @@ export async function sendMessage(
   if (await blockedBetween(env, me, to)) throw ApiError.blocked();
   const now = new Date().toISOString();
   const messageId = newId();
-  const preview = body.trim().slice(0, 80) || (media.some((m) => m.kind === "voice") ? "🎤" : "📷");
+  // A photo or voice note without text: a marker the app shows as an icon and a word.
+  const preview = body.trim().slice(0, 80) || (media.some((m) => m.kind === "voice") ? "[voice]" : "[photo]");
   const accepts = row.status === "request" && row.requested_by !== me;
   const column = row.a_id === me ? "a_read_at" : "b_read_at";
   await env.CHATS_DB.batch([
