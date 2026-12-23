@@ -63,6 +63,8 @@ export interface Caller {
   email: string;
   emailVerified: boolean;
   sessionId: string;
+  /** How the session came: the browser cookie, or a phone app's bearer token. */
+  via: "cookie" | "token";
 }
 
 export interface AppVariables {

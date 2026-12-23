@@ -27,7 +27,13 @@ export function isSecure(url: string): boolean {
  * once a day stays alive, so people are not signed out while they keep using the app.
  */
 export const loadCaller: MiddlewareHandler<AppEnv> = async (c, next) => {
-  const token = readCookie(c.req.header("cookie"), SESSION_COOKIE);
+  // A phone app's bearer token wins; then the cookie is not looked at, so a request is never
+  // both (and the CSRF check, which is for cookies, can rely on that).
+  const bearer = /^Bearer ([A-Za-z0-9_-]{20,200})$/.exec(c.req.header("authorization") ?? "")?.[1];
+  const via = bearer ? "token" : "cookie";
+  const token =
+    bearer ??
+    (c.req.header("authorization") ? undefined : readCookie(c.req.header("cookie"), SESSION_COOKIE));
   if (token) {
     const row = await c.env.AUTH_DB.prepare(
       `SELECT s.id AS session_id, s.last_seen_at, s.expires_at,
@@ -47,6 +53,7 @@ export const loadCaller: MiddlewareHandler<AppEnv> = async (c, next) => {
         email: row.email,
         emailVerified: row.email_verified === 1,
         sessionId: row.session_id,
+        via,
       };
       c.set("caller", caller);
 
@@ -57,13 +64,14 @@ export const loadCaller: MiddlewareHandler<AppEnv> = async (c, next) => {
             .bind(nowIso(), expiresAt, row.session_id)
             .run(),
         );
-        c.header(
-          "Set-Cookie",
-          serializeSessionCookie(token, {
-            maxAgeSeconds: SESSION_TTL_MS / 1000,
-            secure: isSecure(c.req.url),
-          }),
-        );
+        if (via === "cookie")
+          c.header(
+            "Set-Cookie",
+            serializeSessionCookie(token, {
+              maxAgeSeconds: SESSION_TTL_MS / 1000,
+              secure: isSecure(c.req.url),
+            }),
+          );
       }
     }
   }

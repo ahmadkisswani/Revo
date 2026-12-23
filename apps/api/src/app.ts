@@ -36,3 +36,59 @@ app.route("/live", liveRoutes);
 app.route("/avatars", avatarRoutes);
 app.route("/search", searchRoutes);
 app.route("/foryou", foryouRoutes);
+
+/**
+ * GET /api/v1/openapi.json — every endpoint and method, for phone app developers (ADR 0024).
+ * Made from the routes themselves, so it never falls behind. Shapes live in @revo/contracts.
+ */
+app.get("/openapi.json", (c) => {
+  const paths: Record<string, Record<string, { summary: string }>> = {};
+  for (const route of app.routes) {
+    if (route.method === "ALL" || route.path.includes("*")) continue;
+    const path = route.path.replace(/:(\w+)/g, "{$1}");
+    (paths[path] ??= {})[route.method.toLowerCase()] = { summary: `${route.method} ${path}` };
+  }
+  return c.json(
+    {
+      openapi: "3.1.0",
+      info: {
+        title: "Revo API",
+        version: "1",
+        description:
+          "Phone apps: sign in with header `X-Revo-Session: token`, read `X-Revo-Session-Token` from the answer, then send `Authorization: Bearer <token>`.",
+      },
+      components: { securitySchemes: { bearer: { type: "http", scheme: "bearer" } } },
+      security: [{ bearer: [] }],
+      paths,
+    },
+    200,
+    { "Cache-Control": "public, max-age=300" },
+  );
+});
+
+/** GET /api/v1/docs — Swagger, to read and try the API in a browser (ADR 0024). */
+app.get("/docs", (c) =>
+  c.html(
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Revo API</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14/swagger-ui.css"
+ integrity="sha384-wxLW6kwyHktdDGr6Pv1zgm/VGJh99lfUbzSn6HNHBENZlCN7W602k9VkGdxuFvPn" crossorigin="anonymous">
+</head><body><div id="api"></div>
+<script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14/swagger-ui-bundle.js"
+ integrity="sha384-wmyclcVGX/WhUkdkATwhaK1X1JtiNrr2EoYJ+diV3vj4v6OC5yCeSu+yW13SYJep" crossorigin="anonymous"></script>
+<script src="/api/v1/docs.js"></script></body></html>`,
+    200,
+    {
+      // Only Swagger's pinned files (checked by hash) and our own script may run on this page.
+      "Content-Security-Policy":
+        "default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src https://cdn.jsdelivr.net 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'",
+      "Cache-Control": "public, max-age=300",
+    },
+  ),
+);
+app.get("/docs.js", (c) =>
+  c.body('window.ui = SwaggerUIBundle({ url: "/api/v1/openapi.json", dom_id: "#api" });', 200, {
+    "Content-Type": "text/javascript; charset=utf-8",
+    "Cache-Control": "public, max-age=300",
+  }),
+);
