@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import type { AppEnv } from "../../env";
 import { ApiError } from "../../lib/errors";
-import { allowedOrigins } from "../../middleware/security";
+import { isOwnOrigin } from "../../middleware/security";
 import { callerOf, requireCaller } from "../../middleware/session";
 
 /**
@@ -11,8 +11,7 @@ import { callerOf, requireCaller } from "../../middleware/session";
 export const liveRoutes = new Hono<AppEnv>().get("/", requireCaller, async (c) => {
   if (c.req.header("Upgrade") !== "websocket") throw ApiError.validation({ live: "live.websocket" });
   const origin = c.req.header("Origin")?.replace(/\/$/, "");
-  const sameHost = origin && new URL(origin).host === new URL(c.req.url).host;
-  if (!origin || (!sameHost && !allowedOrigins(c.env).includes(origin))) {
+  if (!origin || !isOwnOrigin(c.env, origin, c.req.url)) {
     throw ApiError.forbidden("Origin not allowed");
   }
   const hub = c.env.LIVE.get(c.env.LIVE.idFromName(callerOf(c).accountId));
