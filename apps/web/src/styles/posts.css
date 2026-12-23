@@ -1128,6 +1128,8 @@ button.topbar__back {
   border: 0;
   box-shadow: none;
   background: transparent;
+}
+
 /* Profile: name and bio use the full width; Follow and Message sit on their own row below. */
 .profile__head {
   flex-wrap: wrap;
