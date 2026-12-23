@@ -1,3 +1,4 @@
+import { suggestions } from "./suggestions";
 import { sharedCache } from "../../lib/edge-cache";
 import { photoCdnUrl } from "../../lib/photos";
 import { updateProfileInput } from "@revo/contracts";
@@ -46,6 +47,11 @@ export const peopleRoutes = new Hono<AppEnv>()
   .delete("/me/avatar", rateLimit("WRITE_LIMITER", "avatar"), async (c) =>
     c.json(await removeAvatar(c.env, photoStore(c.env), callerOf(c).accountId)),
   )
+  .get("/suggestions", async (c) => {
+    const limit = Math.min(20, Math.max(1, Number(c.req.query("limit")) || 10));
+    const wait = (work: Promise<unknown>) => c.executionCtx.waitUntil(work);
+    return c.json({ people: await suggestions(c.env, callerOf(c).accountId, wait, limit) });
+  })
   .get("/search", async (c) => c.json(await searchPeople(c.env, (c.req.query("q") ?? "").slice(0, 40))))
   .get("/id/:id", async (c) => c.json(await profileFor(c.env, c.req.param("id"), callerOf(c).accountId)))
   .get("/id/:id/followers", async (c) =>

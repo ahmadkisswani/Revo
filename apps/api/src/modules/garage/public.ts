@@ -54,3 +54,24 @@ export async function garageMakes(env: Env, ownerId: string): Promise<string[]> 
     .all<{ make: string }>();
   return results.map((row) => row.make);
 }
+
+/** Recent owners of cars of these makes, one car each ("Nissan GT-R"), for People to follow. */
+export async function ownersOfMakes(
+  env: Env,
+  makes: string[],
+  limit = 30,
+): Promise<{ ownerId: string; car: string }[]> {
+  const unique = [...new Set(makes.map((make) => make.trim()).filter(Boolean))].slice(0, 5);
+  if (unique.length === 0) return [];
+  const { results } = await env.GARAGE_DB.prepare(
+    `SELECT owner_id, make, model FROM cars
+      WHERE deleted_at IS NULL AND make COLLATE NOCASE IN (${unique.map(() => "?").join(",")})
+      ORDER BY created_at DESC LIMIT ?`,
+  )
+    .bind(...unique, limit * 2)
+    .all<{ owner_id: string; make: string; model: string }>();
+  const byOwner = new Map<string, string>();
+  for (const row of results)
+    if (!byOwner.has(row.owner_id)) byOwner.set(row.owner_id, `${row.make} ${row.model}`);
+  return [...byOwner].slice(0, limit).map(([ownerId, car]) => ({ ownerId, car }));
+}

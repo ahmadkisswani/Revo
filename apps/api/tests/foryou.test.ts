@@ -127,3 +127,56 @@ describe("For you feed", () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 });
+
+describe("people to follow", () => {
+  type Suggestion = { id: string; reason: { kind: string; via?: string; car?: string } };
+  const suggestions = async (client: Client) =>
+    ((await client.call("GET", "/people/suggestions")).body as { people: Suggestion[] }).people;
+  const follow = (client: Client, id: string) =>
+    eventually(async () =>
+      (await client.call("PUT", `/people/id/${id}/follow`)).status === 200 ? true : undefined,
+    );
+
+  it("suggests people your friends follow, saying who", async () => {
+    const me = await driver("Dana");
+    const friend = await driver("Karim");
+    const theirFriend = await driver("Lubna");
+    await follow(me.client, friend.id);
+    await follow(friend.client, theirFriend.id);
+    const people = await suggestions(me.client);
+    const found = people.find((p) => p.id === theirFriend.id);
+    expect(found?.reason).toMatchObject({ kind: "friends", via: "Karim" });
+    expect(people.map((p) => p.id)).not.toContain(me.id);
+    expect(people.map((p) => p.id)).not.toContain(friend.id);
+  });
+
+  it("suggests owners of the same make, and never blocked people", async () => {
+    const me = await driver("Fadi");
+    await me.client.call("POST", "/garage/cars", { make: "Nissan", model: "Patrol", year: 2019 });
+    const owner = await driver("Hamza");
+    await owner.client.call("POST", "/garage/cars", { make: "Nissan", model: "GT-R", year: 2017 });
+    const blocked = await driver("Spam");
+    await blocked.client.call("POST", "/garage/cars", { make: "Nissan", model: "Sunny", year: 2010 });
+    await eventually(async () =>
+      (await me.client.call("PUT", `/people/id/${blocked.id}/block`)).status === 200 ? true : undefined,
+    );
+
+    const people = await eventually(async () => {
+      const list = await suggestions(me.client);
+      return list.some((p) => p.id === owner.id) ? list : undefined;
+    });
+    expect(people.find((p) => p.id === owner.id)?.reason).toEqual({ kind: "car", car: "Nissan GT-R" });
+    expect(people.map((p) => p.id)).not.toContain(blocked.id);
+  });
+
+  it("suggests someone to a person who follows nobody", async () => {
+    const me = await driver("Newbie");
+    await driver("Somebody");
+    // Profiles appear from the sign-up event, a moment later.
+    const people = await eventually(async () => {
+      const list = await suggestions(me.client);
+      return list.length > 0 ? list : undefined;
+    });
+    expect(people.map((p) => p.id)).not.toContain(me.id);
+  });
+});
