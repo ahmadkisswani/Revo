@@ -932,3 +932,4 @@ export interface PushLatest {
   at: string;
 }
 export * from "./tags";
+export * from "./details";

@@ -1,3 +1,4 @@
+import { CompleteProfile } from "../components/CompleteProfile";
 import { useState } from "react";
 import { Link } from "react-router";
 import { useMyProfile, useSetAvatar } from "../api/people";
@@ -124,6 +125,7 @@ export function Me() {
               {copied ? t("me.copied") : t("me.shareShort")}
             </button>
           </div>
+          <CompleteProfile />
         </aside>
 
         <section className="me-profile__content">
