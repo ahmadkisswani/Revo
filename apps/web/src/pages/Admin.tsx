@@ -2,6 +2,7 @@ import type { AdminOverview, DayCount } from "@revo/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { api } from "../api/client";
+import { Count } from "../components/Count";
 import { useI18n } from "../i18n";
 
 /** Fills in missing days with 0, so every chart has the same 30 days. */
@@ -25,7 +26,9 @@ function DayBars({ title, counts }: { title: string; counts: DayCount[] }) {
     <figure className="admin__chart">
       <figcaption>
         <span>{title}</span>
-        <strong>{total.toLocaleString()}</strong>
+        <strong>
+          <Count n={total} />
+        </strong>
       </figcaption>
       <svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label={`${title}: ${total} in 30 days`}>
         <line x1="0" x2={w} y1={h - 0.5} y2={h - 0.5} className="admin__axis" />
@@ -77,7 +80,7 @@ function Ranked({
             <li key={row.name}>
               <span className="admin__ranked-bar" style={{ inlineSize: `${(row.n / max) * 100}%` }} />
               <span>{label ? label(row.name) : row.name}</span>
-              <strong>{value ? value(row.n) : row.n.toLocaleString()}</strong>
+              <strong>{value ? value(row.n) : <Count n={row.n} />}</strong>
             </li>
           ))}
         </ol>
@@ -141,7 +144,9 @@ export function Admin() {
                 ] as const
               ).map(([key, value]) => (
                 <div key={key} className="admin__tile">
-                  <strong>{value.toLocaleString()}</strong>
+                  <strong>
+                    <Count n={value} />
+                  </strong>
                   <span>{t(key)}</span>
                 </div>
               ))}
@@ -180,11 +185,15 @@ export function Admin() {
               <h2>{t("admin.health")}</h2>
               <div className="admin__tiles">
                 <div className="admin__tile">
-                  <strong>{requests.toLocaleString()}</strong>
+                  <strong>
+                    <Count n={requests} />
+                  </strong>
                   <span>{t("admin.requests")}</span>
                 </div>
                 <div className={`admin__tile${errors > 0 ? " admin__tile--bad" : ""}`}>
-                  <strong>{errors.toLocaleString()}</strong>
+                  <strong>
+                    <Count n={errors} />
+                  </strong>
                   <span>{t("admin.errors")}</span>
                 </div>
                 <div className="admin__tile">

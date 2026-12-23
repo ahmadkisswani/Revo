@@ -7,6 +7,7 @@ import { MAX_CHAT_PHOTOS, MAX_CHAT_TEXT, MAX_VOICE_MS } from "@revo/contracts";
 import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router";
 import { useChat, useChatAction, useReact, useSendChat, useUnsend } from "../api/chats";
+import { PhotoViewer } from "../components/PhotoViewer";
 import { MessageActions, longPress } from "../components/MessageActions";
 import { VoiceNote } from "../components/VoiceNote";
 import { voicePeaks } from "../lib/peaks";
@@ -59,7 +60,8 @@ export function ChatPage() {
   const { data: me } = useSession();
   const chat = useChat(id);
   const [reporting, setReporting] = useState(false);
-  const [acting, setActing] = useState<string | null>(null);
+  const [acting, setActing] = useState<{ id: string; at: DOMRect } | null>(null);
+  const [viewing, setViewing] = useState<string | null>(null);
   const [reportingMessage, setReportingMessage] = useState<string | null>(null);
   const [away, setAway] = useState(false);
   const [picking, setPicking] = useState(false);
@@ -176,7 +178,7 @@ export function ChatPage() {
           const lastOfGroup = nextGap || next?.senderId !== message.senderId;
           const reactions = message.reactions ?? [];
           const mineReaction = reactions.find((r) => r.accountId === me?.id)?.emoji ?? null;
-          const press = longPress(() => setActing(message.id));
+          const press = longPress((at) => setActing({ id: message.id, at }));
           const text = message.body === "[removed]" ? "" : message.body;
           return (
             <Fragment key={message.id}>
@@ -196,7 +198,7 @@ export function ChatPage() {
                     )}
                   </span>
                 )}
-                <div className="msg__stack" {...press}>
+                <div className={`msg__stack${acting?.id === message.id ? " is-lifted" : ""}`} {...press}>
                   {message.media.map((m) =>
                     m.kind === "gif" ? (
                       <img
@@ -210,9 +212,15 @@ export function ChatPage() {
                         height={m.height}
                       />
                     ) : m.kind === "photo" ? (
-                      <a key={m.url} href={m.url} target="_blank" rel="noreferrer" className="msg__media">
+                      <button
+                        key={m.url}
+                        type="button"
+                        className="msg__media"
+                        aria-label={t("chat.openPhoto")}
+                        onClick={() => setViewing(m.url)}
+                      >
                         <RetryImage src={m.url} alt={t("chat.photo")} loading="lazy" decoding="async" />
-                      </a>
+                      </button>
                     ) : (
                       <VoiceNote key={m.url} id={m.url} url={m.url} ms={m.ms} peaks={m.peaks} mine={mine} />
                     ),
@@ -231,15 +239,30 @@ export function ChatPage() {
                       type="button"
                       className="msg__reactions"
                       aria-label={t("msg.reactions")}
-                      onClick={() => setActing(message.id)}
+                      onClick={(event) => {
+                        const stack = event.currentTarget.parentElement;
+                        if (stack) setActing({ id: message.id, at: stack.getBoundingClientRect() });
+                      }}
                     >
                       {[...new Set(reactions.map((r) => r.emoji))].join("")}
                       {reactions.length > 1 && <span>{reactions.length}</span>}
                     </button>
                   )}
                 </div>
-                {acting === message.id && (
+                {acting?.id === message.id && (
                   <MessageActions
+                    anchor={acting.at}
+                    preview={
+                      text ? (
+                        <p className="msg__bubble" dir="auto">
+                          {text}
+                        </p>
+                      ) : message.media[0] && message.media[0].kind !== "voice" ? (
+                        <img className="msg__media" src={message.media[0].url} alt="" />
+                      ) : (
+                        <span className="msg__bubble msg__bubble--voice">{t("voice.note")}</span>
+                      )
+                    }
                     mine={mine}
                     text={text}
                     myReaction={mineReaction}
@@ -254,6 +277,7 @@ export function ChatPage() {
           );
         })}
       </ol>
+      {viewing && <PhotoViewer src={viewing} alt={t("chat.photo")} onClose={() => setViewing(null)} />}
       {reportingMessage && (
         <ReportSheet
           target={{ kind: "message", targetId: reportingMessage, parentId: id }}

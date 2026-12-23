@@ -750,6 +750,9 @@ export const en = {
   "msg.reactions": "Reactions",
   "chat.yesterday": "Yesterday",
   "chat.newest": "Jump to the newest message",
+  "app.close": "Close",
+  "chat.openPhoto": "Open photo",
+  "voice.note": "Voice message",
 } as const;
 
 export type MessageKey = keyof typeof en;

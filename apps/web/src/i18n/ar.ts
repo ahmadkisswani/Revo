@@ -739,4 +739,7 @@ export const ar: Record<MessageKey, string> = {
   "msg.reactions": "التفاعلات",
   "chat.yesterday": "أمس",
   "chat.newest": "انتقل إلى أحدث رسالة",
+  "app.close": "إغلاق",
+  "chat.openPhoto": "فتح الصورة",
+  "voice.note": "رسالة صوتية",
 };
