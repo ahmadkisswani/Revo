@@ -9,14 +9,14 @@ interface GifPage {
 }
 
 /** GIF search through Revo (ADR 0034); trending when q is empty. */
-export function useGifs(q: string, lang: string, enabled: boolean) {
+export function useGifs(q: string, lang: string, enabled: boolean, type: "gifs" | "stickers" = "gifs") {
   return useInfiniteQuery({
-    queryKey: ["gifs", lang, q.trim().toLowerCase()],
+    queryKey: ["gifs", type, lang, q.trim().toLowerCase()],
     initialPageParam: 0,
     queryFn: ({ pageParam }) =>
       api<GifPage>(
         "GET",
-        `/gifs?lang=${lang}&offset=${pageParam}${q.trim() ? `&q=${encodeURIComponent(q.trim())}` : ""}`,
+        `/gifs?type=${type}&lang=${lang}&offset=${pageParam}${q.trim() ? `&q=${encodeURIComponent(q.trim())}` : ""}`,
       ),
     getNextPageParam: (page) => page.next ?? undefined,
     staleTime: 10 * 60_000,

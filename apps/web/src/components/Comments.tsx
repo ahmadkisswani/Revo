@@ -1,5 +1,6 @@
-import { EmojiPicker, insertAtCursor } from "./EmojiPicker";
-import { GifPicker } from "./GifPicker";
+import { ExpressionSheet } from "./ExpressionSheet";
+import { MessageBar } from "./MessageBar";
+import { insertAtCursor } from "../lib/text";
 import { ReportSheet } from "./ReportSheet";
 import { MAX_COMMENT_CHARS, type PostComment } from "@revo/contracts";
 import { Fragment, useRef, useState, type FormEvent } from "react";
@@ -233,7 +234,7 @@ export function Comments({ postId, question = false }: { postId: string; questio
   const [replyTo, setReplyTo] = useState<PostComment | null>(null);
   const [mentions, setMentions] = useState<{ id: string; username: string }[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
-  const [picking, setPicking] = useState<"emoji" | "gif" | null>(null);
+  const [picking, setPicking] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null);
   const query = mentionQuery(body);
   const suggestions = usePeopleSearch(query);
@@ -328,58 +329,28 @@ export function Comments({ postId, question = false }: { postId: string; questio
             {error(problem)}
           </p>
         )}
-        {picking === "emoji" && (
-          <EmojiPicker
-            onClose={() => setPicking(null)}
-            onPick={(emoji) => {
+        {picking && (
+          <ExpressionSheet
+            onClose={() => setPicking(false)}
+            onEmoji={(emoji) => {
               const next = insertAtCursor(box.current, body, emoji);
               setBody(next.value);
               requestAnimationFrame(() => box.current?.setSelectionRange(next.caret, next.caret));
             }}
+            onGif={(gif) => void onSubmit(null, gif.id)}
           />
         )}
-        {picking === "gif" && (
-          <GifPicker
-            onClose={() => setPicking(null)}
-            onPick={(gif) => {
-              setPicking(null);
-              void onSubmit(null, gif.id);
-            }}
-          />
-        )}
-        <div className="composer__row">
-          <button
-            type="button"
-            className="composer__tool"
-            aria-label={t("emoji.title")}
-            aria-expanded={picking === "emoji"}
-            onClick={() => setPicking(picking === "emoji" ? null : "emoji")}
-          >
-            <Icon name="smile" size={22} />
-          </button>
-          <button
-            type="button"
-            className="composer__tool"
-            aria-label={t("gif.title")}
-            onClick={() => setPicking("gif")}
-          >
-            <Icon name="gif" size={22} />
-          </button>
-          <textarea
-            ref={box}
-            className="field__input composer__input"
-            dir="auto"
-            rows={1}
-            maxLength={MAX_COMMENT_CHARS}
-            value={body}
-            placeholder={replyTo ? t("comments.writeReply") : t("posts.writeComment")}
-            aria-label={t("posts.writeComment")}
-            onChange={(event) => setBody(event.target.value)}
-          />
-          <button className="button button--primary" disabled={add.isPending || !body.trim()}>
-            {t("market.send")}
-          </button>
-        </div>
+        <MessageBar
+          box={box}
+          value={body}
+          onChange={setBody}
+          placeholder={replyTo ? t("comments.writeReply") : t("posts.writeComment")}
+          label={t("posts.writeComment")}
+          maxLength={MAX_COMMENT_CHARS}
+          canSend={!!body.trim()}
+          sending={add.isPending}
+          onExpressions={() => setPicking(true)}
+        />
       </form>
     </section>
   );

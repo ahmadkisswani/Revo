@@ -38,7 +38,7 @@ function startFakeGiphy(): Promise<void> {
       res.end(JSON.stringify(body));
     };
     if (url.searchParams.get("api_key") !== "test-giphy-key") return send(401, {});
-    if (url.pathname === "/v1/gifs/trending" || url.pathname === "/v1/gifs/search") {
+    if (/^\/v1\/(gifs|stickers)\/(trending|search)$/.test(url.pathname)) {
       const data = Object.values(FAKE_GIFS);
       return send(200, { data, pagination: { total_count: data.length, count: data.length, offset: 0 } });
     }

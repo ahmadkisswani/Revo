@@ -27,6 +27,8 @@ describe("GIFs", () => {
       width: 200,
     });
     expect(JSON.stringify(res.body)).not.toContain("test-giphy-key");
+    const stickers = (await client.call("GET", "/gifs?type=stickers")).body as { items: { id: string }[] };
+    expect(stickers.items.map((g) => g.id)).toEqual(["carGif01"]);
   });
 
   it("adds a GIF to a comment, and refuses adult or unknown ones", async () => {

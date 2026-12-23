@@ -52,14 +52,15 @@ export async function searchGifs(
   q: string,
   offset: number,
   lang: string,
+  type: "gifs" | "stickers" = "gifs",
 ): Promise<{ enabled: boolean; items: Gif[]; next: number | null }> {
   if (!env.GIPHY_API_KEY) return { enabled: false, items: [], next: null };
-  const url = new URL(q ? "/v1/gifs/search" : "/v1/gifs/trending", base(env));
+  const url = new URL(`/v1/${type}/${q ? "search" : "trending"}`, base(env));
   url.searchParams.set("api_key", env.GIPHY_API_KEY);
   url.searchParams.set("limit", String(PAGE));
   url.searchParams.set("offset", String(offset));
   url.searchParams.set("rating", "pg-13");
-  url.searchParams.set("bundle", "messaging_non_clips");
+  if (type === "gifs") url.searchParams.set("bundle", "messaging_non_clips");
   if (q) {
     url.searchParams.set("q", q);
     url.searchParams.set("lang", lang === "ar" ? "ar" : "en");
