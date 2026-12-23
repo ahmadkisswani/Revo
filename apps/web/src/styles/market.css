@@ -75,8 +75,12 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-4) var(--space-3);
 }
+/* Cards in one row are the same height: photo, then price, a 2-line title and the city, with
+   room on every side so no word touches the edge (in English and Arabic). */
 .listing-card {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
   color: var(--ink);
   text-decoration: none;
 }
@@ -89,9 +93,7 @@
   aspect-ratio: 1;
   display: grid;
   place-items: center;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--paper-raised);
+  background: var(--paper-high, var(--paper-raised));
   color: var(--muted);
   overflow: hidden;
 }
@@ -118,7 +120,12 @@
   text-align: center;
 }
 .listing-card__body {
-  padding-top: var(--space-2);
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-3) var(--space-3) var(--space-4);
+  min-width: 0;
 }
 .listing-card__price {
   font-weight: 800;
@@ -126,14 +133,21 @@
 }
 .listing-card__title {
   font-size: 15px;
+  line-height: 1.35;
+  /* Always room for 2 lines, so the city sits at the same height in every card. */
+  min-height: calc(2 * 1.35em);
   overflow: hidden;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
 }
 .listing-card__meta {
+  margin-top: auto;
   color: var(--muted);
   font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .badge {
