@@ -26,4 +26,10 @@ describe("photoSources", () => {
     setPhotoCdn("https://photos.example.com");
     expect(photoSources("blob:abc", "100vw")).toEqual({ src: "blob:abc" });
   });
+
+  it("loads only the small copy on a slow network", () => {
+    Object.defineProperty(navigator, "connection", { value: { effectiveType: "3g" }, configurable: true });
+    expect(photoSources(url, "100vw")).toEqual({ src: `${url}?w=320` });
+    Object.defineProperty(navigator, "connection", { value: undefined, configurable: true });
+  });
 });

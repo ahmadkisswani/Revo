@@ -1,3 +1,4 @@
+import { reportNetworkFailure, reportNetworkOk } from "../lib/network";
 import { CLIENT_HEADER, CLIENT_HEADER_VALUE, type ApiProblem } from "@revo/contracts";
 
 /** An API error with the server's plain-language message and per-field errors. */
@@ -37,10 +38,14 @@ export async function api<T>(
         ...(method !== "GET" ? { [CLIENT_HEADER]: CLIENT_HEADER_VALUE } : {}),
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,
+      // Never hang on a weak network: give up and show "try again" instead.
+      signal: AbortSignal.timeout(method === "GET" ? 15_000 : 30_000),
     });
   } catch {
+    reportNetworkFailure();
     throw new ApiRequestError(OFFLINE);
   }
+  reportNetworkOk();
 
   if (response.status === 204) return undefined as T;
   const data = await response.json().catch(() => null);

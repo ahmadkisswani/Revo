@@ -1,3 +1,4 @@
+import { RetryImage } from "./RetryImage";
 import { useRef, useState, type PointerEvent } from "react";
 import { useI18n } from "../i18n";
 import { SIZES, photoSources } from "../lib/photos";
@@ -79,7 +80,7 @@ export function Gallery({
         }}
       >
         {urls.map((url, i) => (
-          <img
+          <RetryImage
             key={url}
             {...photoSources(url, SIZES.gallery)}
             alt={`${t("market.photoOf")} ${i + 1} / ${urls.length}`}

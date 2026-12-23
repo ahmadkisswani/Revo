@@ -529,3 +529,40 @@
 .load-more {
   padding-block: var(--space-3);
 }
+
+/* Weak network (ADR 0027): a grey box while a photo loads, "Tap to retry" if it fails. */
+.photo-loading {
+  background: var(--paper-high);
+}
+.photo-retry {
+  display: grid;
+  place-items: center;
+  inline-size: 100%;
+  aspect-ratio: 4 / 3;
+  border: 0;
+  background: var(--paper-high);
+  color: var(--ink-soft);
+  font: inherit;
+  cursor: pointer;
+}
+
+/* No connection: a full screen with "Try again". */
+.offline {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-3);
+  min-height: 100dvh;
+  padding: var(--space-6);
+  text-align: center;
+  color: var(--ink);
+}
+.offline h1 {
+  margin: 0;
+  font-size: 24px;
+}
+.offline p {
+  max-width: 30em;
+  margin: 0;
+  color: var(--ink-soft);
+}
