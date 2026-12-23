@@ -49,6 +49,10 @@ export interface Env {
    * photo views don't run the Worker. Unset: photos come through /api/v1/photos as before.
    */
   PHOTO_CDN_URL?: string;
+  /** Admin dashboard counters (ADR 0025). */
+  ANALYTICS_DB: D1Database;
+  /** Who may open /admin: account ids or emails, comma separated. Unset: nobody. */
+  ADMIN_IDS?: string;
   /** The address Revo's emails come from, on a domain onboarded to Email Service. */
   EMAIL_FROM?: string;
   AUTH_LIMITER?: RateLimit;
