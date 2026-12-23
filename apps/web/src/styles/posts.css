@@ -858,3 +858,101 @@ button.topbar__back {
   padding: 0;
   list-style: none;
 }
+
+/* Admin dashboard (ADR 0025): number tiles, daily bars, ranked lists. One colour: the brand's. */
+.admin {
+  display: grid;
+  gap: var(--space-4);
+}
+.admin__tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: var(--space-3);
+}
+.admin__tile,
+.admin__card {
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper-raised);
+}
+.admin__tile {
+  display: grid;
+  gap: var(--space-1);
+}
+.admin__tile strong {
+  font-size: 26px;
+  font-weight: 900;
+}
+.admin__tile span,
+.admin__chart figcaption span {
+  color: var(--muted);
+  font-size: 14px;
+}
+.admin__tile--bad strong {
+  color: var(--danger);
+}
+.admin__card h2 {
+  margin: 0 0 var(--space-3);
+  font-size: 17px;
+}
+.admin__charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--space-4);
+}
+.admin__chart {
+  margin: 0;
+}
+.admin__chart figcaption {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: var(--space-2);
+}
+.admin__chart svg {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+}
+.admin__bar {
+  fill: var(--signal);
+}
+.admin__hit {
+  fill: transparent;
+}
+.admin__hit:hover + .admin__bar {
+  fill: var(--signal-ink);
+}
+.admin__axis {
+  stroke: var(--line);
+}
+.admin__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--space-4);
+}
+.admin__ranked {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.admin__ranked li {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.admin__ranked-bar {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  background: color-mix(in srgb, var(--signal) 22%, transparent);
+}
+.admin__ranked li > :not(.admin__ranked-bar) {
+  position: relative;
+}

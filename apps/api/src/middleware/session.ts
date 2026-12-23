@@ -1,3 +1,4 @@
+import { recordActive } from "../lib/analytics";
 import type { MiddlewareHandler } from "hono";
 import type { AppEnv, Caller } from "../env";
 import { SESSION_COOKIE, readCookie, serializeSessionCookie } from "../lib/cookies";
@@ -50,7 +51,11 @@ export const loadCaller: MiddlewareHandler<AppEnv> = async (c, next) => {
       };
       c.set("caller", caller);
 
-      if (now - Date.parse(row.last_seen_at) > DAY_MS) {
+      // First visit of the day (UTC): count the person as active today (admin dashboard, ADR
+      // 0025) and slide the session. Once a day per session, so it costs one write a day.
+      const firstToday = row.last_seen_at.slice(0, 10) !== new Date(now).toISOString().slice(0, 10);
+      if (firstToday) c.executionCtx.waitUntil(recordActive(c.env, caller, c.req.raw).catch(() => undefined));
+      if (firstToday || now - Date.parse(row.last_seen_at) > DAY_MS) {
         const expiresAt = new Date(now + SESSION_TTL_MS).toISOString();
         c.executionCtx.waitUntil(
           c.env.AUTH_DB.prepare("UPDATE sessions SET last_seen_at = ?, expires_at = ? WHERE id = ?")

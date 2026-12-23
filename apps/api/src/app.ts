@@ -1,3 +1,5 @@
+import { requestMetrics } from "./lib/analytics";
+import { adminRoutes } from "./modules/admin/routes";
 import { Hono } from "hono";
 import type { AppEnv } from "./env";
 import { ApiError } from "./lib/errors";
@@ -15,7 +17,7 @@ import { guardWrites, loadCaller } from "./middleware/session";
 
 export const app = new Hono<AppEnv>().basePath("/api/v1");
 
-app.use(requestContext, csrfGuard, loadCaller, guardWrites);
+app.use(requestContext, requestMetrics, csrfGuard, loadCaller, guardWrites);
 app.onError(errorHandler);
 app.notFound((c) => {
   const error = ApiError.notFound("No such endpoint");
@@ -36,3 +38,4 @@ app.route("/live", liveRoutes);
 app.route("/avatars", avatarRoutes);
 app.route("/search", searchRoutes);
 app.route("/foryou", foryouRoutes);
+app.route("/admin", adminRoutes);

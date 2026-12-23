@@ -1,3 +1,4 @@
+import { isAdmin } from "../admin/routes";
 import {
   forgotPasswordInput,
   googleSignInInput,
@@ -203,6 +204,7 @@ export const authRoutes = new Hono<AppEnv>()
       displayName: caller.displayName,
       emailVerified: caller.emailVerified,
       suspendedUntil: await c.env.MODERATION.suspendedUntil(caller.accountId),
+      isAdmin: isAdmin(c.env, { id: caller.accountId, email: caller.email }),
     };
     return c.json(user);
   });
