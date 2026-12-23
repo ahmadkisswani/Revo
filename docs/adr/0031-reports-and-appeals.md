@@ -17,10 +17,10 @@ needs a way to ask for a second look.
   suspensions, behind the moderation Worker. The API calls it through the service binding.
 - **Admin queue** (`/admin/reports`, admins only, 404 for others): one row per reported thing,
   most reported first. Actions:
-  - *Remove*: deletes the post or comment, closes the listing, hides the group, or replaces a
+  - _Remove_: deletes the post or comment, closes the listing, hides the group, or replaces a
     chat message with "removed" (its media stays private for evidence). All its open reports close.
-  - *It's fine*: closes the reports.
-  - *Suspend*: 1, 3, 7 or 30 days, or for good. Uses the same suspension as ADR 0016.
+  - _It's fine_: closes the reports.
+  - _Suspend_: 1, 3, 7 or 30 days, or for good. Uses the same suspension as ADR 0016.
 - **Appeals**: a suspended person can send one appeal at a time (`POST /api/v1/appeals`, the
   only write a suspended account may make besides sign-in). An admin lifts the suspension or
   keeps it. `GET /api/v1/appeals/mine` shows the answer.
