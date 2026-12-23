@@ -28,6 +28,17 @@ export function kvPhotoStore(kv: KVNamespace): PhotoStore {
   };
 }
 
+/**
+ * The width to serve for a request. With resizing available, the original upload is never sent:
+ * a re-made copy drops hidden data such as the GPS place a phone photo was taken.
+ * Without resizing (local development), no width means the original.
+ */
+export function servedWidth(requested: string | undefined, canResize: boolean): number | null {
+  const width = Number(requested);
+  if ((PHOTO_WIDTHS as readonly number[]).includes(width)) return width;
+  return canResize ? Math.max(...PHOTO_WIDTHS) : null;
+}
+
 /** Widths the app asks for. Anything else gets the original, so nobody can force endless resizes. */
 export const PHOTO_WIDTHS = [320, 640, 960, 1600] as const;
 

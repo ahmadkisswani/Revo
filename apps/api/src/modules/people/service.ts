@@ -281,18 +281,23 @@ export async function listFollows(
 
 /** Suggestions while typing an @mention: names or usernames starting with the text. */
 export async function searchPeople(env: Env, query: string): Promise<PersonSummary[]> {
-  const prefix = query
-    .trim()
-    .replace(/^@/, "")
-    .toLowerCase()
-    .replace(/[\\%_]/g, (m) => `\\${m}`);
+  const prefix = query.trim().replace(/^@/, "").toLowerCase();
   if (!prefix) return [];
+  // Prefix as a range ("ab" ≤ x < "ab\uffff") so both lookups use an index instead of reading
+  // every profile. Usernames are lower case; names compare without case (NOCASE).
+  const end = `${prefix}\uffff`;
   const { results } = await env.PEOPLE_DB.prepare(
-    `SELECT id, username, display_name FROM profiles
-      WHERE username LIKE ?1 ESCAPE '\\' OR display_name LIKE ?1 ESCAPE '\\' COLLATE NOCASE
-      ORDER BY followers_count DESC LIMIT 8`,
+    `SELECT id, username, display_name, followers_count FROM (
+       SELECT id, username, display_name, followers_count FROM profiles
+        WHERE username >= ?1 AND username < ?2 ORDER BY followers_count DESC LIMIT 8)
+     UNION
+     SELECT id, username, display_name, followers_count FROM (
+       SELECT id, username, display_name, followers_count FROM profiles
+        WHERE display_name >= ?1 COLLATE NOCASE AND display_name < ?2 COLLATE NOCASE
+        ORDER BY followers_count DESC LIMIT 8)
+     ORDER BY followers_count DESC LIMIT 8`,
   )
-    .bind(`${prefix}%`)
+    .bind(prefix, end)
     .all<{ id: string; username: string; display_name: string }>();
   return results.map((row) => ({ id: row.id, username: row.username, displayName: row.display_name }));
 }

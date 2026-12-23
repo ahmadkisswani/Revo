@@ -7,7 +7,7 @@ import { screen, screenPhotos } from "../../lib/moderation";
 import { parseBody } from "../../lib/validation";
 import { rateLimit } from "../../middleware/rate-limit";
 import { callerOf, requireCaller } from "../../middleware/session";
-import { PHOTO_WIDTHS, photoAtWidth, photoStore, readPhoto } from "../../lib/photos";
+import { photoAtWidth, photoStore, readPhoto, servedWidth } from "../../lib/photos";
 import { addCar, getCar, listCars, removeCar, setPhoto, updateCar } from "./service";
 import { decodeVin } from "./vin";
 
@@ -51,8 +51,7 @@ export const garageRoutes = new Hono<AppEnv>()
 export const photoRoutes = new Hono<AppEnv>().get("/:id", async (c) => {
   const id = c.req.param("id");
   if (!/^[0-9a-f-]{36}$/.test(id)) throw ApiError.notFound("No such photo");
-  const requested = Number(c.req.query("w"));
-  const width = (PHOTO_WIDTHS as readonly number[]).includes(requested) ? requested : null;
+  const width = servedWidth(c.req.query("w"), !!c.env.IMAGES);
 
   const cache = typeof caches === "undefined" ? null : await caches.open("photos");
   const cacheKey = new Request(

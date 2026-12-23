@@ -23,7 +23,7 @@ import {
 import { allowedOrigins } from "../../middleware/security";
 import { ApiError } from "../../lib/errors";
 import { parseBody } from "../../lib/validation";
-import { rateLimit } from "../../middleware/rate-limit";
+import { rateLimit, rateLimitByEmail } from "../../middleware/rate-limit";
 import { SESSION_TTL_MS, callerOf, isSecure, requireCaller } from "../../middleware/session";
 import { relayOutbox } from "../../lib/outbox";
 import { photoCdnUrl } from "../../lib/photos";
@@ -115,22 +115,32 @@ export const authRoutes = new Hono<AppEnv>()
     );
     return c.body(null, 204);
   })
-  .post("/password/reset", rateLimit("AUTH_LIMITER", "password-reset"), async (c) => {
-    const { email, code, password } = await parseBody(c.req.raw, resetPasswordInput);
-    const account = await findAccountByEmail(c.env, email);
-    // An unknown email gets the same answer as an account with no code.
-    if (!account) throw ApiError.validation({ code: "code.expired" });
-    await checkCode(c.env, account.id, "reset", code);
-    await resetPassword(c.env, account.id, password, [deleteCodes(c.env, account.id)]);
-    await startSession(c, account.id);
-    return c.json(await sessionUser(c, { ...account, email_verified: 1 }));
-  })
-  .post("/sign-in", rateLimit("AUTH_LIMITER", "sign-in"), async (c) => {
-    const input = await parseBody(c.req.raw, signInInput);
-    const account = await signIn(c.env, input);
-    await startSession(c, account.id);
-    return c.json(await sessionUser(c, account));
-  })
+  .post(
+    "/password/reset",
+    rateLimit("AUTH_LIMITER", "password-reset"),
+    rateLimitByEmail("AUTH_LIMITER", "password-reset-email"),
+    async (c) => {
+      const { email, code, password } = await parseBody(c.req.raw, resetPasswordInput);
+      const account = await findAccountByEmail(c.env, email);
+      // An unknown email gets the same answer as an account with no code.
+      if (!account) throw ApiError.validation({ code: "code.expired" });
+      await checkCode(c.env, account.id, "reset", code);
+      await resetPassword(c.env, account.id, password, [deleteCodes(c.env, account.id)]);
+      await startSession(c, account.id);
+      return c.json(await sessionUser(c, { ...account, email_verified: 1 }));
+    },
+  )
+  .post(
+    "/sign-in",
+    rateLimit("AUTH_LIMITER", "sign-in"),
+    rateLimitByEmail("AUTH_LIMITER", "sign-in-email"),
+    async (c) => {
+      const input = await parseBody(c.req.raw, signInInput);
+      const account = await signIn(c.env, input);
+      await startSession(c, account.id);
+      return c.json(await sessionUser(c, account));
+    },
+  )
   // Public settings the app needs: Google (hidden when not set up) and where photos load from.
   .get("/config", (c) =>
     c.json({ google: googleConfig(c.env), photoCdn: photoCdnUrl(c.env) }, 200, {
