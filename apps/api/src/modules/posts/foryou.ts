@@ -1,3 +1,4 @@
+import { myGroupIds } from "../groups/service";
 import type { PostPage } from "@revo/contracts";
 import type { Env } from "../../env";
 import { sharedCache } from "../../lib/edge-cache";
@@ -27,7 +28,7 @@ function popularIds(env: Env, wait: Wait): Promise<string[]> {
       const { results } = await env.POSTS_DB.prepare(
         `SELECT id FROM (
          SELECT id, like_count, comment_count, created_at FROM posts
-          WHERE deleted_at IS NULL AND created_at > ? ORDER BY created_at DESC LIMIT 1000)
+          WHERE deleted_at IS NULL AND group_id IS NULL AND created_at > ? ORDER BY created_at DESC LIMIT 1000)
         ORDER BY like_count * 2 + comment_count * 3 DESC, created_at DESC LIMIT 60`,
       )
         .bind(daysAgo(14))
@@ -45,18 +46,20 @@ function popularIds(env: Env, wait: Wait): Promise<string[]> {
  */
 async function buildList(env: Env, me: string, wait: Wait): Promise<string[]> {
   const db = env.POSTS_DB;
-  const visible = `deleted_at IS NULL AND author_id != ? AND ${NOT_BLOCKED}`;
-  const [matches, makes, popular] = await Promise.all([
+  // Group posts stay out (ADR 0030), except the newest from groups you're in (added below).
+  const visible = `deleted_at IS NULL AND group_id IS NULL AND author_id != ? AND ${NOT_BLOCKED}`;
+  const [matches, makes, popular, groups] = await Promise.all([
     env.SEARCH.forYou(me, 60).catch((error: unknown) => {
       console.error("for you taste failed", error);
       return [];
     }),
     garageMakes(env, me),
     popularIds(env, wait),
+    myGroupIds(env, me),
   ]);
   const similarity = new Map(matches.map((m) => [m.id, m.score]));
   const picked = [...new Set([...matches.map((m) => m.id), ...popular])];
-  const [byId, garageRows, newest] = await db.batch<Row>([
+  const [byId, garageRows, newest, groupRows] = await db.batch<Row>([
     db
       .prepare(
         `SELECT ${ROW} FROM posts WHERE ${visible} AND id IN (${picked.length ? placeholders(picked.length) : "NULL"})`,
@@ -73,9 +76,16 @@ async function buildList(env: Env, me: string, wait: Wait): Promise<string[]> {
     db
       .prepare(`SELECT ${ROW} FROM posts WHERE ${visible} ORDER BY created_at DESC LIMIT 30`)
       .bind(me, me, me),
+    // The newest posts from your groups (you're an active member, so you may read them).
+    db
+      .prepare(
+        `SELECT ${ROW} FROM posts WHERE deleted_at IS NULL AND author_id != ? AND ${NOT_BLOCKED}
+          AND group_id IN (${groups.length ? placeholders(groups.length) : "NULL"}) ORDER BY created_at DESC LIMIT 20`,
+      )
+      .bind(me, me, me, ...groups),
   ]);
   const garage = garageRows?.results ?? [];
-  const rows = [byId, garageRows, newest].flatMap((result) => result?.results ?? []);
+  const rows = [byId, garageRows, newest, groupRows].flatMap((result) => result?.results ?? []);
   if (rows.length === 0) return [];
   const garageIds = new Set(garage.map((row) => row.id));
   const ids = [...new Set(rows.map((row) => row.id))];
@@ -140,9 +150,10 @@ export async function forYou(
   const next = offset + size < list.length ? `fy.${listId}.${offset + size}` : `ch.${listId}.`;
   if (ids.length === 0) return { items: [], nextCursor: `ch.${listId}.` };
   const { results } = await env.POSTS_DB.prepare(
-    `SELECT ${POST_COLUMNS} FROM posts WHERE deleted_at IS NULL AND ${NOT_BLOCKED} AND id IN (${placeholders(ids.length)})`,
+    `SELECT ${POST_COLUMNS} FROM posts WHERE deleted_at IS NULL AND ${NOT_BLOCKED} AND id IN (${placeholders(ids.length)})
+      AND (group_id IS NULL OR group_id IN (SELECT value FROM json_each(?)))`,
   )
-    .bind(me, me, ...ids)
+    .bind(me, me, ...ids, JSON.stringify(await myGroupIds(env, me)))
     .all<PostRow>();
   const byId = new Map(results.map((row) => [row.id, row]));
   const rows = ids.flatMap((id) => byId.get(id) ?? []);

@@ -42,6 +42,7 @@ export async function setup() {
     "POSTS_DB",
     "ANALYTICS_DB",
     "CHATS_DB",
+    "GROUPS_DB",
   ]) {
     wrangler(["d1", "migrations", "apply", db, "--local", "--persist-to", PERSIST_DIR]);
   }

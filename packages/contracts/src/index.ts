@@ -524,6 +524,8 @@ const postBody = optionalText(MAX_POST_CHARS, "post.body.tooLong");
 export const postInput = z.object({
   body: postBody,
   carId: optionalText(64, "post.car.notYours"),
+  /** Post in a group you're a member of (ADR 0030). */
+  groupId: optionalText(64, "post.group.notMember"),
 });
 export type PostInput = z.infer<typeof postInput>;
 
@@ -554,6 +556,8 @@ export type PostKind = "post" | "car_added";
 export interface Post {
   id: string;
   kind: PostKind;
+  /** The group it was posted in, or null. */
+  groupId?: string | null;
   /** Name as it was when the post was made. */
   /** avatarUrl: their profile picture, sent along so the app needs no extra request (null: none). */
   author: { id: string; name: string; avatarUrl?: string | null };
@@ -736,3 +740,46 @@ export interface ChatThread {
   /** When the other person last read the chat (for "Seen"). */
   otherReadAt: string | null;
 }
+
+/** Groups (ADR 0030). */
+export type GroupRole = "owner" | "moderator" | "member";
+export type GroupStatus = "active" | "pending" | "invited" | "banned";
+
+export interface Group {
+  id: string;
+  name: string;
+  about: string;
+  rules: string;
+  make: string | null;
+  model: string | null;
+  visibility: "public" | "private";
+  photoUrl: string | null;
+  memberCount: number;
+  createdAt: string;
+  /** You in this group, or null if you're not in it. */
+  me: { role: GroupRole; status: GroupStatus; mutedUntil: string | null } | null;
+  /** Whether you can see its posts (public, or you're a member). */
+  canRead: boolean;
+}
+
+export interface GroupMember {
+  id: string;
+  name: string;
+  avatarUrl: string | null;
+  role: GroupRole;
+  status: GroupStatus;
+  mutedUntil: string | null;
+}
+
+const groupText = (max: number) => z.optional(z.string().check(z.trim(), z.maxLength(max, "group.tooLong")));
+export const groupInput = z.object({
+  name: z.string().check(z.trim(), z.minLength(3, "group.name.short"), z.maxLength(60, "group.name.long")),
+  about: groupText(1000),
+  rules: groupText(2000),
+  make: groupText(40),
+  model: groupText(40),
+  visibility: z.enum(["public", "private"]),
+});
+export type GroupInput = z.infer<typeof groupInput>;
+export const groupUpdateInput = z.partial(groupInput);
+export type GroupUpdateInput = z.infer<typeof groupUpdateInput>;

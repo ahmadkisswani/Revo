@@ -58,6 +58,8 @@ export interface Env {
   ANALYTICS_DB: D1Database;
   /** Private messages between people (ADR 0029). */
   CHATS_DB: D1Database;
+  /** Groups: members, roles, bans (ADR 0030). */
+  GROUPS_DB: D1Database;
   /** Who may open /admin: account ids or emails, comma separated. Unset: nobody. */
   ADMIN_IDS?: string;
   /** The address Revo's emails come from, on a domain onboarded to Email Service. */
