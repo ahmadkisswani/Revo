@@ -67,6 +67,9 @@ export const photoRoutes = new Hono<AppEnv>().get("/:id", async (c) => {
         .get(id)
         .then((found) => found && { body: found.bytes, type: found.type });
   if (!photo) throw ApiError.notFound("No such photo");
+  if (photo === "unavailable") {
+    return new Response(null, { status: 503, headers: { "Retry-After": "5", "Cache-Control": "no-store" } });
+  }
 
   const response = new Response(photo.body, {
     headers: {

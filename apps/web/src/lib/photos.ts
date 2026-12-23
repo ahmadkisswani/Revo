@@ -61,6 +61,12 @@ export function photoSources(url: string, sizes: string) {
   };
 }
 
+/** The 320 px copy of a Revo photo (profile pictures): from the photo domain when there is one. */
+export function smallPhoto(url: string): string {
+  if (!resizable(url)) return url;
+  return photoCdn ? `${photoCdn}/variants/${url.slice(PREFIX.length)}/320.webp` : `${url}?w=320`;
+}
+
 /** How wide photos are shown, per layout (see the CSS breakpoints). */
 export const SIZES = {
   /** Full-width gallery: the screen on phones, the content column on computers. */

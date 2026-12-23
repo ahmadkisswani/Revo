@@ -29,7 +29,7 @@ export function PostCard({
     <article ref={seen} className="post" aria-labelledby={`post-${post.id}`}>
       <header className="post__head">
         <Link to={`/people/${post.author.id}`} className="avatar-link" tabIndex={-1} aria-hidden="true">
-          <Avatar id={post.author.id} name={post.author.name} size="small" />
+          <Avatar id={post.author.id} name={post.author.name} url={post.author.avatarUrl} size="small" />
         </Link>
         <span className="post__who">
           <Link to={`/people/${post.author.id}`} className="post__author" id={`post-${post.id}`} dir="auto">

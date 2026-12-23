@@ -1,4 +1,5 @@
 import { useState, useSyncExternalStore } from "react";
+import { smallPhoto } from "../lib/photos";
 
 /**
  * After someone changes their own picture, their avatar links get a new version number, so the
@@ -20,18 +21,34 @@ export function Avatar({
   id,
   name,
   size = "medium",
+  url,
 }: {
   id: string | undefined;
   name: string | undefined;
   size?: "small" | "medium" | "large";
+  /**
+   * The picture's address when the server sent it with the post or comment: then no extra
+   * request is needed, and null means "no picture" (just the letter). Leave it out elsewhere.
+   */
+  url?: string | null;
 }) {
   const version = useSyncExternalStore(subscribe, () => (id ? versions.get(id) : undefined));
   const [failed, setFailed] = useState<{ src: string; tries: number } | null>(null);
-  const src = id ? `/api/v1/avatars/${id}?v=${version ?? ""}` : null;
+  // Your own new picture (version set) always comes from the lookup, so it shows at once.
+  const known = url !== undefined && !version;
+  const src = known ? url : id ? `/api/v1/avatars/${id}?v=${version ?? ""}` : null;
   const tries = failed?.src === src ? failed.tries : 0;
   // First try may go to the photo domain. If that fails, ask the server for the picture
   // directly; if that fails too, show the first letter of the name.
-  const shown = src && tries === 1 ? `${src}&direct=1` : src;
+  const shown = !src
+    ? null
+    : known
+      ? tries === 0
+        ? smallPhoto(src)
+        : `${src}?w=320`
+      : tries === 1
+        ? `${src}&direct=1`
+        : src;
   const className = `avatar${size === "medium" ? "" : ` avatar--${size}`}`;
   return (
     <span className={className} aria-hidden="true">

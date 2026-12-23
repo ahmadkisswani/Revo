@@ -65,7 +65,12 @@ function CommentItem({ comment, postId, canPin, onReply }: { comment: PostCommen
   return (
     <li className={`comment${comment.parentId ? " comment--reply" : ""}`}>
       <Link to={`/people/${comment.author.id}`} className="avatar-link" tabIndex={-1} aria-hidden="true">
-        <Avatar id={comment.author.id} name={comment.author.name} size="small" />
+        <Avatar
+          id={comment.author.id}
+          name={comment.author.name}
+          url={comment.author.avatarUrl}
+          size="small"
+        />
       </Link>
       <div className="comment__main">
         <div className={`comment__bubble${comment.pinned ? " comment__bubble--pinned" : ""}`}>

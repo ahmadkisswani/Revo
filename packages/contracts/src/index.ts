@@ -555,7 +555,8 @@ export interface Post {
   id: string;
   kind: PostKind;
   /** Name as it was when the post was made. */
-  author: { id: string; name: string };
+  /** avatarUrl: their profile picture, sent along so the app needs no extra request (null: none). */
+  author: { id: string; name: string; avatarUrl?: string | null };
   body: string | null;
   /** Gallery in order. */
   photoUrls: string[];
@@ -584,7 +585,8 @@ export interface PostComment {
   postId: string;
   /** Set on replies: the comment they answer. */
   parentId: string | null;
-  author: { id: string; name: string };
+  /** avatarUrl: their profile picture, sent along so the app needs no extra request (null: none). */
+  author: { id: string; name: string; avatarUrl?: string | null };
   body: string;
   createdAt: string;
   editedAt: string | null;

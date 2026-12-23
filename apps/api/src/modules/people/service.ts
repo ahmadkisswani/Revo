@@ -347,6 +347,21 @@ export async function avatarPhotoId(env: Env, id: string): Promise<string | null
   return row?.avatar_photo_id ?? null;
 }
 
+/** Profile picture addresses for many people in one query (null: no picture). */
+export async function avatarUrls(env: Env, ids: string[]): Promise<Map<string, string | null>> {
+  const unique = [...new Set(ids)].slice(0, 200);
+  if (unique.length === 0) return new Map();
+  const { results } = await env.PEOPLE_DB.prepare(
+    `SELECT id, avatar_photo_id FROM profiles WHERE id IN (${unique.map(() => "?").join(",")})`,
+  )
+    .bind(...unique)
+    .all<{ id: string; avatar_photo_id: string | null }>();
+  const found = new Map(
+    results.map((row) => [row.id, row.avatar_photo_id ? `/api/v1/photos/${row.avatar_photo_id}` : null]),
+  );
+  return new Map(unique.map((id) => [id, found.get(id) ?? null]));
+}
+
 // ---------------------------------------------------------------- search (ADR 0017)
 
 /** People by id for search results, in the given order. */

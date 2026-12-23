@@ -250,10 +250,19 @@ export async function browseListings(
     params.push(filters.partType);
   }
   if (filters.q) {
-    // Words in the title, e.g. "rims 18". Escaped so % and _ are literal.
-    for (const word of filters.q.trim().split(/\s+/).slice(0, 5)) {
-      where.push("title LIKE ? ESCAPE '\\'");
-      params.push(`%${word.replace(/[\\%_]/g, (m) => `\\${m}`)}%`);
+    // The search index finds matching listings fast (no scan of every title). If it has none
+    // yet (a listing made seconds ago) or can't answer, fall back to words in the title.
+    const hits = await env.SEARCH.search(filters.q, "listing").catch(() => []);
+    const ids = hits.slice(0, 100).map((hit) => hit.id);
+    if (ids.length > 0) {
+      where.push(`id IN (${ids.map(() => "?").join(",")})`);
+      params.push(...ids);
+    } else {
+      // Words in the title, e.g. "rims 18". Escaped so % and _ are literal.
+      for (const word of filters.q.trim().split(/\s+/).slice(0, 5)) {
+        where.push("title LIKE ? ESCAPE '\\'");
+        params.push(`%${word.replace(/[\\%_]/g, (m) => `\\${m}`)}%`);
+      }
     }
   }
   if (filters.make) {
