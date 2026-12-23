@@ -81,6 +81,8 @@ export interface SessionUser {
   emailVerified: boolean;
   /** Set while the account is suspended for breaking the rules (a far-future date is a ban). */
   suspendedUntil: string | null;
+  /** Can open the admin dashboard (ADR 0025). */
+  isAdmin?: boolean;
 }
 
 // ---------------------------------------------------------------- search (ADR 0017)
@@ -655,4 +657,35 @@ export type SuggestionReason =
 /** A person to follow, with the reason shown under their name. */
 export interface Suggestion extends PersonResult {
   reason: SuggestionReason;
+}
+
+/** A count per day (YYYY-MM-DD), for the admin dashboard (ADR 0025). */
+export interface DayCount {
+  day: string;
+  n: number;
+}
+
+/** The admin dashboard: last 30 days of users, places, devices, content and health. */
+export interface AdminOverview {
+  generatedAt: string;
+  users: {
+    total: number;
+    today: number;
+    week: number;
+    month: number;
+    signUps: DayCount[];
+    active: DayCount[];
+  };
+  countries: { name: string; n: number }[];
+  platforms: { name: string; n: number }[];
+  apps: { name: string; n: number }[];
+  content: {
+    posts: DayCount[];
+    likes: DayCount[];
+    comments: DayCount[];
+    listings: DayCount[];
+    messages: DayCount[];
+  };
+  /** Per hour, last 48 hours. Requests are estimated from a 1-in-100 sample. */
+  health: { hour: string; requests: number; errors: number; avgMs: number }[];
 }

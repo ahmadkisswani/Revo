@@ -49,6 +49,11 @@ export function Me() {
         <h1 className="topbar__title me-profile__handle" dir="ltr">
           @{user.username}
         </h1>
+        {user?.isAdmin && (
+          <Link to="/admin" className="button button--small">
+            {t("admin.title")}
+          </Link>
+        )}
         <Link to="/settings" className="icon-button" aria-label={t("settings.title")}>
           <Icon name="settings" size={24} />
         </Link>

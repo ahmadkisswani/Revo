@@ -30,6 +30,7 @@ const ForgotPassword = lazy(() =>
   import("./pages/ForgotPassword").then((m) => ({ default: m.ForgotPassword })),
 );
 const Search = lazy(() => import("./pages/Search").then((m) => ({ default: m.Search })));
+const Admin = lazy(() => import("./pages/Admin").then((m) => ({ default: m.Admin })));
 const Settings = lazy(() => import("./pages/Settings").then((m) => ({ default: m.Settings })));
 const Thread = lazy(() => import("./pages/Thread").then((m) => ({ default: m.Thread })));
 
@@ -118,6 +119,7 @@ export function App() {
         <Route path="/inbox/:id" element={<Thread />} />
         <Route path="/me" element={<Me />} />
         <Route path="/settings" element={<Settings />} />
+        <Route path="/admin" element={<Admin />} />
         <Route path="/settings/:part" element={<Settings />} />
         <Route path="/garage" element={<Garage />} />
         <Route path="/garage/new" element={<AddCar />} />

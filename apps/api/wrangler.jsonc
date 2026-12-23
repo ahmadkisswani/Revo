@@ -44,6 +44,12 @@
       "migrations_dir": "migrations/market",
     },
     {
+      "binding": "ANALYTICS_DB",
+      "database_name": "revo-analytics-local",
+      "database_id": "00000000-0000-0000-0000-000000000009",
+      "migrations_dir": "migrations/analytics",
+    },
+    {
       "binding": "POSTS_DB",
       "database_name": "revo-posts-local",
       "database_id": "00000000-0000-0000-0000-000000000005",
@@ -90,6 +96,8 @@
         "EMAIL_FROM": "noreply@ahmadkisswani.site",
         // Demo people on staging (scripts/demo) start with a confirmed email. Not in production.
         "AUTO_VERIFY_EMAIL_DOMAIN": "revo.demo",
+        // Who can open /admin (account ids, comma separated). ADR 0025.
+        "ADMIN_IDS": "5caf200d-92bc-4a7c-a9c4-bb1e71690171",
         // Off until the photo bucket's own domain is connected (docs/adr/0019-hosting-costs.md):
         // "PHOTO_CDN_URL": "https://<photo domain>",
       },
@@ -117,6 +125,12 @@
           "database_name": "revo-market-staging",
           "database_id": "d0067410-5d05-4a0d-8401-1b647cdeea24",
           "migrations_dir": "migrations/market",
+        },
+        {
+          "binding": "ANALYTICS_DB",
+          "database_name": "revo-analytics-staging",
+          "database_id": "30926ee0-f923-4a75-91f4-0aabf1797607",
+          "migrations_dir": "migrations/analytics",
         },
         {
           "binding": "POSTS_DB",
@@ -192,6 +206,12 @@
           "database_name": "revo-market",
           "database_id": "7eb6cea3-f58b-4900-9e8e-9ca313bba03a",
           "migrations_dir": "migrations/market",
+        },
+        {
+          "binding": "ANALYTICS_DB",
+          "database_name": "revo-analytics",
+          "database_id": "f93e32dd-3cdc-4ea1-a5bb-8d0553f6bb22",
+          "migrations_dir": "migrations/analytics",
         },
         {
           "binding": "POSTS_DB",
