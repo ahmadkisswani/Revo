@@ -140,7 +140,11 @@
         },
       ],
       "kv_namespaces": [{ "binding": "PHOTOS", "id": "bbffd2073f514e7884a96a89afe77508" }],
-      "r2_buckets": [{ "binding": "PHOTOS_R2", "bucket_name": "revo-photos-staging" }],
+      "r2_buckets": [
+        { "binding": "PHOTOS_R2", "bucket_name": "revo-photos-staging" },
+        // Resized copies only; the photo domain goes on this bucket (ADR 0028).
+        { "binding": "PHOTOS_PUBLIC_R2", "bucket_name": "revo-photos-public-staging" },
+      ],
       "images": { "binding": "IMAGES" },
       "durable_objects": { "bindings": [{ "name": "LIVE", "class_name": "LiveHub" }] },
       "migrations": [{ "tag": "v1-live", "new_sqlite_classes": ["LiveHub"] }],
@@ -221,7 +225,11 @@
         },
       ],
       "kv_namespaces": [{ "binding": "PHOTOS", "id": "421c3c8f5f3d4a8893c4aa960c03d550" }],
-      "r2_buckets": [{ "binding": "PHOTOS_R2", "bucket_name": "revo-photos" }],
+      "r2_buckets": [
+        { "binding": "PHOTOS_R2", "bucket_name": "revo-photos" },
+        // Resized copies only; the photo domain goes on this bucket (ADR 0028).
+        { "binding": "PHOTOS_PUBLIC_R2", "bucket_name": "revo-photos-public" },
+      ],
       "images": { "binding": "IMAGES" },
       "durable_objects": { "bindings": [{ "name": "LIVE", "class_name": "LiveHub" }] },
       "migrations": [{ "tag": "v1-live", "new_sqlite_classes": ["LiveHub"] }],

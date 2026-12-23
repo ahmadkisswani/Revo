@@ -58,10 +58,12 @@ function Ranked({
   title,
   rows,
   label,
+  value,
 }: {
   title: string;
   rows: { name: string; n: number }[];
   label?: (name: string) => string;
+  value?: (n: number) => string;
 }) {
   const max = Math.max(1, ...rows.map((r) => r.n));
   return (
@@ -75,7 +77,7 @@ function Ranked({
             <li key={row.name}>
               <span className="admin__ranked-bar" style={{ inlineSize: `${(row.n / max) * 100}%` }} />
               <span>{label ? label(row.name) : row.name}</span>
-              <strong>{row.n.toLocaleString()}</strong>
+              <strong>{value ? value(row.n) : row.n.toLocaleString()}</strong>
             </li>
           ))}
         </ol>
@@ -190,6 +192,13 @@ export function Admin() {
               </div>
               <p className="field__hint">{t("admin.healthNote")}</p>
             </section>
+            <Ranked
+              title={t("admin.databases")}
+              rows={o.databases.map((d) => ({ name: d.name, n: d.bytes }))}
+              value={(bytes) =>
+                `${(bytes / 1024 / 1024).toFixed(1)} MB, ${((bytes / 10e9) * 100).toFixed(2)}%`
+              }
+            />
             <p className="field__hint">
               {t("admin.updated")} {new Date(o.generatedAt).toLocaleTimeString(language)}
             </p>

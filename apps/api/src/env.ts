@@ -33,6 +33,11 @@ export interface Env {
   PHOTOS: KVNamespace;
   /** Photo storage (new photos). */
   PHOTOS_R2: R2Bucket;
+  /**
+   * Optional public bucket for resized copies only (ADR 0028). The photo domain (PHOTO_CDN_URL)
+   * must point at this bucket, never at PHOTOS_R2, which holds the originals.
+   */
+  PHOTOS_PUBLIC_R2?: R2Bucket;
   /** Cloudflare Images: resizes photos into smaller copies. */
   IMAGES?: ImagesBinding;
   EVENTS: Queue<RevoEvent>;

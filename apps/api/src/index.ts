@@ -55,6 +55,8 @@ async function dispatch(env: Env, event: RevoEvent): Promise<void> {
 
 import { learnFollow, learnPosts, WEIGHTS } from "./modules/foryou/learn";
 
+import { isNightlyRun, runRetention } from "./lib/retention";
+
 export { LiveHub } from "./modules/live/hub";
 
 export default {
@@ -81,8 +83,10 @@ export default {
     }
   },
 
-  async scheduled(_controller, env, ctx) {
+  async scheduled(controller, env, ctx) {
     ctx.waitUntil(relayAllOutboxes(env));
+    // Keeps the databases small: removes data nobody needs any more (ADR 0028).
+    if (isNightlyRun(controller.scheduledTime)) ctx.waitUntil(runRetention(env));
     // Fills the search index from what already exists, then gives vectors to what waits.
     ctx.waitUntil(
       backfillSearch(env).catch((error) =>

@@ -1,6 +1,6 @@
 import { suggestions } from "./suggestions";
 import { sharedCache } from "../../lib/edge-cache";
-import { photoCdnUrl } from "../../lib/photos";
+import { photoCdnUrl, variantBucket } from "../../lib/photos";
 import { updateProfileInput } from "@revo/contracts";
 import { Hono, type Context } from "hono";
 import type { AppEnv } from "../../env";
@@ -101,7 +101,7 @@ export const avatarRoutes = new Hono<AppEnv>().get("/:id", async (c) => {
     async () => {
       const photoId = await avatarPhotoId(c.env, id);
       // Whether the small copy is already on the photo domain; if not, the Worker makes it.
-      const onCdn = !!photoId && !!(await c.env.PHOTOS_R2.head(`variants/${photoId}/320.webp`));
+      const onCdn = !!photoId && !!(await variantBucket(c.env).head(`variants/${photoId}/320.webp`));
       return { photoId, onCdn };
     },
     (work) => c.executionCtx.waitUntil(work),
