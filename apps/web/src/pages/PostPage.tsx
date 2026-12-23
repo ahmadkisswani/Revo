@@ -1,3 +1,5 @@
+import { MoreMenu } from "../components/MoreMenu";
+import { ReportSheet } from "../components/ReportSheet";
 import { recordView } from "../api/foryou";
 import { useEffect, useState } from "react";
 import { useSimilarPosts } from "../api/search";
@@ -18,6 +20,7 @@ export function PostPage() {
   useEffect(() => recordView(id, 0, true), [id]);
   const deletePost = useDeletePost(id);
   const [confirming, setConfirming] = useState(false);
+  const [reporting, setReporting] = useState(false);
 
   return (
     <>
@@ -26,7 +29,14 @@ export function PostPage() {
           {t("app.back")}
         </Link>
         <h1 className="topbar__title">{t("posts.post")}</h1>
-        <span aria-hidden="true" />
+        {post.data && user && post.data.author.id !== user.id ? (
+          <MoreMenu
+            label={t("profile.more")}
+            items={[{ label: t("report.report"), danger: true, onSelect: () => setReporting(true) }]}
+          />
+        ) : (
+          <span aria-hidden="true" />
+        )}
       </header>
       <section className="page__body">
         {post.isPending && <div className="skeleton post post--skeleton" aria-busy="true" />}
@@ -63,6 +73,9 @@ export function PostPage() {
           </div>
         )}
 
+        {reporting && (
+          <ReportSheet target={{ kind: "post", targetId: id }} onClose={() => setReporting(false)} />
+        )}
         {post.data && <Comments postId={id} />}
         {post.data && <MoreLikeThis postId={id} />}
       </section>

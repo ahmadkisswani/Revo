@@ -1,3 +1,5 @@
+import { MoreMenu } from "../components/MoreMenu";
+import { ReportSheet } from "../components/ReportSheet";
 import type { GroupMember } from "@revo/contracts";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
@@ -94,6 +96,7 @@ export function GroupPage() {
   const { id = "" } = useParams();
   const { t } = useI18n();
   const group = useGroup(id);
+  const [reporting, setReporting] = useState(false);
   const g = group.data;
   const [tab, setTab] = useState<Tab>("posts");
   const action = useGroupAction(id);
@@ -118,10 +121,18 @@ export function GroupPage() {
           <Link to={`/groups/${id}/edit`} className="icon-button" aria-label={t("group.edit")}>
             <Icon name="edit" size={22} />
           </Link>
+        ) : g ? (
+          <MoreMenu
+            label={t("profile.more")}
+            items={[{ label: t("report.report"), danger: true, onSelect: () => setReporting(true) }]}
+          />
         ) : (
           <span aria-hidden="true" />
         )}
       </header>
+      {reporting && (
+        <ReportSheet target={{ kind: "group", targetId: id }} onClose={() => setReporting(false)} />
+      )}
       <section className="page__body stack">
         {group.isError && <p className="notice">{t("group.notFound")}</p>}
         {g && (

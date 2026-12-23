@@ -107,7 +107,14 @@ const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
  */
 export const guardWrites: MiddlewareHandler<AppEnv> = async (c, next) => {
   const caller = c.get("caller");
-  if (caller && !READ_METHODS.has(c.req.method) && !new URL(c.req.url).pathname.startsWith("/api/v1/auth/")) {
+  const path = new URL(c.req.url).pathname;
+  // A suspended person can still appeal (ADR 0031).
+  if (
+    caller &&
+    !READ_METHODS.has(c.req.method) &&
+    !path.startsWith("/api/v1/auth/") &&
+    path !== "/api/v1/appeals"
+  ) {
     if (!caller.emailVerified) throw ApiError.forbidden("Confirm your email first");
     const until = await c.env.MODERATION.suspendedUntil(caller.accountId);
     if (until) throw ApiError.suspended(until);

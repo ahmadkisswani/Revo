@@ -118,7 +118,9 @@ export function Admin() {
           ‹
         </Link>
         <h1 className="topbar__title">{t("admin.title")}</h1>
-        <span aria-hidden="true" />
+        <Link to="/admin/reports" className="button button--small">
+          {t("admin.reports")}
+        </Link>
       </header>
       <section className="page__body admin">
         {data.isPending && <div className="skeleton post post--skeleton" aria-busy="true" />}

@@ -1,3 +1,5 @@
+import { MoreMenu } from "../components/MoreMenu";
+import { ReportSheet } from "../components/ReportSheet";
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -25,6 +27,7 @@ export function ListingPage() {
   const { id = "" } = useParams();
   const listing = useListing(id);
   const { data: user } = useSession();
+  const [reporting, setReporting] = useState(false);
 
   return (
     <>
@@ -32,8 +35,18 @@ export function ListingPage() {
         <Link to="/market" className="topbar__back">
           {t("app.back")}
         </Link>
-        <span aria-hidden="true" />
+        {listing.data && user && listing.data.seller.id !== user.id ? (
+          <MoreMenu
+            label={t("profile.more")}
+            items={[{ label: t("report.report"), danger: true, onSelect: () => setReporting(true) }]}
+          />
+        ) : (
+          <span aria-hidden="true" />
+        )}
       </header>
+      {reporting && (
+        <ReportSheet target={{ kind: "listing", targetId: id }} onClose={() => setReporting(false)} />
+      )}
       {listing.isPending && <div className="skeleton gallery" aria-busy="true" />}
       {listing.isError && (
         <div className="page__body">

@@ -1,3 +1,4 @@
+import { ReportSheet } from "./ReportSheet";
 import { MAX_COMMENT_CHARS, type PostComment } from "@revo/contracts";
 import { Fragment, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router";
@@ -50,6 +51,7 @@ function CommentItem({ comment, postId, canPin, onReply }: { comment: PostCommen
   const [draft, setDraft] = useState(comment.body);
   const [problem, setProblem] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [reporting, setReporting] = useState(false);
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -137,6 +139,11 @@ function CommentItem({ comment, postId, canPin, onReply }: { comment: PostCommen
               {comment.pinned ? t("comments.unpin") : t("comments.pin")}
             </button>
           )}
+          {!comment.canEdit && (
+            <button type="button" onClick={() => setReporting(true)}>
+              {t("report.report")}
+            </button>
+          )}
           {comment.canDelete &&
             (confirming ? (
               <>
@@ -153,6 +160,12 @@ function CommentItem({ comment, postId, canPin, onReply }: { comment: PostCommen
               </button>
             ))}
         </div>
+        {reporting && (
+          <ReportSheet
+            target={{ kind: "comment", targetId: comment.id, parentId: postId }}
+            onClose={() => setReporting(false)}
+          />
+        )}
         {comment.replies.length > 0 && (
           <ul className="comment-list comment-list--replies">
             {comment.replies.map((reply) => (

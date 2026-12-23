@@ -354,6 +354,20 @@ export async function closeListing(env: Env, sellerId: string, id: string) {
   ]);
 }
 
+/** An admin takes a reported listing down (ADR 0031). */
+export async function adminCloseListing(env: Env, id: string) {
+  const now = nowIso();
+  const db = env.MARKET_DB;
+  await db.batch([
+    db
+      .prepare(
+        "UPDATE listings SET status = 'closed', closed_at = ?, updated_at = ? WHERE id = ? AND status = 'active'",
+      )
+      .bind(now, now, id),
+    outboxInsert(db, searchChanged("listing", id)),
+  ]);
+}
+
 // ---------------------------------------------------------------- conversations
 
 const CONVERSATION_SELECT = `

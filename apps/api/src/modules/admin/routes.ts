@@ -4,6 +4,10 @@ import type { AppEnv, Env } from "../../env";
 import { sharedCache } from "../../lib/edge-cache";
 import { ApiError } from "../../lib/errors";
 import { callerOf, requireCaller } from "../../middleware/session";
+import { parseBody } from "../../lib/validation";
+import { removeReported } from "../reports/service";
+import { REPORT_KINDS } from "@revo/contracts";
+import * as z from "zod/mini";
 
 /** Whether this account may open the admin area: its id (or email) is in ADMIN_IDS. */
 export function isAdmin(env: Pick<Env, "ADMIN_IDS">, account: { id: string; email: string }): boolean {
@@ -109,18 +113,82 @@ async function overview(env: Env): Promise<AdminOverview> {
 }
 
 /** /api/v1/admin — the admin dashboard (ADR 0025). */
-export const adminRoutes = new Hono<AppEnv>().use(requireCaller, requireAdmin).get("/overview", async (c) =>
-  c.json(
-    await sharedCache(
-      c.env,
-      "admin/v1/overview",
-      300,
-      () => overview(c.env),
-      (w) => c.executionCtx.waitUntil(w),
+export const adminRoutes = new Hono<AppEnv>()
+  .use(requireCaller, requireAdmin)
+  .get("/overview", async (c) =>
+    c.json(
+      await sharedCache(
+        c.env,
+        "admin/v1/overview",
+        300,
+        () => overview(c.env),
+        (w) => c.executionCtx.waitUntil(w),
+      ),
+      200,
+      {
+        "Cache-Control": "private, no-store",
+      },
     ),
-    200,
-    {
-      "Cache-Control": "private, no-store",
-    },
-  ),
-);
+  )
+  // ---- Reports queue and appeals (ADR 0031)
+  .get("/reports", async (c) => {
+    const [reports, appeals] = await Promise.all([
+      c.env.MODERATION.openReports(),
+      c.env.MODERATION.openAppeals(),
+    ]);
+    const names = await displayNames(c.env, [
+      ...reports.map((r) => r.ownerId),
+      ...appeals.map((a) => a.accountId),
+    ]);
+    return c.json(
+      {
+        reports: reports.map((r) => ({ ...r, ownerName: names.get(r.ownerId) ?? "" })),
+        appeals: appeals.map((a) => ({ ...a, name: names.get(a.accountId) ?? "" })),
+      },
+      200,
+      { "Cache-Control": "private, no-store" },
+    );
+  })
+  .post("/reports/decide", async (c) => {
+    const input = await parseBody(c.req.raw, decideInput);
+    const admin = callerOf(c).accountId;
+    if (input.action === "remove")
+      await removeReported(c.env, admin, input.kind, input.targetId, input.parentId ?? null);
+    else await c.env.MODERATION.closeReports(input.kind, input.targetId, "dismissed", admin);
+    return c.body(null, 204);
+  })
+  .post("/suspend", async (c) => {
+    const { accountId, days } = await parseBody(c.req.raw, suspendInput);
+    if (accountId === callerOf(c).accountId) throw ApiError.conflict("You can't suspend yourself");
+    await c.env.MODERATION.suspend(accountId, days);
+    return c.body(null, 204);
+  })
+  .post("/appeals/:id", async (c) => {
+    const { accept } = await parseBody(c.req.raw, z.object({ accept: z.boolean() }));
+    if (!(await c.env.MODERATION.decideAppeal(c.req.param("id"), accept, callerOf(c).accountId)))
+      throw ApiError.notFound();
+    return c.body(null, 204);
+  });
+
+const decideInput = z.object({
+  kind: z.enum(REPORT_KINDS),
+  targetId: z.string().check(z.minLength(1), z.maxLength(64)),
+  parentId: z.optional(z.nullable(z.string().check(z.maxLength(64)))),
+  action: z.enum(["remove", "dismiss"]),
+});
+/** days = 0 means for good. */
+const suspendInput = z.object({
+  accountId: z.string().check(z.minLength(1), z.maxLength(64)),
+  days: z.number().check(z.int(), z.gte(0), z.lte(365)),
+});
+
+async function displayNames(env: Env, ids: string[]): Promise<Map<string, string>> {
+  const unique = [...new Set(ids)];
+  if (unique.length === 0) return new Map();
+  const { results } = await env.PEOPLE_DB.prepare(
+    `SELECT id, display_name FROM profiles WHERE id IN (SELECT value FROM json_each(?))`,
+  )
+    .bind(JSON.stringify(unique))
+    .all<{ id: string; display_name: string }>();
+  return new Map(results.map((r) => [r.id, r.display_name]));
+}
