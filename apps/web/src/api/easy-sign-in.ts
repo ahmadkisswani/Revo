@@ -134,14 +134,42 @@ export function useRemovePasskey() {
 /** Set while the person is away at Google after a blocked pop-up. */
 export const GOOGLE_REDIRECT_FLAG = "revo.googleRedirect";
 
-async function firebaseAuth(config: GoogleConfig) {
-  // Firebase is only downloaded when someone chooses Google.
-  const [{ initializeApp, getApps }, auth] = await Promise.all([
-    import("firebase/app"),
-    import("firebase/auth"),
-  ]);
-  const app = getApps()[0] ?? initializeApp(config);
-  return { auth, instance: auth.getAuth(app) };
+type FirebaseAuth = { auth: typeof import("firebase/auth"); instance: import("firebase/auth").Auth };
+let loading: Promise<FirebaseAuth> | null = null;
+/** Set once Firebase is downloaded, so a tap can open Google's window straight away. */
+let ready: FirebaseAuth | null = null;
+
+function firebaseAuth(config: GoogleConfig): Promise<FirebaseAuth> {
+  loading ??= Promise.all([import("firebase/app"), import("firebase/auth")]).then(
+    ([{ initializeApp, getApps }, auth]) => {
+      const app = getApps()[0] ?? initializeApp(config);
+      ready = { auth, instance: auth.getAuth(app) };
+      return ready;
+    },
+  );
+  // A failed download (bad network) can be tried again on the next tap.
+  loading.catch(() => (loading = null));
+  return loading;
+}
+
+/**
+ * Downloads Firebase as soon as the sign-in screen shows Google. Phones only open Google's window
+ * when it is opened by the tap itself: if the download happened after the tap, Safari blocked the
+ * window and the first try got stuck (the second worked, Firebase being there by then).
+ */
+export function preloadGoogle(config: GoogleConfig | null | undefined) {
+  if (config) void firebaseAuth(config).catch(() => undefined);
+}
+
+/**
+ * Opens Google's window right inside the tap (call it from the click handler, before anything
+ * waits). Returns null when Firebase isn't downloaded yet; the sign-in then downloads it first.
+ */
+export function openGooglePopup(): Promise<import("firebase/auth").UserCredential> | null {
+  if (!ready) return null;
+  const provider = new ready.auth.GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: "select_account" });
+  return ready.auth.signInWithPopup(ready.instance, provider);
 }
 
 /**
@@ -153,16 +181,34 @@ export function useGoogleSignIn() {
   const signedIn = useSignedIn();
   const { data } = useAuthConfig();
   return useMutation({
-    mutationFn: async (mode: "popup" | "redirect-result" = "popup") => {
+    mutationFn: async (
+      mode:
+        "popup" | "redirect-result" | { opened: Promise<import("firebase/auth").UserCredential> } = "popup",
+    ) => {
       const config = data?.google;
       if (!config) throw new SignInProblem("google.failed");
       const { auth, instance } = await firebaseAuth(config);
       try {
         let credential;
-        if (mode === "redirect-result") {
+        if (typeof mode === "object") {
+          // The window was opened by the tap itself (openGooglePopup).
+          try {
+            credential = await mode.opened;
+          } catch (failure) {
+            if ((failure as { code?: string }).code !== "auth/popup-blocked") throw failure;
+            // Still blocked (some browsers): go to Google in this tab and come back.
+            const provider = new auth.GoogleAuthProvider();
+            provider.setCustomParameters({ prompt: "select_account" });
+            sessionStorage.setItem(GOOGLE_REDIRECT_FLAG, "1");
+            await auth.signInWithRedirect(instance, provider);
+            return null;
+          }
+        } else if (mode === "redirect-result") {
           sessionStorage.removeItem(GOOGLE_REDIRECT_FLAG);
           credential = await auth.getRedirectResult(instance);
-          if (!credential) return null;
+          // Back from Google with no answer: the browser kept it from us (Safari, private mode).
+          // Say so, instead of showing the sign-in screen as if nothing happened.
+          if (!credential) throw new SignInProblem("google.unfinished");
         } else {
           const provider = new auth.GoogleAuthProvider();
           provider.setCustomParameters({ prompt: "select_account" });
@@ -181,6 +227,7 @@ export function useGoogleSignIn() {
         const input: GoogleSignInInput = { idToken: await credential.user.getIdToken() };
         return await api<SessionUser>("POST", "/auth/google", input);
       } catch (failure) {
+        if (failure instanceof SignInProblem) throw failure;
         const code = (failure as { code?: string }).code;
         if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
           throw new SignInProblem("google.cancelled");
