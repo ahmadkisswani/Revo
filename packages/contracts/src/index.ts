@@ -176,7 +176,7 @@ export type ApiErrorCode =
 export const CLIENT_HEADER = "X-Revo-Client";
 
 /**
- * Phone apps (ADR 0024): send `X-Revo-Session: token` when signing in to get the session as the
+ * Phone apps (ADR 0026): send `X-Revo-Session: token` when signing in to get the session as the
  * `X-Revo-Session-Token` response header instead of a cookie, then send it as
  * `Authorization: Bearer <token>` on every request.
  */

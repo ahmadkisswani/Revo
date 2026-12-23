@@ -38,7 +38,7 @@ app.route("/search", searchRoutes);
 app.route("/foryou", foryouRoutes);
 
 /**
- * GET /api/v1/openapi.json — every endpoint and method, for phone app developers (ADR 0024).
+ * GET /api/v1/openapi.json — every endpoint and method, for phone app developers (ADR 0026).
  * Made from the routes themselves, so it never falls behind. Shapes live in @revo/contracts.
  */
 app.get("/openapi.json", (c) => {
@@ -66,7 +66,7 @@ app.get("/openapi.json", (c) => {
   );
 });
 
-/** GET /api/v1/docs — Swagger, to read and try the API in a browser (ADR 0024). */
+/** GET /api/v1/docs — Swagger, to read and try the API in a browser (ADR 0026). */
 app.get("/docs", (c) =>
   c.html(
     `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Revo API</title>
