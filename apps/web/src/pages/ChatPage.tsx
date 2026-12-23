@@ -4,9 +4,12 @@ import { insertAtCursor } from "../lib/text";
 import { MoreMenu } from "../components/MoreMenu";
 import { ReportSheet } from "../components/ReportSheet";
 import { MAX_CHAT_PHOTOS, MAX_CHAT_TEXT, MAX_VOICE_MS } from "@revo/contracts";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router";
-import { useChat, useChatAction, useSendChat } from "../api/chats";
+import { useChat, useChatAction, useReact, useSendChat, useUnsend } from "../api/chats";
+import { MessageActions, longPress } from "../components/MessageActions";
+import { VoiceNote } from "../components/VoiceNote";
+import { voicePeaks } from "../lib/peaks";
 import { useSession } from "../api/session";
 import { Avatar } from "../components/Avatar";
 import { RetryImage } from "../components/RetryImage";
@@ -14,7 +17,7 @@ import { useI18n } from "../i18n";
 import { requestErrors } from "./form-errors";
 
 /** Records a voice note with the microphone, up to 2 minutes (it stops by itself). */
-function useRecorder(onDone: (blob: Blob, ms: number) => void) {
+function useRecorder(onDone: (blob: Blob, ms: number, peaks?: number[]) => void) {
   const recorder = useRef<MediaRecorder | null>(null);
   const [recording, setRecording] = useState(false);
   const [denied, setDenied] = useState(false);
@@ -29,7 +32,11 @@ function useRecorder(onDone: (blob: Blob, ms: number) => void) {
         stream.getTracks().forEach((track) => track.stop());
         setRecording(false);
         const ms = Math.min(performance.now() - began, MAX_VOICE_MS);
-        if (ms > 500) onDone(new Blob(chunks, { type: media.mimeType }), ms);
+        if (ms > 500) {
+          const blob = new Blob(chunks, { type: media.mimeType });
+          // The waveform is worked out here, on the phone (ADR 0037).
+          void voicePeaks(blob).then((peaks) => onDone(blob, ms, peaks));
+        }
       };
       media.start();
       recorder.current = media;
@@ -43,6 +50,8 @@ function useRecorder(onDone: (blob: Blob, ms: number) => void) {
   return { recording, denied, start, stop };
 }
 
+const HOUR = 3_600_000;
+
 /** A private chat (ADR 0029): text, up to 4 photos, voice notes; "Seen"; accept or decline a request. */
 export function ChatPage() {
   const { id = "" } = useParams();
@@ -50,15 +59,24 @@ export function ChatPage() {
   const { data: me } = useSession();
   const chat = useChat(id);
   const [reporting, setReporting] = useState(false);
+  const [acting, setActing] = useState<string | null>(null);
+  const [reportingMessage, setReportingMessage] = useState<string | null>(null);
+  const [away, setAway] = useState(false);
   const [picking, setPicking] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null);
   const action = useChatAction(id);
+  const react = useReact(id, me?.id);
+  const unsend = useUnsend(id);
   const send = useSendChat(id);
   const [body, setBody] = useState("");
   const [photos, setPhotos] = useState<File[]>([]);
   const end = useRef<HTMLDivElement>(null);
-  const recorder = useRecorder((blob, ms) => send.mutate({ body: "", photos: [], voice: { blob, ms } }));
-  const time = new Intl.DateTimeFormat(language === "ar" ? "ar-JO-u-nu-latn" : "en", { timeStyle: "short" });
+  const recorder = useRecorder((blob, ms, peaks) =>
+    send.mutate({ body: "", photos: [], voice: { blob, ms, peaks } }),
+  );
+  const locale = language === "ar" ? "ar-JO-u-nu-latn" : "en";
+  const time = new Intl.DateTimeFormat(locale, { timeStyle: "short" });
+  const day = new Intl.DateTimeFormat(locale, { weekday: "short", day: "numeric", month: "short" });
   const items = chat.data?.items ?? [];
   const info = chat.data?.chat;
 
@@ -75,6 +93,24 @@ export function ChatPage() {
     event.preventDefault();
     if (!body.trim() && photos.length === 0) return;
     send.mutate({ body, photos }, { onSuccess: () => (setBody(""), setPhotos([])) });
+  };
+  // The page scrolls as a whole: show "jump to newest" once you're well above the end.
+  useEffect(() => {
+    const check = () =>
+      setAway(document.documentElement.scrollHeight - window.scrollY - window.innerHeight > 600);
+    window.addEventListener("scroll", check, { passive: true });
+    return () => window.removeEventListener("scroll", check);
+  }, []);
+  const dayTime = (iso: string) => {
+    const at = new Date(iso);
+    const today = new Date();
+    const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+    const sameDay = at.toDateString() === today.toDateString();
+    const isYesterday = at.toDateString() === yesterday.toDateString();
+    const clock = time.format(at);
+    if (sameDay) return clock;
+    if (isYesterday) return `${t("chat.yesterday")} ${clock}`;
+    return `${day.format(at)} ${clock}`;
   };
   const lastMine = [...items].reverse().find((m) => m.senderId === me?.id);
   const seen = lastMine && chat.data?.otherReadAt && chat.data.otherReadAt >= lastMine.createdAt;
@@ -129,44 +165,120 @@ export function ChatPage() {
         </div>
       )}
       <ol className="bubbles" aria-live="polite">
-        {items.map((message) => (
-          <li key={message.id} className={`bubble${message.senderId === me?.id ? " bubble--mine" : ""}`}>
-            {message.media.map((m) =>
-              m.kind === "gif" ? (
-                <img
-                  key={m.url}
-                  className="gif-inline"
-                  src={m.url}
-                  alt="GIF"
-                  loading="lazy"
-                  decoding="async"
-                  width={m.width}
-                  height={m.height}
-                />
-              ) : m.kind === "photo" ? (
-                <a key={m.url} href={m.url} target="_blank" rel="noreferrer" className="chat__photo">
-                  <RetryImage src={m.url} alt={t("chat.photo")} loading="lazy" decoding="async" />
-                </a>
-              ) : (
-                <audio
-                  key={m.url}
-                  className="chat__voice"
-                  controls
-                  preload="none"
-                  src={m.url}
-                  aria-label={t("chat.voice")}
-                />
-              ),
-            )}
-            {message.body === "[removed]" ? (
-              <em className="muted">{t("chat.removed")}</em>
-            ) : (
-              message.body && <span dir="auto">{message.body}</span>
-            )}
-            <time dateTime={message.createdAt}>{time.format(new Date(message.createdAt))}</time>
-          </li>
-        ))}
+        {items.map((message, i) => {
+          const mine = message.senderId === me?.id;
+          const prev = items[i - 1];
+          const next = items[i + 1];
+          // A new time line after an hour's gap (or the first message).
+          const gap = !prev || Date.parse(message.createdAt) - Date.parse(prev.createdAt) > HOUR;
+          const sameAsPrev = !!prev && !gap && prev.senderId === message.senderId;
+          const nextGap = !next || Date.parse(next.createdAt) - Date.parse(message.createdAt) > HOUR;
+          const lastOfGroup = nextGap || next?.senderId !== message.senderId;
+          const reactions = message.reactions ?? [];
+          const mineReaction = reactions.find((r) => r.accountId === me?.id)?.emoji ?? null;
+          const press = longPress(() => setActing(message.id));
+          const text = message.body === "[removed]" ? "" : message.body;
+          return (
+            <Fragment key={message.id}>
+              {gap && <li className="bubbles__time">{dayTime(message.createdAt)}</li>}
+              <li
+                className={`msg${mine ? " msg--mine" : ""}${sameAsPrev ? " msg--cont" : ""}${lastOfGroup ? " msg--last" : ""}`}
+              >
+                {!mine && (
+                  <span className="msg__face" aria-hidden="true">
+                    {lastOfGroup && info && (
+                      <Avatar
+                        id={info.with.id}
+                        name={info.with.name}
+                        url={info.with.avatarUrl}
+                        size="small"
+                      />
+                    )}
+                  </span>
+                )}
+                <div className="msg__stack" {...press}>
+                  {message.media.map((m) =>
+                    m.kind === "gif" ? (
+                      <img
+                        key={m.url}
+                        className="msg__media msg__media--gif"
+                        src={m.url}
+                        alt="GIF"
+                        loading="lazy"
+                        decoding="async"
+                        width={m.width}
+                        height={m.height}
+                      />
+                    ) : m.kind === "photo" ? (
+                      <a key={m.url} href={m.url} target="_blank" rel="noreferrer" className="msg__media">
+                        <RetryImage src={m.url} alt={t("chat.photo")} loading="lazy" decoding="async" />
+                      </a>
+                    ) : (
+                      <VoiceNote key={m.url} id={m.url} url={m.url} ms={m.ms} peaks={m.peaks} mine={mine} />
+                    ),
+                  )}
+                  {message.body === "[removed]" ? (
+                    <p className="msg__bubble msg__bubble--note">{t("chat.removed")}</p>
+                  ) : (
+                    message.body && (
+                      <p className="msg__bubble" dir="auto" title={time.format(new Date(message.createdAt))}>
+                        {message.body}
+                      </p>
+                    )
+                  )}
+                  {reactions.length > 0 && (
+                    <button
+                      type="button"
+                      className="msg__reactions"
+                      aria-label={t("msg.reactions")}
+                      onClick={() => setActing(message.id)}
+                    >
+                      {[...new Set(reactions.map((r) => r.emoji))].join("")}
+                      {reactions.length > 1 && <span>{reactions.length}</span>}
+                    </button>
+                  )}
+                </div>
+                {acting === message.id && (
+                  <MessageActions
+                    mine={mine}
+                    text={text}
+                    myReaction={mineReaction}
+                    onReact={(emoji) => react.mutate({ messageId: message.id, emoji })}
+                    onUnsend={() => unsend.mutate(message.id)}
+                    onReport={() => setReportingMessage(message.id)}
+                    onClose={() => setActing(null)}
+                  />
+                )}
+              </li>
+            </Fragment>
+          );
+        })}
       </ol>
+      {reportingMessage && (
+        <ReportSheet
+          target={{ kind: "message", targetId: reportingMessage, parentId: id }}
+          onClose={() => setReportingMessage(null)}
+        />
+      )}
+      {away && (
+        <button
+          type="button"
+          className="jump-newest"
+          aria-label={t("chat.newest")}
+          onClick={() => end.current?.scrollIntoView({ block: "end", behavior: "smooth" })}
+        >
+          <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+            <path
+              d="M12 4v15M5.5 12.5 12 19l6.5-6.5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </button>
+      )}
       {seen && <p className="chat__seen">{t("chat.seen")}</p>}
       <div ref={end} />
       {chat.isSuccess && info?.status !== "declined" && (

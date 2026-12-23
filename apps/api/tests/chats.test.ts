@@ -88,4 +88,53 @@ describe("private messages", () => {
     expect((await send(a.client, chat.id, { body: "still there?" })).status).toBe(403);
     expect((await a.client.call("POST", "/chats", { to: b.id })).status).toBe(403);
   });
+
+  it("reacts, unsends, and keeps a voice note's waveform (ADR 0037)", async () => {
+    const a = await person("Rania React");
+    const b = await person("Basel React");
+    const chat = (await a.client.call("POST", "/chats", { to: b.id })).body as { id: string };
+    const webm = new Blob([new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0, 0, 0, 0])], { type: "audio/webm" });
+    const peaks = JSON.stringify([3, 10, 31, 12, 0, 7]);
+    const voice = await send(a.client, chat.id, { voice: webm, voiceMs: "7000", peaks });
+    expect(voice.status).toBe(201);
+    expect((voice.body.media as { peaks?: number[]; ms?: number }[])[0]).toMatchObject({
+      ms: 7000,
+      peaks: [3, 10, 31, 12, 0, 7],
+    });
+    // Bad waveform data is dropped, not an error.
+    const bad = await send(a.client, chat.id, { voice: webm, voiceMs: "2000", peaks: "[99, -1]" });
+    expect((bad.body.media as { peaks?: number[] }[])[0]?.peaks).toBeUndefined();
+    const hi = (await send(a.client, chat.id, { body: "See you at 10" })).body as { id: string };
+
+    // Reactions: one each, from the set; changing replaces it; null takes it back.
+    const react = (who: Client, id: string, emoji: unknown) =>
+      who.call("PUT", `/chats/${chat.id}/messages/${id}/reaction`, { emoji });
+    expect((await react(b.client, hi.id, "👍")).status).toBe(204);
+    expect((await react(b.client, hi.id, "❤️")).status).toBe(204);
+    expect((await react(b.client, hi.id, "🍕")).status).toBe(400);
+    type Thread = { items: { id: string; reactions?: { emoji: string; accountId: string }[] }[] };
+    let thread = (await a.client.call("GET", `/chats/${chat.id}`)).body as Thread;
+    expect(thread.items.find((m) => m.id === hi.id)?.reactions).toEqual([{ emoji: "❤️", accountId: b.id }]);
+    expect((await react(b.client, hi.id, null)).status).toBe(204);
+    thread = (await a.client.call("GET", `/chats/${chat.id}`)).body as Thread;
+    expect(thread.items.find((m) => m.id === hi.id)?.reactions).toEqual([]);
+
+    // Unsend: only your own; gone for both; the voice file goes too; the list shows the one before.
+    const voiceId = voice.body.id as string;
+    const voiceUrl = (voice.body.media as { url: string }[])[0]!.url;
+    expect((await b.client.call("DELETE", `/chats/${chat.id}/messages/${hi.id}`)).status).toBe(403);
+    expect((await a.client.call("DELETE", `/chats/${chat.id}/messages/${hi.id}`)).status).toBe(204);
+    expect((await a.client.call("DELETE", `/chats/${chat.id}/messages/${voiceId}`)).status).toBe(204);
+    thread = (await b.client.call("GET", `/chats/${chat.id}`)).body as Thread;
+    expect(thread.items.map((m) => m.id)).not.toContain(hi.id);
+    expect(thread.items.map((m) => m.id)).not.toContain(voiceId);
+    const file = await fetch(`${BASE.replace("/api/v1", "")}${voiceUrl}`, {
+      headers: { Cookie: a.client.cookie },
+    });
+    expect(file.status).toBe(404);
+    const list = (
+      (await a.client.call("GET", "/chats?box=inbox")).body as { chats: { id: string; preview: string }[] }
+    ).chats;
+    expect(list.find((c) => c.id === chat.id)?.preview).toBe("[voice]");
+  });
 });
