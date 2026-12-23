@@ -1,4 +1,4 @@
-import type { IconName } from "../components/Icon";
+import { Icon, type IconName } from "../components/Icon";
 import { ReportSheet } from "../components/ReportSheet";
 import { useOpenChat } from "../api/chats";
 import { LoadMore } from "../components/LoadMore";
@@ -46,8 +46,8 @@ export function ProfilePage() {
         <Link to="/home" className="topbar__back">
           {t("app.back")}
         </Link>
-        <h1 className="topbar__title" dir="auto">
-          {p?.displayName ?? ""}
+        <h1 className="topbar__title me-profile__handle" dir="ltr">
+          {p ? `@${p.username}` : ""}
         </h1>
         {p && !isMe ? (
           <MoreMenu
@@ -67,58 +67,69 @@ export function ProfilePage() {
         {profile.isPending && <div className="skeleton profile__head" aria-busy="true" />}
         {profile.isError && <p className="notice">{t("profile.notFound")}</p>}
         {p && (
-          <div className="profile__head">
-            <Avatar id={p.id} name={p.displayName} size="large" />
-            <div className="profile__who">
-              <h2 className="me__name" dir="auto">
-                {p.displayName}
-              </h2>
-              <p className="me__handle" dir="ltr">
-                @{p.username}
-              </p>
-              {p.bio && (
-                <p className="profile__bio" dir="auto">
-                  {p.bio}
-                </p>
-              )}
-              <p className="profile__counts">
-                <Link to={`/people/${id}/followers`}>
-                  <strong>{p.followersCount}</strong> {tn("count.followers", p.followersCount)}
-                </Link>
-                <Link to={`/people/${id}/following`}>
-                  <strong>{p.followingCount}</strong> {t("profile.following")}
-                </Link>
-              </p>
+          <div className="me-profile__card profile-card">
+            <div className="ig-head">
+              <Avatar id={p.id} name={p.displayName} url={p.avatarUrl} size="large" />
+              <div className="ig-head__info">
+                <h2 className="me-profile__name" dir="auto">
+                  {p.displayName}
+                </h2>
+                <ul className="ig-stats">
+                  <li>
+                    <strong>{p.postsCount ?? 0}</strong>
+                    <span>{tn("count.posts", p.postsCount ?? 0)}</span>
+                  </li>
+                  <li>
+                    <Link to={`/people/${id}/followers`}>
+                      <strong>{p.followersCount}</strong>
+                      <span>{tn("count.followers", p.followersCount)}</span>
+                    </Link>
+                  </li>
+                  <li>
+                    <Link to={`/people/${id}/following`}>
+                      <strong>{p.followingCount}</strong>
+                      <span>{t("profile.followingLabel")}</span>
+                    </Link>
+                  </li>
+                </ul>
+              </div>
             </div>
-            <div className="profile__actions">
-              {isMe ? (
-                <Link to="/me" className="button button--small">
-                  {t("me.editProfile")}
+            {p.bio && (
+              <p className="me-profile__bio" dir="auto">
+                {p.bio}
+              </p>
+            )}
+            {isMe ? (
+              <div className="me-profile__actions">
+                <Link to="/me" className="button button--soft button--small">
+                  {t("me.editShort")}
                 </Link>
-              ) : p.blockedByMe ? null : (
-                <button
-                  type="button"
-                  className={`button button--small ${p.followedByMe ? "" : "button--primary"}`}
-                  aria-pressed={p.followedByMe}
-                  disabled={follow.isPending}
-                  onClick={() => follow.mutate(!p.followedByMe)}
-                >
-                  {p.followedByMe ? t("profile.followingButton") : t("profile.follow")}
-                </button>
-              )}
-              {!isMe && !p.blockedByMe && (
-                <button
-                  type="button"
-                  className="button button--small"
-                  disabled={openChat.isPending}
-                  onClick={() =>
-                    openChat.mutate(p.id, { onSuccess: (chat) => navigate(`/chats/${chat.id}`) })
-                  }
-                >
-                  {t("chat.message")}
-                </button>
-              )}
-            </div>
+              </div>
+            ) : (
+              !p.blockedByMe && (
+                <div className="me-profile__actions">
+                  <button
+                    type="button"
+                    className={`button button--small ${p.followedByMe ? "button--soft" : "button--signal"}`}
+                    aria-pressed={p.followedByMe}
+                    disabled={follow.isPending}
+                    onClick={() => follow.mutate(!p.followedByMe)}
+                  >
+                    {p.followedByMe ? t("profile.followingButton") : t("profile.follow")}
+                  </button>
+                  <button
+                    type="button"
+                    className="button button--soft button--small"
+                    disabled={openChat.isPending}
+                    onClick={() =>
+                      openChat.mutate(p.id, { onSuccess: (chat) => navigate(`/chats/${chat.id}`) })
+                    }
+                  >
+                    {t("chat.message")}
+                  </button>
+                </div>
+              )
+            )}
           </div>
         )}
 
@@ -172,17 +183,18 @@ export function ProfilePage() {
 
         {p && !p.blockedByMe && (
           <>
-            <div className="chips" role="tablist" aria-label={p.displayName}>
+            <div className="ig-tabs" role="tablist" aria-label={t("me.tabs")}>
               {TABS.map((item) => (
                 <button
                   key={item.id}
                   type="button"
                   role="tab"
                   aria-selected={tab === item.id}
-                  className="chip"
+                  aria-label={t(item.label)}
+                  className="ig-tabs__tab"
                   onClick={() => setTab(item.id)}
                 >
-                  {t(item.label)}
+                  <Icon name={item.icon} size={26} />
                 </button>
               ))}
             </div>

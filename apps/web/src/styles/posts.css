@@ -1748,3 +1748,38 @@ button.topbar__back {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* Other people's profiles use the same header as Me. */
+.profile-card {
+  display: grid;
+  gap: var(--space-2);
+}
+.ig-head > .avatar--large {
+  width: 88px;
+  height: 88px;
+  font-size: 34px;
+}
+@media (max-width: 839px) {
+  .profile .profile-card {
+    background: transparent;
+    border: 0;
+    padding: 0;
+  }
+}
+.profile .ig-tabs {
+  margin-top: var(--space-2);
+}
+/* Icon buttons made from <button> (like ⋯) look the same as icon links: no frame. */
+button.icon-button {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+}
+button.icon-button:hover,
+button.icon-button[aria-expanded="true"] {
+  background: var(--paper-raised);
+}
+button.icon-button:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
+}
