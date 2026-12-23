@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { recordView } from "../api/foryou";
+import { useEffect, useState } from "react";
 import { useSimilarPosts } from "../api/search";
 import { Link, useNavigate, useParams } from "react-router";
 import { useDeletePost, usePost } from "../api/posts";
@@ -13,6 +14,8 @@ export function PostPage() {
   const navigate = useNavigate();
   const { data: user } = useSession();
   const post = usePost(id);
+  // Opening a post says you're interested (For you).
+  useEffect(() => recordView(id, 0, true), [id]);
   const deletePost = useDeletePost(id);
   const [confirming, setConfirming] = useState(false);
 

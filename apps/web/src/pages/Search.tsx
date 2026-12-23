@@ -1,3 +1,4 @@
+import { PeopleSuggestions } from "../components/PeopleSuggestions";
 import { SEARCH_MAX_CHARS, SEARCH_MIN_CHARS, type PersonResult, type SearchTab } from "@revo/contracts";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
@@ -87,6 +88,7 @@ export function Search() {
         </div>
 
         {!ready && <p className="field__hint">{t("search.hint")}</p>}
+        {!query && <PeopleSuggestions />}
         {ready && results.isPending && <div className="skeleton post post--skeleton" aria-busy="true" />}
         {results.isError && <p className="notice">{t("error.generic")}</p>}
         {ready && nothing && (

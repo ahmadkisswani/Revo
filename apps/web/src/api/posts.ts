@@ -18,7 +18,7 @@ const pageLimit = (cursor: string) => `limit=${cursor ? NEXT_PAGE : FIRST_PAGE}`
 const postKey = (id: string) => ["posts", "post", id] as const;
 const commentsKey = (id: string) => ["posts", "comments", id] as const;
 
-export function useFeed(scope: "everyone" | "following" = "everyone") {
+export function useFeed(scope: "foryou" | "everyone" | "following" = "foryou") {
   return useInfiniteQuery({
     queryKey: [...FEED_KEY, scope],
     initialPageParam: "",
