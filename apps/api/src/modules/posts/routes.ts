@@ -3,6 +3,7 @@ import {
   MAX_PHOTO_BYTES,
   MAX_POST_PHOTOS,
   pinInput,
+  answerInput,
   postInput,
   updateCommentInput,
   updatePostInput,
@@ -32,6 +33,8 @@ import {
   postsBy,
   setLike,
   updatePost,
+  markAnswer,
+  questions,
 } from "./service";
 
 /** Room for four full-size photos plus the text fields. */
@@ -58,7 +61,16 @@ async function readNewPost(request: Request) {
     const value = form.get(name);
     return typeof value === "string" ? value : undefined;
   };
-  const input = parseValue({ body: text("body"), carId: text("carId"), groupId: text("groupId") }, postInput);
+  const input = parseValue(
+    {
+      body: text("body"),
+      carId: text("carId"),
+      groupId: text("groupId"),
+      question: text("question") === "1" ? true : undefined,
+      topic: text("topic") || undefined,
+    },
+    postInput,
+  );
   const uploads = form.getAll("photos").filter((value): value is File => typeof value !== "string");
   if (uploads.length > MAX_POST_PHOTOS) throw ApiError.validation({ photos: "post.photos.full" });
   const files: { bytes: ArrayBuffer; type: PhotoType }[] = [];
@@ -91,11 +103,37 @@ export const postsRoutes = new Hono<AppEnv>()
   )
   .post("/", rateLimit("WRITE_LIMITER", "post"), async (c) => {
     const { input, files } = await readNewPost(c.req.raw);
-    await screen(c, input.body);
+    await screen(c, input.body, input.topic);
     await screenPhotos(c, files);
+    if (input.question && input.groupId) throw ApiError.validation({ question: "post.question.group" });
     const { post, eventId } = await createPost(c.env, photoStore(c.env), callerOf(c), input, files);
     c.executionCtx.waitUntil(relayOutbox(c.env, "POSTS_DB", [eventId]).catch(() => undefined));
     return c.json(post, 201);
+  })
+  // Ask the community (ADR 0033). Before /:id, so "questions" isn't read as a post id.
+  .get("/questions", async (c) =>
+    c.json(
+      await questions(c.env, callerOf(c).accountId, {
+        cursor: c.req.query("cursor") || undefined,
+        unanswered: c.req.query("filter") === "unanswered",
+        topic: (c.req.query("topic") ?? "").trim().slice(0, 40) || undefined,
+      }),
+    ),
+  )
+  .put("/:id/answer", rateLimit("WRITE_LIMITER", "post"), async (c) => {
+    const { commentId } = await parseBody(c.req.raw, answerInput);
+    const me = callerOf(c);
+    const postId = c.req.param("id");
+    const answerer = await markAnswer(c.env, me.accountId, postId, commentId);
+    if (answerer)
+      c.executionCtx.waitUntil(
+        c.env.ALERTS.notify([answerer], {
+          kind: "best_answer",
+          actor: me.displayName,
+          url: `/posts/${postId}`,
+        }),
+      );
+    return c.body(null, 204);
   })
   .get("/:id", async (c) => c.json(await getPost(c.env, c.req.param("id"), callerOf(c).accountId)))
   // "More like this": posts with the closest meaning (ADR 0017).

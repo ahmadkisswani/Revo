@@ -40,6 +40,12 @@ export function PostCard({
             {post.editedAt && ` · ${t("posts.edited")}`}
           </span>
         </span>
+        {post.question && (
+          <span className={`q-badge${post.answerId ? " q-badge--done" : ""}`}>
+            {post.answerId ? t("ask.answered") : t("ask.question")}
+            {post.topic && ` · ${post.topic}`}
+          </span>
+        )}
       </header>
 
       {post.kind === "car_added" ? (

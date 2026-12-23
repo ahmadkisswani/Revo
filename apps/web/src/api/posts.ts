@@ -52,11 +52,20 @@ export function usePost(id: string) {
 export function useCreatePost() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { body: string; carId: string; photos: Blob[]; groupId?: string }) => {
+    mutationFn: async (input: {
+      body: string;
+      carId: string;
+      photos: Blob[];
+      groupId?: string;
+      question?: boolean;
+      topic?: string;
+    }) => {
       const form = new FormData();
       if (input.body.trim()) form.set("body", input.body.trim());
       if (input.carId) form.set("carId", input.carId);
       if (input.groupId) form.set("groupId", input.groupId);
+      if (input.question) form.set("question", "1");
+      if (input.question && input.topic?.trim()) form.set("topic", input.topic.trim());
       input.photos.forEach((photo, i) => form.append("photos", photo, `photo-${i}.webp`));
       let response: Response;
       try {
@@ -273,5 +282,32 @@ export function usePinComment(postId: string) {
   return useMutation({
     mutationFn: (commentId: string | null) => api<void>("PUT", `/posts/${postId}/pin`, { commentId }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: commentsKey(postId) }),
+  });
+}
+
+/** Ask the community (ADR 0033): questions, all or unanswered, optionally for one car make. */
+export function useQuestions(filter: "all" | "unanswered", topic: string) {
+  return useInfiniteQuery({
+    queryKey: ["posts", "questions", filter, topic.toLowerCase()],
+    initialPageParam: "",
+    queryFn: ({ pageParam }) =>
+      api<PostPage>(
+        "GET",
+        `/posts/questions?filter=${filter}${topic ? `&topic=${encodeURIComponent(topic)}` : ""}${pageParam ? `&cursor=${encodeURIComponent(pageParam)}` : ""}`,
+      ),
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
+  });
+}
+
+/** The person who asked marks the best answer (or clears it with null). */
+export function useMarkAnswer(postId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (commentId: string | null) => api<void>("PUT", `/posts/${postId}/answer`, { commentId }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: commentsKey(postId) }),
+        queryClient.invalidateQueries({ queryKey: ["posts"] }),
+      ]),
   });
 }

@@ -76,7 +76,7 @@ export function PostPage() {
         {reporting && (
           <ReportSheet target={{ kind: "post", targetId: id }} onClose={() => setReporting(false)} />
         )}
-        {post.data && <Comments postId={id} />}
+        {post.data && <Comments postId={id} question={!!post.data.question} />}
         {post.data && <MoreLikeThis postId={id} />}
       </section>
     </>
