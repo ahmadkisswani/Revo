@@ -1205,3 +1205,80 @@ button.topbar__back {
 .appeal__note {
   font-size: 0.9rem;
 }
+
+/* Settings → Notifications (ADR 0032) */
+.notify {
+  display: grid;
+  gap: 12px;
+}
+.notify__list {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+.notify__list legend {
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 52px;
+  padding: 8px 0;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 10%, transparent);
+}
+.switch-row > span {
+  display: grid;
+  gap: 2px;
+}
+.switch-row input[role="switch"] {
+  appearance: none;
+  flex: none;
+  width: 46px;
+  height: 28px;
+  border-radius: 14px;
+  background: color-mix(in srgb, currentColor 22%, transparent);
+  position: relative;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.switch-row input[role="switch"]::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 3px;
+  inset-inline-start: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s;
+}
+.switch-row input[role="switch"]:checked {
+  background: var(--signal);
+}
+.switch-row input[role="switch"]:checked::after {
+  transform: translateX(18px);
+}
+[dir="rtl"] .switch-row input[role="switch"]:checked::after {
+  transform: translateX(-18px);
+}
+.switch-row input[role="switch"]:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.notify__hours {
+  padding: 8px 0;
+  gap: 16px;
+}
+.notify__privacy {
+  font-size: 0.85rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  .switch-row input[role="switch"],
+  .switch-row input[role="switch"]::after {
+    transition: none;
+  }
+}

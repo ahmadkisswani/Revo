@@ -105,6 +105,18 @@ jobs:
       - name: Deploy alerts
         run: npm run deploy:production -w @revo/alerts
 
+      # Phone notifications (ADR 0032): the signing key is made once, here, and never shown.
+      # Changing it later would only mean phones subscribe again.
+      - name: Notification key (first time only)
+        run: |
+          names=$(npx wrangler secret list --env production -c apps/alerts/wrangler.jsonc --format json 2>/dev/null || echo "[]")
+          if echo "$names" | grep -q '"VAPID_PRIVATE_JWK"'; then
+            echo "Production already has its notification key."
+          else
+            node -e 'crypto.subtle.generateKey({name:"ECDSA",namedCurve:"P-256"},true,["sign"]).then(k=>crypto.subtle.exportKey("jwk",k.privateKey)).then(j=>process.stdout.write(JSON.stringify(j)))' \
+              | npx wrangler secret put VAPID_PRIVATE_JWK --env production -c apps/alerts/wrangler.jsonc
+          fi
+
       - name: Deploy moderation
         run: |
           npm run deploy:production -w @revo/moderation

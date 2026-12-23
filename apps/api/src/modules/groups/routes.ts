@@ -1,3 +1,5 @@
+import type { Env } from "../../env";
+import { displayName } from "../push/routes";
 import { groupInput, groupUpdateInput } from "@revo/contracts";
 import { Hono } from "hono";
 import type { AppEnv } from "../../env";
@@ -68,9 +70,14 @@ export const groupRoutes = new Hono<AppEnv>()
     await deleteGroup(c.env, callerOf(c).accountId, c.req.param("id"));
     return c.body(null, 204);
   })
-  .post("/:id/join", rateLimit("WRITE_LIMITER", "group-join"), async (c) =>
-    c.json(await joinGroup(c.env, callerOf(c).accountId, c.req.param("id"))),
-  )
+  .post("/:id/join", rateLimit("WRITE_LIMITER", "group-join"), async (c) => {
+    const me = callerOf(c).accountId;
+    const group = await joinGroup(c.env, me, c.req.param("id"));
+    // A request to a private group: tell the owner and moderators (ADR 0032).
+    if (group.me?.status === "pending")
+      c.executionCtx.waitUntil(tellModerators(c.env, group.id, me, group.name));
+    return c.json(group);
+  })
   .post("/:id/leave", async (c) => {
     await leaveGroup(c.env, callerOf(c).accountId, c.req.param("id"));
     return c.body(null, 204);
@@ -92,6 +99,10 @@ export const groupRoutes = new Hono<AppEnv>()
       action,
       Number(body.hours) || 24,
     );
+    if (action === "invite")
+      c.executionCtx.waitUntil(
+        tellInvited(c.env, c.req.param("id"), callerOf(c).accountId, c.req.param("accountId")),
+      );
     return c.body(null, 204);
   })
   .get("/:id/posts", async (c) =>
@@ -99,3 +110,32 @@ export const groupRoutes = new Hono<AppEnv>()
       await groupPosts(c.env, callerOf(c).accountId, c.req.param("id"), c.req.query("cursor") || undefined),
     ),
   );
+
+async function tellModerators(env: Env, groupId: string, asker: string, groupName: string) {
+  const { results } = await env.GROUPS_DB.prepare(
+    "SELECT account_id FROM group_members WHERE group_id = ? AND role IN ('owner', 'moderator') AND status = 'active'",
+  )
+    .bind(groupId)
+    .all<{ account_id: string }>();
+  await env.ALERTS.notify(
+    results.map((r) => r.account_id),
+    {
+      kind: "group_request",
+      actor: await displayName(env, asker),
+      url: `/groups/${groupId}`,
+      extra: groupName,
+    },
+  );
+}
+
+async function tellInvited(env: Env, groupId: string, by: string, invited: string) {
+  const row = await env.GROUPS_DB.prepare("SELECT name FROM groups WHERE id = ?")
+    .bind(groupId)
+    .first<{ name: string }>();
+  await env.ALERTS.notify([invited], {
+    kind: "group_invite",
+    actor: await displayName(env, by),
+    url: `/groups/${groupId}`,
+    extra: row?.name ?? "",
+  });
+}

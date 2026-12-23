@@ -620,6 +620,27 @@ export const en = {
   "admin.liftSuspension": "Lift suspension",
   "admin.keepSuspension": "Keep it",
   "admin.failed": "Couldn't load. Try again.",
+  "push.title": "Notifications",
+  "push.onThisPhone": "On this phone",
+  "push.onText": "Revo can tell you when something happens.",
+  "push.offText": "Turn on to hear about messages, comments and more.",
+  "push.unsupported": "This browser can't show notifications.",
+  "push.installFirst":
+    "On iPhone, add Revo to your Home Screen first (Share → Add to Home Screen), then open it from there.",
+  "push.blocked": "Notifications are blocked for Revo. Allow them in your phone's settings, then try again.",
+  "push.notReady": "Notifications aren't ready yet. Try again later.",
+  "push.failed": "That didn't work. Try again.",
+  "push.tellMe": "Tell me about",
+  "push.kind.messages": "Messages",
+  "push.kind.comments": "Comments, replies and mentions",
+  "push.kind.likes": "Likes",
+  "push.kind.follows": "New followers",
+  "push.kind.groups": "Group invites and requests",
+  "push.quiet": "Quiet at night",
+  "push.quietText": "No notifications in these hours.",
+  "push.from": "From",
+  "push.to": "to",
+  "push.privacy": "Notifications never show what a message says, only who sent it.",
 } as const;
 
 export type MessageKey = keyof typeof en;

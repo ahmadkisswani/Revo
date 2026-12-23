@@ -37,6 +37,12 @@ export function I18nProvider({ children, language: forced }: { children: ReactNo
 
   useEffect(() => {
     document.documentElement.lang = language;
+    // The service worker writes notifications in the app's language (ADR 0032).
+    if (typeof caches !== "undefined")
+      void caches
+        .open("revo-v1-prefs")
+        .then((cache) => cache.put("/__lang", new Response(language)))
+        .catch(() => undefined);
     document.documentElement.dir = language === "ar" ? "rtl" : "ltr";
   }, [language]);
 

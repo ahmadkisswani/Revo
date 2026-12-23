@@ -1,9 +1,11 @@
 import type { AlertPage } from "@revo/contracts";
 import type { CommentAdded, PersonFollowed, PostLiked } from "@revo/contracts/events";
 import { WorkerEntrypoint } from "cloudflare:workers";
+import type { PushPrefs } from "@revo/contracts";
+import * as push from "./push";
 import { applyAlertEvent, listAlerts, markAllRead, unreadCount } from "./service";
 
-export interface Env {
+export interface Env extends push.PushEnv {
   ALERTS_DB: D1Database;
 }
 
@@ -32,5 +34,28 @@ export default class AlertsService extends WorkerEntrypoint<Env> {
   /** Turns an event into alerts, once. Returns who got a new alert, so the caller can tell them live. */
   apply(event: PostLiked | CommentAdded | PersonFollowed): Promise<string[]> {
     return applyAlertEvent(this.env, event);
+  }
+
+  // ---- Phone notifications (ADR 0032)
+  pushKey(): string | null {
+    return push.pushKey(this.env);
+  }
+  subscribe(me: string, endpoint: string): Promise<boolean> {
+    return push.subscribe(this.env, me, endpoint);
+  }
+  unsubscribe(me: string, endpoint: string): Promise<void> {
+    return push.unsubscribe(this.env, me, endpoint);
+  }
+  pushPrefs(me: string): Promise<PushPrefs> {
+    return push.getPrefs(this.env, me);
+  }
+  savePushPrefs(me: string, prefs: PushPrefs): Promise<void> {
+    return push.savePrefs(this.env, me, prefs);
+  }
+  notify(ids: string[], notice: push.Notice): Promise<void> {
+    return push.notify(this.env, ids, notice);
+  }
+  latestPush(me: string) {
+    return push.latest(this.env, me);
   }
 }

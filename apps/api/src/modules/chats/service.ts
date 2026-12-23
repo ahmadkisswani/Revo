@@ -184,7 +184,7 @@ export async function sendMessage(
   id: string,
   body: string,
   media: StoredMedia[],
-): Promise<{ message: ChatMessage; to: string }> {
+): Promise<{ message: ChatMessage; to: string; requested: boolean }> {
   const row = await chatFor(env, me, id);
   const to = other(row, me);
   if (row.status === "declined") throw ApiError.forbidden("This chat is closed");
@@ -212,6 +212,8 @@ export async function sendMessage(
       created_at: now,
     }),
     to,
+    /** Still a request: the other person hasn't answered yet. */
+    requested: row.status === "request" && !accepts,
   };
 }
 

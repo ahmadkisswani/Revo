@@ -1,3 +1,4 @@
+import { displayName } from "../push/routes";
 import {
   MAX_CHAT_PHOTOS,
   MAX_CHAT_TEXT,
@@ -138,8 +139,20 @@ export const chatRoutes = new Hono<AppEnv>()
       });
       stored.push({ kind: "voice", id, ms: Math.round(voiceMs) });
     }
-    const { message, to } = await sendMessage(c.env, me, chatId, text, stored);
-    c.executionCtx.waitUntil(signal(c.env, to, { type: "chat", chatId }));
+    const { message, to, requested } = await sendMessage(c.env, me, chatId, text, stored);
+    c.executionCtx.waitUntil(
+      Promise.all([
+        signal(c.env, to, { type: "chat", chatId }),
+        // Only the sender's name goes into the notification, never the message (ADR 0032).
+        displayName(c.env, me).then((actor) =>
+          c.env.ALERTS.notify([to], {
+            kind: requested ? "request" : "message",
+            actor,
+            url: `/chats/${chatId}`,
+          }),
+        ),
+      ]),
+    );
     return c.json(message, 201);
   })
   // Photos and voice notes: only the two people in the chat can load them, never cached by others.
