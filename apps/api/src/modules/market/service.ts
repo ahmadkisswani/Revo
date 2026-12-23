@@ -1,3 +1,4 @@
+import { avatarUrls } from "../people/service";
 import { MAX_LISTING_PHOTOS } from "@revo/contracts";
 import { outboxInsert } from "../../lib/outbox";
 import type { SearchDoc } from "@revo/search";
@@ -477,10 +478,15 @@ export async function listConversations(env: Env, me: string): Promise<Conversat
       `${CONVERSATION_SELECT} WHERE c.seller_id = ? ORDER BY c.last_message_at DESC LIMIT 50`,
     ).bind(me),
   ]);
-  return [...(asBuyer?.results ?? []), ...(asSeller?.results ?? [])]
+  const list = [...(asBuyer?.results ?? []), ...(asSeller?.results ?? [])]
     .sort((a, b) => b.last_message_at.localeCompare(a.last_message_at))
     .slice(0, 50)
     .map((row) => toConversation(row, me));
+  const avatars = await avatarUrls(
+    env,
+    list.map((c) => c.with.id),
+  );
+  return list.map((c) => ({ ...c, with: { ...c.with, avatarUrl: avatars.get(c.with.id) ?? null } }));
 }
 
 /** Messages oldest first; `after` returns only newer ones (for polling). Reading marks them read. */

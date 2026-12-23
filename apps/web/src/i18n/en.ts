@@ -196,7 +196,8 @@ export const en = {
   "garage.sell": "Sell or rent this car",
   "inbox.title": "Inbox",
   "inbox.empty": "No messages yet",
-  "inbox.emptyText": "When you message a seller, or someone asks about your listing, the chat shows up here.",
+  "inbox.emptyText":
+    "Message someone from their profile, or ask a seller about a listing. Your chats show up here.",
   "inbox.you": "You:",
   "inbox.buying": "Buying",
   "inbox.selling": "Selling",
@@ -664,6 +665,20 @@ export const en = {
   "error.post.question.group": "Questions go to everyone, not to a group.",
   "error.answer.own": "Pick someone else's answer.",
   "error.post.topic.long": "Keep the make short.",
+  "alerts.and": "and",
+  "alerts.others": "and {n} others",
+  "alerts.new": "New",
+  "alerts.section.new": "New",
+  "alerts.section.today": "Today",
+  "alerts.section.week": "This week",
+  "alerts.section.earlier": "Earlier",
+  "inbox.unread": "Unread",
+  "inbox.search": "Search people and listings",
+  "inbox.noMatch": "No chats match.",
+  "inbox.requestsOne": "1 person wants to message you",
+  "inbox.requestsMany": "{n} people want to message you",
+  "inbox.requestsHint": "People you don't follow. They won't know you've seen it until you answer.",
+  "alerts.otherOne": "and 1 other",
 } as const;
 
 export type MessageKey = keyof typeof en;
