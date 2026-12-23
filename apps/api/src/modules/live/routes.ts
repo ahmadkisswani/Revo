@@ -11,7 +11,9 @@ import { callerOf, requireCaller } from "../../middleware/session";
 export const liveRoutes = new Hono<AppEnv>().get("/", requireCaller, async (c) => {
   if (c.req.header("Upgrade") !== "websocket") throw ApiError.validation({ live: "live.websocket" });
   const origin = c.req.header("Origin")?.replace(/\/$/, "");
-  if (!origin || !isOwnOrigin(c.env, origin, c.req.url)) {
+  // Phone apps sign in with a bearer token and send no Origin; browsers must come from Revo.
+  const app = callerOf(c).via === "token" && !origin;
+  if (!app && (!origin || !isOwnOrigin(c.env, origin, c.req.url))) {
     throw ApiError.forbidden("Origin not allowed");
   }
   const hub = c.env.LIVE.get(c.env.LIVE.idFromName(callerOf(c).accountId));

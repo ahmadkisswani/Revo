@@ -1,3 +1,4 @@
+import { SESSION_MODE_HEADER, SESSION_TOKEN_HEADER } from "@revo/contracts";
 import {
   forgotPasswordInput,
   googleSignInInput,
@@ -225,6 +226,12 @@ async function sessionUser(c: Context<AppEnv>, account: Parameters<typeof toSess
 /** Password, passkey and Google sign-in all end here: one kind of Revo session. */
 async function startSession(c: Context<AppEnv>, accountId: string) {
   const token = await createSession(c.env, accountId, c.req.header("user-agent"));
+  // Phone apps ask for the token itself (ADR 0026); browsers get it as an HttpOnly cookie.
+  if (c.req.header(SESSION_MODE_HEADER) === "token") {
+    c.header(SESSION_TOKEN_HEADER, token);
+    c.header("Cache-Control", "no-store");
+    return;
+  }
   c.header("Set-Cookie", serializeSessionCookie(token, cookieOptions(c.req.url)), { append: true });
 }
 

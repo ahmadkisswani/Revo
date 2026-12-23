@@ -46,7 +46,10 @@ export const requestContext: MiddlewareHandler<AppEnv> = async (c, next) => {
  * (a cross-site form cannot set it) and, when the browser sends an Origin, it must be ours.
  */
 export const csrfGuard: MiddlewareHandler<AppEnv> = async (c, next) => {
-  if (!SAFE_METHODS.has(c.req.method)) {
+  // Bearer-token requests (phone apps) carry no cookie, and another website can't add the
+  // Authorization header without our permission (no CORS), so there is nothing to forge.
+  const tokenRequest = c.req.header("authorization")?.startsWith("Bearer ") && !c.req.header("cookie");
+  if (!SAFE_METHODS.has(c.req.method) && !tokenRequest) {
     if (c.req.header(CLIENT_HEADER) !== CLIENT_HEADER_VALUE) {
       throw ApiError.forbidden("Missing client header");
     }
