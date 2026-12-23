@@ -176,6 +176,14 @@ export type ApiErrorCode =
 
 /** Header every state-changing request from the web app must carry (CSRF defence). */
 export const CLIENT_HEADER = "X-Revo-Client";
+
+/**
+ * Phone apps (ADR 0026): send `X-Revo-Session: token` when signing in to get the session as the
+ * `X-Revo-Session-Token` response header instead of a cookie, then send it as
+ * `Authorization: Bearer <token>` on every request.
+ */
+export const SESSION_MODE_HEADER = "X-Revo-Session";
+export const SESSION_TOKEN_HEADER = "X-Revo-Session-Token";
 export const CLIENT_HEADER_VALUE = "web";
 
 /** Every validation and field code the API can return. */

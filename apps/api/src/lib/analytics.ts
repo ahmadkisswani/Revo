@@ -23,8 +23,7 @@ export async function recordActive(env: Env, caller: Caller, request: Request): 
       caller.accountId,
       /^[A-Z]{2}$/.test(country) ? country : "XX",
       platformOf(request.headers.get("user-agent") ?? undefined),
-      // Phone apps sign in with a bearer token (ADR 0026); browsers use the cookie.
-      request.headers.get("authorization")?.startsWith("Bearer ") ? "phone-app" : "web",
+      caller.via === "token" ? "phone-app" : "web",
     )
     .run();
 }
