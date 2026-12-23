@@ -3,7 +3,7 @@ import type { CommentAdded, PersonFollowed, PostLiked } from "@revo/contracts/ev
 import { WorkerEntrypoint } from "cloudflare:workers";
 import type { PushPrefs } from "@revo/contracts";
 import * as push from "./push";
-import { applyAlertEvent, listAlerts, markAllRead, unreadCount } from "./service";
+import { addGroupAlert, applyAlertEvent, listAlerts, markAllRead, unreadCount } from "./service";
 
 export interface Env extends push.PushEnv {
   ALERTS_DB: D1Database;
@@ -57,5 +57,10 @@ export default class AlertsService extends WorkerEntrypoint<Env> {
   }
   latestPush(me: string) {
     return push.latest(this.env, me);
+  }
+
+  /** A group invite or join request (ADR 0035). Returns who got a new alert. */
+  groupAlert(recipients: string[], alert: Parameters<typeof addGroupAlert>[2]): Promise<string[]> {
+    return addGroupAlert(this.env, recipients, alert);
   }
 }

@@ -16,6 +16,8 @@ const TEXT: Record<Alert["kind"], MessageKey> = {
   follow: "alerts.followed",
   reply: "alerts.replied",
   mention: "alerts.mentioned",
+  group_invite: "alerts.groupInvite",
+  group_request: "alerts.groupRequest",
 };
 const ICON: Record<Alert["kind"], IconName> = {
   like: "heart",
@@ -23,6 +25,8 @@ const ICON: Record<Alert["kind"], IconName> = {
   follow: "me",
   reply: "comment",
   mention: "at",
+  group_invite: "people",
+  group_request: "people",
 };
 
 /** One row: a single alert, or several likes/follows folded together ("Lina and 3 others…"). */
@@ -97,6 +101,7 @@ export function Alerts() {
 
   const target = (row: Row) => {
     const first = row.alerts[0]!;
+    if (first.group) return `/groups/${first.group.id}`;
     if (first.postId) return `/posts/${first.postId}`;
     if (row.alerts.length > 1 && me) return `/people/${me.id}/followers`;
     return `/people/${first.actor.id}`;
@@ -148,7 +153,7 @@ export function Alerts() {
                       </span>
                       <span className="conversation__text">
                         <span className="alert-row__text">
-                          {who(row)} {t(TEXT[row.kind])}{" "}
+                          {who(row)} {t(TEXT[row.kind]).replace("{group}", first.group?.name ?? "")}{" "}
                           <span className="conversation__time">{timeAgo(first.createdAt, language)}</span>
                         </span>
                         {first.snippet && row.alerts.length === 1 && (

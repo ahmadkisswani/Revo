@@ -636,7 +636,8 @@ export interface CommentPage {
 
 // ---------------------------------------------------------------- alerts
 
-export type AlertKind = "like" | "comment" | "follow" | "reply" | "mention";
+export type AlertKind =
+  "like" | "comment" | "follow" | "reply" | "mention" | "group_invite" | "group_request";
 
 /** "Rami liked your post", "Dana commented: …", "Fadi started following you". */
 export interface Alert {
@@ -645,6 +646,8 @@ export interface Alert {
   actor: { id: string; name: string; avatarUrl?: string | null };
   /** The post it is about (likes and comments). */
   postId: string | null;
+  /** Group invites and requests (ADR 0035). */
+  group?: { id: string; name: string } | null;
   /** The start of the comment, for comments. */
   snippet: string | null;
   createdAt: string;

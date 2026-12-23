@@ -710,4 +710,7 @@ export const ar: Record<MessageKey, string> = {
   "count.posts.other": "منشور",
   "profile.followingLabel": "يتابع",
   "me.tabs": "أقسام الملف",
+  "ask.shortcut": "الأسئلة",
+  "alerts.groupInvite": "دعاك للانضمام إلى {group}",
+  "alerts.groupRequest": "طلب الانضمام إلى {group}",
 };

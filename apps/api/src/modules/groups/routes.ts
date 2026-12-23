@@ -1,3 +1,4 @@
+import { signal } from "../live/hub";
 import type { Env } from "../../env";
 import { displayName } from "../push/routes";
 import { groupInput, groupUpdateInput } from "@revo/contracts";
@@ -117,25 +118,24 @@ async function tellModerators(env: Env, groupId: string, asker: string, groupNam
   )
     .bind(groupId)
     .all<{ account_id: string }>();
-  await env.ALERTS.notify(
+  // In Alerts (ADR 0035) and on the phone; the open app is told at once.
+  const told = await env.ALERTS.groupAlert(
     results.map((r) => r.account_id),
-    {
-      kind: "group_request",
-      actor: await displayName(env, asker),
-      url: `/groups/${groupId}`,
-      extra: groupName,
-    },
+    { kind: "group_request", actorId: asker, actorName: await displayName(env, asker), groupId, groupName },
   );
+  await Promise.all(told.map((id) => signal(env, id, { type: "alert" })));
 }
 
 async function tellInvited(env: Env, groupId: string, by: string, invited: string) {
   const row = await env.GROUPS_DB.prepare("SELECT name FROM groups WHERE id = ?")
     .bind(groupId)
     .first<{ name: string }>();
-  await env.ALERTS.notify([invited], {
+  const told = await env.ALERTS.groupAlert([invited], {
     kind: "group_invite",
-    actor: await displayName(env, by),
-    url: `/groups/${groupId}`,
-    extra: row?.name ?? "",
+    actorId: by,
+    actorName: await displayName(env, by),
+    groupId,
+    groupName: row?.name ?? "",
   });
+  await Promise.all(told.map((id) => signal(env, id, { type: "alert" })));
 }

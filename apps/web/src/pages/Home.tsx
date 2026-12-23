@@ -58,11 +58,11 @@ export function Home() {
         <nav className="shortcuts" aria-label={t("me.quick")}>
           <Link to="/questions" className="shortcut">
             <Icon name="comment" size={20} />
-            {t("ask.title")}
+            <span>{t("ask.shortcut")}</span>
           </Link>
           <Link to="/groups" className="shortcut">
             <Icon name="people" size={20} />
-            {t("group.title")}
+            <span>{t("group.title")}</span>
           </Link>
         </nav>
 

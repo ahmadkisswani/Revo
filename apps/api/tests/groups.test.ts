@@ -106,4 +106,41 @@ describe("groups", () => {
     expect((await member.client.call("POST", `/groups/${group.id}/join`)).status).toBe(403);
     expect((await owner.client.call("POST", `/groups/${group.id}/leave`)).status).toBe(409);
   });
+
+  it("puts join requests and invites in Alerts, with the group's name (ADR 0035)", async () => {
+    const owner = await person("Owner Alerts");
+    const asker = await person("Asker Alerts");
+    const friend = await person("Friend Alerts");
+    const group = (
+      await owner.client.call("POST", "/groups", { name: "Mustang Club", visibility: "private" })
+    ).body as { id: string };
+    type Page = {
+      items: { kind: string; actor: { name: string }; group?: { id: string; name: string } | null }[];
+    };
+
+    expect((await asker.client.call("POST", `/groups/${group.id}/join`)).status).toBe(200);
+    // Asking again doesn't add a second alert.
+    await asker.client.call("POST", `/groups/${group.id}/leave`);
+    await asker.client.call("POST", `/groups/${group.id}/join`);
+    const ownerAlerts = await eventually(async () => {
+      const body = (await owner.client.call("GET", "/alerts")).body as Page;
+      return body.items.some((a) => a.kind === "group_request") ? body : undefined;
+    });
+    expect(ownerAlerts.items.filter((a) => a.kind === "group_request")).toEqual([
+      expect.objectContaining({
+        actor: expect.objectContaining({ name: "Asker Alerts" }),
+        group: { id: group.id, name: "Mustang Club" },
+      }),
+    ]);
+
+    expect((await act(owner.client, group.id, friend.id, "invite")).status).toBe(204);
+    const friendAlerts = await eventually(async () => {
+      const body = (await friend.client.call("GET", "/alerts")).body as Page;
+      return body.items.length ? body : undefined;
+    });
+    expect(friendAlerts.items[0]).toMatchObject({ kind: "group_invite", group: { name: "Mustang Club" } });
+    expect((await friend.client.call("GET", "/alerts/unread")).body).toMatchObject({ count: 1 });
+    await friend.client.call("POST", "/alerts/read");
+    expect((await friend.client.call("GET", "/alerts/unread")).body).toMatchObject({ count: 0 });
+  });
 });

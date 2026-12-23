@@ -285,12 +285,12 @@ test("a driver posts a photo, another driver likes and comments, the author sees
   await expect(author.getByText(text)).toBeVisible();
   await expect(author.locator(".post img")).toBeVisible();
 
-  // The friend finds it in the feed, likes it and comments.
-  await friend.reload();
+  // The friend opens the post from its link, likes it and comments. (Not from "For you": that
+  // ranked list is kept for a few minutes, so a brand-new post isn't always on top.)
+  await friend.goto(new URL(author.url()).pathname);
   const post = friend.locator("article.post", { hasText: text });
   await post.getByRole("button", { name: /^Like/ }).click();
   await expect(post.getByRole("button", { name: /^Unlike · 1/ })).toBeVisible();
-  await post.getByRole("link", { name: /Comments/ }).click();
   await friend.getByLabel("Write a comment").fill("Lovely colour!");
   await friend.getByRole("button", { name: "Send" }).click();
   await expect(friend.getByText("Lovely colour!")).toBeVisible();
@@ -334,9 +334,15 @@ test("a driver follows another from their post and sees them in the Following fe
   await author.getByRole("button", { name: "Share" }).click();
   await expect(author).toHaveURL(/\/posts\//);
 
-  // The fan opens the author's profile from the post and follows them.
-  await fan.reload();
-  await fan.locator("article.post", { hasText: text }).getByRole("link", { name: "Hala Racer" }).click();
+  // The fan opens the post from its link (as if shared) and follows the author from it.
+  // Not from "For you": that is a ranked list kept for a few minutes, so a brand-new post
+  // is not always on top when other posts exist.
+  await fan.goto(new URL(author.url()).pathname);
+  await fan
+    .locator("article.post", { hasText: text })
+    .getByRole("link", { name: "Hala Racer" })
+    .first()
+    .click();
   await expect(fan.getByRole("heading", { name: "Hala Racer" }).first()).toBeVisible();
   await fan.getByRole("button", { name: "Follow" }).click();
   await expect(fan.getByRole("button", { name: "Following" })).toBeVisible();
