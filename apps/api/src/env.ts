@@ -30,6 +30,8 @@ export interface Env {
   /** GIF search (ADR 0034): a secret; without it the GIF button says GIFs aren't available. */
   GIPHY_API_KEY?: string;
   GIPHY_API_BASE?: string;
+  /** Tests only: a stand-in for Google's photo host (development). */
+  GOOGLE_PHOTO_TEST_ORIGIN?: string;
   /** One LiveHub per person: their open app windows (ADR 0012). */
   LIVE: DurableObjectNamespace<import("./modules/live/hub").LiveHub>;
   /** Car photos (Workers KV until R2 is enabled; see ADR 0005). */

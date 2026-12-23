@@ -1,3 +1,4 @@
+import { GooglePhotoOffer } from "../components/GooglePhotoOffer";
 import { AboutYou } from "../components/AboutYou";
 import { NotificationsPanel } from "../components/NotificationsPanel";
 import { useState, type ReactNode } from "react";
@@ -163,6 +164,7 @@ function EditProfile() {
   if (!user) return null;
   return (
     <div className="stack">
+      <GooglePhotoOffer />
       <div className="settings__photo avatar-edit">
         <label
           className="me-profile__photo"
