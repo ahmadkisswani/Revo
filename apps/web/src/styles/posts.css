@@ -1449,6 +1449,8 @@ button.topbar__back {
 /* Emoji, stickers and GIFs: one bottom sheet with tabs at the bottom. */
 .xsheet {
   align-items: flex-end;
+  /* Above the app's menu bar, so the sheet's own tabs show. */
+  z-index: 100;
 }
 .xsheet__panel {
   position: relative;
@@ -1480,10 +1482,15 @@ button.topbar__back {
   background: var(--paper-high);
   color: var(--muted);
 }
-.xsheet__search input {
+.xsheet .xsheet__search input[type="search"] {
   flex: 1;
   min-width: 0;
+  height: 100%;
+  padding: 0;
   border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  appearance: none;
   background: transparent;
   color: var(--ink);
 }

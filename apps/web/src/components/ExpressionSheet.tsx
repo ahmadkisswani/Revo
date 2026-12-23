@@ -1,5 +1,6 @@
 import type { Gif } from "@revo/contracts";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useGifs } from "../api/gifs";
 import { useDebounced } from "../hooks/useDebounced";
 import { useI18n } from "../i18n";
@@ -97,7 +98,8 @@ export function ExpressionSheet({
   const emoji = findEmoji(q);
   const off = pages[0]?.enabled === false;
 
-  return (
+  // Drawn at the top of the page, so it sits above the app's menu bar.
+  return createPortal(
     <div className="sheet xsheet" role="dialog" aria-modal="true" aria-label={t(`xs.${tab}`)}>
       <button type="button" className="sheet__backdrop" aria-hidden="true" tabIndex={-1} onClick={onClose} />
       <div className="xsheet__panel">
@@ -200,6 +202,7 @@ export function ExpressionSheet({
           ))}
         </nav>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

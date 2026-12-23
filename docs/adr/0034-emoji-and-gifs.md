@@ -22,6 +22,17 @@ People expect to react with emoji and GIFs in comments and chats.
 - "Powered by GIPHY" is shown in the picker, as GIPHY asks.
 - Tests use a stand-in GIPHY server (one clean GIF, one adult GIF) and never call GIPHY.
 
+## Update: one message bar, one sheet
+
+- **Message bar** (chats and comments): one rounded bar with a round camera button at the start,
+  the text, then mic, photos and a sticker button. With something to send, they give way to "Send".
+- **One bottom sheet** for emoji, stickers and GIFs: grab handle, search at the top, recently used
+  first (kept on the phone only), and the three kinds as tabs at the bottom. It is drawn at the top
+  of the page so it sits above the app's menu bar.
+- **Stickers** are GIPHY stickers (`GET /api/v1/gifs?type=stickers`), with the same rating checks
+  and storage as GIFs.
+- Emoji can be searched by English or Arabic words.
+
 ## Consequences
 
 - The GIF image itself loads from GIPHY's media server, so GIPHY sees the viewer's address
