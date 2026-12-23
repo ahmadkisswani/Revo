@@ -1,3 +1,4 @@
+import { TagPage } from "./pages/TagPage";
 import { Suspense, lazy, type ReactNode } from "react";
 import { Navigate, Route, Routes } from "react-router";
 import { useSession } from "./api/session";
@@ -117,6 +118,7 @@ export function App() {
       >
         <Route path="/home" element={<Home />} />
         <Route path="/search" element={<Search />} />
+        <Route path="/tags/:tag" element={<TagPage />} />
         <Route path="/market" element={<Market />} />
         <Route path="/market/new" element={<NewListing />} />
         <Route path="/market/:id" element={<ListingPage />} />

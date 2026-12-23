@@ -14,7 +14,11 @@ export function NewPost() {
   const navigate = useNavigate();
   const cars = useMyCars();
   const create = useCreatePost();
-  const [body, setBody] = useState("");
+  // From a tag's page, /post/new?tag=e46 starts with "#e46 " (ADR 0038).
+  const [body, setBody] = useState(() => {
+    const tag = new URLSearchParams(location.search).get("tag");
+    return tag ? `#${tag} ` : "";
+  });
   const [carId, setCarId] = useState("");
   // Posting inside a group (from the group's page: /post/new?group=<id>).
   const groupId = new URLSearchParams(location.search).get("group");

@@ -1,3 +1,5 @@
+import { normalizeTag } from "@revo/contracts";
+import { TrendingTags } from "../components/TrendingTags";
 import { PeopleSuggestions } from "../components/PeopleSuggestions";
 import { SEARCH_MAX_CHARS, SEARCH_MIN_CHARS, type PersonResult, type SearchTab } from "@revo/contracts";
 import { useEffect, useState, type ReactNode } from "react";
@@ -43,6 +45,8 @@ export function Search() {
   const listings = pages.flatMap((page) => page.listings);
   const nothing = results.isSuccess && posts.length + people.length + listings.length === 0;
   const ready = query.length >= SEARCH_MIN_CHARS;
+  // Typing "#something" offers that tag's page first (ADR 0038).
+  const tagSearch = query.startsWith("#") ? normalizeTag(query.slice(1)) : null;
 
   const choose = (next: SearchTab) => {
     const copy = new URLSearchParams(params);
@@ -88,6 +92,13 @@ export function Search() {
         </div>
 
         {!ready && <p className="field__hint">{t("search.hint")}</p>}
+        {!query && <TrendingTags />}
+        {tagSearch && (
+          <Link to={`/tags/${encodeURIComponent(tagSearch)}`} className="trending__tag trending__tag--wide">
+            <strong dir="auto">#{tagSearch}</strong>
+            <small>{t("tags.see")}</small>
+          </Link>
+        )}
         {!query && <PeopleSuggestions />}
         {ready && results.isPending && <div className="skeleton post post--skeleton" aria-busy="true" />}
         {results.isError && <p className="notice">{t("error.generic")}</p>}

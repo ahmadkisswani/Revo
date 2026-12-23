@@ -1,3 +1,4 @@
+import { PostText } from "./PostText";
 import { useViewTime } from "../lib/useViewTime";
 import type { Post } from "@revo/contracts";
 import { Link } from "react-router";
@@ -55,7 +56,7 @@ export function PostCard({
       ) : (
         post.body && (
           <p className="post__body" dir="auto">
-            {post.body}
+            <PostText text={post.body} />
           </p>
         )
       )}

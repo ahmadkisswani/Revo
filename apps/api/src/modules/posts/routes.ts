@@ -8,6 +8,7 @@ import {
   postInput,
   updateCommentInput,
   updatePostInput,
+  normalizeTag,
 } from "@revo/contracts";
 import { forYou } from "./foryou";
 import { Hono, type Context } from "hono";
@@ -36,6 +37,8 @@ import {
   updatePost,
   markAnswer,
   questions,
+  postsWithTag,
+  trendingTags,
 } from "./service";
 
 /** Room for four full-size photos plus the text fields. */
@@ -110,6 +113,21 @@ export const postsRoutes = new Hono<AppEnv>()
     const { post, eventId } = await createPost(c.env, photoStore(c.env), callerOf(c), input, files);
     c.executionCtx.waitUntil(relayOutbox(c.env, "POSTS_DB", [eventId]).catch(() => undefined));
     return c.json(post, 201);
+  })
+  // Hashtags (ADR 0038). Before /:id, so "tags" isn't read as a post id.
+  .get("/tags", async (c) => c.json({ tags: await trendingTags(c.env, Number(c.req.query("limit")) || 10) }))
+  .get("/tags/:tag", async (c) => {
+    const tag = normalizeTag(c.req.param("tag").replace(/^#/, ""));
+    if (!tag) throw ApiError.validation({ tag: "tag.invalid" });
+    return c.json(
+      await postsWithTag(
+        c.env,
+        callerOf(c).accountId,
+        tag,
+        c.req.query("cursor") || undefined,
+        Number(c.req.query("limit")) || undefined,
+      ),
+    );
   })
   // Ask the community (ADR 0033). Before /:id, so "questions" isn't read as a post id.
   .get("/questions", async (c) =>
