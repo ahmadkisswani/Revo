@@ -2,7 +2,10 @@ import { DurableObject } from "cloudflare:workers";
 import type { Env } from "../../env";
 
 /** What the app is told. It then reloads what changed; nothing private travels in the signal. */
-export type LiveSignal = { type: "alert"; postId?: string } | { type: "message"; conversationId: string };
+export type LiveSignal =
+  | { type: "alert"; postId?: string }
+  | { type: "message"; conversationId: string }
+  | { type: "chat"; chatId: string };
 
 /**
  * One per person: holds that person's open app windows (WebSockets) and passes signals to them.

@@ -34,7 +34,15 @@ async function waitForHealth(timeoutMs = 120_000) {
 export async function setup() {
   rmSync(PERSIST_DIR, { recursive: true, force: true });
   mkdirSync(path.resolve(process.cwd(), "../web/dist"), { recursive: true });
-  for (const db of ["AUTH_DB", "PEOPLE_DB", "GARAGE_DB", "MARKET_DB", "POSTS_DB", "ANALYTICS_DB"]) {
+  for (const db of [
+    "AUTH_DB",
+    "PEOPLE_DB",
+    "GARAGE_DB",
+    "MARKET_DB",
+    "POSTS_DB",
+    "ANALYTICS_DB",
+    "CHATS_DB",
+  ]) {
     wrangler(["d1", "migrations", "apply", db, "--local", "--persist-to", PERSIST_DIR]);
   }
   // Services in their own Workers keep their own databases (ADR 0014).

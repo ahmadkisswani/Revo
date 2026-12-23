@@ -1,3 +1,4 @@
+import { useChatUnread } from "../api/chats";
 import { Suspense } from "react";
 import { NavLink, Outlet } from "react-router";
 import { useUnreadAlerts } from "../api/alerts";
@@ -25,9 +26,12 @@ export function AppShell() {
   const { t } = useI18n();
   useLiveUpdates();
   const unreadMessages = useUnreadCount();
+  const unreadChats = useChatUnread();
   const unreadAlerts = useUnreadAlerts();
   const badges: Record<string, number | undefined> = {
-    "/inbox": unreadMessages.data,
+    "/inbox":
+      (unreadMessages.data ?? 0) + (unreadChats.data?.count ?? 0) + (unreadChats.data?.requests ?? 0) ||
+      undefined,
     "/alerts": unreadAlerts.data,
   };
   return (

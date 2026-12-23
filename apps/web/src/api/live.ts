@@ -27,7 +27,10 @@ export function useSafetyNet(whenClosedMs: number): number {
   return open ? 5 * 60_000 : whenClosedMs;
 }
 
-type LiveSignal = { type: "alert"; postId?: string } | { type: "message"; conversationId: string };
+type LiveSignal =
+  | { type: "alert"; postId?: string }
+  | { type: "message"; conversationId: string }
+  | { type: "chat"; chatId: string };
 
 /**
  * Keeps one live connection open while the app is open. When the server says something changed,
@@ -52,6 +55,9 @@ export function useLiveUpdates() {
           void queryClient.invalidateQueries({ queryKey: ["posts", "post", signal.postId] });
           void queryClient.invalidateQueries({ queryKey: ["posts", "comments", signal.postId] });
         }
+      } else if (signal.type === "chat") {
+        // A private message: the chat, the list and the badge update at once (ADR 0029).
+        void queryClient.invalidateQueries({ queryKey: ["chats"] });
       } else {
         void queryClient.invalidateQueries({ queryKey: ["market", "thread", signal.conversationId] });
         void queryClient.invalidateQueries({ queryKey: ["market", "conversations"] });

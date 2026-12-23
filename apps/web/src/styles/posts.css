@@ -956,3 +956,46 @@ button.topbar__back {
 .admin__ranked li > :not(.admin__ranked-bar) {
   position: relative;
 }
+
+/* Private messages (ADR 0029). */
+.chat__who {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: inherit;
+  text-decoration: none;
+}
+.chat__request {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper-raised);
+}
+.chat__request p {
+  margin: 0;
+}
+.chat__request-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+.chat__photo img {
+  display: block;
+  max-inline-size: min(260px, 70vw);
+  border-radius: 10px;
+}
+.chat__voice {
+  inline-size: min(260px, 70vw);
+}
+.chat__seen,
+.chat__closed {
+  margin: 0 var(--space-4);
+  text-align: end;
+  font-size: 13px;
+  color: var(--muted);
+}
+.chat__attach {
+  cursor: pointer;
+}
