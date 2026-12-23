@@ -2152,3 +2152,17 @@ button.msg__media:focus-visible {
   outline: 2px solid var(--signal);
   outline-offset: 2px;
 }
+
+/* Photos and GIFs: same width, so their edges line up, and a little air between them and their
+   neighbours (text bubbles stay close together, 2px, like other chat apps). */
+.msg__media,
+img.msg__media--gif {
+  width: min(220px, 58vw);
+}
+.msg__stack:has(> .msg__media) {
+  gap: 6px;
+}
+.msg:has(.msg__media) + .msg,
+.msg + .msg:has(.msg__media) {
+  margin-top: 6px;
+}
