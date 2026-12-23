@@ -739,6 +739,17 @@ export const en = {
   "landing.step4Text": "List a part in a minute; buyers message you.",
   "landing.step5": "Join groups",
   "landing.step5Text": "Clubs for your make and your city.",
+  "voice.play": "Play voice message",
+  "voice.pause": "Pause",
+  "voice.position": "Position in the voice message",
+  "voice.speed": "Playback speed",
+  "msg.actions": "Message options",
+  "msg.react": "React",
+  "msg.copy": "Copy",
+  "msg.unsend": "Unsend",
+  "msg.reactions": "Reactions",
+  "chat.yesterday": "Yesterday",
+  "chat.newest": "Jump to the newest message",
 } as const;
 
 export type MessageKey = keyof typeof en;

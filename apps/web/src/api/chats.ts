@@ -50,7 +50,7 @@ export function useChatAction(id: string) {
 export interface Outgoing {
   body: string;
   photos: File[];
-  voice?: { blob: Blob; ms: number };
+  voice?: { blob: Blob; ms: number; peaks?: number[] };
   /** A GIPHY id (ADR 0034). */
   gif?: string;
 }
@@ -67,6 +67,7 @@ export function useSendChat(id: string) {
       if (out.voice) {
         form.set("voice", out.voice.blob, "voice");
         form.set("voiceMs", String(Math.round(out.voice.ms)));
+        if (out.voice.peaks?.length) form.set("peaks", JSON.stringify(out.voice.peaks));
       }
       const response = await fetch(`/api/v1/chats/${id}/messages`, {
         method: "POST",
@@ -85,5 +86,49 @@ export function useSendChat(id: string) {
       );
       void queryClient.invalidateQueries({ queryKey: [...CHATS, "list"] });
     },
+  });
+}
+
+/** React to a message, or take it back with null (ADR 0037). The change shows straight away. */
+export function useReact(chatId: string, me: string | undefined) {
+  const queryClient = useQueryClient();
+  const key = [...CHATS, "thread", chatId];
+  return useMutation({
+    mutationFn: ({ messageId, emoji }: { messageId: string; emoji: string | null }) =>
+      api<void>("PUT", `/chats/${chatId}/messages/${messageId}/reaction`, { emoji }),
+    onMutate: ({ messageId, emoji }) =>
+      queryClient.setQueryData<ChatThread>(key, (thread) =>
+        thread && me
+          ? {
+              ...thread,
+              items: thread.items.map((m) =>
+                m.id !== messageId
+                  ? m
+                  : {
+                      ...m,
+                      reactions: [
+                        ...(m.reactions ?? []).filter((r) => r.accountId !== me),
+                        ...(emoji ? [{ emoji, accountId: me }] : []),
+                      ],
+                    },
+              ),
+            }
+          : thread,
+      ),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: key }),
+  });
+}
+
+/** Unsend your own message: gone for both (ADR 0037). */
+export function useUnsend(chatId: string) {
+  const queryClient = useQueryClient();
+  const key = [...CHATS, "thread", chatId];
+  return useMutation({
+    mutationFn: (messageId: string) => api<void>("DELETE", `/chats/${chatId}/messages/${messageId}`),
+    onMutate: (messageId) =>
+      queryClient.setQueryData<ChatThread>(key, (thread) =>
+        thread ? { ...thread, items: thread.items.filter((m) => m.id !== messageId) } : thread,
+      ),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: CHATS }),
   });
 }

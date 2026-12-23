@@ -24,7 +24,15 @@ interface MessageRow {
   media: string;
   created_at: string;
 }
-type StoredMedia = { kind: "photo" | "voice" | "gif"; id: string; ms?: number; w?: number; h?: number };
+type StoredMedia = {
+  kind: "photo" | "voice" | "gif";
+  id: string;
+  ms?: number;
+  w?: number;
+  h?: number;
+  /** Voice: waveform bars, 0–31 (ADR 0037). */
+  p?: number[];
+};
 
 const PAGE = 50;
 const pair = (x: string, y: string) => (x < y ? [x, y] : [y, x]);
@@ -136,7 +144,12 @@ const toMessage = (chatId: string, row: MessageRow): ChatMessage => ({
     // GIFs come from GIPHY by their checked id; photos and voice from our private storage.
     m.kind === "gif"
       ? { kind: "gif", url: gifUrl(m.id), width: m.w, height: m.h }
-      : { kind: m.kind, url: `/api/v1/chats/${chatId}/media/${m.id}`, ...(m.ms ? { ms: m.ms } : {}) },
+      : {
+          kind: m.kind,
+          url: `/api/v1/chats/${chatId}/media/${m.id}`,
+          ...(m.ms ? { ms: m.ms } : {}),
+          ...(m.p ? { peaks: m.p } : {}),
+        },
   ),
   createdAt: row.created_at,
 });
@@ -151,10 +164,16 @@ export async function thread(env: Env, me: string, id: string, cursor?: string):
     .bind(id, ...(cursor ? [cursor] : []), PAGE + 1)
     .all<MessageRow>();
   const page = results.slice(0, PAGE);
-  const [chat] = await summaries(env, me, [row]);
+  const [[chat], reactions] = await Promise.all([
+    summaries(env, me, [row]),
+    reactionsFor(
+      env,
+      page.map((m) => m.id),
+    ),
+  ]);
   return {
     chat: chat!,
-    items: page.reverse().map((m) => toMessage(id, m)),
+    items: page.reverse().map((m) => ({ ...toMessage(id, m), reactions: reactions.get(m.id) ?? [] })),
     nextCursor: results.length > PAGE ? page[0]!.created_at : null,
     otherReadAt: theirRead(row, me),
   };
@@ -234,4 +253,100 @@ export async function mediaInChat(env: Env, chatId: string, mediaId: string): Pr
     .bind(chatId, `%"${mediaId}"%`)
     .first();
   return !!row;
+}
+
+/** Reactions for a page of messages, in one query. */
+async function reactionsFor(
+  env: Env,
+  ids: string[],
+): Promise<Map<string, { emoji: string; accountId: string }[]>> {
+  const out = new Map<string, { emoji: string; accountId: string }[]>();
+  if (ids.length === 0) return out;
+  const { results } = await env.CHATS_DB.prepare(
+    `SELECT message_id, account_id, emoji FROM chat_reactions WHERE message_id IN (SELECT value FROM json_each(?))`,
+  )
+    .bind(JSON.stringify(ids))
+    .all<{ message_id: string; account_id: string; emoji: string }>();
+  for (const r of results)
+    out.set(r.message_id, [...(out.get(r.message_id) ?? []), { emoji: r.emoji, accountId: r.account_id }]);
+  return out;
+}
+
+async function messageIn(env: Env, chatId: string, messageId: string): Promise<MessageRow> {
+  const row = await env.CHATS_DB.prepare(
+    "SELECT id, sender_id, body, media, created_at FROM chat_messages WHERE id = ? AND chat_id = ?",
+  )
+    .bind(messageId, chatId)
+    .first<MessageRow>();
+  if (!row) throw ApiError.notFound("No such message");
+  return row;
+}
+
+/** React to a message (or take the reaction back with null). Returns who to tell. */
+export async function setReaction(
+  env: Env,
+  me: string,
+  chatId: string,
+  messageId: string,
+  emoji: string | null,
+) {
+  const row = await chatFor(env, me, chatId);
+  await messageIn(env, chatId, messageId);
+  if (emoji === null) {
+    await env.CHATS_DB.prepare("DELETE FROM chat_reactions WHERE message_id = ? AND account_id = ?")
+      .bind(messageId, me)
+      .run();
+  } else {
+    if (await blockedBetween(env, me, other(row, me))) throw ApiError.blocked();
+    await env.CHATS_DB.prepare(
+      `INSERT INTO chat_reactions (message_id, account_id, emoji, created_at) VALUES (?, ?, ?, ?)
+       ON CONFLICT (message_id, account_id) DO UPDATE SET emoji = excluded.emoji, created_at = excluded.created_at`,
+    )
+      .bind(messageId, me, emoji, new Date().toISOString())
+      .run();
+  }
+  return { to: other(row, me) };
+}
+
+/**
+ * Unsend: your own message disappears for both people, with its reactions and its photos or
+ * voice note (ADR 0037). The chat list then shows the message before it. Returns who to tell and
+ * which files to delete.
+ */
+export async function unsendMessage(env: Env, me: string, chatId: string, messageId: string) {
+  const row = await chatFor(env, me, chatId);
+  const message = await messageIn(env, chatId, messageId);
+  if (message.sender_id !== me) throw ApiError.forbidden("You can only unsend your own messages");
+  const db = env.CHATS_DB;
+  await db.batch([
+    db.prepare("DELETE FROM chat_reactions WHERE message_id = ?").bind(messageId),
+    db.prepare("DELETE FROM chat_messages WHERE id = ?").bind(messageId),
+  ]);
+  const before = await db
+    .prepare(
+      "SELECT sender_id, body, media, created_at FROM chat_messages WHERE chat_id = ? ORDER BY created_at DESC, id DESC LIMIT 1",
+    )
+    .bind(chatId)
+    .first<{ sender_id: string; body: string; media: string; created_at: string }>();
+  if (before) {
+    const media = JSON.parse(before.media) as StoredMedia[];
+    const preview =
+      before.body.slice(0, 80) ||
+      (media.some((m) => m.kind === "voice")
+        ? "[voice]"
+        : media.some((m) => m.kind === "gif")
+          ? "[gif]"
+          : "[photo]");
+    await db
+      .prepare("UPDATE chats SET last_at = ?, last_preview = ?, last_sender = ? WHERE id = ?")
+      .bind(before.created_at, preview, before.sender_id, chatId)
+      .run();
+  } else {
+    await db
+      .prepare("UPDATE chats SET last_preview = '', last_sender = NULL WHERE id = ?")
+      .bind(chatId)
+      .run();
+  }
+  const files = (JSON.parse(message.media) as StoredMedia[]).filter((m) => m.kind !== "gif").map((m) => m.id);
+  return { to: other(row, me), files };
 }

@@ -747,13 +747,21 @@ export interface ChatMedia {
   /** GIFs: size, so the space is kept while it loads. */
   width?: number;
   height?: number;
+  /** Voice notes: loudness bars for the waveform, 0–31 each (ADR 0037). */
+  peaks?: number[];
 }
+
+/** The quick reactions on a chat message (ADR 0037). */
+export const CHAT_REACTIONS = ["❤️", "😂", "😮", "😢", "😡", "👍"] as const;
+export const MAX_VOICE_PEAKS = 48;
 
 export interface ChatMessage {
   id: string;
   senderId: string;
   body: string;
   media: ChatMedia[];
+  /** Who reacted with what (one each). */
+  reactions?: { emoji: string; accountId: string }[];
   createdAt: string;
 }
 
