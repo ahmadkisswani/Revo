@@ -1,5 +1,6 @@
 import { LoadMore } from "../components/LoadMore";
-import { useState } from "react";
+import { Fragment, useState } from "react";
+import { PeopleSuggestions } from "../components/PeopleSuggestions";
 import { Link } from "react-router";
 import { useFeed } from "../api/posts";
 import { useSession } from "../api/session";
@@ -9,18 +10,20 @@ import { PostCard } from "../components/PostCard";
 import { useI18n } from "../i18n";
 import { Avatar } from "../components/Avatar";
 
-/** Home is the feed: the newest posts from the whole community. */
+type Scope = "foryou" | "following";
+
+/** Home is the feed: For you (picked for you, ADR 0023) or the people you follow. */
 export function Home() {
   const { t } = useI18n();
   const { data: user } = useSession();
-  const [scope, setScope] = useState<"everyone" | "following">(() => {
+  const [scope, setScope] = useState<Scope>(() => {
     try {
-      return localStorage.getItem("revo.feedScope") === "following" ? "following" : "everyone";
+      return localStorage.getItem("revo.feedScope") === "following" ? "following" : "foryou";
     } catch {
-      return "everyone";
+      return "foryou";
     }
   });
-  const choose = (next: "everyone" | "following") => {
+  const choose = (next: Scope) => {
     setScope(next);
     try {
       localStorage.setItem("revo.feedScope", next);
@@ -54,7 +57,7 @@ export function Home() {
         </Link>
 
         <div className="chips" role="tablist" aria-label={t("tabs.home")}>
-          {(["everyone", "following"] as const).map((item) => (
+          {(["foryou", "following"] as const).map((item) => (
             <button
               key={item}
               type="button"
@@ -63,7 +66,7 @@ export function Home() {
               className="chip"
               onClick={() => choose(item)}
             >
-              {t(item === "everyone" ? "feed.everyone" : "feed.following")}
+              {t(item === "foryou" ? "feed.foryou" : "feed.following")}
             </button>
           ))}
         </div>
@@ -98,8 +101,14 @@ export function Home() {
             </Link>
           </div>
         )}
-        {posts.map((post) => (
-          <PostCard key={post.id} post={post} />
+        {posts.map((post, index) => (
+          <Fragment key={post.id}>
+            <PostCard post={post} trackViews />
+            {/* People to follow, after the 4th post (or at the end of a short feed). */}
+            {scope === "foryou" && (index === 3 || (index === posts.length - 1 && index < 3)) && (
+              <PeopleSuggestions />
+            )}
+          </Fragment>
         ))}
         <LoadMore
           hasMore={!!feed.hasNextPage}

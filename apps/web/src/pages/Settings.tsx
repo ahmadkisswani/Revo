@@ -5,17 +5,19 @@ import { usePasskeys } from "../api/easy-sign-in";
 import { useSession, useSignOut } from "../api/session";
 import { Avatar } from "../components/Avatar";
 import { Icon, type IconName } from "../components/Icon";
+import { Interests } from "../components/Interests";
 import { PasskeysPanel } from "../components/PasskeysPanel";
 import { ProfileForm } from "../components/ProfileForm";
 import { prepareAvatar } from "../lib/image";
 import { LANGUAGES, useI18n } from "../i18n";
 import type { MessageKey } from "../i18n/en";
 
-type Part = "profile" | "security" | "language";
+type Part = "profile" | "security" | "language" | "interests";
 const PARTS: { id: Part; icon: IconName; label: MessageKey }[] = [
   { id: "profile", icon: "me", label: "me.editProfile" },
   { id: "security", icon: "key", label: "me.security" },
   { id: "language", icon: "globe", label: "me.language" },
+  { id: "interests", icon: "heart", label: "interests.title" },
 ];
 
 /**
@@ -45,6 +47,7 @@ export function Settings() {
           {current === "profile" && <EditProfile />}
           {current === "security" && <PasskeysPanel bare />}
           {current === "language" && <LanguagePicker />}
+          {current === "interests" && <Interests />}
           {!current && <p className="field__hint settings__pick">{t("settings.pick")}</p>}
         </section>
       </div>
@@ -63,6 +66,7 @@ function SettingsList({ current }: { current: Part | null }) {
     profile: "",
     security: t("me.passkeyCount").replace("{n}", String(passkeys.data?.length ?? 0)),
     language: LANGUAGES.find((option) => option.code === language)?.label ?? "",
+    interests: "",
   };
 
   return (

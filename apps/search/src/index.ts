@@ -1,6 +1,7 @@
 import type { SearchKind } from "@revo/contracts/events";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { embed, type EmbedEnv } from "./embed";
+import { blend, fadedScore } from "./taste";
 import { ftsQuery, fuse, normalize, words } from "./text";
 
 export type Env = EmbedEnv;
@@ -20,6 +21,21 @@ export interface SearchDoc {
 export interface SearchHit {
   kind: SearchKind;
   id: string;
+}
+
+/** Something a person enjoyed, and how much (see the weights in ADR 0023). */
+export interface LearnItem {
+  kind: "post" | "person";
+  id: string;
+  weight: number;
+  /** Words for "Your interests", such as the car's make and "make model". */
+  tags: string[];
+}
+
+/** A post close to someone's taste; score is the similarity, 0 to 1. */
+export interface TasteMatch {
+  id: string;
+  score: number;
 }
 
 /** How many hits one search returns at most; pages are cut from these. */
@@ -111,6 +127,137 @@ export default class SearchService extends WorkerEntrypoint<Env> {
       .filter((hit) => hit !== self)
       .slice(0, limit)
       .map(parse);
+  }
+
+  /**
+   * Learns from what someone did: moves their taste toward these posts and people, and adds
+   * the tags to their interests. Things without a vector yet still add their tags.
+   */
+  async learn(accountId: string, items: LearnItem[]): Promise<void> {
+    const kept = items.filter((item) => item.weight > 0).slice(0, 100);
+    if (kept.length === 0) return;
+    const db = this.env.SEARCH_DB;
+    const now = Date.now();
+    const at = new Date(now).toISOString();
+
+    const tagWeights = new Map<string, number>();
+    for (const item of kept) {
+      for (const raw of item.tags) {
+        const tag = normalize(raw).slice(0, 60);
+        if (tag) tagWeights.set(tag, (tagWeights.get(tag) ?? 0) + item.weight);
+      }
+    }
+    if (tagWeights.size > 0) {
+      const tags = [...tagWeights.keys()];
+      const { results } = await db
+        .prepare(
+          `SELECT tag, score, updated_at FROM taste_tags WHERE account_id = ? AND tag IN (${tags.map(() => "?").join(",")})`,
+        )
+        .bind(accountId, ...tags)
+        .all<{ tag: string; score: number; updated_at: string }>();
+      const old = new Map(results.map((row) => [row.tag, row]));
+      await db.batch(
+        tags.map((tag) => {
+          const before = old.get(tag);
+          const score = fadedScore(
+            before?.score ?? 0,
+            before ? Date.parse(before.updated_at) : now,
+            tagWeights.get(tag)!,
+            now,
+          );
+          return db
+            .prepare(
+              `INSERT INTO taste_tags (account_id, tag, score, updated_at) VALUES (?, ?, ?, ?)
+               ON CONFLICT (account_id, tag) DO UPDATE SET score = excluded.score, updated_at = excluded.updated_at`,
+            )
+            .bind(accountId, tag, score, at);
+        }),
+      );
+    }
+
+    if (!this.env.VECTORS) return;
+    try {
+      const found = await this.env.VECTORS.getByIds(kept.map((item) => key(item.kind, item.id)));
+      const values = new Map(
+        found.map((vector) => [vector.id, Array.from(vector.values as ArrayLike<number>)]),
+      );
+      const pulls = kept.flatMap((item) => {
+        const v = values.get(key(item.kind, item.id));
+        return v ? [{ values: v, weight: item.weight }] : [];
+      });
+      if (pulls.length === 0) return;
+      const taste = blend(await this.taste(accountId), pulls);
+      await db
+        .prepare(
+          `INSERT INTO tastes (account_id, vector, updated_at) VALUES (?, ?, ?)
+           ON CONFLICT (account_id) DO UPDATE SET vector = excluded.vector, updated_at = excluded.updated_at`,
+        )
+        .bind(accountId, JSON.stringify(taste.map((x) => Math.round(x * 1e5) / 1e5)), at)
+        .run();
+    } catch (error) {
+      console.error("learning taste failed", error);
+    }
+  }
+
+  /** Posts closest to someone's taste, best first. Empty for someone with no taste yet. */
+  async forYou(accountId: string, limit = 60): Promise<TasteMatch[]> {
+    return (await this.nearest(accountId, "post", limit)).map((m) => ({
+      id: parse(m.id).id,
+      score: m.score,
+    }));
+  }
+
+  /** People whose posts and garage are closest to someone's taste. */
+  async peopleLike(accountId: string, limit = 20): Promise<string[]> {
+    return (await this.nearest(accountId, "person", limit + 1))
+      .map((m) => parse(m.id).id)
+      .filter((id) => id !== accountId)
+      .slice(0, limit);
+  }
+
+  /** What Revo thinks someone likes most, strongest first (faded to today). */
+  async interests(accountId: string, limit = 8): Promise<string[]> {
+    const { results } = await this.env.SEARCH_DB.prepare(
+      "SELECT tag, score, updated_at FROM taste_tags WHERE account_id = ? ORDER BY score DESC LIMIT 50",
+    )
+      .bind(accountId)
+      .all<{ tag: string; score: number; updated_at: string }>();
+    const now = Date.now();
+    return results
+      .map((row) => ({ tag: row.tag, score: fadedScore(row.score, Date.parse(row.updated_at), 0, now) }))
+      .filter((row) => row.score >= 0.5)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, limit)
+      .map((row) => row.tag);
+  }
+
+  /** Forgets someone's taste and interests ("Reset" on Your interests, or a deleted account). */
+  async forget(accountId: string): Promise<void> {
+    const db = this.env.SEARCH_DB;
+    await db.batch([
+      db.prepare("DELETE FROM tastes WHERE account_id = ?").bind(accountId),
+      db.prepare("DELETE FROM taste_tags WHERE account_id = ?").bind(accountId),
+    ]);
+  }
+
+  private async taste(accountId: string): Promise<number[] | null> {
+    const row = await this.env.SEARCH_DB.prepare("SELECT vector FROM tastes WHERE account_id = ?")
+      .bind(accountId)
+      .first<{ vector: string }>();
+    return row ? (JSON.parse(row.vector) as number[]) : null;
+  }
+
+  private async nearest(accountId: string, kind: SearchKind, limit: number) {
+    if (!this.env.VECTORS) return [];
+    const taste = await this.taste(accountId);
+    if (!taste || taste.length === 0) return [];
+    try {
+      const result = await this.env.VECTORS.query(taste, { topK: Math.min(100, limit), filter: { kind } });
+      return result.matches.filter((m) => m.score >= 0.3);
+    } catch (error) {
+      console.error("taste search failed", error);
+      return [];
+    }
   }
 
   /** Gives vectors to things that are still waiting (all of them, or just these keys). */

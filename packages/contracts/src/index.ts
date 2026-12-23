@@ -618,3 +618,33 @@ export interface AlertPage {
   items: Alert[];
   nextCursor: string | null;
 }
+
+/** Time on screen, sent by the app in small batches (For you, ADR 0023). */
+export const viewsInput = z.object({
+  views: z
+    .array(
+      z.object({
+        postId: z.string().check(z.minLength(1, "views.invalid"), z.maxLength(64, "views.invalid")),
+        /** How long at least 60% of the post was on screen, in milliseconds. */
+        ms: z
+          .number()
+          .check(z.int("views.invalid"), z.gte(0, "views.invalid"), z.lte(600_000, "views.invalid")),
+        /** The post's own page was opened. */
+        opened: z.optional(z.boolean()),
+      }),
+    )
+    .check(z.minLength(1, "views.invalid"), z.maxLength(100, "views.tooMany")),
+});
+export type ViewsInput = z.infer<typeof viewsInput>;
+
+/** Why someone is suggested to follow. */
+export type SuggestionReason =
+  | { kind: "friends"; via: string; count: number }
+  | { kind: "car"; car: string }
+  | { kind: "taste" }
+  | { kind: "popular" };
+
+/** A person to follow, with the reason shown under their name. */
+export interface Suggestion extends PersonResult {
+  reason: SuggestionReason;
+}

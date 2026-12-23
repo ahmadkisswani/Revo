@@ -40,7 +40,7 @@ export function pageSize(limit?: number): number {
 }
 export const COMMENT_PAGE_SIZE = 50;
 
-interface PostRow {
+export interface PostRow {
   id: string;
   kind: PostKind;
   author_id: string;
@@ -67,19 +67,19 @@ interface CommentRow {
   created_at: string;
 }
 
-const POST_COLUMNS =
+export const POST_COLUMNS =
   "id, kind, author_id, author_name, body, car_id, car_title, like_count, comment_count, created_at, edited_at, pinned_comment_id";
 const COMMENT_COLUMNS =
   "id, post_id, parent_id, author_id, author_name, body, created_at, edited_at, like_count";
 
 const photoUrl = (photoId: string) => `/api/v1/photos/${photoId}`;
-const placeholders = (count: number) => Array.from({ length: count }, () => "?").join(",");
+export const placeholders = (count: number) => Array.from({ length: count }, () => "?").join(",");
 
 /**
  * SQL that leaves out authors the viewer blocked or who blocked the viewer (ADR 0018). It uses
  * this module's own copy of blocks; `?` is the viewer, bound twice.
  */
-const NOT_BLOCKED = `author_id NOT IN (
+export const NOT_BLOCKED = `author_id NOT IN (
   SELECT blocked_id FROM blocks WHERE blocker_id = ? AND blocking = 1
   UNION SELECT blocker_id FROM blocks WHERE blocked_id = ? AND blocking = 1)`;
 
@@ -99,7 +99,7 @@ async function hiddenAuthors(env: Env, me: string): Promise<Set<string>> {
  * galleries and "did I like these?" in one D1 batch, and the cars' current photos in one call
  * to the garage module.
  */
-async function toPosts(env: Env, rows: PostRow[], me: string): Promise<Post[]> {
+export async function toPosts(env: Env, rows: PostRow[], me: string): Promise<Post[]> {
   if (rows.length === 0) return [];
   const db = env.POSTS_DB;
   const ids = rows.map((row) => row.id);
@@ -783,4 +783,42 @@ export async function postSearchDocs(env: Env, after: string | null, limit: numb
     .all<SearchRow>();
   const last = results.at(-1);
   return { docs: results.map(toSearchDoc), cursor: last ? `${last.created_at}|${last.id}` : after };
+}
+
+/** For learning tastes: which of these posts exist (not deleted), with their author and car. */
+export async function postFacts(
+  env: Env,
+  ids: string[],
+): Promise<Map<string, { authorId: string; carId: string | null }>> {
+  const unique = [...new Set(ids)].slice(0, 100);
+  if (unique.length === 0) return new Map();
+  const { results } = await env.POSTS_DB.prepare(
+    `SELECT id, author_id, car_id FROM posts WHERE deleted_at IS NULL AND id IN (${placeholders(unique.length)})`,
+  )
+    .bind(...unique)
+    .all<{ id: string; author_id: string; car_id: string | null }>();
+  return new Map(results.map((row) => [row.id, { authorId: row.author_id, carId: row.car_id }]));
+}
+
+/** Remembers which posts someone saw and for how long; seen posts rank lower in For you. */
+export async function recordViews(env: Env, me: string, views: { postId: string; ms: number }[]) {
+  if (views.length === 0) return;
+  const db = env.POSTS_DB;
+  const now = new Date().toISOString();
+  await db.batch(
+    views.map((view) =>
+      db
+        .prepare(
+          `INSERT INTO post_views (account_id, post_id, ms, seen_at) VALUES (?, ?, ?, ?)
+           ON CONFLICT (account_id, post_id) DO UPDATE SET ms = MIN(post_views.ms + excluded.ms, 3600000),
+             seen_at = excluded.seen_at`,
+        )
+        .bind(me, view.postId, view.ms, now),
+    ),
+  );
+}
+
+/** Forgets which posts someone saw (Reset on Your interests). */
+export async function forgetViews(env: Env, me: string): Promise<void> {
+  await env.POSTS_DB.prepare("DELETE FROM post_views WHERE account_id = ?").bind(me).run();
 }

@@ -7,6 +7,7 @@ import {
   updateCommentInput,
   updatePostInput,
 } from "@revo/contracts";
+import { forYou } from "./foryou";
 import { Hono, type Context } from "hono";
 import type { AppEnv } from "../../env";
 import { ApiError } from "../../lib/errors";
@@ -67,17 +68,16 @@ async function readNewPost(request: Request) {
 
 export const postsRoutes = new Hono<AppEnv>()
   .use(requireCaller)
-  .get("/feed", async (c) =>
-    c.json(
-      await feed(
-        c.env,
-        callerOf(c).accountId,
-        c.req.query("cursor") || undefined,
-        c.req.query("scope") === "following" ? "following" : "everyone",
-        Number(c.req.query("limit")) || undefined,
-      ),
-    ),
-  )
+  .get("/feed", async (c) => {
+    const me = callerOf(c).accountId;
+    const cursor = c.req.query("cursor") || undefined;
+    const limit = Number(c.req.query("limit")) || undefined;
+    const scope = c.req.query("scope");
+    if (scope === "foryou") {
+      return c.json(await forYou(c.env, me, (work) => c.executionCtx.waitUntil(work), cursor, limit));
+    }
+    return c.json(await feed(c.env, me, cursor, scope === "following" ? "following" : "everyone", limit));
+  })
   .get("/people/:accountId", async (c) =>
     c.json(
       await postsBy(

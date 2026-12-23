@@ -1,3 +1,4 @@
+import { useViewTime } from "../lib/useViewTime";
 import type { Post } from "@revo/contracts";
 import { Link } from "react-router";
 import { useToggleLike } from "../api/posts";
@@ -8,14 +9,24 @@ import { Icon } from "./Icon";
 import { Avatar } from "./Avatar";
 
 /** One post in the feed or on its own page: who, when, words, photos, likes and comments. */
-export function PostCard({ post, linkToPost = true }: { post: Post; linkToPost?: boolean }) {
+export function PostCard({
+  post,
+  linkToPost = true,
+  trackViews = false,
+}: {
+  post: Post;
+  linkToPost?: boolean;
+  /** Report time on screen for For you (feed lists only). */
+  trackViews?: boolean;
+}) {
   const { t, language } = useI18n();
+  const seen = useViewTime<HTMLElement>(post.id, trackViews);
   const like = useToggleLike();
   const photos = post.photoUrls.length > 0 ? post.photoUrls : post.car?.photoUrl ? [post.car.photoUrl] : [];
   const commentsLabel = `${t("posts.comments")}: ${post.commentCount}`;
 
   return (
-    <article className="post" aria-labelledby={`post-${post.id}`}>
+    <article ref={seen} className="post" aria-labelledby={`post-${post.id}`}>
       <header className="post__head">
         <Link to={`/people/${post.author.id}`} className="avatar-link" tabIndex={-1} aria-hidden="true">
           <Avatar id={post.author.id} name={post.author.name} size="small" />
