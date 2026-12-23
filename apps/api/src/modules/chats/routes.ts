@@ -11,7 +11,7 @@ import { Hono } from "hono";
 import type { AppEnv, Env } from "../../env";
 import { newId } from "../../lib/crypto";
 import { ApiError } from "../../lib/errors";
-import { screen, screenPhotos } from "../../lib/moderation";
+import { screen, screenPhotos, screenVoice } from "../../lib/moderation";
 import { checkPhoto } from "../../lib/photos";
 import { rateLimit } from "../../middleware/rate-limit";
 import { callerOf, requireCaller } from "../../middleware/session";
@@ -124,6 +124,7 @@ export const chatRoutes = new Hono<AppEnv>()
     // The same rules as posts: bad words, racism and adult photos are stopped (ADR 0016).
     await screen(c, text);
     if (photos.length) await screenPhotos(c, photos);
+    if (voice) await screenVoice(c, voice.bytes);
 
     const stored: { kind: "photo" | "voice" | "gif"; id: string; ms?: number; w?: number; h?: number }[] = [];
     if (gifId) {

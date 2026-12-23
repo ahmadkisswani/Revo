@@ -3,6 +3,7 @@ import { WorkerEntrypoint } from "cloudflare:workers";
 import { findPhotoProblem, findProblem, type CheckEnv } from "./check";
 import { recordStrike, suspendedUntil } from "./standing";
 import * as reports from "./reports";
+import { transcribe } from "./voice";
 
 export type Env = CheckEnv;
 
@@ -35,6 +36,19 @@ export default class ModerationService extends WorkerEntrypoint<Env> {
     const category = await findPhotoProblem(this.env, photos);
     if (!category) return { ok: true };
     const { action, until } = await recordStrike(this.env, me, category, `[photo, ${photos.length} sent]`);
+    return { ok: false, category, action, until };
+  }
+
+  /**
+   * Checks a voice note (ADR 0035): what was said is turned into text, then the same text rules
+   * apply. A problem is a strike like any other; the strike keeps the words, not the audio.
+   */
+  async checkVoice(me: string, audio: ArrayBuffer): Promise<ModerationResult> {
+    const said = await transcribe(this.env, audio);
+    if (!said) return { ok: true };
+    const category = await findProblem(this.env, [said]);
+    if (!category) return { ok: true };
+    const { action, until } = await recordStrike(this.env, me, category, `[voice] ${said}`);
     return { ok: false, category, action, until };
   }
 

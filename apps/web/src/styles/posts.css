@@ -1783,3 +1783,10 @@ button.icon-button:focus-visible {
   outline: 2px solid var(--signal);
   outline-offset: 2px;
 }
+/* The label sits in its own box, so a long word ends with "…" instead of being cut. */
+.shortcut > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
