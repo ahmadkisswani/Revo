@@ -22,6 +22,9 @@ export default defineConfig({
       "npx wrangler d1 migrations apply GARAGE_DB --local --persist-to .wrangler/e2e-state && " +
       "npx wrangler d1 migrations apply MARKET_DB --local --persist-to .wrangler/e2e-state && " +
       "npx wrangler d1 migrations apply POSTS_DB --local --persist-to .wrangler/e2e-state && " +
+      "npx wrangler d1 migrations apply ANALYTICS_DB --local --persist-to .wrangler/e2e-state && " +
+      "npx wrangler d1 migrations apply CHATS_DB --local --persist-to .wrangler/e2e-state && " +
+      "npx wrangler d1 migrations apply GROUPS_DB --local --persist-to .wrangler/e2e-state && " +
       "npx wrangler d1 migrations apply ALERTS_DB --local --persist-to .wrangler/e2e-state -c ../alerts/wrangler.jsonc && " +
       "npx wrangler d1 migrations apply MODERATION_DB --local --persist-to .wrangler/e2e-state -c ../moderation/wrangler.jsonc && " +
       "npx wrangler d1 migrations apply SEARCH_DB --local --persist-to .wrangler/e2e-state -c ../search/wrangler.jsonc && " +
