@@ -32,6 +32,9 @@ const ForgotPassword = lazy(() =>
 const Search = lazy(() => import("./pages/Search").then((m) => ({ default: m.Search })));
 const Admin = lazy(() => import("./pages/Admin").then((m) => ({ default: m.Admin })));
 const ChatPage = lazy(() => import("./pages/ChatPage").then((m) => ({ default: m.ChatPage })));
+const Groups = lazy(() => import("./pages/Groups").then((m) => ({ default: m.Groups })));
+const GroupPage = lazy(() => import("./pages/GroupPage").then((m) => ({ default: m.GroupPage })));
+const GroupForm = lazy(() => import("./pages/GroupForm").then((m) => ({ default: m.GroupForm })));
 const Settings = lazy(() => import("./pages/Settings").then((m) => ({ default: m.Settings })));
 const Thread = lazy(() => import("./pages/Thread").then((m) => ({ default: m.Thread })));
 
@@ -122,6 +125,10 @@ export function App() {
         <Route path="/me" element={<Me />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/admin" element={<Admin />} />
+        <Route path="/groups" element={<Groups />} />
+        <Route path="/groups/new" element={<GroupForm />} />
+        <Route path="/groups/:id" element={<GroupPage />} />
+        <Route path="/groups/:id/edit" element={<GroupForm />} />
         <Route path="/settings/:part" element={<Settings />} />
         <Route path="/garage" element={<Garage />} />
         <Route path="/garage/new" element={<AddCar />} />

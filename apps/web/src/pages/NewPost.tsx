@@ -15,6 +15,8 @@ export function NewPost() {
   const create = useCreatePost();
   const [body, setBody] = useState("");
   const [carId, setCarId] = useState("");
+  // Posting inside a group (from the group's page: /post/new?group=<id>).
+  const groupId = new URLSearchParams(location.search).get("group");
   const [photos, setPhotos] = useState<{ file: File; preview: string }[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -40,7 +42,7 @@ export function NewPost() {
     try {
       // Resized on the phone and without location data, like every Revo photo.
       const ready = await Promise.all(photos.map((photo) => prepareForUpload(photo.file)));
-      const post = await create.mutateAsync({ body, carId, photos: ready });
+      const post = await create.mutateAsync({ body, carId, photos: ready, groupId: groupId ?? undefined });
       navigate(`/posts/${post.id}`, { replace: true });
     } catch (failure) {
       setProblem(Object.values(requestErrors(failure))[0] ?? "generic");

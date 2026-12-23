@@ -105,6 +105,10 @@ export function Me() {
             </Link>
           </dl>
           <div className="me-profile__actions">
+            <Link to="/groups" className="button button--outline">
+              <Icon name="people" size={18} />
+              {t("group.title")}
+            </Link>
             <Link to="/settings/profile" className="button button--outline">
               {t("me.edit")}
             </Link>
