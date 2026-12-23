@@ -1,3 +1,4 @@
+import { AboutYou } from "../components/AboutYou";
 import { NotificationsPanel } from "../components/NotificationsPanel";
 import { useState, type ReactNode } from "react";
 import { Link, NavLink, useNavigate, useParams } from "react-router";
@@ -13,9 +14,10 @@ import { prepareAvatar } from "../lib/image";
 import { LANGUAGES, useI18n } from "../i18n";
 import type { MessageKey } from "../i18n/en";
 
-type Part = "profile" | "security" | "notifications" | "language" | "interests";
+type Part = "profile" | "about" | "security" | "notifications" | "language" | "interests";
 const PARTS: { id: Part; icon: IconName; label: MessageKey }[] = [
   { id: "profile", icon: "me", label: "me.editProfile" },
+  { id: "about", icon: "people", label: "details.title" },
   { id: "security", icon: "key", label: "me.security" },
   { id: "notifications", icon: "alerts", label: "push.title" },
   { id: "language", icon: "globe", label: "me.language" },
@@ -47,6 +49,7 @@ export function Settings() {
         <SettingsList current={current} />
         <section className="settings__detail">
           {current === "profile" && <EditProfile />}
+          {current === "about" && <AboutYou />}
           {current === "security" && <PasskeysPanel bare />}
           {current === "notifications" && <NotificationsPanel />}
           {current === "language" && <LanguagePicker />}
@@ -67,6 +70,7 @@ function SettingsList({ current }: { current: Part | null }) {
   const [confirm, setConfirm] = useState(false);
   const values: Record<Part, string> = {
     profile: "",
+    about: "",
     security: t("me.passkeyCount").replace("{n}", String(passkeys.data?.length ?? 0)),
     notifications: "",
     language: LANGUAGES.find((option) => option.code === language)?.label ?? "",

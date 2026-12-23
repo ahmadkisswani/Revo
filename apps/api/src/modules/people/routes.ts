@@ -1,7 +1,7 @@
 import { suggestions } from "./suggestions";
 import { sharedCache } from "../../lib/edge-cache";
 import { photoCdnUrl, variantBucket } from "../../lib/photos";
-import { updateProfileInput } from "@revo/contracts";
+import { updateDetailsInput, updateProfileInput } from "@revo/contracts";
 import { Hono, type Context } from "hono";
 import type { AppEnv, Env } from "../../env";
 import { ApiError } from "../../lib/errors";
@@ -24,6 +24,7 @@ import {
   setFollow,
   updateProfile,
 } from "./service";
+import { getDetails, updateDetails } from "./details";
 
 export const peopleRoutes = new Hono<AppEnv>()
   .use(requireCaller)
@@ -38,6 +39,14 @@ export const peopleRoutes = new Hono<AppEnv>()
     const profile = await updateProfile(c.env, callerOf(c).accountId, input);
     relaySoon(c, "PEOPLE_DB");
     return c.json(profile);
+  })
+  // "About you" (ADR 0039): private, only ever to their owner.
+  .get("/me/details", async (c) => c.json(await getDetails(c.env, callerOf(c).accountId, c.req.raw)))
+  .put("/me/details", rateLimit("WRITE_LIMITER", "profile"), async (c) => {
+    const input = await parseBody(c.req.raw, updateDetailsInput);
+    // The city is the only free text; it goes through the same word checks as a bio.
+    if (input.city) await screen(c, input.city);
+    return c.json(await updateDetails(c.env, callerOf(c).accountId, input, c.req.raw));
   })
   .put("/me/avatar", rateLimit("WRITE_LIMITER", "avatar"), async (c) => {
     const photo = await readPhoto(c.req.raw);

@@ -1,4 +1,12 @@
-import type { FollowState, PeoplePage, PersonSummary, Profile, UpdateProfileInput } from "@revo/contracts";
+import type {
+  FollowState,
+  PeoplePage,
+  PersonSummary,
+  Profile,
+  UpdateProfileInput,
+  DetailsResponse,
+  UpdateDetailsInput,
+} from "@revo/contracts";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CLIENT_HEADER, CLIENT_HEADER_VALUE, type ApiProblem } from "@revo/contracts";
 import { bumpAvatar } from "../components/Avatar";
@@ -128,5 +136,23 @@ export function useToggleBlock(id: string) {
       );
       setTimeout(() => queryClient.invalidateQueries({ queryKey: ["posts"] }), 1500);
     },
+  });
+}
+
+const DETAILS_KEY = ["people", "details"] as const;
+
+/** "About you" (ADR 0039): private details plus what Revo suggests from the connection. */
+export function useDetails() {
+  return useQuery({
+    queryKey: DETAILS_KEY,
+    queryFn: () => api<DetailsResponse>("GET", "/people/me/details"),
+  });
+}
+
+export function useSaveDetails() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: UpdateDetailsInput) => api<DetailsResponse>("PUT", "/people/me/details", input),
+    onSuccess: (data) => queryClient.setQueryData(DETAILS_KEY, data),
   });
 }
