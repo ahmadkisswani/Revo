@@ -24,7 +24,17 @@ export function Inbox() {
             <span className="conversation__time">{time.format(new Date(chat.lastAt))}</span>
           </span>
           <span className="conversation__last" dir="auto">
-            {chat.preview}
+            {chat.preview === "[voice]" ? (
+              <>
+                <Icon name="mic" size={14} /> {t("chat.voice")}
+              </>
+            ) : chat.preview === "[photo]" ? (
+              <>
+                <Icon name="camera" size={14} /> {t("chat.photo")}
+              </>
+            ) : (
+              chat.preview
+            )}
           </span>
         </span>
         {chat.unread && <span className="dot" aria-label="•" />}

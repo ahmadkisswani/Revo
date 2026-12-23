@@ -1,3 +1,4 @@
+import { Icon } from "../components/Icon";
 import { MAX_CHAT_PHOTOS, MAX_CHAT_TEXT, MAX_VOICE_MS } from "@revo/contracts";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router";
@@ -146,7 +147,7 @@ export function ChatPage() {
           )}
           <div className="composer__row">
             <label className="icon-button chat__attach" aria-label={t("chat.addPhotos")}>
-              📷
+              <Icon name="camera" size={22} />
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
@@ -166,18 +167,23 @@ export function ChatPage() {
               onChange={(event) => setBody(event.target.value)}
             />
             {body.trim() || photos.length ? (
-              <button className="button button--primary" disabled={send.isPending}>
-                {t("market.send")}
+              <button
+                className="button button--primary chat__send"
+                disabled={send.isPending}
+                aria-label={t("market.send")}
+              >
+                <Icon name="send" size={20} />
               </button>
             ) : (
               <button
                 type="button"
-                className={`button${recorder.recording ? " button--danger" : ""}`}
+                className={`button button--small${recorder.recording ? " button--danger" : ""}`}
                 aria-pressed={recorder.recording}
                 onClick={recorder.recording ? recorder.stop : recorder.start}
                 disabled={send.isPending}
               >
-                {recorder.recording ? t("chat.stop") : `🎤 ${t("chat.record")}`}
+                <Icon name={recorder.recording ? "stop" : "mic"} size={20} />
+                {recorder.recording ? t("chat.stop") : t("chat.record")}
               </button>
             )}
           </div>

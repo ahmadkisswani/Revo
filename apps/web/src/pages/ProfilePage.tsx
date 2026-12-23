@@ -87,31 +87,35 @@ export function ProfilePage() {
                 </Link>
               </p>
             </div>
-            {isMe ? (
-              <Link to="/me" className="button button--small">
-                {t("me.editProfile")}
-              </Link>
-            ) : p.blockedByMe ? null : (
-              <button
-                type="button"
-                className={`button button--small ${p.followedByMe ? "" : "button--primary"}`}
-                aria-pressed={p.followedByMe}
-                disabled={follow.isPending}
-                onClick={() => follow.mutate(!p.followedByMe)}
-              >
-                {p.followedByMe ? t("profile.followingButton") : t("profile.follow")}
-              </button>
-            )}
-            {!isMe && !p.blockedByMe && (
-              <button
-                type="button"
-                className="button button--small"
-                disabled={openChat.isPending}
-                onClick={() => openChat.mutate(p.id, { onSuccess: (chat) => navigate(`/chats/${chat.id}`) })}
-              >
-                {t("chat.message")}
-              </button>
-            )}
+            <div className="profile__actions">
+              {isMe ? (
+                <Link to="/me" className="button button--small">
+                  {t("me.editProfile")}
+                </Link>
+              ) : p.blockedByMe ? null : (
+                <button
+                  type="button"
+                  className={`button button--small ${p.followedByMe ? "" : "button--primary"}`}
+                  aria-pressed={p.followedByMe}
+                  disabled={follow.isPending}
+                  onClick={() => follow.mutate(!p.followedByMe)}
+                >
+                  {p.followedByMe ? t("profile.followingButton") : t("profile.follow")}
+                </button>
+              )}
+              {!isMe && !p.blockedByMe && (
+                <button
+                  type="button"
+                  className="button button--small"
+                  disabled={openChat.isPending}
+                  onClick={() =>
+                    openChat.mutate(p.id, { onSuccess: (chat) => navigate(`/chats/${chat.id}`) })
+                  }
+                >
+                  {t("chat.message")}
+                </button>
+              )}
+            </div>
           </div>
         )}
 
