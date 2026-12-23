@@ -1,5 +1,7 @@
+import { useState } from "react";
+import { hadAccount } from "../api/session";
+import { Icon, type IconName } from "../components/Icon";
 import { Link } from "react-router";
-import { LanguageSwitch } from "../components/LanguageSwitch";
 import { useI18n } from "../i18n";
 import type { MessageKey } from "../i18n/en";
 
@@ -38,6 +40,15 @@ const POSTS: {
   },
 ];
 
+/** How Revo works, in the order people use it: the same icons as inside the app. */
+const PATH: { icon: IconName; title: MessageKey; text: MessageKey }[] = [
+  { icon: "garage", title: "landing.step1", text: "landing.step1Text" },
+  { icon: "post", title: "landing.step2", text: "landing.step2Text" },
+  { icon: "comment", title: "landing.step3", text: "landing.step3Text" },
+  { icon: "market", title: "landing.step4", text: "landing.step4Text" },
+  { icon: "people", title: "landing.step5", text: "landing.step5Text" },
+];
+
 const ROWS: { screen: string; title: MessageKey; text: MessageKey }[] = [
   { screen: "feed", title: "landing.askTitle", text: "landing.askText" },
   { screen: "market", title: "landing.marketTitle", text: "landing.marketText" },
@@ -59,7 +70,8 @@ function Plate({ car, year }: { car: string; year: string }) {
  * Phones: one column. Computers: the posts sit side by side and screens alternate sides.
  */
 export function Welcome() {
-  const { t, language } = useI18n();
+  const { t, language, setLanguage } = useI18n();
+  const [returning] = useState(hadAccount);
 
   return (
     <div className="landing">
@@ -68,13 +80,24 @@ export function Welcome() {
           REVO
         </span>
         <nav className="landing__nav-actions" aria-label={t("landing.menu")}>
-          <LanguageSwitch compact />
+          {/* One small button switches to the other language (written in that language). */}
+          <button
+            type="button"
+            className="landing__lang"
+            lang={language === "ar" ? "en" : "ar"}
+            aria-label={language === "ar" ? "English" : "العربية"}
+            onClick={() => setLanguage(language === "ar" ? "en" : "ar")}
+          >
+            {language === "ar" ? "EN" : "ع"}
+          </button>
           <Link to="/sign-in" className="landing__nav-link">
             {t("signUp.signInLink")}
           </Link>
-          <Link to="/sign-up" className="button button--signal button--small">
-            {t("landing.join")}
-          </Link>
+          {!returning && (
+            <Link to="/sign-up" className="button button--signal button--small">
+              {t("landing.join")}
+            </Link>
+          )}
         </nav>
       </header>
 
@@ -95,18 +118,54 @@ export function Welcome() {
             </h1>
             <p className="landing__lead">{t("landing.lead")}</p>
             <div className="landing__cta">
-              <Link to="/sign-up" className="button button--signal">
-                {t("welcome.create")}
-              </Link>
-              <Link to="/sign-in" className="button landing__ghost">
-                {t("welcome.signIn")}
-              </Link>
+              {/* Someone who signed in on this phone before sees "Sign in" first. */}
+              {returning ? (
+                <>
+                  <Link to="/sign-in" className="button button--signal">
+                    {t("landing.welcomeBack")}
+                  </Link>
+                  <Link to="/sign-up" className="button landing__ghost">
+                    {t("landing.newAccount")}
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <Link to="/sign-up" className="button button--signal">
+                    {t("welcome.create")}
+                  </Link>
+                  <Link to="/sign-in" className="button landing__ghost">
+                    {t("welcome.signIn")}
+                  </Link>
+                </>
+              )}
             </div>
           </div>
           <p className="landing__credit">
             <Plate car="GR86" year="2022" />
             <span>{t("landing.heroCredit")}</span>
           </p>
+        </section>
+
+        <section className="landing__path" aria-labelledby="path-title">
+          <h2 id="path-title" className="landing__heading">
+            {t("landing.pathTitle")}
+          </h2>
+          <ol className="path">
+            {PATH.map((step) => (
+              <li key={step.title} className="path__step">
+                <span className="path__icon" aria-hidden="true">
+                  <Icon name={step.icon} size={24} />
+                </span>
+                <span className="path__text">
+                  <strong>{t(step.title)}</strong>
+                  <span>{t(step.text)}</span>
+                </span>
+              </li>
+            ))}
+          </ol>
+          <Link to={returning ? "/sign-in" : "/sign-up"} className="button button--signal landing__path-cta">
+            {returning ? t("landing.welcomeBack") : t("landing.pathStart")}
+          </Link>
         </section>
 
         <section className="landing__posts" aria-labelledby="posts-title">
@@ -163,7 +222,11 @@ export function Welcome() {
 
       <footer className="landing__footer">
         <span className="wordmark">REVO</span>
-        <span>{t("landing.footer")}</span>
+        <span className="landing__footer-text">{t("landing.footer")}</span>
+        <nav className="landing__footer-links" aria-label={t("landing.menu")}>
+          <Link to="/sign-in">{t("signUp.signInLink")}</Link>
+          <Link to="/sign-up">{t("landing.join")}</Link>
+        </nav>
       </footer>
     </div>
   );

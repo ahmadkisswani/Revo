@@ -341,3 +341,125 @@
     font-size: 20px;
   }
 }
+
+/* Phones too: Sign in in the top bar, and one small language button (the other language). */
+.landing__nav-link {
+  display: inline;
+  white-space: nowrap;
+}
+.landing__lang {
+  all: unset;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  border: 1px solid #5a5d63;
+  font-weight: 700;
+  cursor: pointer;
+}
+.landing__lang:focus-visible,
+.landing__nav-link:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
+}
+
+/* How Revo works: one path of five steps, joined by a line, with the app's own icons. */
+.landing__path {
+  padding: var(--space-6, 40px) var(--space-5);
+  max-width: 640px;
+  margin: 0 auto;
+}
+.path {
+  list-style: none;
+  margin: var(--space-4) 0;
+  padding: 0;
+}
+.path__step {
+  position: relative;
+  display: flex;
+  gap: var(--space-3);
+  padding-bottom: var(--space-4);
+}
+.path__step:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 23px;
+  top: 48px;
+  bottom: 0;
+  width: 2px;
+  background: var(--line);
+}
+.path__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 999px;
+  background: var(--paper-raised);
+  border: 1px solid var(--line);
+  color: var(--signal);
+}
+.path__text {
+  display: grid;
+  gap: 2px;
+  padding-top: 4px;
+}
+.path__text strong {
+  font-size: 17px;
+}
+.path__text span {
+  color: var(--ink-soft);
+}
+.landing__path-cta {
+  width: 100%;
+}
+
+/* Last call: calm and dark, with a soft orange glow instead of a full orange block. */
+.landing__final {
+  position: relative;
+  overflow: hidden;
+  margin: var(--space-5) var(--edge);
+  padding: var(--space-6, 40px) var(--space-5);
+  border: 1px solid var(--line);
+  border-radius: 28px;
+  background:
+    radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--signal) 28%, transparent), transparent 60%),
+    var(--paper-raised);
+  color: var(--ink);
+}
+.landing__final h2 {
+  font-size: clamp(36px, 9vw, 72px);
+}
+.landing__final p {
+  color: var(--ink-soft);
+}
+.landing__final .button {
+  border-color: var(--signal);
+  background: var(--signal);
+  color: var(--on-signal);
+}
+/* Footer: the name, one line about Revo, and the two ways in. */
+.landing__footer {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  border-top: 1px solid var(--line);
+}
+.landing__footer .wordmark {
+  font-size: 22px;
+}
+.landing__footer-links {
+  display: flex;
+  gap: var(--space-4);
+}
+.landing__footer-links a {
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: none;
+}
+.landing__footer-links a:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
+}

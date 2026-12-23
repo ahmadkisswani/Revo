@@ -1,7 +1,7 @@
 import type { GoogleSignInInput, Passkey, SessionUser } from "@revo/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiRequestError, api } from "./client";
-import { SESSION_KEY } from "./session";
+import { SESSION_KEY, rememberAccount } from "./session";
 
 const PASSKEYS_KEY = ["auth", "passkeys"] as const;
 
@@ -67,6 +67,7 @@ function useSignedIn() {
   return (user: SessionUser) => {
     queryClient.clear();
     queryClient.setQueryData(SESSION_KEY, user);
+    rememberAccount();
   };
 }
 
