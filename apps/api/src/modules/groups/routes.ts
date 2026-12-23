@@ -1,6 +1,5 @@
 import { signal } from "../live/hub";
-import type { Env } from "../../env";
-import { displayName } from "../push/routes";
+import type { Caller, Env } from "../../env";
 import { groupInput, groupUpdateInput } from "@revo/contracts";
 import { Hono } from "hono";
 import type { AppEnv } from "../../env";
@@ -76,7 +75,7 @@ export const groupRoutes = new Hono<AppEnv>()
     const group = await joinGroup(c.env, me, c.req.param("id"));
     // A request to a private group: tell the owner and moderators (ADR 0032).
     if (group.me?.status === "pending")
-      c.executionCtx.waitUntil(tellModerators(c.env, group.id, me, group.name));
+      c.executionCtx.waitUntil(tellModerators(c.env, group.id, callerOf(c), group.name));
     return c.json(group);
   })
   .post("/:id/leave", async (c) => {
@@ -101,9 +100,7 @@ export const groupRoutes = new Hono<AppEnv>()
       Number(body.hours) || 24,
     );
     if (action === "invite")
-      c.executionCtx.waitUntil(
-        tellInvited(c.env, c.req.param("id"), callerOf(c).accountId, c.req.param("accountId")),
-      );
+      c.executionCtx.waitUntil(tellInvited(c.env, c.req.param("id"), callerOf(c), c.req.param("accountId")));
     return c.body(null, 204);
   })
   .get("/:id/posts", async (c) =>
@@ -112,7 +109,9 @@ export const groupRoutes = new Hono<AppEnv>()
     ),
   );
 
-async function tellModerators(env: Env, groupId: string, asker: string, groupName: string) {
+/** The person asking is the caller: their name comes from the session, so it's there even
+ * before their profile has finished being created. */
+async function tellModerators(env: Env, groupId: string, asker: Caller, groupName: string) {
   const { results } = await env.GROUPS_DB.prepare(
     "SELECT account_id FROM group_members WHERE group_id = ? AND role IN ('owner', 'moderator') AND status = 'active'",
   )
@@ -121,19 +120,19 @@ async function tellModerators(env: Env, groupId: string, asker: string, groupNam
   // In Alerts (ADR 0035) and on the phone; the open app is told at once.
   const told = await env.ALERTS.groupAlert(
     results.map((r) => r.account_id),
-    { kind: "group_request", actorId: asker, actorName: await displayName(env, asker), groupId, groupName },
+    { kind: "group_request", actorId: asker.accountId, actorName: asker.displayName, groupId, groupName },
   );
   await Promise.all(told.map((id) => signal(env, id, { type: "alert" })));
 }
 
-async function tellInvited(env: Env, groupId: string, by: string, invited: string) {
+async function tellInvited(env: Env, groupId: string, by: Caller, invited: string) {
   const row = await env.GROUPS_DB.prepare("SELECT name FROM groups WHERE id = ?")
     .bind(groupId)
     .first<{ name: string }>();
   const told = await env.ALERTS.groupAlert([invited], {
     kind: "group_invite",
-    actorId: by,
-    actorName: await displayName(env, by),
+    actorId: by.accountId,
+    actorName: by.displayName,
     groupId,
     groupName: row?.name ?? "",
   });

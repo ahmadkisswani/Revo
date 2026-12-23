@@ -138,7 +138,11 @@ describe("groups", () => {
       const body = (await friend.client.call("GET", "/alerts")).body as Page;
       return body.items.length ? body : undefined;
     });
-    expect(friendAlerts.items[0]).toMatchObject({ kind: "group_invite", group: { name: "Mustang Club" } });
+    expect(friendAlerts.items[0]).toMatchObject({
+      kind: "group_invite",
+      actor: expect.objectContaining({ name: "Owner Alerts" }),
+      group: { name: "Mustang Club" },
+    });
     expect((await friend.client.call("GET", "/alerts/unread")).body).toMatchObject({ count: 1 });
     await friend.client.call("POST", "/alerts/read");
     expect((await friend.client.call("GET", "/alerts/unread")).body).toMatchObject({ count: 0 });
