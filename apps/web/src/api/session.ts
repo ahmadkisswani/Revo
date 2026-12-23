@@ -17,7 +17,9 @@ export function useSession() {
     queryKey: SESSION_KEY,
     queryFn: async () => {
       try {
-        return await api<SessionUser>("GET", "/auth/session");
+        const user = await api<SessionUser>("GET", "/auth/session");
+        rememberAccount();
+        return user;
       } catch (error) {
         if (error instanceof ApiRequestError && error.status === 401) return null;
         throw error;
@@ -31,7 +33,7 @@ export function useSignUp() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: SignUpInput) => api<SessionUser>("POST", "/auth/sign-up", input),
-    onSuccess: (user) => queryClient.setQueryData(SESSION_KEY, user),
+    onSuccess: (user) => (queryClient.setQueryData(SESSION_KEY, user), rememberAccount()),
   });
 }
 
@@ -39,7 +41,7 @@ export function useSignIn() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: SignInInput) => api<SessionUser>("POST", "/auth/sign-in", input),
-    onSuccess: (user) => queryClient.setQueryData(SESSION_KEY, user),
+    onSuccess: (user) => (queryClient.setQueryData(SESSION_KEY, user), rememberAccount()),
   });
 }
 
@@ -63,7 +65,7 @@ export function useVerifyEmail() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: VerifyEmailInput) => api<SessionUser>("POST", "/auth/email/verify", input),
-    onSuccess: (user) => queryClient.setQueryData(SESSION_KEY, user),
+    onSuccess: (user) => (queryClient.setQueryData(SESSION_KEY, user), rememberAccount()),
   });
 }
 
@@ -83,4 +85,24 @@ export function useResetPassword() {
       queryClient.setQueryData(SESSION_KEY, user);
     },
   });
+}
+
+/**
+ * This phone has been signed in before (a flag only, no account details). The landing page then
+ * leads with "Sign in" instead of "Create your account".
+ */
+const HAD_ACCOUNT = "revo.hadAccount";
+export function rememberAccount() {
+  try {
+    localStorage.setItem(HAD_ACCOUNT, "1");
+  } catch {
+    // storage unavailable: the landing page just shows the usual order
+  }
+}
+export function hadAccount(): boolean {
+  try {
+    return localStorage.getItem(HAD_ACCOUNT) === "1";
+  } catch {
+    return false;
+  }
 }

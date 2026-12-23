@@ -26,7 +26,9 @@ test("a new driver signs up, edits their profile, signs out and back in", async 
   const email = uniqueEmail();
 
   await page.goto("/");
-  await page.getByRole("button", { name: "English" }).click();
+  // The language button offers the other language; it says "English" only when in Arabic.
+  const english = page.getByRole("button", { name: "English" });
+  if (await english.isVisible()) await english.click();
   await page.getByRole("link", { name: "Create your account" }).click();
 
   // Mistakes are explained under each field before anything is sent.
@@ -75,7 +77,7 @@ test("a new driver signs up, edits their profile, signs out and back in", async 
   await signOut(page);
   await expect(page).toHaveURL(/\/$/);
 
-  await page.getByRole("link", { name: "I already have one" }).click();
+  await page.getByRole("link", { name: "Sign in", exact: true }).first().click();
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password", { exact: true }).fill("wrong-password");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
@@ -240,7 +242,7 @@ test("a driver adds a passkey, signs out and signs back in with it, no password"
   await signOut(page);
   await expect(page).toHaveURL(/\/$/);
 
-  await page.getByRole("link", { name: "I already have one" }).click();
+  await page.getByRole("link", { name: "Sign in", exact: true }).first().click();
   await page.getByRole("button", { name: "Sign in with a passkey" }).click();
   await expect(page).toHaveURL(/\/home$/);
 
@@ -381,7 +383,7 @@ test("a driver who forgot their password gets a code and chooses a new one", asy
   await signOut(page);
   await expect(page).toHaveURL(/\/$/);
 
-  await page.getByRole("link", { name: "I already have one" }).click();
+  await page.getByRole("link", { name: "Sign in", exact: true }).first().click();
   await page.getByRole("link", { name: "Forgot your password?" }).click();
   // The page loads on first use; wait for it so the email goes into its field, not sign-in's.
   await expect(page.getByRole("heading", { name: "Forgot your password?" })).toBeVisible();
@@ -398,7 +400,7 @@ test("a driver who forgot their password gets a code and chooses a new one", asy
 
   await page.getByRole("link", { name: "Me", exact: true }).click();
   await signOut(page);
-  await page.getByRole("link", { name: "I already have one" }).click();
+  await page.getByRole("link", { name: "Sign in", exact: true }).first().click();
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password", { exact: true }).fill("a-brand-new-password");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
