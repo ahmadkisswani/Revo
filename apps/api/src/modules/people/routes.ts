@@ -3,7 +3,7 @@ import { sharedCache } from "../../lib/edge-cache";
 import { photoCdnUrl, variantBucket } from "../../lib/photos";
 import { updateProfileInput } from "@revo/contracts";
 import { Hono, type Context } from "hono";
-import type { AppEnv } from "../../env";
+import type { AppEnv, Env } from "../../env";
 import { ApiError } from "../../lib/errors";
 import { screen, screenPhotos } from "../../lib/moderation";
 import { parseBody } from "../../lib/validation";
@@ -30,7 +30,7 @@ export const peopleRoutes = new Hono<AppEnv>()
   .get("/me", async (c) => {
     const profile = await findById(c.env, callerOf(c).accountId);
     if (!profile) throw ApiError.notFound("Your profile is still being set up. Try again in a moment.");
-    return c.json(profile);
+    return c.json({ ...profile, postsCount: await postsCount(c.env, profile.id) });
   })
   .patch("/me", rateLimit("WRITE_LIMITER", "profile"), async (c) => {
     const input = await parseBody(c.req.raw, updateProfileInput);
@@ -53,7 +53,10 @@ export const peopleRoutes = new Hono<AppEnv>()
     return c.json({ people: await suggestions(c.env, callerOf(c).accountId, wait, limit) });
   })
   .get("/search", async (c) => c.json(await searchPeople(c.env, (c.req.query("q") ?? "").slice(0, 40))))
-  .get("/id/:id", async (c) => c.json(await profileFor(c.env, c.req.param("id"), callerOf(c).accountId)))
+  .get("/id/:id", async (c) => {
+    const profile = await profileFor(c.env, c.req.param("id"), callerOf(c).accountId);
+    return c.json({ ...profile, postsCount: await postsCount(c.env, profile.id) });
+  })
   .get("/id/:id/followers", async (c) =>
     c.json(await listFollows(c.env, c.req.param("id"), "followers", c.req.query("cursor") || undefined)),
   )
@@ -116,3 +119,13 @@ export const avatarRoutes = new Hono<AppEnv>().get("/:id", async (c) => {
   const location = useCdn ? `${cdn}/variants/${photoId}/320.webp` : `/api/v1/photos/${photoId}?w=320`;
   return new Response(null, { status: 302, headers: { ...cache, Location: location } });
 });
+
+/** How many posts someone has (outside groups). One indexed count (idx_posts_author). */
+async function postsCount(env: Env, accountId: string): Promise<number> {
+  const row = await env.POSTS_DB.prepare(
+    "SELECT COUNT(*) AS n FROM posts WHERE author_id = ? AND deleted_at IS NULL AND group_id IS NULL",
+  )
+    .bind(accountId)
+    .first<{ n: number }>();
+  return row?.n ?? 0;
+}

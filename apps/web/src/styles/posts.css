@@ -1573,3 +1573,178 @@ button.topbar__back {
 .gif-row .gif-grid__item--sticker img {
   object-fit: contain;
 }
+
+/* Profile: calm actions, no half-card on phones; shortcuts on Home. */
+.button--soft {
+  background: var(--paper-high);
+  border-color: var(--paper-high);
+  color: var(--ink);
+}
+.button--soft:hover {
+  background: var(--line);
+  border-color: var(--line);
+}
+@media (max-width: 839px) {
+  .me-profile__card {
+    background: transparent;
+    border: 0;
+    padding: 0;
+  }
+}
+.me-profile__actions {
+  grid-template-columns: 1fr 1fr;
+  max-width: 360px;
+}
+.shortcuts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}
+.shortcut {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper-raised);
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: none;
+}
+.shortcut:hover {
+  border-color: var(--muted);
+}
+.shortcut:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
+}
+.shortcut svg {
+  flex: none;
+  color: var(--signal);
+}
+
+/* Profile header in the style people know from Instagram: photo beside the name and numbers. */
+.me-profile__card {
+  justify-items: stretch;
+  text-align: start;
+}
+.ig-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+.ig-head .me-profile__photo .avatar--large {
+  width: 88px;
+  height: 88px;
+  font-size: 34px;
+}
+.ig-head__info {
+  flex: 1;
+  min-width: 0;
+}
+.ig-head .me-profile__name {
+  margin: 0 0 6px;
+  font-size: 18px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ig-stats {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ig-stats li > *,
+.ig-stats li {
+  display: flex;
+  flex-direction: column;
+  color: inherit;
+  text-decoration: none;
+}
+.ig-stats strong {
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.ig-stats span {
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+.me-profile__card .me-profile__bio {
+  max-width: none;
+  opacity: 1;
+}
+.me-profile__actions {
+  max-width: none;
+}
+.ig-tabs {
+  display: flex;
+  margin: 0 calc(-1 * var(--space-5));
+  border-bottom: 1px solid var(--line);
+}
+.ig-tabs__tab {
+  all: unset;
+  flex: 1;
+  display: grid;
+  place-items: center;
+  height: 48px;
+  color: var(--muted);
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+}
+.ig-tabs__tab[aria-selected="true"] {
+  color: var(--ink);
+  border-bottom-color: var(--ink);
+}
+.ig-tabs__tab:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: -2px;
+}
+@media (min-width: 840px) {
+  .ig-tabs {
+    margin: 0;
+  }
+}
+@media (max-width: 839px) {
+  .me-profile .me-profile__card {
+    background: transparent;
+    border: 0;
+    padding: 0;
+  }
+}
+.ig-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.ig-stats span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shortcut {
+  font-size: 15px;
+  white-space: nowrap;
+}
+/* Name and bio line up with the page (right in Arabic), even when written in English letters. */
+.ig-head .me-profile__name,
+.me-profile__card .me-profile__bio,
+.ig-stats li > *,
+.ig-stats li {
+  text-align: start;
+}
+[dir="rtl"] .ig-head .me-profile__name,
+[dir="rtl"] .me-profile__card .me-profile__bio {
+  text-align: right;
+}
+.shortcuts {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.shortcut {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

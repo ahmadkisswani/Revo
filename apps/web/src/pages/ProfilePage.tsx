@@ -1,3 +1,4 @@
+import type { IconName } from "../components/Icon";
 import { ReportSheet } from "../components/ReportSheet";
 import { useOpenChat } from "../api/chats";
 import { LoadMore } from "../components/LoadMore";
@@ -17,15 +18,15 @@ import type { MessageKey } from "../i18n/en";
 import { Avatar } from "../components/Avatar";
 
 export type Tab = "posts" | "garage" | "market";
-export const TABS: { id: Tab; label: MessageKey }[] = [
-  { id: "posts", label: "profile.posts" },
-  { id: "garage", label: "profile.garage" },
-  { id: "market", label: "profile.forSale" },
+export const TABS: { id: Tab; label: MessageKey; icon: IconName }[] = [
+  { id: "posts", label: "profile.posts", icon: "image" },
+  { id: "garage", label: "profile.garage", icon: "garage" },
+  { id: "market", label: "profile.forSale", icon: "market" },
 ];
 
 /** A person's page: who they are, follow them, and their posts, garage and listings. */
 export function ProfilePage() {
-  const { t } = useI18n();
+  const { t, tn } = useI18n();
   const { id = "" } = useParams();
   const { data: me } = useSession();
   const profile = useProfile(id);
@@ -82,8 +83,7 @@ export function ProfilePage() {
               )}
               <p className="profile__counts">
                 <Link to={`/people/${id}/followers`}>
-                  <strong>{p.followersCount}</strong>{" "}
-                  {t(p.followersCount === 1 ? "profile.follower" : "profile.followers")}
+                  <strong>{p.followersCount}</strong> {tn("count.followers", p.followersCount)}
                 </Link>
                 <Link to={`/people/${id}/following`}>
                   <strong>{p.followingCount}</strong> {t("profile.following")}

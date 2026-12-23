@@ -94,7 +94,7 @@ function MemberRow({
 /** A group: join or leave, its posts, about and rules, and members (with moderator tools). */
 export function GroupPage() {
   const { id = "" } = useParams();
-  const { t } = useI18n();
+  const { t, tn } = useI18n();
   const group = useGroup(id);
   const [reporting, setReporting] = useState(false);
   const g = group.data;
@@ -144,10 +144,7 @@ export function GroupPage() {
               <div>
                 <p className="field__hint">
                   {t(g.visibility === "public" ? "group.public" : "group.private")} ·{" "}
-                  {t(g.memberCount === 1 ? "group.member1" : "group.members").replace(
-                    "{n}",
-                    String(g.memberCount),
-                  )}
+                  {tn("count.members", g.memberCount)}
                   {g.make && ` · ${[g.make, g.model].filter(Boolean).join(" ").toUpperCase()}`}
                 </p>
                 <div className="group-head__actions">
