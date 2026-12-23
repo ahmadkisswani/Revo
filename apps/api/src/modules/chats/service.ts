@@ -66,6 +66,7 @@ async function summaries(env: Env, me: string, rows: ChatRow[]): Promise<ChatSum
       needsAnswer: row.status === "request" && row.requested_by !== me,
       lastAt: row.last_at,
       preview: row.last_preview,
+      lastFromMe: row.last_sender === me,
       unread: !!row.last_sender && row.last_sender !== me && (!read || read < row.last_at),
     };
   });

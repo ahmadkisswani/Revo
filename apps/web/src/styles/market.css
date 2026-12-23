@@ -708,3 +708,100 @@
 .conversation__last svg {
   vertical-align: -2px;
 }
+
+/* Inbox and Alerts (redesign) */
+.list-section + .list-section {
+  margin-top: var(--space-4);
+}
+.list-section__title {
+  margin: var(--space-3) 0 var(--space-1);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.faces {
+  flex: none;
+  position: relative;
+  width: 48px;
+  height: 48px;
+}
+.faces .avatar {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+}
+/* Two or three faces overlap like a small stack. */
+.faces--2 .avatar {
+  width: 32px;
+  height: 32px;
+  font-size: 14px;
+  inset-block-start: 4px;
+}
+.faces--2 .avatar:nth-child(2) {
+  inset-block-start: 4px;
+  inset-inline-start: 18px;
+  box-shadow: 0 0 0 2px var(--paper);
+}
+.faces .alert-kind {
+  position: absolute;
+  inset-block-end: -4px;
+  inset-inline-end: -6px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--paper-raised);
+  color: var(--ink);
+  box-shadow: 0 0 0 2px var(--paper);
+}
+.faces .alert-kind--like {
+  background: var(--signal);
+  color: var(--paper);
+}
+.alert-row__text {
+  line-height: 1.35;
+}
+.alert-row__text .conversation__time {
+  white-space: nowrap;
+}
+.market-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 6px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  font-size: 12px;
+}
+.topbar__count {
+  margin-inline-start: 8px;
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--signal);
+  color: var(--paper);
+  font-size: 13px;
+  vertical-align: middle;
+}
+.requests-row {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+}
+.requests-row:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
+}
+.inbox-search {
+  margin: var(--space-3) 0;
+}

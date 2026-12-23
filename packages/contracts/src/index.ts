@@ -478,7 +478,7 @@ export interface Conversation {
   listingId: string;
   listingTitle: string;
   /** The other person in the conversation. */
-  with: { id: string; name: string };
+  with: { id: string; name: string; avatarUrl?: string | null };
   myRole: "buyer" | "seller";
   lastMessage: { body: string; fromMe: boolean; at: string };
   unread: boolean;
@@ -636,7 +636,7 @@ export type AlertKind = "like" | "comment" | "follow" | "reply" | "mention";
 export interface Alert {
   id: string;
   kind: AlertKind;
-  actor: { id: string; name: string };
+  actor: { id: string; name: string; avatarUrl?: string | null };
   /** The post it is about (likes and comments). */
   postId: string | null;
   /** The start of the comment, for comments. */
@@ -744,6 +744,8 @@ export interface ChatSummary {
   needsAnswer: boolean;
   lastAt: string;
   preview: string;
+  /** The newest message is mine (the list shows "You: …"). */
+  lastFromMe?: boolean;
   unread: boolean;
 }
 

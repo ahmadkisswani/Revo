@@ -1,19 +1,68 @@
-import type { ChatSummary } from "@revo/contracts";
-import { useState } from "react";
+import type { ChatSummary, Conversation } from "@revo/contracts";
+import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { useChats } from "../api/chats";
 import { useConversations } from "../api/market";
+import { Avatar } from "../components/Avatar";
 import { Icon } from "../components/Icon";
 import { useI18n } from "../i18n";
-import { Avatar } from "../components/Avatar";
+import { listTime } from "../lib/time";
 
+/** One row in the list: a private chat or a chat about a market listing. */
+type Item =
+  | { type: "chat"; at: string; name: string; chat: ChatSummary }
+  | { type: "market"; at: string; name: string; conversation: Conversation };
+
+/** Inbox: chats and market chats in one list, newest first; requests wait in their own place. */
 export function Inbox() {
   const { t, language } = useI18n();
   const conversations = useConversations();
-  const [box, setBox] = useState<"inbox" | "requests">("inbox");
   const chats = useChats("inbox");
   const requests = useChats("requests");
-  const requestCount = requests.data?.length ?? 0;
+  const [showRequests, setShowRequests] = useState(false);
+  const [query, setQuery] = useState("");
+  const requestList = requests.data ?? [];
+
+  const items = useMemo<Item[]>(() => {
+    const all: Item[] = [
+      ...(chats.data ?? []).map((chat) => ({
+        type: "chat" as const,
+        at: chat.lastAt,
+        name: chat.with.name,
+        chat,
+      })),
+      ...(conversations.data ?? []).map((conversation) => ({
+        type: "market" as const,
+        at: conversation.lastMessage.at,
+        name: `${conversation.with.name} ${conversation.listingTitle}`,
+        conversation,
+      })),
+    ];
+    return all.sort((a, b) => b.at.localeCompare(a.at));
+  }, [chats.data, conversations.data]);
+
+  const q = query.trim().toLowerCase();
+  const shown = q ? items.filter((item) => item.name.toLowerCase().includes(q)) : items;
+  const unread = items.filter((item) =>
+    item.type === "chat" ? item.chat.unread : item.conversation.unread,
+  ).length;
+  const loading = conversations.isPending || chats.isPending;
+
+  const preview = (chat: ChatSummary) =>
+    chat.preview === "[voice]" ? (
+      <>
+        <Icon name="mic" size={14} /> {t("chat.voice")}
+      </>
+    ) : chat.preview === "[photo]" ? (
+      <>
+        <Icon name="camera" size={14} /> {t("chat.photo")}
+      </>
+    ) : chat.preview === "[removed]" ? (
+      t("chat.removed")
+    ) : (
+      chat.preview
+    );
+
   const chatRow = (chat: ChatSummary) => (
     <li key={`chat-${chat.id}`}>
       <Link to={`/chats/${chat.id}`} className={`conversation${chat.unread ? " conversation--unread" : ""}`}>
@@ -21,103 +70,119 @@ export function Inbox() {
         <span className="conversation__text">
           <span className="conversation__top">
             <strong dir="auto">{chat.with.name}</strong>
-            <span className="conversation__time">{time.format(new Date(chat.lastAt))}</span>
+            <span className="conversation__time">{listTime(chat.lastAt, language)}</span>
           </span>
           <span className="conversation__last" dir="auto">
-            {chat.preview === "[voice]" ? (
-              <>
-                <Icon name="mic" size={14} /> {t("chat.voice")}
-              </>
-            ) : chat.preview === "[photo]" ? (
-              <>
-                <Icon name="camera" size={14} /> {t("chat.photo")}
-              </>
-            ) : (
-              chat.preview
-            )}
+            {chat.lastFromMe && `${t("inbox.you")} `}
+            {preview(chat)}
           </span>
         </span>
-        {chat.unread && <span className="dot" aria-label="•" />}
+        {chat.unread && <span className="dot" aria-label={t("inbox.unread")} />}
       </Link>
     </li>
   );
-  const time = new Intl.DateTimeFormat(language === "ar" ? "ar-JO-u-nu-latn" : "en", { dateStyle: "medium" });
+
+  const marketRow = (c: Conversation) => (
+    <li key={`market-${c.id}`}>
+      <Link to={`/inbox/${c.id}`} className={`conversation${c.unread ? " conversation--unread" : ""}`}>
+        <Avatar id={c.with.id} name={c.with.name} url={c.with.avatarUrl ?? null} />
+        <span className="conversation__text">
+          <span className="conversation__top">
+            <strong dir="auto">{c.with.name}</strong>
+            <span className="conversation__time">{listTime(c.lastMessage.at, language)}</span>
+          </span>
+          <span className="conversation__listing" dir="auto">
+            <span className="market-tag">
+              <Icon name="market" size={12} />
+              {c.myRole === "buyer" ? t("inbox.buying") : t("inbox.selling")}
+            </span>{" "}
+            {c.listingTitle}
+          </span>
+          <span className="conversation__last" dir="auto">
+            {c.lastMessage.fromMe && `${t("inbox.you")} `}
+            {c.lastMessage.body}
+          </span>
+        </span>
+        {c.unread && <span className="dot" aria-label={t("inbox.unread")} />}
+      </Link>
+    </li>
+  );
+
+  if (showRequests)
+    return (
+      <>
+        <header className="topbar">
+          <button type="button" className="topbar__back" onClick={() => setShowRequests(false)}>
+            {t("app.back")}
+          </button>
+          <h1 className="topbar__title">{t("chat.requests")}</h1>
+          <span aria-hidden="true" />
+        </header>
+        <section className="page__body">
+          <p className="field__hint">{t("inbox.requestsHint")}</p>
+          {requests.isSuccess && requestList.length === 0 && (
+            <p className="field__hint">{t("chat.requestsEmpty")}</p>
+          )}
+          <ul className="conversations">{requestList.map(chatRow)}</ul>
+        </section>
+      </>
+    );
 
   return (
     <>
       <header className="topbar">
-        <h1 className="topbar__title">{t("inbox.title")}</h1>
+        <h1 className="topbar__title">
+          {t("inbox.title")}
+          {unread > 0 && <span className="topbar__count">{unread}</span>}
+        </h1>
       </header>
       <section className="page__body">
-        <div className="chips" role="tablist" aria-label={t("inbox.title")}>
-          {(["inbox", "requests"] as const).map((item) => (
-            <button
-              key={item}
-              type="button"
-              role="tab"
-              aria-selected={box === item}
-              className="chip"
-              onClick={() => setBox(item)}
-            >
-              {item === "inbox"
-                ? t("chat.chats")
-                : `${t("chat.requests")}${requestCount ? ` (${requestCount})` : ""}`}
-            </button>
-          ))}
-        </div>
-        {box === "requests" && (
-          <>
-            {requests.isSuccess && requestCount === 0 && (
-              <p className="field__hint">{t("chat.requestsEmpty")}</p>
-            )}
-            <ul className="conversations">{requests.data?.map(chatRow)}</ul>
-          </>
+        {requestList.length > 0 && (
+          <button type="button" className="requests-row" onClick={() => setShowRequests(true)}>
+            <span className={`faces faces--${Math.min(requestList.length, 2)}`}>
+              {requestList.slice(0, 2).map((r) => (
+                <Avatar key={r.id} id={r.with.id} name={r.with.name} url={r.with.avatarUrl} size="small" />
+              ))}
+            </span>
+            <span className="conversation__text">
+              <strong>{t("chat.requests")}</strong>
+              <span className="conversation__last">
+                {t(requestList.length === 1 ? "inbox.requestsOne" : "inbox.requestsMany").replace(
+                  "{n}",
+                  String(requestList.length),
+                )}
+              </span>
+            </span>
+            <span className="row-link__chevron" aria-hidden="true">
+              ›
+            </span>
+          </button>
         )}
-        {box === "inbox" && chats.data && chats.data.length > 0 && (
-          <ul className="conversations">{chats.data.map(chatRow)}</ul>
+
+        {items.length >= 6 && (
+          <label className="group-search inbox-search">
+            <Icon name="search" size={20} />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={t("inbox.search")}
+              aria-label={t("inbox.search")}
+            />
+          </label>
         )}
-        {conversations.isPending && <div className="skeleton conversation" aria-busy="true" />}
-        {box === "inbox" &&
-          conversations.isSuccess &&
-          conversations.data.length === 0 &&
-          !chats.data?.length && (
-            <div className="empty">
-              <Icon name="inbox" size={40} />
-              <h2 className="empty__title">{t("inbox.empty")}</h2>
-              <p className="empty__text">{t("inbox.emptyText")}</p>
-              <Link to="/market" className="button button--primary">
-                {t("market.title")}
-              </Link>
-            </div>
-          )}
-        <ul className="conversations" hidden={box !== "inbox"}>
-          {conversations.data?.map((conversation) => (
-            <li key={conversation.id}>
-              <Link
-                to={`/inbox/${conversation.id}`}
-                className={`conversation${conversation.unread ? " conversation--unread" : ""}`}
-              >
-                <Avatar id={conversation.with.id} name={conversation.with.name} />
-                <span className="conversation__text">
-                  <span className="conversation__top">
-                    <strong dir="auto">{conversation.with.name}</strong>
-                    <span className="conversation__time">
-                      {time.format(new Date(conversation.lastMessage.at))}
-                    </span>
-                  </span>
-                  <span className="conversation__listing" dir="auto">
-                    {conversation.myRole === "buyer" ? t("inbox.buying") : t("inbox.selling")} ·{" "}
-                    {conversation.listingTitle}
-                  </span>
-                  <span className="conversation__last" dir="auto">
-                    {conversation.lastMessage.fromMe && `${t("inbox.you")} `}
-                    {conversation.lastMessage.body}
-                  </span>
-                </span>
-                {conversation.unread && <span className="dot" aria-label="•" />}
-              </Link>
-            </li>
-          ))}
+
+        {loading && items.length === 0 && <div className="skeleton conversation" aria-busy="true" />}
+        {!loading && items.length === 0 && (
+          <div className="empty">
+            <Icon name="inbox" size={40} />
+            <h2 className="empty__title">{t("inbox.empty")}</h2>
+            <p className="empty__text">{t("inbox.emptyText")}</p>
+          </div>
+        )}
+        {q && shown.length === 0 && <p className="field__hint">{t("inbox.noMatch")}</p>}
+        <ul className="conversations">
+          {shown.map((item) => (item.type === "chat" ? chatRow(item.chat) : marketRow(item.conversation)))}
         </ul>
       </section>
     </>
