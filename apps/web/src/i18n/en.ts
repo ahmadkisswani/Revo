@@ -724,6 +724,7 @@ export const en = {
   "ask.shortcut": "Questions",
   "alerts.groupInvite": "invited you to join {group}",
   "alerts.groupRequest": "asked to join {group}",
+  "error.google.unfinished": 'Google sign-in didn\'t finish. Tap "Continue with Google" again.',
 } as const;
 
 export type MessageKey = keyof typeof en;

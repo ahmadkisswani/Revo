@@ -713,4 +713,5 @@ export const ar: Record<MessageKey, string> = {
   "ask.shortcut": "الأسئلة",
   "alerts.groupInvite": "دعاك للانضمام إلى {group}",
   "alerts.groupRequest": "طلب الانضمام إلى {group}",
+  "error.google.unfinished": 'لم يكتمل تسجيل الدخول عبر Google. اضغط "المتابعة باستخدام Google" مرة أخرى.',
 };
