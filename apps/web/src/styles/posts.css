@@ -1994,16 +1994,55 @@ img.msg__media--gif {
   outline-offset: 3px;
 }
 
-/* Long-press menu: reactions in a pill, then the actions. */
+/* Long-press menu, at the message: dimmed chat, the message lifted, reactions above, actions below. */
 .msg-actions {
+  position: fixed;
+  inset: 0;
   z-index: 100;
+  animation: msg-actions-in 0.14s ease-out;
 }
-.msg-actions__panel {
-  position: relative;
-  display: grid;
-  gap: 10px;
-  width: min(100% - 32px, 420px);
-  margin: 0 auto calc(24px + env(safe-area-inset-bottom));
+@keyframes msg-actions-in {
+  from {
+    opacity: 0;
+  }
+}
+.msg-actions__backdrop {
+  all: unset;
+  position: absolute;
+  inset: 0;
+  background: rgb(0 0 0 / 0.55);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.msg-actions__preview {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  pointer-events: none;
+}
+.msg-actions__preview:has(> :only-child) {
+  align-items: stretch;
+}
+.msg-actions__preview .msg__bubble {
+  max-width: 100%;
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.45);
+}
+.msg-actions__preview img.msg__media {
+  width: 100%;
+  border-radius: 18px;
+}
+.msg-actions__reactions,
+.msg-actions__list {
+  position: fixed;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.45);
+}
+.msg-actions__list {
+  min-width: 200px;
+}
+/* The pressed message stays in place but hides under its lifted copy. */
+.msg__stack.is-lifted {
+  visibility: hidden;
 }
 .msg-actions__reactions {
   display: flex;
@@ -2064,4 +2103,52 @@ img.msg__media {
 /* Audio controls read left to right in every language (play, waveform, time). */
 .voice {
   direction: ltr;
+}
+
+/* Photo viewer: full screen, close with ✕, swipe down, Escape or back. */
+.viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: grid;
+  place-items: center;
+  touch-action: none;
+  animation: msg-actions-in 0.16s ease-out;
+}
+.viewer__img {
+  max-width: 100vw;
+  max-height: 100dvh;
+  object-fit: contain;
+  user-select: none;
+  transition: transform 0.15s ease-out;
+}
+.viewer__close {
+  all: unset;
+  position: absolute;
+  top: calc(12px + env(safe-area-inset-top));
+  inset-inline-end: 12px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  color: #fff;
+  background: rgb(255 255 255 / 0.14);
+  cursor: pointer;
+}
+.viewer__close:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
+}
+button.msg__media {
+  padding: 0;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  cursor: zoom-in;
+}
+button.msg__media:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
 }

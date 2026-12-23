@@ -27,3 +27,8 @@ People know how chats work from the apps they use every day. Revo's chat now fol
   - `peaks` on voice uploads
   - `reactions` and `peaks` in threads
 - **Storage:** a new `chat_reactions` table (new table only).
+
+## Update: menu at the message, photo viewer
+
+- Long press opens the menu **at the message**: the chat dims, the message is lifted in place, the reactions sit just above it and the actions just below. Near a screen edge all three move together so nothing is cut off. It lines up with the message's side of the screen, so it works the same in English and Arabic.
+- Tapping a photo opens an **in-app viewer** instead of the bare file (which left people stuck in the installed app). Close with ✕, Escape, a swipe down or sideways, or the phone's back gesture (the viewer adds one history step, so back closes the photo and keeps the chat).
