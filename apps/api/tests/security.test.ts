@@ -46,3 +46,22 @@ describe("request checks", () => {
     expect(response.status).toBe(403);
   });
 });
+
+describe("page security reports (ADR 0036)", () => {
+  it("takes a CSP report from the browser without a session or our client header", async () => {
+    const res = await fetch(`${BASE}/csp-report`, {
+      method: "POST",
+      headers: { "Content-Type": "application/csp-report" },
+      body: JSON.stringify({
+        "csp-report": {
+          "document-uri": "https://revo.example/home?x=1",
+          "effective-directive": "script-src-elem",
+          "blocked-uri": "https://evil.example/x.js",
+        },
+      }),
+    });
+    expect(res.status).toBe(204);
+    // Anything that isn't a report is ignored, not an error.
+    expect((await fetch(`${BASE}/csp-report`, { method: "POST", body: "nonsense" })).status).toBe(204);
+  });
+});

@@ -22,6 +22,37 @@ import { guardWrites, loadCaller } from "./middleware/session";
 
 export const app = new Hono<AppEnv>().basePath("/api/v1");
 
+/**
+ * Browsers report here what the page security rule (CSP, apps/web/public/_headers) blocked, so a
+ * blocked script or picture shows in the logs instead of only in someone's browser. It changes
+ * nothing, so it sits before the session and write checks (browsers can't add our header).
+ * Rate limited per address; the report is cut short and only a few fields are logged.
+ */
+app.post("/csp-report", async (c) => {
+  const ip = c.req.header("cf-connecting-ip") ?? "unknown";
+  const allowed = (await c.env.WRITE_LIMITER?.limit({ key: `csp:${ip}` }))?.success ?? true;
+  if (allowed) {
+    const text = (await c.req.text().catch(() => "")).slice(0, 4000);
+    try {
+      const body = JSON.parse(text) as
+        { "csp-report"?: Record<string, unknown> } | { body?: Record<string, unknown> }[];
+      const report = Array.isArray(body) ? body[0]?.body : body["csp-report"];
+      const field = (a: string, b: string) => String(report?.[a] ?? report?.[b] ?? "").slice(0, 200);
+      console.warn(
+        JSON.stringify({
+          msg: "csp blocked",
+          directive: field("effective-directive", "effectiveDirective"),
+          blocked: field("blocked-uri", "blockedURL"),
+          page: field("document-uri", "documentURL").replace(/\?.*$/, ""),
+        }),
+      );
+    } catch {
+      // not a report: ignore
+    }
+  }
+  return c.body(null, 204);
+});
+
 app.use(requestContext, requestMetrics, csrfGuard, loadCaller, guardWrites);
 app.onError(errorHandler);
 app.notFound((c) => {
