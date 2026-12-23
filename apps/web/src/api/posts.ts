@@ -215,7 +215,7 @@ function insertComment(queryClient: ReturnType<typeof useQueryClient>, postId: s
 export function useAddComment(postId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: { body: string; parentId?: string; mentions?: string[] }) =>
+    mutationFn: (input: { body: string; parentId?: string; mentions?: string[]; gif?: string }) =>
       api<PostComment>("POST", `/posts/${postId}/comments`, input),
     onSuccess: (comment) => {
       patchPost(queryClient, postId, (post) => ({ ...post, commentCount: post.commentCount + 1 }));

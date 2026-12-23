@@ -1,3 +1,4 @@
+import { gifUrl } from "../../lib/gifs";
 import type { ChatMedia, ChatMessage, ChatSummary, ChatThread } from "@revo/contracts";
 import type { Env } from "../../env";
 import { newId } from "../../lib/crypto";
@@ -23,7 +24,7 @@ interface MessageRow {
   media: string;
   created_at: string;
 }
-type StoredMedia = { kind: "photo" | "voice"; id: string; ms?: number };
+type StoredMedia = { kind: "photo" | "voice" | "gif"; id: string; ms?: number; w?: number; h?: number };
 
 const PAGE = 50;
 const pair = (x: string, y: string) => (x < y ? [x, y] : [y, x]);
@@ -131,11 +132,12 @@ const toMessage = (chatId: string, row: MessageRow): ChatMessage => ({
   id: row.id,
   senderId: row.sender_id,
   body: row.body,
-  media: (JSON.parse(row.media) as StoredMedia[]).map((m): ChatMedia => ({
-    kind: m.kind,
-    url: `/api/v1/chats/${chatId}/media/${m.id}`,
-    ...(m.ms ? { ms: m.ms } : {}),
-  })),
+  media: (JSON.parse(row.media) as StoredMedia[]).map((m): ChatMedia =>
+    // GIFs come from GIPHY by their checked id; photos and voice from our private storage.
+    m.kind === "gif"
+      ? { kind: "gif", url: gifUrl(m.id), width: m.w, height: m.h }
+      : { kind: m.kind, url: `/api/v1/chats/${chatId}/media/${m.id}`, ...(m.ms ? { ms: m.ms } : {}) },
+  ),
   createdAt: row.created_at,
 });
 
@@ -193,7 +195,13 @@ export async function sendMessage(
   const now = new Date().toISOString();
   const messageId = newId();
   // A photo or voice note without text: a marker the app shows as an icon and a word.
-  const preview = body.trim().slice(0, 80) || (media.some((m) => m.kind === "voice") ? "[voice]" : "[photo]");
+  const preview =
+    body.trim().slice(0, 80) ||
+    (media.some((m) => m.kind === "voice")
+      ? "[voice]"
+      : media.some((m) => m.kind === "gif")
+        ? "[gif]"
+        : "[photo]");
   const accepts = row.status === "request" && row.requested_by !== me;
   const column = row.a_id === me ? "a_read_at" : "b_read_at";
   await env.CHATS_DB.batch([

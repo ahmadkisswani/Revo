@@ -1327,3 +1327,249 @@ button.topbar__back {
   font-weight: 700;
   color: var(--signal-ink);
 }
+
+/* Emoji and GIFs (ADR 0034) */
+.gif-grid {
+  margin-top: 10px;
+  columns: 2;
+  column-gap: 6px;
+}
+.gif-grid__item {
+  all: unset;
+  display: block;
+  width: 100%;
+  margin-bottom: 6px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--paper-raised);
+  cursor: pointer;
+  break-inside: avoid;
+}
+.gif-grid__item.skeleton {
+  height: 110px;
+}
+.gif-grid__item img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.gif-grid__item:focus-visible {
+  outline: 2px solid var(--signal);
+}
+.gif-sheet__credit {
+  margin: 10px 0 0;
+  text-align: center;
+  font-size: 12px;
+  color: var(--muted);
+}
+.gif-inline {
+  display: block;
+  max-width: min(100%, 260px);
+  height: auto;
+  margin-top: 6px;
+  border-radius: 12px;
+}
+/* The rounded message bar (chats and comments). */
+.message-bar {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 6px;
+  border-radius: 28px;
+  background: var(--paper-raised);
+  border: 1px solid var(--line);
+}
+.message-bar--recording {
+  border-color: var(--signal);
+}
+.message-bar__camera {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  background: var(--signal);
+  color: var(--paper);
+  cursor: pointer;
+}
+.message-bar__input {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  max-height: 120px;
+  padding: 9px 6px;
+  border: 0;
+  background: transparent;
+  resize: none;
+  line-height: 1.4;
+}
+.message-bar__input:focus {
+  outline: none;
+}
+.message-bar:focus-within {
+  border-color: color-mix(in srgb, var(--ink) 30%, transparent);
+}
+.message-bar__tools {
+  flex: none;
+  display: flex;
+}
+.message-bar__tool {
+  all: unset;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  color: var(--ink);
+  cursor: pointer;
+}
+.message-bar__tool[aria-pressed="true"] {
+  color: var(--signal);
+}
+.message-bar__tool:focus-visible,
+.message-bar__camera:focus-within,
+.message-bar__send:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
+}
+.message-bar__send {
+  all: unset;
+  flex: none;
+  height: 40px;
+  padding: 0 14px;
+  font-weight: 700;
+  color: var(--signal);
+  cursor: pointer;
+}
+.message-bar__send:disabled {
+  opacity: 0.5;
+}
+
+/* Emoji, stickers and GIFs: one bottom sheet with tabs at the bottom. */
+.xsheet {
+  align-items: flex-end;
+  /* Above the app's menu bar, so the sheet's own tabs show. */
+  z-index: 100;
+}
+.xsheet__panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 640px;
+  height: min(72vh, 620px);
+  margin: 0 auto;
+  padding: 10px 14px 0;
+  border-radius: 24px 24px 0 0;
+  background: var(--paper-raised);
+}
+.xsheet__handle {
+  align-self: center;
+  width: 40px;
+  height: 4px;
+  margin-bottom: 12px;
+  border-radius: 4px;
+  background: var(--muted);
+}
+.xsheet__search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px;
+  height: 48px;
+  border-radius: 999px;
+  background: var(--paper-high);
+  color: var(--muted);
+}
+.xsheet .xsheet__search input[type="search"] {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  appearance: none;
+  background: transparent;
+  color: var(--ink);
+}
+.xsheet__search input:focus {
+  outline: none;
+}
+.xsheet__search:focus-within {
+  outline: 2px solid var(--signal);
+}
+.xsheet__body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 4px 2px 12px;
+}
+.xsheet__title {
+  margin: 16px 0 8px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.xsheet__tabs {
+  display: flex;
+  justify-content: space-around;
+  margin: 0 -14px;
+  padding: 8px 0 max(8px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  background: var(--paper-high);
+}
+.xsheet__tab {
+  all: unset;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 44px;
+  border-radius: 12px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.xsheet__tab[aria-selected="true"] {
+  color: var(--ink);
+}
+.xsheet__tab:focus-visible {
+  outline: 2px solid var(--signal);
+}
+.emoji-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+}
+.emoji-grid__item {
+  all: unset;
+  display: grid;
+  place-items: center;
+  height: 46px;
+  font-size: 28px;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.emoji-grid__item:hover,
+.emoji-grid__item:focus-visible {
+  background: var(--paper-high);
+}
+.gif-row {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+}
+.gif-row .gif-grid__item {
+  flex: none;
+  width: 96px;
+  margin: 0;
+}
+.gif-row .gif-grid__item img {
+  height: 96px;
+  object-fit: cover;
+}
+.gif-grid__item--sticker,
+.gif-grid__item--sticker.skeleton {
+  background: transparent;
+}
+.gif-row .gif-grid__item--sticker img {
+  object-fit: contain;
+}

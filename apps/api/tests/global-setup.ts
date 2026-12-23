@@ -1,6 +1,7 @@
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { exportJWK, generateKeyPair } from "jose";
+import { createServer, type Server } from "node:http";
 import path from "node:path";
 
 /** Made-up Firebase settings for tests; the real ones only live in Worker secrets. */
@@ -11,6 +12,41 @@ const PERSIST_DIR = path.resolve(process.cwd(), ".wrangler/test-state");
 const WRANGLER = path.resolve(process.cwd(), "../../node_modules/wrangler/bin/wrangler.js");
 
 let child: ChildProcess | undefined;
+let giphy: Server | undefined;
+export const FAKE_GIPHY_PORT = TEST_PORT + 11;
+
+/** A stand-in for GIPHY (ADR 0034): one clean GIF and one adult GIF, so tests never call GIPHY. */
+const FAKE_GIFS: Record<string, { id: string; rating: string; title: string; images: object }> = {
+  carGif01: {
+    id: "carGif01",
+    rating: "g",
+    title: "Car drift",
+    images: { fixed_width: { width: "200", height: "112" } },
+  },
+  adultGif9: {
+    id: "adultGif9",
+    rating: "r",
+    title: "Not for us",
+    images: { fixed_width: { width: "200", height: "200" } },
+  },
+};
+function startFakeGiphy(): Promise<void> {
+  giphy = createServer((req, res) => {
+    const url = new URL(req.url ?? "/", "http://x");
+    const send = (status: number, body: unknown) => {
+      res.writeHead(status, { "content-type": "application/json" });
+      res.end(JSON.stringify(body));
+    };
+    if (url.searchParams.get("api_key") !== "test-giphy-key") return send(401, {});
+    if (/^\/v1\/(gifs|stickers)\/(trending|search)$/.test(url.pathname)) {
+      const data = Object.values(FAKE_GIFS);
+      return send(200, { data, pagination: { total_count: data.length, count: data.length, offset: 0 } });
+    }
+    const gif = FAKE_GIFS[url.pathname.replace("/v1/gifs/", "")];
+    return gif ? send(200, { data: gif }) : send(404, {});
+  });
+  return new Promise((resolve) => giphy!.listen(FAKE_GIPHY_PORT, "127.0.0.1", resolve));
+}
 
 function wrangler(args: string[]) {
   execFileSync(process.execPath, [WRANGLER, ...args], { stdio: "inherit" });
@@ -32,6 +68,7 @@ async function waitForHealth(timeoutMs = 120_000) {
 
 /** Starts the real Worker (D1, Queues, rate limits) locally with fresh databases. */
 export async function setup() {
+  await startFakeGiphy();
   rmSync(PERSIST_DIR, { recursive: true, force: true });
   mkdirSync(path.resolve(process.cwd(), "../web/dist"), { recursive: true });
   for (const db of [
@@ -94,6 +131,8 @@ export async function setup() {
       `FIREBASE_PROJECT_ID=${TEST_FIREBASE_PROJECT}`,
       "FIREBASE_APP_ID=test-app-id",
       "ADMIN_IDS=admin@test.revo",
+      "GIPHY_API_KEY=test-giphy-key",
+      `GIPHY_API_BASE=http://127.0.0.1:${FAKE_GIPHY_PORT}`,
       `FIREBASE_TEST_JWKS=${JSON.stringify({ keys: [{ ...(await exportJWK(publicKey)), kid, alg: "RS256", use: "sig" }] })}`,
     ].join("\n"),
   );
@@ -129,4 +168,5 @@ export async function setup() {
 
 export async function teardown() {
   child?.kill();
+  giphy?.close();
 }

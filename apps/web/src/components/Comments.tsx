@@ -1,3 +1,6 @@
+import { ExpressionSheet } from "./ExpressionSheet";
+import { MessageBar } from "./MessageBar";
+import { insertAtCursor } from "../lib/text";
 import { ReportSheet } from "./ReportSheet";
 import { MAX_COMMENT_CHARS, type PostComment } from "@revo/contracts";
 import { Fragment, useRef, useState, type FormEvent } from "react";
@@ -119,9 +122,24 @@ function CommentItem({ comment, postId, canPin, question, onReply }: { comment: 
               </span>
             </form>
           ) : (
-            <p dir="auto">
-              <WithMentions text={comment.body} />
-            </p>
+            <>
+              {comment.body && (
+                <p dir="auto">
+                  <WithMentions text={comment.body} />
+                </p>
+              )}
+              {comment.gif && (
+                <img
+                  className="gif-inline"
+                  src={comment.gif.url}
+                  alt="GIF"
+                  loading="lazy"
+                  decoding="async"
+                  width={comment.gif.width}
+                  height={comment.gif.height}
+                />
+              )}
+            </>
           )}
         </div>
         <div className="comment__actions">
@@ -216,6 +234,7 @@ export function Comments({ postId, question = false }: { postId: string; questio
   const [replyTo, setReplyTo] = useState<PostComment | null>(null);
   const [mentions, setMentions] = useState<{ id: string; username: string }[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null);
   const query = mentionQuery(body);
   const suggestions = usePeopleSearch(query);
@@ -234,14 +253,15 @@ export function Comments({ postId, question = false }: { postId: string; questio
     box.current?.focus();
   };
 
-  async function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function onSubmit(event: FormEvent<HTMLFormElement> | null, gif?: string) {
+    event?.preventDefault();
     const text = body.trim();
-    if (!text) return;
+    if (!text && !gif) return;
     setProblem(null);
     try {
       await add.mutateAsync({
         body: text,
+        gif,
         parentId: replyTo?.id,
         // Only people whose @name is still in the text.
         mentions: mentions.filter((m) => text.includes(`@${m.username}`)).map((m) => m.id),
@@ -309,22 +329,28 @@ export function Comments({ postId, question = false }: { postId: string; questio
             {error(problem)}
           </p>
         )}
-        <div className="composer__row">
-          <textarea
-            ref={box}
-            className="field__input composer__input"
-            dir="auto"
-            rows={1}
-            maxLength={MAX_COMMENT_CHARS}
-            value={body}
-            placeholder={replyTo ? t("comments.writeReply") : t("posts.writeComment")}
-            aria-label={t("posts.writeComment")}
-            onChange={(event) => setBody(event.target.value)}
+        {picking && (
+          <ExpressionSheet
+            onClose={() => setPicking(false)}
+            onEmoji={(emoji) => {
+              const next = insertAtCursor(box.current, body, emoji);
+              setBody(next.value);
+              requestAnimationFrame(() => box.current?.setSelectionRange(next.caret, next.caret));
+            }}
+            onGif={(gif) => void onSubmit(null, gif.id)}
           />
-          <button className="button button--primary" disabled={add.isPending || !body.trim()}>
-            {t("market.send")}
-          </button>
-        </div>
+        )}
+        <MessageBar
+          box={box}
+          value={body}
+          onChange={setBody}
+          placeholder={replyTo ? t("comments.writeReply") : t("posts.writeComment")}
+          label={t("posts.writeComment")}
+          maxLength={MAX_COMMENT_CHARS}
+          canSend={!!body.trim()}
+          sending={add.isPending}
+          onExpressions={() => setPicking(true)}
+        />
       </form>
     </section>
   );

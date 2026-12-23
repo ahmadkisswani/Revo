@@ -70,6 +70,14 @@ describe("ask the community", () => {
       })
     ).body as { id: string };
 
+    // Let the reply's notification land first, so it can't arrive after (and hide) the best-answer one.
+    await eventually(async () => {
+      const body = (await helper.client.call("GET", "/push/latest")).body as {
+        latest: { kind: string } | null;
+      };
+      return body.latest?.kind === "reply" ? true : undefined;
+    });
+
     // Only the person who asked; not their own answer; not a reply.
     expect(
       (await helper.client.call("PUT", `/posts/${q.body.id}/answer`, { commentId: answer.id })).status,

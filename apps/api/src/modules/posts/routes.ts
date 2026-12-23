@@ -1,3 +1,4 @@
+import { checkGif } from "../../lib/gifs";
 import {
   commentInput,
   MAX_PHOTO_BYTES,
@@ -169,7 +170,10 @@ export const postsRoutes = new Hono<AppEnv>()
   .post("/:id/comments", rateLimit("WRITE_LIMITER", "comment"), async (c) => {
     const input = await parseBody(c.req.raw, commentInput);
     await screen(c, input.body);
-    const { comment, eventId } = await addComment(c.env, callerOf(c), c.req.param("id"), input);
+    // A GIF is checked with GIPHY (id and rating) before it is kept (ADR 0034).
+    const gif = input.gif ? await checkGif(c.env, input.gif) : null;
+    if (input.gif && !gif) throw ApiError.validation({ gif: "gif.unavailable" });
+    const { comment, eventId } = await addComment(c.env, callerOf(c), c.req.param("id"), input, gif);
     sendSoon(c, eventId);
     return c.json(comment, 201);
   })

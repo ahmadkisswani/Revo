@@ -540,7 +540,10 @@ export type UpdatePostInput = z.infer<typeof updatePostInput>;
 const commentBody = text(1, MAX_COMMENT_CHARS, "comment.required", "comment.tooLong");
 
 export const commentInput = z.object({
-  body: commentBody,
+  /** May be empty when a GIF is sent. */
+  body: z.string().check(z.trim(), z.maxLength(MAX_COMMENT_CHARS, "comment.tooLong")),
+  /** A GIPHY id (ADR 0034). */
+  gif: z.optional(z.string().check(z.maxLength(40))),
   /** Answering another comment (one level of replies). */
   parentId: z.optional(z.string().check(z.maxLength(64))),
   /** People @mentioned in the comment, picked from suggestions; each gets an alert. */
@@ -613,6 +616,7 @@ export interface PostComment {
   pinned: boolean;
   /** The best answer to a question (ADR 0033). */
   best?: boolean;
+  gif?: { url: string; width: number; height: number } | null;
   /** Only the writer may edit. */
   canEdit: boolean;
   /** The comment's writer and the post's author may delete it. */
@@ -719,12 +723,25 @@ export const MAX_CHAT_PHOTOS = 4;
 export const MAX_VOICE_BYTES = 2 * 1024 * 1024;
 export const MAX_VOICE_MS = 120_000;
 
+/** A GIF from GIPHY (ADR 0034). */
+export interface Gif {
+  id: string;
+  url: string;
+  previewUrl: string;
+  width: number;
+  height: number;
+  title: string;
+}
+
 export interface ChatMedia {
-  kind: "photo" | "voice";
+  kind: "photo" | "voice" | "gif";
   /** Address to load it from (only the two people in the chat can). */
   url: string;
   /** Voice notes: length in milliseconds. */
   ms?: number;
+  /** GIFs: size, so the space is kept while it loads. */
+  width?: number;
+  height?: number;
 }
 
 export interface ChatMessage {

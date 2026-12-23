@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { useLocation } from "react-router";
 import { useI18n } from "../i18n";
 import {
   canPromptInstall,
@@ -37,6 +38,7 @@ export function InstallHint() {
   const { t } = useI18n();
   const promptable = useSyncExternalStore(onInstallChange, canPromptInstall);
   const [open, setOpen] = useState(false);
+  const { pathname } = useLocation();
 
   useEffect(() => {
     if (!isPhone() || isInstalled() || installHintSeen()) return;
@@ -45,7 +47,9 @@ export function InstallHint() {
     return () => clearTimeout(timer);
   }, []);
 
-  if (!open) return null;
+  // Not over a message box: it would cover the Send button (chats, market chats, a post's comments).
+  const typing = /^\/(chats|inbox|posts)\/[^/]+/.test(pathname);
+  if (!open || typing) return null;
   const close = () => {
     dismissInstallHint();
     setOpen(false);

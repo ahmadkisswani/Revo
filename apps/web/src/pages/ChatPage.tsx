@@ -1,6 +1,8 @@
+import { ExpressionSheet } from "../components/ExpressionSheet";
+import { MessageBar } from "../components/MessageBar";
+import { insertAtCursor } from "../lib/text";
 import { MoreMenu } from "../components/MoreMenu";
 import { ReportSheet } from "../components/ReportSheet";
-import { Icon } from "../components/Icon";
 import { MAX_CHAT_PHOTOS, MAX_CHAT_TEXT, MAX_VOICE_MS } from "@revo/contracts";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router";
@@ -48,6 +50,8 @@ export function ChatPage() {
   const { data: me } = useSession();
   const chat = useChat(id);
   const [reporting, setReporting] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const box = useRef<HTMLTextAreaElement>(null);
   const action = useChatAction(id);
   const send = useSendChat(id);
   const [body, setBody] = useState("");
@@ -128,7 +132,18 @@ export function ChatPage() {
         {items.map((message) => (
           <li key={message.id} className={`bubble${message.senderId === me?.id ? " bubble--mine" : ""}`}>
             {message.media.map((m) =>
-              m.kind === "photo" ? (
+              m.kind === "gif" ? (
+                <img
+                  key={m.url}
+                  className="gif-inline"
+                  src={m.url}
+                  alt="GIF"
+                  loading="lazy"
+                  decoding="async"
+                  width={m.width}
+                  height={m.height}
+                />
+              ) : m.kind === "photo" ? (
                 <a key={m.url} href={m.url} target="_blank" rel="noreferrer" className="chat__photo">
                   <RetryImage src={m.url} alt={t("chat.photo")} loading="lazy" decoding="async" />
                 </a>
@@ -165,48 +180,30 @@ export function ChatPage() {
           {photos.length > 0 && (
             <p className="field__hint">{t("chat.photosReady").replace("{n}", String(photos.length))}</p>
           )}
-          <div className="composer__row">
-            <label className="icon-button chat__attach" aria-label={t("chat.addPhotos")}>
-              <Icon name="camera" size={22} />
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                multiple
-                hidden
-                onChange={(event) => setPhotos([...(event.target.files ?? [])].slice(0, MAX_CHAT_PHOTOS))}
-              />
-            </label>
-            <textarea
-              className="field__input composer__input"
-              dir="auto"
-              rows={1}
-              maxLength={MAX_CHAT_TEXT}
-              value={body}
-              placeholder={t("inbox.write")}
-              aria-label={t("inbox.write")}
-              onChange={(event) => setBody(event.target.value)}
+          {picking && (
+            <ExpressionSheet
+              onClose={() => setPicking(false)}
+              onEmoji={(emoji) => {
+                const next = insertAtCursor(box.current, body, emoji);
+                setBody(next.value);
+                requestAnimationFrame(() => box.current?.setSelectionRange(next.caret, next.caret));
+              }}
+              onGif={(gif) => send.mutate({ body: "", photos: [], gif: gif.id })}
             />
-            {body.trim() || photos.length ? (
-              <button
-                className="button button--primary chat__send"
-                disabled={send.isPending}
-                aria-label={t("market.send")}
-              >
-                <Icon name="send" size={20} />
-              </button>
-            ) : (
-              <button
-                type="button"
-                className={`button button--small${recorder.recording ? " button--danger" : ""}`}
-                aria-pressed={recorder.recording}
-                onClick={recorder.recording ? recorder.stop : recorder.start}
-                disabled={send.isPending}
-              >
-                <Icon name={recorder.recording ? "stop" : "mic"} size={20} />
-                {recorder.recording ? t("chat.stop") : t("chat.record")}
-              </button>
-            )}
-          </div>
+          )}
+          <MessageBar
+            box={box}
+            value={body}
+            onChange={setBody}
+            placeholder={t("inbox.write")}
+            maxLength={MAX_CHAT_TEXT}
+            canSend={!!body.trim() || photos.length > 0}
+            sending={send.isPending}
+            onCamera={(files) => setPhotos(files.slice(0, MAX_CHAT_PHOTOS))}
+            onPhotos={(files) => setPhotos(files.slice(0, MAX_CHAT_PHOTOS))}
+            recorder={recorder}
+            onExpressions={() => setPicking(true)}
+          />
         </form>
       )}
       {info?.status === "declined" && <p className="field__hint chat__closed">{t("chat.closed")}</p>}
