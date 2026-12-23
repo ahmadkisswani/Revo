@@ -1,3 +1,4 @@
+import { avatarUrls } from "../people/service";
 import { MAX_POST_PHOTOS } from "@revo/contracts";
 import type {
   CommentPage,
@@ -73,6 +74,27 @@ const COMMENT_COLUMNS =
   "id, post_id, parent_id, author_id, author_name, body, created_at, edited_at, like_count";
 
 const photoUrl = (photoId: string) => `/api/v1/photos/${photoId}`;
+
+/**
+ * Adds each author's picture (one query for the whole list, replies included), so the app shows
+ * avatars without one extra request per person (the N+1 from the security review).
+ */
+async function withAvatars<T extends { author: { id: string }; replies?: T[] }>(
+  env: Env,
+  items: T[],
+): Promise<T[]> {
+  const ids = items.flatMap((item) => [
+    item.author.id,
+    ...(item.replies ?? []).map((reply) => reply.author.id),
+  ]);
+  const urls = await avatarUrls(env, ids);
+  const add = (item: T): T => ({
+    ...item,
+    author: { ...item.author, avatarUrl: urls.get(item.author.id) ?? null },
+    ...(item.replies ? { replies: item.replies.map(add) } : {}),
+  });
+  return items.map(add);
+}
 export const placeholders = (count: number) => Array.from({ length: count }, () => "?").join(",");
 
 /**
@@ -127,22 +149,25 @@ export async function toPosts(env: Env, rows: PostRow[], me: string): Promise<Po
   }
   const liked = new Set(((likeResult?.results ?? []) as { post_id: string }[]).map((row) => row.post_id));
 
-  return rows.map((row) => ({
-    id: row.id,
-    kind: row.kind,
-    author: { id: row.author_id, name: row.author_name },
-    body: row.body,
-    photoUrls: galleries.get(row.id) ?? [],
-    car:
-      row.car_id && row.car_title
-        ? { id: row.car_id, title: row.car_title, photoUrl: cars.get(row.car_id)?.photoUrl ?? null }
-        : null,
-    likeCount: row.like_count,
-    commentCount: row.comment_count,
-    likedByMe: liked.has(row.id),
-    createdAt: row.created_at,
-    editedAt: row.edited_at,
-  }));
+  return withAvatars(
+    env,
+    rows.map((row) => ({
+      id: row.id,
+      kind: row.kind,
+      author: { id: row.author_id, name: row.author_name },
+      body: row.body,
+      photoUrls: galleries.get(row.id) ?? [],
+      car:
+        row.car_id && row.car_title
+          ? { id: row.car_id, title: row.car_title, photoUrl: cars.get(row.car_id)?.photoUrl ?? null }
+          : null,
+      likeCount: row.like_count,
+      commentCount: row.comment_count,
+      likedByMe: liked.has(row.id),
+      createdAt: row.created_at,
+      editedAt: row.edited_at,
+    })),
+  );
 }
 
 async function findPostRow(env: Env, id: string): Promise<PostRow> {
@@ -537,7 +562,10 @@ export async function listComments(
   }
   return {
     canPin: post.author_id === me,
-    items: rows.map((row) => toComment(row, me, post, liked, repliesOf.get(row.id) ?? [])),
+    items: await withAvatars(
+      env,
+      rows.map((row) => toComment(row, me, post, liked, repliesOf.get(row.id) ?? [])),
+    ),
     nextCursor: results.length > COMMENT_PAGE_SIZE && last ? encodeCursor(last) : null,
   };
 }
@@ -605,7 +633,7 @@ export async function addComment(
     ...(tellsSomeone ? [outboxInsert(db, event)] : []),
   ]);
   return {
-    comment: toComment(row, caller.accountId, post, new Set()),
+    comment: (await withAvatars(env, [toComment(row, caller.accountId, post, new Set())]))[0]!,
     eventId: tellsSomeone ? event.id : undefined,
   };
 }

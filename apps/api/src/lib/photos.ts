@@ -103,15 +103,15 @@ export function photoStore(env: {
 
 /**
  * A photo at one of the standard widths, as WebP. Made once with Cloudflare Images and kept in R2,
- * so each photo and size is resized at most once. Without the Images binding, or if resizing
- * fails, the original is returned instead: a slower photo is better than no photo.
+ * so each photo and size is resized at most once. If resizing fails, "unavailable" (try again),
+ * never the original. Only local development without the Images binding gets the original.
  */
 export async function photoAtWidth(
   env: { PHOTOS_R2: R2Bucket; PHOTOS_PUBLIC_R2?: R2Bucket; PHOTOS: KVNamespace; IMAGES?: ImagesBinding },
   id: string,
   width: number,
   background: (work: Promise<unknown>) => void,
-): Promise<{ body: ArrayBuffer | ReadableStream; type: string } | null> {
+): Promise<{ body: ArrayBuffer | ReadableStream; type: string } | "unavailable" | null> {
   const stored = await variantBucket(env).get(variantKey(id, width));
   if (stored) return { body: stored.body, type: "image/webp" };
 
@@ -140,7 +140,9 @@ export async function photoAtWidth(
         error: String(error),
       }),
     );
-    return { body: original.bytes, type: original.type };
+    // Never the original instead: it can carry the GPS place it was taken (security review).
+    // The app shows "Tap to retry" and asks again.
+    return "unavailable";
   }
 }
 
