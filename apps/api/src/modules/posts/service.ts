@@ -1,3 +1,4 @@
+import { storedGif } from "../../lib/gifs";
 import { assertCanPost, canReadGroup, isGroupModerator } from "../groups/service";
 import { avatarUrls } from "../people/service";
 import { MAX_POST_PHOTOS } from "@revo/contracts";
@@ -64,6 +65,8 @@ export interface PostRow {
 
 interface CommentRow {
   id: string;
+  /** {id, w, h} JSON of a GIF (ADR 0034). */
+  gif?: string | null;
   post_id: string;
   parent_id: string | null;
   edited_at: string | null;
@@ -77,7 +80,7 @@ interface CommentRow {
 export const POST_COLUMNS =
   "id, kind, author_id, author_name, body, car_id, car_title, like_count, comment_count, created_at, edited_at, pinned_comment_id, group_id, question, answer_id, topic";
 const COMMENT_COLUMNS =
-  "id, post_id, parent_id, author_id, author_name, body, created_at, edited_at, like_count";
+  "id, post_id, parent_id, author_id, author_name, body, created_at, edited_at, like_count, gif";
 
 const photoUrl = (photoId: string) => `/api/v1/photos/${photoId}`;
 
@@ -514,6 +517,7 @@ const toComment = (
   likedByMe: liked.has(row.id),
   pinned: post.pinned_comment_id === row.id,
   best: !!post.answer_id && post.answer_id === row.id,
+  gif: storedGif(row.gif ?? null),
   canEdit: row.author_id === me,
   canDelete: row.author_id === me || post.author_id === me,
   replies,
@@ -627,7 +631,9 @@ export async function addComment(
   caller: Caller,
   postId: string,
   input: { body: string; parentId?: string; mentions?: string[] },
+  gif: { id: string; w: number; h: number } | null = null,
 ): Promise<{ comment: PostComment; eventId?: string }> {
+  if (!input.body.trim() && !gif) throw ApiError.validation({ body: "comment.required" });
   const db = env.POSTS_DB;
   const post = await findPostRow(env, postId);
   const hidden = await hiddenAuthors(env, caller.accountId);
@@ -651,6 +657,7 @@ export async function addComment(
     created_at: nowIso(),
     edited_at: null,
     like_count: 0,
+    gif: gif ? JSON.stringify(gif) : null,
   };
   const mentions = [...new Set(input.mentions ?? [])].filter((id) => id !== caller.accountId);
   const event: CommentAdded = {
@@ -664,7 +671,7 @@ export async function addComment(
       commentId: row.id,
       commenterId: caller.accountId,
       commenterName: caller.displayName,
-      snippet: input.body.slice(0, 120),
+      snippet: input.body.slice(0, 120) || "GIF",
       parentAuthorId: parent?.author_id,
       mentionIds: mentions,
     },
@@ -677,10 +684,19 @@ export async function addComment(
   await db.batch([
     db
       .prepare(
-        `INSERT INTO comments (id, post_id, parent_id, author_id, author_name, body, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO comments (id, post_id, parent_id, author_id, author_name, body, created_at, gif)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       )
-      .bind(row.id, row.post_id, row.parent_id, row.author_id, row.author_name, row.body, row.created_at),
+      .bind(
+        row.id,
+        row.post_id,
+        row.parent_id,
+        row.author_id,
+        row.author_name,
+        row.body,
+        row.created_at,
+        row.gif ?? null,
+      ),
     bumpCount(db, "posts", "comment_count", postId, 1),
     ...(tellsSomeone ? [outboxInsert(db, event)] : []),
   ]);

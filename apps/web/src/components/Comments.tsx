@@ -1,3 +1,5 @@
+import { EmojiPicker, insertAtCursor } from "./EmojiPicker";
+import { GifPicker } from "./GifPicker";
 import { ReportSheet } from "./ReportSheet";
 import { MAX_COMMENT_CHARS, type PostComment } from "@revo/contracts";
 import { Fragment, useRef, useState, type FormEvent } from "react";
@@ -119,9 +121,24 @@ function CommentItem({ comment, postId, canPin, question, onReply }: { comment: 
               </span>
             </form>
           ) : (
-            <p dir="auto">
-              <WithMentions text={comment.body} />
-            </p>
+            <>
+              {comment.body && (
+                <p dir="auto">
+                  <WithMentions text={comment.body} />
+                </p>
+              )}
+              {comment.gif && (
+                <img
+                  className="gif-inline"
+                  src={comment.gif.url}
+                  alt="GIF"
+                  loading="lazy"
+                  decoding="async"
+                  width={comment.gif.width}
+                  height={comment.gif.height}
+                />
+              )}
+            </>
           )}
         </div>
         <div className="comment__actions">
@@ -216,6 +233,7 @@ export function Comments({ postId, question = false }: { postId: string; questio
   const [replyTo, setReplyTo] = useState<PostComment | null>(null);
   const [mentions, setMentions] = useState<{ id: string; username: string }[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
+  const [picking, setPicking] = useState<"emoji" | "gif" | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const query = mentionQuery(body);
   const suggestions = usePeopleSearch(query);
@@ -234,14 +252,15 @@ export function Comments({ postId, question = false }: { postId: string; questio
     box.current?.focus();
   };
 
-  async function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function onSubmit(event: FormEvent<HTMLFormElement> | null, gif?: string) {
+    event?.preventDefault();
     const text = body.trim();
-    if (!text) return;
+    if (!text && !gif) return;
     setProblem(null);
     try {
       await add.mutateAsync({
         body: text,
+        gif,
         parentId: replyTo?.id,
         // Only people whose @name is still in the text.
         mentions: mentions.filter((m) => text.includes(`@${m.username}`)).map((m) => m.id),
@@ -309,7 +328,43 @@ export function Comments({ postId, question = false }: { postId: string; questio
             {error(problem)}
           </p>
         )}
+        {picking === "emoji" && (
+          <EmojiPicker
+            onClose={() => setPicking(null)}
+            onPick={(emoji) => {
+              const next = insertAtCursor(box.current, body, emoji);
+              setBody(next.value);
+              requestAnimationFrame(() => box.current?.setSelectionRange(next.caret, next.caret));
+            }}
+          />
+        )}
+        {picking === "gif" && (
+          <GifPicker
+            onClose={() => setPicking(null)}
+            onPick={(gif) => {
+              setPicking(null);
+              void onSubmit(null, gif.id);
+            }}
+          />
+        )}
         <div className="composer__row">
+          <button
+            type="button"
+            className="composer__tool"
+            aria-label={t("emoji.title")}
+            aria-expanded={picking === "emoji"}
+            onClick={() => setPicking(picking === "emoji" ? null : "emoji")}
+          >
+            <Icon name="smile" size={22} />
+          </button>
+          <button
+            type="button"
+            className="composer__tool"
+            aria-label={t("gif.title")}
+            onClick={() => setPicking("gif")}
+          >
+            <Icon name="gif" size={22} />
+          </button>
           <textarea
             ref={box}
             className="field__input composer__input"

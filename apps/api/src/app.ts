@@ -1,3 +1,4 @@
+import { gifRoutes } from "./modules/gifs/routes";
 import { pushRoutes } from "./modules/push/routes";
 import { reportRoutes } from "./modules/reports/routes";
 import { groupRoutes } from "./modules/groups/routes";
@@ -46,6 +47,7 @@ app.route("/admin", adminRoutes);
 app.route("/chats", chatRoutes);
 app.route("/groups", groupRoutes);
 app.route("/push", pushRoutes);
+app.route("/gifs", gifRoutes);
 // Reports and appeals (ADR 0031): /reports, /appeals.
 app.route("/", reportRoutes);
 

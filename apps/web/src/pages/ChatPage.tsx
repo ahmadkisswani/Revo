@@ -1,3 +1,5 @@
+import { EmojiPicker, insertAtCursor } from "../components/EmojiPicker";
+import { GifPicker } from "../components/GifPicker";
 import { MoreMenu } from "../components/MoreMenu";
 import { ReportSheet } from "../components/ReportSheet";
 import { Icon } from "../components/Icon";
@@ -48,6 +50,8 @@ export function ChatPage() {
   const { data: me } = useSession();
   const chat = useChat(id);
   const [reporting, setReporting] = useState(false);
+  const [picking, setPicking] = useState<"emoji" | "gif" | null>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
   const action = useChatAction(id);
   const send = useSendChat(id);
   const [body, setBody] = useState("");
@@ -128,7 +132,18 @@ export function ChatPage() {
         {items.map((message) => (
           <li key={message.id} className={`bubble${message.senderId === me?.id ? " bubble--mine" : ""}`}>
             {message.media.map((m) =>
-              m.kind === "photo" ? (
+              m.kind === "gif" ? (
+                <img
+                  key={m.url}
+                  className="gif-inline"
+                  src={m.url}
+                  alt="GIF"
+                  loading="lazy"
+                  decoding="async"
+                  width={m.width}
+                  height={m.height}
+                />
+              ) : m.kind === "photo" ? (
                 <a key={m.url} href={m.url} target="_blank" rel="noreferrer" className="chat__photo">
                   <RetryImage src={m.url} alt={t("chat.photo")} loading="lazy" decoding="async" />
                 </a>
@@ -165,7 +180,43 @@ export function ChatPage() {
           {photos.length > 0 && (
             <p className="field__hint">{t("chat.photosReady").replace("{n}", String(photos.length))}</p>
           )}
+          {picking === "emoji" && (
+            <EmojiPicker
+              onClose={() => setPicking(null)}
+              onPick={(emoji) => {
+                const next = insertAtCursor(box.current, body, emoji);
+                setBody(next.value);
+                requestAnimationFrame(() => box.current?.setSelectionRange(next.caret, next.caret));
+              }}
+            />
+          )}
+          {picking === "gif" && (
+            <GifPicker
+              onClose={() => setPicking(null)}
+              onPick={(gif) => {
+                setPicking(null);
+                send.mutate({ body: "", photos: [], gif: gif.id });
+              }}
+            />
+          )}
           <div className="composer__row">
+            <button
+              type="button"
+              className="composer__tool"
+              aria-label={t("emoji.title")}
+              aria-expanded={picking === "emoji"}
+              onClick={() => setPicking(picking === "emoji" ? null : "emoji")}
+            >
+              <Icon name="smile" size={22} />
+            </button>
+            <button
+              type="button"
+              className="composer__tool"
+              aria-label={t("gif.title")}
+              onClick={() => setPicking("gif")}
+            >
+              <Icon name="gif" size={22} />
+            </button>
             <label className="icon-button chat__attach" aria-label={t("chat.addPhotos")}>
               <Icon name="camera" size={22} />
               <input
@@ -177,6 +228,7 @@ export function ChatPage() {
               />
             </label>
             <textarea
+              ref={box}
               className="field__input composer__input"
               dir="auto"
               rows={1}

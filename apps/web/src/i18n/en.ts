@@ -287,7 +287,7 @@ export const en = {
   "error.post.body.tooLong": "Keep it under 2000 characters",
   "error.post.photos.full": "A post can have up to 4 photos",
   "error.post.car.notYours": "Pick one of your own cars",
-  "error.comment.required": "Write a comment first",
+  "error.comment.required": "Write something or add a GIF",
   "error.comment.tooLong": "Keep it under 1000 characters",
   "profile.posts": "Posts",
   "profile.forSale": "For sale",
@@ -679,6 +679,18 @@ export const en = {
   "inbox.requestsMany": "{n} people want to message you",
   "inbox.requestsHint": "People you don't follow. They won't know you've seen it until you answer.",
   "alerts.otherOne": "and 1 other",
+  "emoji.title": "Emoji",
+  "emoji.faces": "Faces",
+  "emoji.hands": "Hands",
+  "emoji.cars": "Cars and the road",
+  "emoji.signs": "Signs",
+  "gif.title": "GIF",
+  "gif.search": "Search GIFs",
+  "gif.off": "GIFs aren't available right now.",
+  "gif.failed": "GIFs didn't load. Try again.",
+  "gif.none": "No GIFs found. Try another word.",
+  "gif.credit": "Powered by GIPHY",
+  "error.gif.unavailable": "That GIF can't be used. Pick another one.",
 } as const;
 
 export type MessageKey = keyof typeof en;

@@ -51,6 +51,8 @@ export interface Outgoing {
   body: string;
   photos: File[];
   voice?: { blob: Blob; ms: number };
+  /** A GIPHY id (ADR 0034). */
+  gif?: string;
 }
 
 /** Sends text, photos and a voice note in one message; it shows in the chat right away. */
@@ -61,6 +63,7 @@ export function useSendChat(id: string) {
       const form = new FormData();
       form.set("body", out.body);
       for (const photo of out.photos) form.append("photos", photo);
+      if (out.gif) form.set("gif", out.gif);
       if (out.voice) {
         form.set("voice", out.voice.blob, "voice");
         form.set("voiceMs", String(Math.round(out.voice.ms)));

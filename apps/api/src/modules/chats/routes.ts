@@ -1,3 +1,4 @@
+import { checkGif } from "../../lib/gifs";
 import { displayName } from "../push/routes";
 import {
   MAX_CHAT_PHOTOS,
@@ -102,7 +103,8 @@ export const chatRoutes = new Hono<AppEnv>()
     if (photoFiles.length > MAX_CHAT_PHOTOS) throw ApiError.validation({ photos: "chat.tooManyPhotos" });
     const voiceFile = form.get("voice");
     const voiceMs = Number(form.get("voiceMs") ?? 0);
-    if (!text.trim() && photoFiles.length === 0 && !(voiceFile instanceof File)) {
+    const gifId = String(form.get("gif") ?? "");
+    if (!text.trim() && photoFiles.length === 0 && !(voiceFile instanceof File) && !gifId) {
       throw ApiError.validation({ body: "chat.empty" });
     }
 
@@ -123,7 +125,13 @@ export const chatRoutes = new Hono<AppEnv>()
     await screen(c, text);
     if (photos.length) await screenPhotos(c, photos);
 
-    const stored: { kind: "photo" | "voice"; id: string; ms?: number }[] = [];
+    const stored: { kind: "photo" | "voice" | "gif"; id: string; ms?: number; w?: number; h?: number }[] = [];
+    if (gifId) {
+      // Checked with GIPHY (id and rating) before it is kept (ADR 0034).
+      const gif = await checkGif(c.env, gifId);
+      if (!gif) throw ApiError.validation({ gif: "gif.unavailable" });
+      stored.push({ kind: "gif", id: gif.id, w: gif.w, h: gif.h });
+    }
     for (const photo of photos) {
       const id = newId();
       const clean = await cleanPhoto(c.env, photo.bytes, photo.type);
