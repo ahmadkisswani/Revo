@@ -172,7 +172,7 @@ export function ChatPage() {
             ) : (
               <button
                 type="button"
-                className={`button${recorder.recording ? " button--danger" : ""}`}
+                className={`button button--small${recorder.recording ? " button--danger" : ""}`}
                 aria-pressed={recorder.recording}
                 onClick={recorder.recording ? recorder.stop : recorder.start}
                 disabled={send.isPending}
