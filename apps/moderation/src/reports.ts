@@ -154,18 +154,24 @@ export async function openAppeals(env: Env): Promise<AppealItem[]> {
 }
 
 /** Accept (the suspension ends now) or reject an appeal. */
-export async function decideAppeal(env: Env, id: string, accept: boolean, by: string): Promise<boolean> {
+/** Returns whose appeal it was, or null if there is no open appeal with this id. */
+export async function decideAppeal(
+  env: Env,
+  id: string,
+  accept: boolean,
+  by: string,
+): Promise<string | null> {
   const row = await env.MODERATION_DB.prepare(
     "SELECT account_id FROM appeals WHERE id = ? AND status = 'open'",
   )
     .bind(id)
     .first<{ account_id: string }>();
-  if (!row) return false;
+  if (!row) return null;
   await env.MODERATION_DB.prepare(
     "UPDATE appeals SET status = ?, decided_at = ?, decided_by = ? WHERE id = ?",
   )
     .bind(accept ? "accepted" : "rejected", now(), by, id)
     .run();
   if (accept) await liftSuspension(env, row.account_id);
-  return true;
+  return row.account_id;
 }

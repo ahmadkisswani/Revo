@@ -165,8 +165,15 @@ export const adminRoutes = new Hono<AppEnv>()
   })
   .post("/appeals/:id", async (c) => {
     const { accept } = await parseBody(c.req.raw, z.object({ accept: z.boolean() }));
-    if (!(await c.env.MODERATION.decideAppeal(c.req.param("id"), accept, callerOf(c).accountId)))
-      throw ApiError.notFound();
+    const accountId = await c.env.MODERATION.decideAppeal(c.req.param("id"), accept, callerOf(c).accountId);
+    if (!accountId) throw ApiError.notFound();
+    c.executionCtx.waitUntil(
+      c.env.ALERTS.notify([accountId], {
+        kind: "appeal",
+        url: "/home",
+        extra: accept ? "accepted" : "rejected",
+      }),
+    );
     return c.body(null, 204);
   });
 

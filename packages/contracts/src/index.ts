@@ -817,3 +817,68 @@ export interface AppealItem {
   suspendedUntil: string | null;
   strikes: number;
 }
+
+/** Phone notifications (ADR 0032). */
+export const PUSH_KINDS = [
+  "like",
+  "comment",
+  "reply",
+  "mention",
+  "follow",
+  "message",
+  "request",
+  "group_invite",
+  "group_request",
+  "appeal",
+] as const;
+export type PushKind = (typeof PUSH_KINDS)[number];
+/** The switch in Settings that each kind belongs to ("account" can't be turned off). */
+export const PUSH_GROUP: Record<
+  PushKind,
+  "likes" | "comments" | "follows" | "messages" | "groups" | "account"
+> = {
+  like: "likes",
+  comment: "comments",
+  reply: "comments",
+  mention: "comments",
+  follow: "follows",
+  message: "messages",
+  request: "messages",
+  group_invite: "groups",
+  group_request: "groups",
+  appeal: "account",
+};
+export const pushPrefsInput = z.object({
+  likes: z.boolean(),
+  comments: z.boolean(),
+  follows: z.boolean(),
+  messages: z.boolean(),
+  groups: z.boolean(),
+  quiet: z.boolean(),
+  quietFrom: z.number().check(z.int(), z.gte(0), z.lte(23)),
+  quietTo: z.number().check(z.int(), z.gte(0), z.lte(23)),
+  /** Minutes east of UTC (Amman is 180). */
+  tzOffset: z.number().check(z.int(), z.gte(-720), z.lte(840)),
+});
+export type PushPrefs = z.infer<typeof pushPrefsInput>;
+export const DEFAULT_PUSH_PREFS: PushPrefs = {
+  likes: true,
+  comments: true,
+  follows: true,
+  messages: true,
+  groups: true,
+  quiet: false,
+  quietFrom: 23,
+  quietTo: 7,
+  tzOffset: 0,
+};
+export const pushSubscriptionInput = z.object({ endpoint: z.string().check(z.maxLength(1000)) });
+/** What the phone shows when a push arrives. */
+export interface PushLatest {
+  kind: PushKind;
+  actor: string;
+  url: string;
+  /** A group name, or "accepted"/"rejected" for an appeal. Never message text. */
+  extra: string;
+  at: string;
+}

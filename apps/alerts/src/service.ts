@@ -1,3 +1,4 @@
+import { notify } from "./push";
 import type { Alert, AlertKind, AlertPage } from "@revo/contracts";
 import type { Env } from "./index";
 import type { CommentAdded, PersonFollowed, PostLiked } from "@revo/contracts/events";
@@ -107,7 +108,7 @@ export async function applyAlertEvent(
       break;
   }
   const db = env.ALERTS_DB;
-  await db.batch([
+  const written = await db.batch([
     db
       .prepare("INSERT INTO processed_events (event_id, processed_at) VALUES (?, ?) ON CONFLICT DO NOTHING")
       .bind(event.id, nowIso()),
@@ -131,6 +132,17 @@ export async function applyAlertEvent(
         ),
     ),
   ]);
+  // A phone notification only for alerts that are really new (not a like after an unlike).
+  const fresh = alerts.filter((_, i) => (written[i + 1]?.meta.changes ?? 0) > 0);
+  await Promise.allSettled(
+    fresh.map((alert) =>
+      notify(env, [alert.recipient], {
+        kind: alert.kind,
+        actor: alert.actorName,
+        url: alert.postId ? `/posts/${alert.postId}` : `/people/${alert.actorId}`,
+      }),
+    ),
+  );
   return alerts.map((alert) => alert.recipient);
 }
 
