@@ -97,7 +97,7 @@
         // Demo people on staging (scripts/demo) start with a confirmed email. Not in production.
         "AUTO_VERIFY_EMAIL_DOMAIN": "revo.demo",
         // Who can open /admin (account ids, comma separated). ADR 0025.
-        "ADMIN_IDS": "5caf200d-92bc-4a7c-a9c4-bb1e71690171",
+        "ADMIN_IDS": "5caf200d-92bc-4a7c-a9c4-bb1e71690171,ahmad17a21@gmail.com",
         // Off until the photo bucket's own domain is connected (docs/adr/0019-hosting-costs.md):
         // "PHOTO_CDN_URL": "https://<photo domain>",
       },
@@ -181,6 +181,8 @@
       // Keep 1 in 100 log lines: at 500k users, full logs alone would cost ~$280 a month.
       "observability": { "enabled": true, "head_sampling_rate": 0.01 },
       "vars": {
+        // Who can open /admin (ADR 0025).
+        "ADMIN_IDS": "ahmad17a21@gmail.com",
         // Set PHOTO_CDN_URL here once the photo bucket has its own domain (docs/adr/0019).
         "APP_ENV": "production",
         "APP_ORIGINS": "https://revo.ahmadkisswanisite.workers.dev",
