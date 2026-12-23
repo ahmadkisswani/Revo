@@ -1,3 +1,5 @@
+import { ApiError } from "../../lib/errors";
+import { blockedBetween, blockedSet } from "../people/service";
 import { sharedCache } from "../../lib/edge-cache";
 import {
   listingInput,
@@ -57,7 +59,14 @@ export const marketRoutes = new Hono<AppEnv>()
       ),
     )}`;
     const wait = (work: Promise<unknown>) => c.executionCtx.waitUntil(work);
-    return c.json(await sharedCache(c.env, key, 30, () => browseListings(c.env, filters), wait));
+    // The cached page is the same for everyone; people blocked either way are taken out per person.
+    const [page, blocked] = await Promise.all([
+      sharedCache(c.env, key, 30, () => browseListings(c.env, filters), wait),
+      blockedSet(c.env, callerOf(c).accountId),
+    ]);
+    return c.json(
+      blocked.size ? { ...page, items: page.items.filter((item) => !blocked.has(item.seller.id)) } : page,
+    );
   })
   .post("/listings", rateLimit("WRITE_LIMITER", "listing"), async (c) => {
     const input = await parseBody(c.req.raw, listingInput);
@@ -70,7 +79,13 @@ export const marketRoutes = new Hono<AppEnv>()
   .get("/people/:accountId/listings", async (c) =>
     c.json(await activeListingsBy(c.env, c.req.param("accountId"))),
   )
-  .get("/listings/:id", async (c) => c.json(await getListing(c.env, c.req.param("id"))))
+  .get("/listings/:id", async (c) => {
+    const listing = await getListing(c.env, c.req.param("id"));
+    // Blocked either way: the listing looks like it doesn't exist.
+    if (await blockedBetween(c.env, callerOf(c).accountId, listing.seller.id))
+      throw ApiError.notFound("No such listing");
+    return c.json(listing);
+  })
   .patch("/listings/:id", rateLimit("WRITE_LIMITER", "listing"), async (c) => {
     const input = await parseBody(c.req.raw, updateListingInput);
     await screen(c, input.description);

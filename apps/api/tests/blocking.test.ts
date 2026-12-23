@@ -94,3 +94,31 @@ describe("blocking", () => {
     expect((await me.client.call("PUT", `/people/id/${me.id}/block`)).status).toBe(400);
   });
 });
+
+describe("blocking hides market listings both ways", () => {
+  it("takes the blocked person's listing out of the market and its page", async () => {
+    const seller = await person("Seller Block");
+    const buyer = await person("Buyer Block");
+    const listing = (
+      await seller.client.call("POST", "/market/listings", {
+        kind: "sale",
+        category: "part",
+        title: "Blocktest rims 18",
+        partType: "wheels",
+        condition: "used",
+        price: 300,
+        currency: "JOD",
+        city: "Amman",
+      })
+    ).body as { id: string };
+    await eventually(async () =>
+      (await buyer.client.call("PUT", `/people/id/${seller.id}/block`)).status === 200 ? true : undefined,
+    );
+    const browse = (await buyer.client.call("GET", "/market/listings?category=part")).body as {
+      items: { id: string }[];
+    };
+    expect(browse.items.map((item) => item.id)).not.toContain(listing.id);
+    expect((await buyer.client.call("GET", `/market/listings/${listing.id}`)).status).toBe(404);
+    expect((await seller.client.call("GET", `/market/listings/${listing.id}`)).status).toBe(200);
+  });
+});

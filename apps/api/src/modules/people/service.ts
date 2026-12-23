@@ -122,6 +122,16 @@ export async function profileFor(env: Env, id: string, me: string): Promise<Prof
 }
 
 /** True when either of the two has blocked the other. Other modules ask this before letting them meet. */
+/** Everyone `me` blocked or was blocked by (both ways), for hiding them from lists. */
+export async function blockedSet(env: Env, me: string): Promise<Set<string>> {
+  const { results } = await env.PEOPLE_DB.prepare(
+    "SELECT blocked_id AS id FROM blocks WHERE blocker_id = ?1 UNION SELECT blocker_id FROM blocks WHERE blocked_id = ?1",
+  )
+    .bind(me)
+    .all<{ id: string }>();
+  return new Set(results.map((row) => row.id));
+}
+
 export async function blockedBetween(env: Env, a: string, b: string): Promise<boolean> {
   const row = await env.PEOPLE_DB.prepare(
     "SELECT 1 FROM blocks WHERE (blocker_id = ?1 AND blocked_id = ?2) OR (blocker_id = ?2 AND blocked_id = ?1) LIMIT 1",
