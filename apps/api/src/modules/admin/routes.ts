@@ -88,8 +88,17 @@ async function overview(env: Env): Promise<AdminOverview> {
         })),
       ),
   ]);
+  // How full each database is: D1 reports the file size with every answer (10 GB is the limit).
+  const sized = ["AUTH_DB", "PEOPLE_DB", "GARAGE_DB", "MARKET_DB", "POSTS_DB", "ANALYTICS_DB"] as const;
+  const databases = await Promise.all(
+    sized.map(async (name) => {
+      const result = await env[name].prepare("SELECT 1").run();
+      return { name: name.replace("_DB", "").toLowerCase(), bytes: Number(result.meta.size_after ?? 0) };
+    }),
+  );
   return {
     generatedAt: new Date().toISOString(),
+    databases,
     users: { total: totalUsers, today: dau, week: wau, month: mau, signUps, active },
     countries,
     platforms,

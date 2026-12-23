@@ -40,5 +40,7 @@ describe("admin dashboard", () => {
     expect(Array.isArray(body.countries)).toBe(true);
     expect(Array.isArray(body.content.posts)).toBe(true);
     expect(Array.isArray(body.health)).toBe(true);
+    const sizes = (res.body as { databases: { name: string; bytes: number }[] }).databases;
+    expect(sizes.map((d) => d.name)).toEqual(["auth", "people", "garage", "market", "posts", "analytics"]);
   });
 });

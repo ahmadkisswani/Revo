@@ -319,6 +319,7 @@ export const ar: Record<MessageKey, string> = {
   "offline.checking": "جارٍ التحقق…",
   "offline.still": "لا يزال لا يوجد اتصال. تحقق من الشبكة وحاول مرة أخرى.",
   "photo.retry": "لم تُحمَّل الصورة. اضغط لإعادة المحاولة",
+  "admin.databases": "حجم قواعد البيانات (من 10 غيغابايت لكل منها)",
   "admin.title": "الإدارة",
   "admin.users": "الأشخاص",
   "admin.today": "نشطون اليوم",

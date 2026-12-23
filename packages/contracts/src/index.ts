@@ -686,6 +686,8 @@ export interface AdminOverview {
     listings: DayCount[];
     messages: DayCount[];
   };
+  /** Size of each database in bytes (each D1 database can hold up to 10 GB). */
+  databases: { name: string; bytes: number }[];
   /** Per hour, last 48 hours. Requests are estimated from a 1-in-100 sample. */
   health: { hour: string; requests: number; errors: number; avgMs: number }[];
 }

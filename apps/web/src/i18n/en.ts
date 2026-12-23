@@ -322,6 +322,7 @@ export const en = {
   "offline.checking": "Checking…",
   "offline.still": "Still no connection. Check your network and try again.",
   "photo.retry": "Photo didn't load. Tap to retry",
+  "admin.databases": "Database size (of the 10 GB each can hold)",
   "admin.title": "Admin",
   "admin.users": "People",
   "admin.today": "Active today",

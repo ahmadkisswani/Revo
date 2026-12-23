@@ -54,6 +54,13 @@ export function photoCdnUrl(env: { PHOTO_CDN_URL?: string }): string | null {
   return url && url.startsWith("https://") ? url : null;
 }
 
+/**
+ * Where resized copies live: the public photo bucket when there is one (ADR 0028), so the photo
+ * domain only ever serves resized copies, never originals (which can carry GPS location).
+ */
+export const variantBucket = (env: { PHOTOS_R2: R2Bucket; PHOTOS_PUBLIC_R2?: R2Bucket }) =>
+  env.PHOTOS_PUBLIC_R2 ?? env.PHOTOS_R2;
+
 const originalKey = (id: string) => `photos/${id}`;
 const variantKey = (id: string, width: number) => `variants/${id}/${width}.webp`;
 
@@ -61,7 +68,11 @@ const variantKey = (id: string, width: number) => `variants/${id}/${width}.webp`
  * R2 first, KV for photos uploaded before R2 was turned on. Deleting removes both, plus any
  * resized copies.
  */
-export function photoStore(env: { PHOTOS_R2: R2Bucket; PHOTOS: KVNamespace }): PhotoStore {
+export function photoStore(env: {
+  PHOTOS_R2: R2Bucket;
+  PHOTOS_PUBLIC_R2?: R2Bucket;
+  PHOTOS: KVNamespace;
+}): PhotoStore {
   const legacy = kvPhotoStore(env.PHOTOS);
   return {
     async put(bytes, type) {
@@ -80,8 +91,10 @@ export function photoStore(env: { PHOTOS_R2: R2Bucket; PHOTOS: KVNamespace }): P
       return legacy.get(id);
     },
     async delete(id) {
+      const copies = PHOTO_WIDTHS.map((width) => variantKey(id, width));
       await Promise.all([
-        env.PHOTOS_R2.delete([originalKey(id), ...PHOTO_WIDTHS.map((width) => variantKey(id, width))]),
+        env.PHOTOS_R2.delete([originalKey(id), ...copies]),
+        env.PHOTOS_PUBLIC_R2?.delete(copies),
         legacy.delete(id),
       ]);
     },
@@ -94,12 +107,12 @@ export function photoStore(env: { PHOTOS_R2: R2Bucket; PHOTOS: KVNamespace }): P
  * fails, the original is returned instead: a slower photo is better than no photo.
  */
 export async function photoAtWidth(
-  env: { PHOTOS_R2: R2Bucket; PHOTOS: KVNamespace; IMAGES?: ImagesBinding },
+  env: { PHOTOS_R2: R2Bucket; PHOTOS_PUBLIC_R2?: R2Bucket; PHOTOS: KVNamespace; IMAGES?: ImagesBinding },
   id: string,
   width: number,
   background: (work: Promise<unknown>) => void,
 ): Promise<{ body: ArrayBuffer | ReadableStream; type: string } | null> {
-  const stored = await env.PHOTOS_R2.get(variantKey(id, width));
+  const stored = await variantBucket(env).get(variantKey(id, width));
   if (stored) return { body: stored.body, type: "image/webp" };
 
   const original = await photoStore(env).get(id);
@@ -112,7 +125,7 @@ export async function photoAtWidth(
     const resized = result.response();
     const bytes = await resized.arrayBuffer();
     background(
-      env.PHOTOS_R2.put(variantKey(id, width), bytes, {
+      variantBucket(env).put(variantKey(id, width), bytes, {
         httpMetadata: { contentType: "image/webp", cacheControl: VARIANT_CACHE },
       }),
     );
