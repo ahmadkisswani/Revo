@@ -8,7 +8,7 @@ import { useDebounced } from "../hooks/useDebounced";
 
 /** One group in a list: picture (or initial), name, public/private, members. */
 export function GroupRow({ group }: { group: Group }) {
-  const { t } = useI18n();
+  const { t, tn } = useI18n();
   return (
     <li>
       <Link to={`/groups/${group.id}`} className="group-row">
@@ -23,10 +23,7 @@ export function GroupRow({ group }: { group: Group }) {
           <strong dir="auto">{group.name}</strong>
           <span>
             {t(group.visibility === "public" ? "group.public" : "group.private")} ·{" "}
-            {t(group.memberCount === 1 ? "group.member1" : "group.members").replace(
-              "{n}",
-              String(group.memberCount),
-            )}
+            {tn("count.members", group.memberCount)}
             {group.me?.status === "pending" && ` · ${t("group.requested")}`}
             {group.me?.status === "invited" && ` · ${t("group.invited")}`}
           </span>

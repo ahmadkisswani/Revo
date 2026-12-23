@@ -26,6 +26,11 @@ interface I18n {
   language: Language;
   setLanguage: (language: Language) => void;
   t: (key: MessageKey) => string;
+  /**
+   * A count in words, with the right form for the number: Arabic has one, two, few (3–10),
+   * many (11–99) and other (100+), English one and other. Keys are `<base>.<form>`; `{n}` is the number.
+   */
+  tn: (base: string, count: number) => string;
   /** Translates an error code from the API or the shared schemas; unknown codes get a generic message. */
   error: (code: string | undefined) => string;
 }
@@ -62,7 +67,16 @@ export function I18nProvider({ children, language: forced }: { children: ReactNo
       const key = `error.${code}` as MessageKey;
       return key in dictionary ? dictionary[key] : dictionary["error.generic"];
     };
-    return { language, setLanguage, t, error };
+    const rules = new Intl.PluralRules(language === "ar" ? "ar" : "en");
+    const tn = (base: string, count: number) => {
+      const exact = count === 0 ? `${base}.zero` : `${base}.${rules.select(count)}`;
+      const key = (exact in dictionary ? exact : `${base}.other`) as MessageKey;
+      return (dictionary[key] ?? "").replace(
+        "{n}",
+        count.toLocaleString(language === "ar" ? "ar-JO-u-nu-latn" : "en"),
+      );
+    };
+    return { language, setLanguage, t, tn, error };
   }, [language, setLanguage]);
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;

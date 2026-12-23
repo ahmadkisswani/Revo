@@ -15,7 +15,7 @@ import { PersonGarage, PersonListings, PersonPosts, TABS, type Tab } from "./Pro
  * Everything else lives in Settings (the gear).
  */
 export function Me() {
-  const { t, error } = useI18n();
+  const { t, error, tn } = useI18n();
   const { data: user } = useSession();
   const profile = useMyProfile();
   const avatar = useSetAvatar(user?.id);
@@ -60,29 +60,51 @@ export function Me() {
       </header>
       <div className="page__body me-profile">
         <aside className="me-profile__card avatar-edit">
-          <label
-            className="me-profile__photo"
-            aria-label={t(p?.avatarUrl ? "me.changePhoto" : "me.addPhoto")}
-          >
-            <Avatar id={user.id} name={name} size="large" />
-            <span className="me-profile__badge" aria-hidden="true">
-              <Icon name="edit" size={16} />
-            </span>
-            <input
-              type="file"
-              accept="image/*"
-              className="visually-hidden"
-              disabled={avatar.isPending}
-              onChange={async (event) => {
-                const file = event.target.files?.[0];
-                event.target.value = "";
-                if (file) avatar.mutate(await prepareAvatar(file));
-              }}
-            />
-          </label>
-          <h2 className="me-profile__name" dir="auto">
-            {name}
-          </h2>
+          <div className="ig-head">
+            <label
+              className="me-profile__photo"
+              aria-label={t(p?.avatarUrl ? "me.changePhoto" : "me.addPhoto")}
+            >
+              <Avatar id={user.id} name={name} size="large" />
+              <span className="me-profile__badge" aria-hidden="true">
+                <Icon name="edit" size={16} />
+              </span>
+              <input
+                type="file"
+                accept="image/*"
+                className="visually-hidden"
+                disabled={avatar.isPending}
+                onChange={async (event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = "";
+                  if (file) avatar.mutate(await prepareAvatar(file));
+                }}
+              />
+            </label>
+            <div className="ig-head__info">
+              <h2 className="me-profile__name" dir="auto">
+                {name}
+              </h2>
+              <ul className="ig-stats">
+                <li>
+                  <strong>{p?.postsCount ?? 0}</strong>
+                  <span>{tn("count.posts", p?.postsCount ?? 0)}</span>
+                </li>
+                <li>
+                  <Link to={`/people/${user.id}/followers`}>
+                    <strong>{p?.followersCount ?? 0}</strong>
+                    <span>{tn("count.followers", p?.followersCount ?? 0)}</span>
+                  </Link>
+                </li>
+                <li>
+                  <Link to={`/people/${user.id}/following`}>
+                    <strong>{p?.followingCount ?? 0}</strong>
+                    <span>{t("profile.followingLabel")}</span>
+                  </Link>
+                </li>
+              </ul>
+            </div>
+          </div>
           {p?.bio && (
             <p className="me-profile__bio" dir="auto">
               {p.bio}
@@ -94,46 +116,29 @@ export function Me() {
               {error(Object.values(requestErrors(avatar.error))[0] ?? "generic")}
             </p>
           )}
-          <dl className="me-profile__stats">
-            <Link to={`/people/${user.id}/followers`}>
-              <dt>{t("profile.followers")}</dt>
-              <dd>{p?.followersCount ?? 0}</dd>
-            </Link>
-            <Link to={`/people/${user.id}/following`}>
-              <dt>{t("profile.following")}</dt>
-              <dd>{p?.followingCount ?? 0}</dd>
-            </Link>
-          </dl>
           <div className="me-profile__actions">
-            <Link to="/questions" className="button button--outline">
-              <Icon name="comment" size={18} />
-              {t("ask.title")}
+            <Link to="/settings/profile" className="button button--soft button--small">
+              {t("me.editShort")}
             </Link>
-            <Link to="/groups" className="button button--outline">
-              <Icon name="people" size={18} />
-              {t("group.title")}
-            </Link>
-            <Link to="/settings/profile" className="button button--outline">
-              {t("me.edit")}
-            </Link>
-            <button type="button" className="button button--outline" onClick={share}>
-              {copied ? t("me.copied") : t("me.share")}
+            <button type="button" className="button button--soft button--small" onClick={share}>
+              {copied ? t("me.copied") : t("me.shareShort")}
             </button>
           </div>
         </aside>
 
         <section className="me-profile__content">
-          <div className="chips" role="tablist" aria-label={name}>
+          <div className="ig-tabs" role="tablist" aria-label={t("me.tabs")}>
             {TABS.map((item) => (
               <button
                 key={item.id}
                 type="button"
                 role="tab"
                 aria-selected={tab === item.id}
-                className="chip"
+                aria-label={t(item.label)}
+                className="ig-tabs__tab"
                 onClick={() => setTab(item.id)}
               >
-                {t(item.label)}
+                <Icon name={item.icon} size={26} />
               </button>
             ))}
           </div>

@@ -55,6 +55,16 @@ export function Home() {
           <span>{t("posts.prompt")}</span>
           <Icon name="plus" size={20} />
         </Link>
+        <nav className="shortcuts" aria-label={t("me.quick")}>
+          <Link to="/questions" className="shortcut">
+            <Icon name="comment" size={20} />
+            {t("ask.title")}
+          </Link>
+          <Link to="/groups" className="shortcut">
+            <Icon name="people" size={20} />
+            {t("group.title")}
+          </Link>
+        </nav>
 
         <div className="chips" role="tablist" aria-label={t("tabs.home")}>
           {(["foryou", "following"] as const).map((item) => (

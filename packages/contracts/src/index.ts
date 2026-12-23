@@ -133,6 +133,8 @@ export interface Profile {
   blockedByMe: boolean;
   /** Profile picture, or null for the letter circle. */
   avatarUrl: string | null;
+  /** Their posts (not in groups): on profile pages only. */
+  postsCount?: number;
 }
 
 /** A person in a followers or following list. */
