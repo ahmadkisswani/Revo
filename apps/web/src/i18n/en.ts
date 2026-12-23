@@ -753,6 +753,17 @@ export const en = {
   "app.close": "Close",
   "chat.openPhoto": "Open photo",
   "voice.note": "Voice message",
+  "tags.trending": "Trending",
+  "tags.see": "See posts with this tag",
+  "tags.none": "No posts with this tag yet. Be the first.",
+  "tags.postWith": "Post with {tag}",
+  "error.tag.invalid": "That isn't a hashtag. Use letters, like #E46.",
+  "tags.people.zero": "No one yet",
+  "tags.people.one": "1 person",
+  "tags.people.two": "2 people",
+  "tags.people.few": "{n} people",
+  "tags.people.many": "{n} people",
+  "tags.people.other": "{n} people",
 } as const;
 
 export type MessageKey = keyof typeof en;

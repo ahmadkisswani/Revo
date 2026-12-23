@@ -1,4 +1,4 @@
-import type { CommentPage, LikeState, Post, PostComment, PostPage } from "@revo/contracts";
+import type { CommentPage, LikeState, Post, PostComment, PostPage, TrendingTag } from "@revo/contracts";
 import { CLIENT_HEADER, CLIENT_HEADER_VALUE, type ApiProblem } from "@revo/contracts";
 import {
   type InfiniteData,
@@ -309,5 +309,28 @@ export function useMarkAnswer(postId: string) {
         queryClient.invalidateQueries({ queryKey: commentsKey(postId) }),
         queryClient.invalidateQueries({ queryKey: ["posts"] }),
       ]),
+  });
+}
+
+/** Trending hashtags (ADR 0038): refreshed every few minutes, shared by every screen. */
+export function useTrendingTags() {
+  return useQuery({
+    queryKey: ["posts", "tags"],
+    queryFn: () => api<{ tags: TrendingTag[] }>("GET", "/posts/tags?limit=12"),
+    staleTime: 5 * 60_000,
+  });
+}
+
+/** Public posts with one hashtag, newest first. */
+export function useTagPosts(tag: string) {
+  return useInfiniteQuery({
+    queryKey: ["posts", "tag", tag],
+    initialPageParam: "",
+    queryFn: ({ pageParam }) =>
+      api<PostPage>(
+        "GET",
+        `/posts/tags/${encodeURIComponent(tag)}?${pageLimit(pageParam)}${pageParam ? `&cursor=${encodeURIComponent(pageParam)}` : ""}`,
+      ),
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
   });
 }

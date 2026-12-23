@@ -1,7 +1,7 @@
 import { storedGif } from "../../lib/gifs";
 import { assertCanPost, canReadGroup, isGroupModerator } from "../groups/service";
 import { avatarUrls } from "../people/service";
-import { MAX_POST_PHOTOS } from "@revo/contracts";
+import { extractTags, MAX_POST_PHOTOS, type TrendingTag } from "@revo/contracts";
 import type {
   CommentPage,
   LikeState,
@@ -226,6 +226,7 @@ async function page(
     limit?: number;
     groupId?: string;
     questions?: { unanswered?: boolean; topic?: string };
+    tag?: string;
   },
 ): Promise<PostPage> {
   const size = pageSize(filter.limit);
@@ -245,6 +246,10 @@ async function page(
       where.push("topic = ? COLLATE NOCASE");
       params.push(filter.questions.topic);
     }
+  }
+  if (filter.tag) {
+    where.push("id IN (SELECT post_id FROM post_tags WHERE tag = ?)");
+    params.push(filter.tag);
   }
   if (filter.authorId) {
     where.push("author_id = ?");
@@ -400,6 +405,7 @@ export async function createPost(
           .prepare("INSERT INTO post_photos (post_id, photo_id, position) VALUES (?, ?, ?)")
           .bind(postId, photoId, position),
       ),
+      ...(input.groupId ? [] : tagRows(db, postId, caller.accountId, input.body, now)),
       outboxInsert(db, event),
     ]);
   } catch (error) {
@@ -424,6 +430,9 @@ export async function updatePost(env: Env, me: string, id: string, body: string)
     db
       .prepare("UPDATE posts SET body = ?, edited_at = ?, updated_at = ? WHERE id = ?")
       .bind(body || null, now, now, id),
+    db.prepare("DELETE FROM post_tags WHERE post_id = ?").bind(id),
+    // Keeps the post's first time, so editing doesn't push old posts up the trending list.
+    ...(row.group_id ? [] : tagRows(db, id, row.author_id, body, row.created_at)),
     outboxInsert(db, searchChanged("post", id)),
   ]);
   return getPost(env, id, me);
@@ -447,6 +456,7 @@ export async function deletePost(
   const [gallery] = await db.batch<{ photo_id: string }>([
     db.prepare("DELETE FROM post_photos WHERE post_id = ? RETURNING photo_id").bind(id),
     db.prepare("UPDATE posts SET deleted_at = ?, updated_at = ? WHERE id = ?").bind(now, now, id),
+    db.prepare("DELETE FROM post_tags WHERE post_id = ?").bind(id),
     outboxInsert(db, searchChanged("post", id)),
   ]);
   await Promise.all((gallery?.results ?? []).map((row) => photos.delete(row.photo_id)));
@@ -986,4 +996,60 @@ export async function markAnswer(
     .bind(commentId, commentId, postId)
     .run();
   return comment.author_id;
+}
+
+// ---------------------------------------------------------------- hashtags (ADR 0038)
+
+/** Rows for a public post's tags; group posts get none, so their tags stay in the group. */
+function tagRows(
+  db: D1Database,
+  postId: string,
+  authorId: string,
+  body: string | null | undefined,
+  at: string,
+) {
+  return extractTags(body).map((tag) =>
+    db
+      .prepare(
+        "INSERT INTO post_tags (post_id, tag, author_id, created_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING",
+      )
+      .bind(postId, tag, authorId, at),
+  );
+}
+
+/** Public posts with a tag, newest first (blocked people hidden, like every list). */
+export function postsWithTag(
+  env: Env,
+  me: string,
+  tag: string,
+  cursor?: string,
+  limit?: number,
+): Promise<PostPage> {
+  return page(env, me, { tag, cursor, limit });
+}
+
+const DAY_MS = 86_400_000;
+/** A tag trends only when at least this many different people used it, so one person can't push it. */
+export const TREND_MIN_PEOPLE = 2;
+
+/**
+ * Trending tags: the last 7 days, ranked by different people, with the last 24 hours counting
+ * three times as much, so new topics rise and old ones fade. Counting people, not posts, means
+ * one person posting a tag many times moves it by one.
+ */
+export async function trendingTags(env: Env, limit = 10): Promise<TrendingTag[]> {
+  const now = Date.now();
+  const week = new Date(now - 7 * DAY_MS).toISOString();
+  const day = new Date(now - DAY_MS).toISOString();
+  const { results } = await env.POSTS_DB.prepare(
+    `SELECT tag, COUNT(*) AS posts, COUNT(DISTINCT author_id) AS people,
+            COUNT(DISTINCT CASE WHEN created_at >= ? THEN author_id END) AS today
+       FROM post_tags WHERE created_at >= ?
+      GROUP BY tag HAVING people >= ?
+      ORDER BY (people + 3 * today) DESC, posts DESC, tag
+      LIMIT ?`,
+  )
+    .bind(day, week, TREND_MIN_PEOPLE, Math.min(Math.max(limit, 1), 30))
+    .all<{ tag: string; posts: number; people: number }>();
+  return results.map(({ tag, posts, people }) => ({ tag, posts, people }));
 }
