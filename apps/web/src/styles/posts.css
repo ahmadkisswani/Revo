@@ -1000,6 +1000,136 @@ button.topbar__back {
   cursor: pointer;
 }
 
+/* Groups (ADR 0030). */
+.section-title {
+  margin: var(--space-3) 0 0;
+  font-size: 17px;
+  font-weight: 800;
+}
+.group-list,
+.member-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.group-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper-raised);
+  color: inherit;
+  text-decoration: none;
+}
+.group-row__pic {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 52px;
+  block-size: 52px;
+  border-radius: 12px;
+  background: var(--paper-high);
+  color: var(--ink-soft);
+  overflow: hidden;
+}
+.group-row__pic img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+.group-row__text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.group-row__text span {
+  font-size: 13px;
+  color: var(--muted);
+}
+.group-head {
+  display: flex;
+  gap: var(--space-4);
+  align-items: flex-start;
+}
+.group-head__pic {
+  inline-size: 72px;
+  block-size: 72px;
+}
+.group-head__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+.member-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.member-row__who {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+.member-row__act {
+  inline-size: auto;
+  max-inline-size: 45%;
+  padding-block: var(--space-1);
+}
+.pre-line {
+  margin: 0;
+  white-space: pre-line;
+}
+.field-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+.group-search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper-raised);
+  color: var(--muted);
+}
+.group-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  padding-block: var(--space-2);
+  outline: none;
+}
+.group-search:focus-within {
+  border-color: var(--signal);
+}
+.role-tag {
+  padding: 2px 8px;
+  border: 1px solid var(--signal);
+  border-radius: 999px;
+  color: var(--signal-ink);
+  font-size: 12px;
+  font-weight: 700;
+}
+.group-search input[type="search"] {
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+}
+
 /* Profile: name and bio use the full width; Follow and Message sit on their own row below. */
 .profile__head {
   flex-wrap: wrap;

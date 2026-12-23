@@ -52,10 +52,11 @@ export function usePost(id: string) {
 export function useCreatePost() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { body: string; carId: string; photos: Blob[] }) => {
+    mutationFn: async (input: { body: string; carId: string; photos: Blob[]; groupId?: string }) => {
       const form = new FormData();
       if (input.body.trim()) form.set("body", input.body.trim());
       if (input.carId) form.set("carId", input.carId);
+      if (input.groupId) form.set("groupId", input.groupId);
       input.photos.forEach((photo, i) => form.append("photos", photo, `photo-${i}.webp`));
       let response: Response;
       try {

@@ -1,3 +1,4 @@
+import { groupRoutes } from "./modules/groups/routes";
 import { chatRoutes } from "./modules/chats/routes";
 import { requestMetrics } from "./lib/analytics";
 import { adminRoutes } from "./modules/admin/routes";
@@ -41,6 +42,7 @@ app.route("/search", searchRoutes);
 app.route("/foryou", foryouRoutes);
 app.route("/admin", adminRoutes);
 app.route("/chats", chatRoutes);
+app.route("/groups", groupRoutes);
 
 /**
  * GET /api/v1/openapi.json — every endpoint and method, for phone app developers (ADR 0026).

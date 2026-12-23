@@ -58,7 +58,7 @@ async function readNewPost(request: Request) {
     const value = form.get(name);
     return typeof value === "string" ? value : undefined;
   };
-  const input = parseValue({ body: text("body"), carId: text("carId") }, postInput);
+  const input = parseValue({ body: text("body"), carId: text("carId"), groupId: text("groupId") }, postInput);
   const uploads = form.getAll("photos").filter((value): value is File => typeof value !== "string");
   if (uploads.length > MAX_POST_PHOTOS) throw ApiError.validation({ photos: "post.photos.full" });
   const files: { bytes: ArrayBuffer; type: PhotoType }[] = [];

@@ -1,3 +1,4 @@
+import { assertCanPost, canReadGroup, isGroupModerator } from "../groups/service";
 import { avatarUrls } from "../people/service";
 import { MAX_POST_PHOTOS } from "@revo/contracts";
 import type {
@@ -43,6 +44,8 @@ export const COMMENT_PAGE_SIZE = 50;
 
 export interface PostRow {
   id: string;
+  /** The group it was posted in (ADR 0030), or null. */
+  group_id: string | null;
   kind: PostKind;
   author_id: string;
   author_name: string;
@@ -69,7 +72,7 @@ interface CommentRow {
 }
 
 export const POST_COLUMNS =
-  "id, kind, author_id, author_name, body, car_id, car_title, like_count, comment_count, created_at, edited_at, pinned_comment_id";
+  "id, kind, author_id, author_name, body, car_id, car_title, like_count, comment_count, created_at, edited_at, pinned_comment_id, group_id";
 const COMMENT_COLUMNS =
   "id, post_id, parent_id, author_id, author_name, body, created_at, edited_at, like_count";
 
@@ -154,6 +157,7 @@ export async function toPosts(env: Env, rows: PostRow[], me: string): Promise<Po
     rows.map((row) => ({
       id: row.id,
       kind: row.kind,
+      groupId: row.group_id ?? null,
       author: { id: row.author_id, name: row.author_name },
       body: row.body,
       photoUrls: galleries.get(row.id) ?? [],
@@ -194,6 +198,8 @@ async function findOwnPostRow(env: Env, id: string, me: string): Promise<PostRow
 async function findVisiblePostRow(env: Env, id: string, me: string): Promise<PostRow> {
   const row = await findPostRow(env, id);
   if ((await hiddenAuthors(env, me)).has(row.author_id)) throw ApiError.notFound("No such post");
+  // A post in a private group (or a group you're banned from) doesn't exist for outsiders (ADR 0030).
+  if (row.group_id && !(await canReadGroup(env, me, row.group_id))) throw ApiError.notFound("No such post");
   return row;
 }
 
@@ -204,11 +210,18 @@ export async function getPost(env: Env, id: string, me: string): Promise<Post> {
 async function page(
   env: Env,
   me: string,
-  filter: { authorId?: string; followedBy?: string; cursor?: string; limit?: number },
+  filter: { authorId?: string; followedBy?: string; cursor?: string; limit?: number; groupId?: string },
 ): Promise<PostPage> {
   const size = pageSize(filter.limit);
   const where = ["deleted_at IS NULL", NOT_BLOCKED];
   const params: string[] = [me, me];
+  // Group posts only show inside their group (and For you for members), never in other lists.
+  if (filter.groupId) {
+    where.push("group_id = ?");
+    params.push(filter.groupId);
+  } else {
+    where.push("group_id IS NULL");
+  }
   if (filter.authorId) {
     where.push("author_id = ?");
     params.push(filter.authorId);
@@ -308,6 +321,7 @@ export async function createPost(
   if (files.length > MAX_POST_PHOTOS) throw ApiError.validation({ photos: "post.photos.full" });
   if (!input.body && files.length === 0) throw ApiError.validation({ body: "post.empty" });
 
+  if (input.groupId) await assertCanPost(env, caller.accountId, input.groupId);
   let car: { id: string; title: string } | null = null;
   if (input.carId) {
     const found = (await carsByIds(env, [input.carId])).get(input.carId);
@@ -338,8 +352,8 @@ export async function createPost(
     await db.batch([
       db
         .prepare(
-          `INSERT INTO posts (id, kind, author_id, author_name, body, car_id, car_title, created_at, updated_at)
-           VALUES (?, 'post', ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO posts (id, kind, author_id, author_name, body, car_id, car_title, created_at, updated_at, group_id)
+           VALUES (?, 'post', ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .bind(
           postId,
@@ -350,6 +364,7 @@ export async function createPost(
           car?.title ?? null,
           now,
           now,
+          input.groupId ?? null,
         ),
       ...photoIds.map((photoId, position) =>
         db
@@ -388,7 +403,10 @@ export async function updatePost(env: Env, me: string, id: string, body: string)
 /** Soft delete: the post disappears everywhere at once; its photos are removed from storage. */
 export async function deletePost(env: Env, photos: PhotoStore, me: string, id: string): Promise<void> {
   const db = env.POSTS_DB;
-  await findOwnPostRow(env, id, me);
+  // The author, or a moderator of the group it's in (ADR 0030).
+  const row = await findPostRow(env, id);
+  const groupMod = row.group_id ? await isGroupModerator(env, me, row.group_id) : false;
+  if (row.author_id !== me && !groupMod) throw ApiError.notFound("No such post");
   const now = nowIso();
   const [gallery] = await db.batch<{ photo_id: string }>([
     db.prepare("DELETE FROM post_photos WHERE post_id = ? RETURNING photo_id").bind(id),
@@ -661,7 +679,9 @@ export async function deleteComment(env: Env, me: string, postId: string, commen
   const db = env.POSTS_DB;
   const post = await findPostRow(env, postId);
   const comment = await findComment(env, postId, commentId);
-  if (comment.author_id !== me && post.author_id !== me) throw ApiError.notFound("No such comment");
+  const groupMod = post.group_id ? await isGroupModerator(env, me, post.group_id) : false;
+  if (comment.author_id !== me && post.author_id !== me && !groupMod)
+    throw ApiError.notFound("No such comment");
   const now = nowIso();
   await db.batch([
     db
@@ -778,7 +798,7 @@ export async function applyCarAdded(env: Env, event: CarAdded): Promise<string |
 export async function postsByIds(env: Env, ids: string[], me: string): Promise<Post[]> {
   if (ids.length === 0) return [];
   const { results } = await env.POSTS_DB.prepare(
-    `SELECT ${POST_COLUMNS} FROM posts WHERE deleted_at IS NULL AND ${NOT_BLOCKED} AND id IN (${placeholders(ids.length)})`,
+    `SELECT ${POST_COLUMNS} FROM posts WHERE deleted_at IS NULL AND group_id IS NULL AND ${NOT_BLOCKED} AND id IN (${placeholders(ids.length)})`,
   )
     .bind(me, me, ...ids)
     .all<PostRow>();
@@ -802,7 +822,7 @@ const toSearchDoc = (row: SearchRow): SearchDoc => ({
 /** What search keeps for one post, or null when it is gone. */
 export async function postSearchDoc(env: Env, id: string): Promise<SearchDoc | null> {
   const row = await env.POSTS_DB.prepare(
-    "SELECT id, body, car_title, like_count, created_at FROM posts WHERE id = ? AND deleted_at IS NULL",
+    "SELECT id, body, car_title, like_count, created_at FROM posts WHERE id = ? AND deleted_at IS NULL AND group_id IS NULL",
   )
     .bind(id)
     .first<SearchRow>();
@@ -813,7 +833,7 @@ export async function postSearchDoc(env: Env, id: string): Promise<SearchDoc | n
 export async function postSearchDocs(env: Env, after: string | null, limit: number) {
   const { results } = await env.POSTS_DB.prepare(
     `SELECT id, body, car_title, like_count, created_at FROM posts
-      WHERE deleted_at IS NULL AND (?1 IS NULL OR created_at || '|' || id > ?1)
+      WHERE deleted_at IS NULL AND group_id IS NULL AND (?1 IS NULL OR created_at || '|' || id > ?1)
       ORDER BY created_at, id LIMIT ?2`,
   )
     .bind(after, limit)
@@ -858,4 +878,10 @@ export async function recordViews(env: Env, me: string, views: { postId: string;
 /** Forgets which posts someone saw (Reset on Your interests). */
 export async function forgetViews(env: Env, me: string): Promise<void> {
   await env.POSTS_DB.prepare("DELETE FROM post_views WHERE account_id = ?").bind(me).run();
+}
+
+/** A group's posts, newest first, for people who may read the group (ADR 0030). */
+export async function groupPosts(env: Env, me: string, groupId: string, cursor?: string): Promise<PostPage> {
+  if (!(await canReadGroup(env, me, groupId))) throw ApiError.notFound("No such group");
+  return page(env, me, { groupId, cursor, limit: 10 });
 }
