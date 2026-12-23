@@ -17,6 +17,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
 import { App } from "./App";
+import { NetworkGate } from "./components/NetworkGate";
 import { ApiRequestError } from "./api/client";
 import { authConfigQuery } from "./api/easy-sign-in";
 import { setPhotoCdn } from "./lib/photos";
@@ -61,10 +62,21 @@ void loadPhotoCdn().then(() =>
       <QueryClientProvider client={queryClient}>
         <I18nProvider>
           <BrowserRouter>
-            <App />
+            <NetworkGate>
+              <App />
+            </NetworkGate>
           </BrowserRouter>
         </I18nProvider>
       </QueryClientProvider>
     </StrictMode>,
   ),
 );
+
+// Keeps the app and photos on the phone, so Revo opens and shows photos on a weak network
+// (public/sw.js). Production builds only, so development always loads fresh files.
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  window.addEventListener(
+    "load",
+    () => void navigator.serviceWorker.register("/sw.js").catch(() => undefined),
+  );
+}

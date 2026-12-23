@@ -1,4 +1,5 @@
 import type { SyntheticEvent } from "react";
+import { isSlowNetwork } from "./network";
 
 /** The widths the server makes smaller copies at (must match PHOTO_WIDTHS in the API). */
 const WIDTHS = [320, 640, 960, 1600] as const;
@@ -44,6 +45,11 @@ function fallBackToWorker(url: string) {
  */
 export function photoSources(url: string, sizes: string) {
   if (!resizable(url)) return { src: url };
+  // Weak network or Data Saver: only the small copies, so photos arrive quickly.
+  if (isSlowNetwork()) {
+    const small = photoCdn ? `${photoCdn}/variants/${url.slice(PREFIX.length)}/320.webp` : `${url}?w=320`;
+    return { src: small, ...(photoCdn ? { onError: fallBackToWorker(url) } : {}) };
+  }
   if (!photoCdn) return { ...workerSources(url), sizes };
   const id = url.slice(PREFIX.length);
   const at = (width: number) => `${photoCdn}/variants/${id}/${width}.webp`;
