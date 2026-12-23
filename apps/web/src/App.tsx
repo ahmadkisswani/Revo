@@ -33,6 +33,7 @@ const Search = lazy(() => import("./pages/Search").then((m) => ({ default: m.Sea
 const AdminReports = lazy(() => import("./pages/AdminReports").then((m) => ({ default: m.AdminReports })));
 const Admin = lazy(() => import("./pages/Admin").then((m) => ({ default: m.Admin })));
 const ChatPage = lazy(() => import("./pages/ChatPage").then((m) => ({ default: m.ChatPage })));
+const Questions = lazy(() => import("./pages/Questions").then((m) => ({ default: m.Questions })));
 const Groups = lazy(() => import("./pages/Groups").then((m) => ({ default: m.Groups })));
 const GroupPage = lazy(() => import("./pages/GroupPage").then((m) => ({ default: m.GroupPage })));
 const GroupForm = lazy(() => import("./pages/GroupForm").then((m) => ({ default: m.GroupForm })));
@@ -127,6 +128,7 @@ export function App() {
         <Route path="/settings" element={<Settings />} />
         <Route path="/admin" element={<Admin />} />
         <Route path="/admin/reports" element={<AdminReports />} />
+        <Route path="/questions" element={<Questions />} />
         <Route path="/groups" element={<Groups />} />
         <Route path="/groups/new" element={<GroupForm />} />
         <Route path="/groups/:id" element={<GroupPage />} />

@@ -7,6 +7,7 @@ import {
   useAddComment,
   useComments,
   useDeleteComment,
+  useMarkAnswer,
   useEditComment,
   usePinComment,
   useToggleCommentLike,
@@ -38,10 +39,13 @@ function WithMentions({ text }: { text: string }) {
 interface Actions {
   postId: string;
   canPin: boolean;
+  /** The post is a question: its author can mark the best answer (ADR 0033). */
+  question: boolean;
   onReply: (comment: PostComment) => void;
 }
 
-function CommentItem({ comment, postId, canPin, onReply }: { comment: PostComment } & Actions) {
+function CommentItem({ comment, postId, canPin, question, onReply }: { comment: PostComment } & Actions) {
+  const markAnswer = useMarkAnswer(postId);
   const { t, error, language } = useI18n();
   const like = useToggleCommentLike(postId);
   const edit = useEditComment(postId);
@@ -76,7 +80,11 @@ function CommentItem({ comment, postId, canPin, onReply }: { comment: PostCommen
       </Link>
       <div className="comment__main">
         <div className={`comment__bubble${comment.pinned ? " comment__bubble--pinned" : ""}`}>
-          {comment.pinned && <span className="comment__pinned">{t("comments.pinned")}</span>}
+          {comment.best ? (
+            <span className="comment__best">{t("ask.best")}</span>
+          ) : (
+            comment.pinned && <span className="comment__pinned">{t("comments.pinned")}</span>
+          )}
           <span className="comment__top">
             <Link to={`/people/${comment.author.id}`} className="post__author" dir="auto">
               {comment.author.name}
@@ -134,7 +142,18 @@ function CommentItem({ comment, postId, canPin, onReply }: { comment: PostCommen
               {t("comments.edit")}
             </button>
           )}
-          {canPin && !comment.parentId && (
+          {question && canPin && !comment.parentId && !comment.canEdit && (
+            <button
+              type="button"
+              className={comment.best ? "is-liked" : undefined}
+              aria-pressed={!!comment.best}
+              disabled={markAnswer.isPending}
+              onClick={() => markAnswer.mutate(comment.best ? null : comment.id)}
+            >
+              {comment.best ? t("ask.unmark") : t("ask.mark")}
+            </button>
+          )}
+          {canPin && !comment.parentId && !comment.best && (
             <button type="button" onClick={() => pin.mutate(comment.pinned ? null : comment.id)}>
               {comment.pinned ? t("comments.unpin") : t("comments.pin")}
             </button>
@@ -169,7 +188,14 @@ function CommentItem({ comment, postId, canPin, onReply }: { comment: PostCommen
         {comment.replies.length > 0 && (
           <ul className="comment-list comment-list--replies">
             {comment.replies.map((reply) => (
-              <CommentItem key={reply.id} comment={reply} postId={postId} canPin={canPin} onReply={onReply} />
+              <CommentItem
+                key={reply.id}
+                comment={reply}
+                postId={postId}
+                canPin={canPin}
+                question={question}
+                onReply={onReply}
+              />
             ))}
           </ul>
         )}
@@ -182,7 +208,7 @@ function CommentItem({ comment, postId, canPin, onReply }: { comment: PostCommen
 const mentionQuery = (text: string) => /(?:^|\s)@([\p{L}\p{N}_.]{1,30})$/u.exec(text)?.[1] ?? "";
 
 /** Comments with replies, likes, pin, edit and delete, and a box that suggests @mentions. */
-export function Comments({ postId }: { postId: string }) {
+export function Comments({ postId, question = false }: { postId: string; question?: boolean }) {
   const { t, error } = useI18n();
   const comments = useComments(postId);
   const add = useAddComment(postId);
@@ -241,6 +267,7 @@ export function Comments({ postId }: { postId: string }) {
             comment={comment}
             postId={postId}
             canPin={canPin}
+            question={question}
             onReply={startReply}
           />
         ))}

@@ -57,6 +57,9 @@ export interface PostRow {
   created_at: string;
   edited_at: string | null;
   pinned_comment_id: string | null;
+  question: number;
+  answer_id: string | null;
+  topic: string | null;
 }
 
 interface CommentRow {
@@ -72,7 +75,7 @@ interface CommentRow {
 }
 
 export const POST_COLUMNS =
-  "id, kind, author_id, author_name, body, car_id, car_title, like_count, comment_count, created_at, edited_at, pinned_comment_id, group_id";
+  "id, kind, author_id, author_name, body, car_id, car_title, like_count, comment_count, created_at, edited_at, pinned_comment_id, group_id, question, answer_id, topic";
 const COMMENT_COLUMNS =
   "id, post_id, parent_id, author_id, author_name, body, created_at, edited_at, like_count";
 
@@ -158,6 +161,9 @@ export async function toPosts(env: Env, rows: PostRow[], me: string): Promise<Po
       id: row.id,
       kind: row.kind,
       groupId: row.group_id ?? null,
+      question: row.question === 1,
+      answerId: row.answer_id ?? null,
+      topic: row.topic ?? null,
       author: { id: row.author_id, name: row.author_name },
       body: row.body,
       photoUrls: galleries.get(row.id) ?? [],
@@ -210,7 +216,14 @@ export async function getPost(env: Env, id: string, me: string): Promise<Post> {
 async function page(
   env: Env,
   me: string,
-  filter: { authorId?: string; followedBy?: string; cursor?: string; limit?: number; groupId?: string },
+  filter: {
+    authorId?: string;
+    followedBy?: string;
+    cursor?: string;
+    limit?: number;
+    groupId?: string;
+    questions?: { unanswered?: boolean; topic?: string };
+  },
 ): Promise<PostPage> {
   const size = pageSize(filter.limit);
   const where = ["deleted_at IS NULL", NOT_BLOCKED];
@@ -221,6 +234,14 @@ async function page(
     params.push(filter.groupId);
   } else {
     where.push("group_id IS NULL");
+  }
+  if (filter.questions) {
+    where.push("question = 1");
+    if (filter.questions.unanswered) where.push("answer_id IS NULL");
+    if (filter.questions.topic) {
+      where.push("topic = ? COLLATE NOCASE");
+      params.push(filter.questions.topic);
+    }
   }
   if (filter.authorId) {
     where.push("author_id = ?");
@@ -320,6 +341,9 @@ export async function createPost(
   const db = env.POSTS_DB;
   if (files.length > MAX_POST_PHOTOS) throw ApiError.validation({ photos: "post.photos.full" });
   if (!input.body && files.length === 0) throw ApiError.validation({ body: "post.empty" });
+  // A question needs words: a photo alone can't be asked about clearly.
+  if (input.question && (input.body ?? "").trim().length < 10)
+    throw ApiError.validation({ body: "post.question.short" });
 
   if (input.groupId) await assertCanPost(env, caller.accountId, input.groupId);
   let car: { id: string; title: string } | null = null;
@@ -352,8 +376,8 @@ export async function createPost(
     await db.batch([
       db
         .prepare(
-          `INSERT INTO posts (id, kind, author_id, author_name, body, car_id, car_title, created_at, updated_at, group_id)
-           VALUES (?, 'post', ?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO posts (id, kind, author_id, author_name, body, car_id, car_title, created_at, updated_at, group_id, question, topic)
+           VALUES (?, 'post', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .bind(
           postId,
@@ -365,6 +389,8 @@ export async function createPost(
           now,
           now,
           input.groupId ?? null,
+          input.question ? 1 : 0,
+          input.question ? input.topic?.trim() || car?.title.split(" ")[1] || null : null,
         ),
       ...photoIds.map((photoId, position) =>
         db
@@ -473,7 +499,7 @@ export async function setLike(
 const toComment = (
   row: CommentRow,
   me: string,
-  post: { author_id: string; pinned_comment_id: string | null },
+  post: { author_id: string; pinned_comment_id: string | null; answer_id?: string | null },
   liked: Set<string>,
   replies: PostComment[] = [],
 ): PostComment => ({
@@ -487,6 +513,7 @@ const toComment = (
   likeCount: row.like_count,
   likedByMe: liked.has(row.id),
   pinned: post.pinned_comment_id === row.id,
+  best: !!post.answer_id && post.answer_id === row.id,
   canEdit: row.author_id === me,
   canDelete: row.author_id === me || post.author_id === me,
   replies,
@@ -705,6 +732,7 @@ export async function deleteComment(
     db
       .prepare("UPDATE posts SET pinned_comment_id = NULL WHERE id = ? AND pinned_comment_id = ?")
       .bind(postId, commentId),
+    db.prepare("UPDATE posts SET answer_id = NULL WHERE id = ? AND answer_id = ?").bind(postId, commentId),
   ]);
 }
 
@@ -897,4 +925,49 @@ export async function forgetViews(env: Env, me: string): Promise<void> {
 export async function groupPosts(env: Env, me: string, groupId: string, cursor?: string): Promise<PostPage> {
   if (!(await canReadGroup(env, me, groupId))) throw ApiError.notFound("No such group");
   return page(env, me, { groupId, cursor, limit: 10 });
+}
+
+/** Questions from everyone (not in groups), newest first; optionally unanswered, or one car make. */
+export function questions(
+  env: Env,
+  me: string,
+  options: { cursor?: string; unanswered?: boolean; topic?: string },
+): Promise<PostPage> {
+  return page(env, me, {
+    cursor: options.cursor,
+    limit: 10,
+    questions: { unanswered: options.unanswered, topic: options.topic },
+  });
+}
+
+/**
+ * The person who asked marks one top-level answer as best (or clears it). It is also pinned, so
+ * it shows first. Returns the answer's author, to tell them (ADR 0033).
+ */
+export async function markAnswer(
+  env: Env,
+  me: string,
+  postId: string,
+  commentId: string | null,
+): Promise<string | null> {
+  const post = await findPostRow(env, postId);
+  if (post.author_id !== me || post.question !== 1) throw ApiError.notFound("No such question");
+  const db = env.POSTS_DB;
+  if (!commentId) {
+    await db
+      .prepare(
+        "UPDATE posts SET answer_id = NULL, pinned_comment_id = CASE WHEN pinned_comment_id = answer_id THEN NULL ELSE pinned_comment_id END WHERE id = ?",
+      )
+      .bind(postId)
+      .run();
+    return null;
+  }
+  const comment = await findComment(env, postId, commentId);
+  if (comment.parent_id) throw ApiError.validation({ commentId: "comment.parent" });
+  if (comment.author_id === me) throw ApiError.validation({ commentId: "answer.own" });
+  await db
+    .prepare("UPDATE posts SET answer_id = ?, pinned_comment_id = ? WHERE id = ?")
+    .bind(commentId, commentId, postId)
+    .run();
+  return comment.author_id;
 }

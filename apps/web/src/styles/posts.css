@@ -1282,3 +1282,48 @@ button.topbar__back {
     transition: none;
   }
 }
+
+/* Ask the community (ADR 0033) */
+.ask-cta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  margin-bottom: 12px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  color: inherit;
+  text-decoration: none;
+}
+.ask-cta > span {
+  display: grid;
+  gap: 2px;
+}
+.ask-cta small {
+  opacity: 0.75;
+}
+.ask-filter {
+  margin: 8px 0 12px;
+}
+.q-badge {
+  margin-inline-start: auto;
+  align-self: center;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  opacity: 0.85;
+  white-space: nowrap;
+}
+.q-badge--done {
+  background: var(--signal);
+  border-color: var(--signal);
+  color: var(--ink);
+  opacity: 1;
+}
+.comment__best {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--signal-ink);
+}

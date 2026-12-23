@@ -1,3 +1,4 @@
+import { POPULAR_MAKES } from "@revo/contracts";
 import { MAX_POST_CHARS, MAX_POST_PHOTOS } from "@revo/contracts";
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
@@ -17,6 +18,11 @@ export function NewPost() {
   const [carId, setCarId] = useState("");
   // Posting inside a group (from the group's page: /post/new?group=<id>).
   const groupId = new URLSearchParams(location.search).get("group");
+  // Ask the community (ADR 0033): /post/new?question=1 starts as a question.
+  const [question, setQuestion] = useState(
+    () => new URLSearchParams(location.search).get("question") === "1",
+  );
+  const [topic, setTopic] = useState("");
   const [photos, setPhotos] = useState<{ file: File; preview: string }[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -42,7 +48,14 @@ export function NewPost() {
     try {
       // Resized on the phone and without location data, like every Revo photo.
       const ready = await Promise.all(photos.map((photo) => prepareForUpload(photo.file)));
-      const post = await create.mutateAsync({ body, carId, photos: ready, groupId: groupId ?? undefined });
+      const post = await create.mutateAsync({
+        body,
+        carId,
+        photos: ready,
+        groupId: groupId ?? undefined,
+        question,
+        topic,
+      });
       navigate(`/posts/${post.id}`, { replace: true });
     } catch (failure) {
       setProblem(Object.values(requestErrors(failure))[0] ?? "generic");
@@ -57,7 +70,7 @@ export function NewPost() {
         <Link to="/home" className="topbar__back">
           {t("app.cancel")}
         </Link>
-        <h1 className="topbar__title">{t("posts.new")}</h1>
+        <h1 className="topbar__title">{t(question ? "ask.new" : "posts.new")}</h1>
         <span aria-hidden="true" />
       </header>
       <form className="page__body" onSubmit={onSubmit} noValidate>
@@ -65,6 +78,46 @@ export function NewPost() {
           <p className="notice" role="alert">
             {error(problem)}
           </p>
+        )}
+        {!groupId && (
+          <div className="chips" role="tablist" aria-label={t("ask.kind")}>
+            <button
+              type="button"
+              role="tab"
+              className="chip"
+              aria-selected={!question}
+              onClick={() => setQuestion(false)}
+            >
+              {t("ask.post")}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              className="chip"
+              aria-selected={question}
+              onClick={() => setQuestion(true)}
+            >
+              {t("ask.question")}
+            </button>
+          </div>
+        )}
+        {question && (
+          <label className="field">
+            <span className="field__label">{t("ask.make")}</span>
+            <input
+              className="field__input"
+              list="new-post-makes"
+              value={topic}
+              maxLength={40}
+              onChange={(e) => setTopic(e.target.value)}
+              placeholder={t("ask.makeHint")}
+            />
+            <datalist id="new-post-makes">
+              {POPULAR_MAKES.map((m) => (
+                <option key={m} value={m} />
+              ))}
+            </datalist>
+          </label>
         )}
         <div className="field">
           <label className="visually-hidden" htmlFor="post-body">
@@ -76,7 +129,7 @@ export function NewPost() {
             dir="auto"
             rows={5}
             maxLength={MAX_POST_CHARS}
-            placeholder={t("posts.prompt")}
+            placeholder={t(question ? "ask.prompt" : "posts.prompt")}
             value={body}
             onChange={(event) => setBody(event.target.value)}
           />

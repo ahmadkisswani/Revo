@@ -526,6 +526,9 @@ export const postInput = z.object({
   carId: optionalText(64, "post.car.notYours"),
   /** Post in a group you're a member of (ADR 0030). */
   groupId: optionalText(64, "post.group.notMember"),
+  /** Ask the community (ADR 0033): a question, and the car make it is about. */
+  question: z.optional(z.boolean()),
+  topic: optionalText(40, "post.topic.long"),
 });
 export type PostInput = z.infer<typeof postInput>;
 
@@ -547,6 +550,11 @@ export const commentInput = z.object({
 export const updateCommentInput = z.object({ body: commentBody });
 export type UpdateCommentInput = z.infer<typeof updateCommentInput>;
 
+/** Mark (or clear with null) the best answer to your question (ADR 0033). */
+export const answerInput = z.object({
+  commentId: z.nullable(z.string().check(z.minLength(1), z.maxLength(64))),
+});
+
 export const pinInput = z.object({ commentId: z.nullable(z.string().check(z.maxLength(64))) });
 export type CommentInput = z.infer<typeof commentInput>;
 
@@ -558,6 +566,11 @@ export interface Post {
   kind: PostKind;
   /** The group it was posted in, or null. */
   groupId?: string | null;
+  /** Ask the community (ADR 0033). */
+  question?: boolean;
+  /** The best answer's comment id, once the person who asked chose one. */
+  answerId?: string | null;
+  topic?: string | null;
   /** Name as it was when the post was made. */
   /** avatarUrl: their profile picture, sent along so the app needs no extra request (null: none). */
   author: { id: string; name: string; avatarUrl?: string | null };
@@ -598,6 +611,8 @@ export interface PostComment {
   likedByMe: boolean;
   /** Pinned to the top by the post's author. */
   pinned: boolean;
+  /** The best answer to a question (ADR 0033). */
+  best?: boolean;
   /** Only the writer may edit. */
   canEdit: boolean;
   /** The comment's writer and the post's author may delete it. */
@@ -830,6 +845,7 @@ export const PUSH_KINDS = [
   "group_invite",
   "group_request",
   "appeal",
+  "best_answer",
 ] as const;
 export type PushKind = (typeof PUSH_KINDS)[number];
 /** The switch in Settings that each kind belongs to ("account" can't be turned off). */
@@ -847,6 +863,7 @@ export const PUSH_GROUP: Record<
   group_invite: "groups",
   group_request: "groups",
   appeal: "account",
+  best_answer: "comments",
 };
 export const pushPrefsInput = z.object({
   likes: z.boolean(),
