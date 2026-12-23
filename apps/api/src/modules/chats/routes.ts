@@ -1,6 +1,8 @@
 import { checkGif } from "../../lib/gifs";
 import { displayName } from "../push/routes";
 import {
+  CHAT_REACTIONS,
+  MAX_VOICE_PEAKS,
   MAX_CHAT_PHOTOS,
   MAX_CHAT_TEXT,
   MAX_PHOTO_BYTES,
@@ -24,8 +26,10 @@ import {
   mediaInChat,
   openChat,
   sendMessage,
+  setReaction,
   thread,
   unreadChats,
+  unsendMessage,
 } from "./service";
 
 const ID = /^[0-9a-f-]{36}$/;
@@ -103,6 +107,7 @@ export const chatRoutes = new Hono<AppEnv>()
     if (photoFiles.length > MAX_CHAT_PHOTOS) throw ApiError.validation({ photos: "chat.tooManyPhotos" });
     const voiceFile = form.get("voice");
     const voiceMs = Number(form.get("voiceMs") ?? 0);
+    const peaks = readPeaks(form.get("peaks"));
     const gifId = String(form.get("gif") ?? "");
     if (!text.trim() && photoFiles.length === 0 && !(voiceFile instanceof File) && !gifId) {
       throw ApiError.validation({ body: "chat.empty" });
@@ -146,7 +151,7 @@ export const chatRoutes = new Hono<AppEnv>()
       await c.env.PHOTOS_R2.put(mediaKey(chatId, id), voice.bytes, {
         httpMetadata: { contentType: voice.type },
       });
-      stored.push({ kind: "voice", id, ms: Math.round(voiceMs) });
+      stored.push({ kind: "voice", id, ms: Math.round(voiceMs), ...(peaks ? { p: peaks } : {}) });
     }
     const { message, to, requested } = await sendMessage(c.env, me, chatId, text, stored);
     c.executionCtx.waitUntil(
@@ -165,6 +170,28 @@ export const chatRoutes = new Hono<AppEnv>()
     return c.json(message, 201);
   })
   // Photos and voice notes: only the two people in the chat can load them, never cached by others.
+  // React to a message, or take it back with { emoji: null } (ADR 0037).
+  .put("/:id/messages/:messageId/reaction", rateLimit("WRITE_LIMITER", "chat-react"), async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as { emoji?: unknown };
+    const emoji = body.emoji === null ? null : CHAT_REACTIONS.find((e) => e === body.emoji);
+    if (emoji === undefined) throw ApiError.validation({ emoji: "chat.reaction" });
+    const chatId = c.req.param("id");
+    const { to } = await setReaction(c.env, callerOf(c).accountId, chatId, c.req.param("messageId"), emoji);
+    c.executionCtx.waitUntil(signal(c.env, to, { type: "chat", chatId }));
+    return c.body(null, 204);
+  })
+  // Unsend your own message: gone for both, with its files (ADR 0037).
+  .delete("/:id/messages/:messageId", rateLimit("WRITE_LIMITER", "chat-unsend"), async (c) => {
+    const chatId = c.req.param("id");
+    const { to, files } = await unsendMessage(c.env, callerOf(c).accountId, chatId, c.req.param("messageId"));
+    c.executionCtx.waitUntil(
+      Promise.all([
+        signal(c.env, to, { type: "chat", chatId }),
+        ...files.map((f) => c.env.PHOTOS_R2.delete(mediaKey(chatId, f))),
+      ]),
+    );
+    return c.body(null, 204);
+  })
   .get("/:id/media/:mediaId", async (c) => {
     const chatId = c.req.param("id");
     const mediaId = c.req.param("mediaId");
@@ -182,3 +209,15 @@ export const chatRoutes = new Hono<AppEnv>()
       },
     });
   });
+
+/** Waveform bars sent with a voice note: at most MAX_VOICE_PEAKS whole numbers, 0–31. */
+function readPeaks(value: unknown): number[] | null {
+  if (typeof value !== "string" || value.length > 400) return null;
+  try {
+    const list = JSON.parse(value) as unknown;
+    if (!Array.isArray(list) || list.length === 0 || list.length > MAX_VOICE_PEAKS) return null;
+    return list.every((n) => Number.isInteger(n) && n >= 0 && n <= 31) ? (list as number[]) : null;
+  } catch {
+    return null;
+  }
+}

@@ -725,6 +725,17 @@ export const en = {
   "alerts.groupInvite": "invited you to join {group}",
   "alerts.groupRequest": "asked to join {group}",
   "error.google.unfinished": 'Google sign-in didn\'t finish. Tap "Continue with Google" again.',
+  "voice.play": "Play voice message",
+  "voice.pause": "Pause",
+  "voice.position": "Position in the voice message",
+  "voice.speed": "Playback speed",
+  "msg.actions": "Message options",
+  "msg.react": "React",
+  "msg.copy": "Copy",
+  "msg.unsend": "Unsend",
+  "msg.reactions": "Reactions",
+  "chat.yesterday": "Yesterday",
+  "chat.newest": "Jump to the newest message",
 } as const;
 
 export type MessageKey = keyof typeof en;

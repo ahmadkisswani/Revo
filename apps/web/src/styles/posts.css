@@ -1790,3 +1790,278 @@ button.icon-button:focus-visible {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* Chat like other chat apps (ADR 0037): tight groups, photos on their own, a face on the last. */
+.bubbles {
+  gap: 2px;
+}
+.bubbles__time {
+  align-self: center;
+  margin: 16px 0 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.msg {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.msg:not(.msg--cont) {
+  margin-top: 8px;
+}
+.msg--mine {
+  justify-content: flex-end;
+}
+.msg__face {
+  flex: none;
+  width: 28px;
+}
+.msg__face .avatar {
+  width: 28px;
+  height: 28px;
+  font-size: 12px;
+}
+.msg__stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  max-width: 75%;
+  min-width: 0;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+.msg--mine .msg__stack {
+  align-items: flex-end;
+}
+.msg__bubble {
+  margin: 0;
+  padding: 9px 14px;
+  border-radius: 22px;
+  background: var(--paper-high);
+  color: var(--ink);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+.msg--mine .msg__bubble {
+  background: var(--signal);
+  color: var(--on-signal);
+}
+/* Inside a group, the corners on the sender's side get small. */
+.msg--cont:not(.msg--mine) .msg__bubble {
+  border-start-start-radius: 6px;
+}
+.msg:not(.msg--mine):not(.msg--last) .msg__bubble {
+  border-end-start-radius: 6px;
+}
+.msg--mine.msg--cont .msg__bubble {
+  border-start-end-radius: 6px;
+}
+.msg--mine:not(.msg--last) .msg__bubble {
+  border-end-end-radius: 6px;
+}
+.msg__bubble--note {
+  font-style: italic;
+  opacity: 0.75;
+}
+/* Photos and GIFs: no bubble, rounded, their own shape, never wider than the screen allows. */
+.msg__media {
+  display: block;
+  width: min(260px, 100%);
+  border-radius: 20px;
+  overflow: hidden;
+  background: var(--paper-raised);
+}
+.msg__media img,
+img.msg__media {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: min(420px, 60vh);
+  object-fit: cover;
+}
+img.msg__media--gif {
+  width: min(220px, 100%);
+}
+.msg__reactions {
+  all: unset;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-top: -10px;
+  margin-inline: 10px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--paper-high);
+  box-shadow: 0 0 0 2px var(--paper);
+  font-size: 14px;
+  cursor: pointer;
+  position: relative;
+}
+.msg__reactions span {
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+/* Voice notes: play, a waveform that fills, the time, and speed. */
+.voice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(280px, 70vw);
+  padding: 8px 14px 8px 8px;
+  border-radius: 22px;
+  background: var(--paper-high);
+  color: var(--ink);
+}
+.voice--mine {
+  background: var(--signal);
+  color: var(--on-signal);
+}
+.voice__play {
+  all: unset;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.voice__wave {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 32px;
+  cursor: pointer;
+  overflow: hidden;
+}
+.voice__wave span {
+  flex: 1;
+  max-width: 3px;
+  min-width: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: 0.4;
+}
+.voice__wave span.is-played {
+  opacity: 1;
+}
+.voice__wave:focus-visible,
+.voice__play:focus-visible,
+.voice__speed:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.voice__time {
+  flex: none;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.voice__speed {
+  all: unset;
+  flex: none;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 18%, transparent);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* Jump to the newest message, when scrolled well up. */
+.jump-newest {
+  all: unset;
+  position: fixed;
+  inset-inline-end: 16px;
+  bottom: calc(150px + env(safe-area-inset-bottom));
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--paper);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 35%);
+  cursor: pointer;
+}
+.jump-newest:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 3px;
+}
+
+/* Long-press menu: reactions in a pill, then the actions. */
+.msg-actions {
+  z-index: 100;
+}
+.msg-actions__panel {
+  position: relative;
+  display: grid;
+  gap: 10px;
+  width: min(100% - 32px, 420px);
+  margin: 0 auto calc(24px + env(safe-area-inset-bottom));
+}
+.msg-actions__reactions {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: var(--paper-raised);
+}
+.msg-actions__reactions button {
+  all: unset;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  font-size: 26px;
+  cursor: pointer;
+}
+.msg-actions__reactions button[aria-pressed="true"] {
+  background: var(--paper-high);
+}
+.msg-actions__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--paper-raised);
+}
+.msg-actions__list li + li {
+  border-top: 1px solid var(--line);
+}
+.msg-actions__list button {
+  all: unset;
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  padding: 14px 18px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.msg-actions__list button.is-danger {
+  color: var(--danger, #ff5a4f);
+}
+.msg-actions__reactions button:focus-visible,
+.msg-actions__list button:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: -2px;
+}
+/* Photo size like other chat apps: a bit under half the screen, at most 220px. */
+.msg__media {
+  width: min(220px, 58vw);
+}
+.msg__media img,
+img.msg__media {
+  max-height: min(340px, 50vh);
+}
+/* Audio controls read left to right in every language (play, waveform, time). */
+.voice {
+  direction: ltr;
+}
