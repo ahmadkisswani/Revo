@@ -721,6 +721,7 @@ export const en = {
   "count.posts.two": "posts",
   "count.posts.few": "posts",
   "count.posts.many": "posts",
+  "error.google.unfinished": 'Google sign-in didn\'t finish. Tap "Continue with Google" again.',
 } as const;
 
 export type MessageKey = keyof typeof en;

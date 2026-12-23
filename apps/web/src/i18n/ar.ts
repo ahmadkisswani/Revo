@@ -710,4 +710,5 @@ export const ar: Record<MessageKey, string> = {
   "count.posts.other": "منشور",
   "profile.followingLabel": "يتابع",
   "me.tabs": "أقسام الملف",
+  "error.google.unfinished": 'لم يكتمل تسجيل الدخول عبر Google. اضغط "المتابعة باستخدام Google" مرة أخرى.',
 };

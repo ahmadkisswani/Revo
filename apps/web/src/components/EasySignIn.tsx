@@ -3,6 +3,8 @@ import { useNavigate } from "react-router";
 import {
   GOOGLE_REDIRECT_FLAG,
   SignInProblem,
+  openGooglePopup,
+  preloadGoogle,
   passkeysSupported,
   useAuthConfig,
   useGoogleSignIn,
@@ -22,6 +24,9 @@ export function EasySignIn({ passkey = false }: { passkey?: boolean }) {
   const resumed = useRef(false);
   const hasGoogle = Boolean(config.data?.google);
   const showPasskey = passkey && passkeysSupported();
+
+  // Google's sign-in code is downloaded now, so a tap can open its window at once.
+  useEffect(() => preloadGoogle(config.data?.google), [config.data?.google]);
 
   // Back from Google after a blocked pop-up: finish signing in.
   useEffect(() => {
@@ -48,9 +53,13 @@ export function EasySignIn({ passkey = false }: { passkey?: boolean }) {
           type="button"
           className="button--google"
           disabled={busy}
-          onClick={() =>
-            google.mutate("popup", { onSuccess: (user) => user && navigate("/home", { replace: true }) })
-          }
+          onClick={() => {
+            // Opened here, inside the tap, or phones block Google's window.
+            const opened = openGooglePopup();
+            google.mutate(opened ? { opened } : "popup", {
+              onSuccess: (user) => user && navigate("/home", { replace: true }),
+            });
+          }}
         >
           <GoogleLogo />
           <span>{google.isPending ? t("easy.working") : t("easy.google")}</span>
