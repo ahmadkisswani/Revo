@@ -162,10 +162,18 @@ async function findOwnPostRow(env: Env, id: string, me: string): Promise<PostRow
   return row;
 }
 
-export async function getPost(env: Env, id: string, me: string): Promise<Post> {
+/**
+ * A post someone may see: not deleted, and its author hasn't blocked them (or been blocked by
+ * them). For anyone else it looks like it does not exist, whatever they try (like, comment, read).
+ */
+async function findVisiblePostRow(env: Env, id: string, me: string): Promise<PostRow> {
   const row = await findPostRow(env, id);
   if ((await hiddenAuthors(env, me)).has(row.author_id)) throw ApiError.notFound("No such post");
-  return (await toPosts(env, [row], me))[0]!;
+  return row;
+}
+
+export async function getPost(env: Env, id: string, me: string): Promise<Post> {
+  return (await toPosts(env, [await findVisiblePostRow(env, id, me)], me))[0]!;
 }
 
 async function page(
@@ -379,7 +387,7 @@ export async function setLike(
 ): Promise<{ state: LikeState; eventId?: string }> {
   const db = env.POSTS_DB;
   const me = caller.accountId;
-  const post = await findPostRow(env, postId);
+  const post = await findVisiblePostRow(env, postId, me);
   // Tell the author about a new like (not a repeat tap, not their own post).
   const already = await db
     .prepare("SELECT 1 FROM likes WHERE post_id = ? AND account_id = ?")
@@ -469,7 +477,7 @@ export async function listComments(
   cursor?: string,
 ): Promise<CommentPage> {
   const db = env.POSTS_DB;
-  const post = await findPostRow(env, postId);
+  const post = await findVisiblePostRow(env, postId, me);
   const after = decodeCursor(cursor);
   const { results } = await db
     .prepare(
@@ -648,6 +656,7 @@ export async function setCommentLike(
   liked: boolean,
 ): Promise<{ likeCount: number; likedByMe: boolean }> {
   const db = env.POSTS_DB;
+  await findVisiblePostRow(env, postId, me);
   await findComment(env, postId, commentId);
   const [, counted] = await db.batch<{ like_count: number }>([
     liked

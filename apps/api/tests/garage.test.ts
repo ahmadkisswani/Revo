@@ -110,9 +110,9 @@ describe("car photos", () => {
 
     const photo = await fetch(`${BASE.replace("/api/v1", "")}${updated.photoUrl}`);
     expect(photo.status).toBe(200);
-    expect(photo.headers.get("content-type")).toBe("image/png");
+    // A re-made copy, never the original upload (see the photos tests).
+    expect(photo.headers.get("content-type")).toBe("image/webp");
     expect(photo.headers.get("cache-control")).toContain("immutable");
-    expect(new Uint8Array(await photo.arrayBuffer())).toEqual(PNG);
   });
 
   it("refuses files that are not images, whatever they claim to be", async () => {

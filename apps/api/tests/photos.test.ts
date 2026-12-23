@@ -29,14 +29,14 @@ async function carWithPhoto() {
 }
 
 describe("photos", () => {
-  it("keeps the original exactly as uploaded, cached for a year", async () => {
+  it("never sends the original upload (its hidden data stays private), and caches the copy a year", async () => {
     const { photoUrl } = await carWithPhoto();
 
     const res = await fetch(`${BASE}${photoUrl}`);
     expect(res.status).toBe(200);
-    expect(res.headers.get("content-type")).toBe("image/png");
+    expect(res.headers.get("content-type")).toBe("image/webp");
     expect(res.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
-    expect(new Uint8Array(await res.arrayBuffer())).toEqual(PNG);
+    expect(new Uint8Array(await res.arrayBuffer())).not.toEqual(PNG);
   });
 
   it("serves a smaller WebP copy for a standard width", async () => {
@@ -53,10 +53,10 @@ describe("photos", () => {
     expect(again.headers.get("content-type")).toBe("image/webp");
   });
 
-  it("gives the original for widths the app never asks for", async () => {
+  it("gives the largest copy, not the original, for widths the app never asks for", async () => {
     const { photoUrl } = await carWithPhoto();
     const res = await fetch(`${BASE}${photoUrl}?w=123`);
-    expect(res.headers.get("content-type")).toBe("image/png");
+    expect(res.headers.get("content-type")).toBe("image/webp");
   });
 
   it("removes the photo with the car", async () => {
