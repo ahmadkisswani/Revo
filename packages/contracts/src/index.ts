@@ -783,3 +783,37 @@ export const groupInput = z.object({
 export type GroupInput = z.infer<typeof groupInput>;
 export const groupUpdateInput = z.partial(groupInput);
 export type GroupUpdateInput = z.infer<typeof groupUpdateInput>;
+
+/** Reports and appeals (ADR 0031). */
+export const REPORT_KINDS = ["post", "comment", "listing", "person", "group", "message"] as const;
+export const REPORT_REASONS = ["spam", "hate", "harassment", "sexual", "violence", "scam", "other"] as const;
+export const reportInput = z.object({
+  kind: z.enum(REPORT_KINDS),
+  targetId: z.string().check(z.minLength(1, "report.target"), z.maxLength(64, "report.target")),
+  /** For a comment: its post. For a message: its chat. */
+  parentId: z.optional(z.string().check(z.maxLength(64, "report.target"))),
+  reason: z.enum(REPORT_REASONS),
+  note: z.optional(z.string().check(z.trim(), z.maxLength(500, "report.note.long"))),
+});
+export type ReportInput = z.infer<typeof reportInput>;
+
+export interface ReportGroup {
+  kind: (typeof REPORT_KINDS)[number];
+  targetId: string;
+  parentId: string | null;
+  ownerId: string;
+  snippet: string;
+  count: number;
+  reasons: string[];
+  firstAt: string;
+  notes: string;
+}
+
+export interface AppealItem {
+  id: string;
+  accountId: string;
+  text: string;
+  createdAt: string;
+  suspendedUntil: string | null;
+  strikes: number;
+}

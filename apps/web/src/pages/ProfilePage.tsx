@@ -1,3 +1,4 @@
+import { ReportSheet } from "../components/ReportSheet";
 import { useOpenChat } from "../api/chats";
 import { LoadMore } from "../components/LoadMore";
 import { useState } from "react";
@@ -31,6 +32,7 @@ export function ProfilePage() {
   const follow = useToggleFollow(id);
   const block = useToggleBlock(id);
   const [confirmBlock, setConfirmBlock] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const [tab, setTab] = useState<Tab>("posts");
   const isMe = me?.id === id;
   const openChat = useOpenChat();
@@ -53,6 +55,7 @@ export function ProfilePage() {
               p.blockedByMe
                 ? { label: t("block.unblock"), onSelect: () => block.mutate(false) }
                 : { label: t("block.block"), danger: true, onSelect: () => setConfirmBlock(true) },
+              { label: t("report.report"), danger: true, onSelect: () => setReporting(true) },
             ]}
           />
         ) : (
@@ -135,6 +138,9 @@ export function ProfilePage() {
           </div>
         )}
 
+        {p && reporting && (
+          <ReportSheet target={{ kind: "person", targetId: p.id }} onClose={() => setReporting(false)} />
+        )}
         {p && confirmBlock && (
           <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="block-title">
             <button

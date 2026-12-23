@@ -1,3 +1,5 @@
+import { MoreMenu } from "../components/MoreMenu";
+import { ReportSheet } from "../components/ReportSheet";
 import { Icon } from "../components/Icon";
 import { MAX_CHAT_PHOTOS, MAX_CHAT_TEXT, MAX_VOICE_MS } from "@revo/contracts";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -45,6 +47,7 @@ export function ChatPage() {
   const { t, error, language } = useI18n();
   const { data: me } = useSession();
   const chat = useChat(id);
+  const [reporting, setReporting] = useState(false);
   const action = useChatAction(id);
   const send = useSendChat(id);
   const [body, setBody] = useState("");
@@ -84,8 +87,21 @@ export function ChatPage() {
             <strong dir="auto">{info.with.name}</strong>
           </Link>
         )}
-        <span aria-hidden="true" />
+        {info ? (
+          <MoreMenu
+            label={t("profile.more")}
+            items={[{ label: t("report.report"), danger: true, onSelect: () => setReporting(true) }]}
+          />
+        ) : (
+          <span aria-hidden="true" />
+        )}
       </header>
+      {reporting && info && (
+        <ReportSheet
+          target={{ kind: "person", targetId: info.with.id }}
+          onClose={() => setReporting(false)}
+        />
+      )}
       {chat.isError && (
         <div className="page__body">
           <p className="notice">{t("inbox.notFound")}</p>
@@ -127,7 +143,11 @@ export function ChatPage() {
                 />
               ),
             )}
-            {message.body && <span dir="auto">{message.body}</span>}
+            {message.body === "[removed]" ? (
+              <em className="muted">{t("chat.removed")}</em>
+            ) : (
+              message.body && <span dir="auto">{message.body}</span>
+            )}
             <time dateTime={message.createdAt}>{time.format(new Date(message.createdAt))}</time>
           </li>
         ))}

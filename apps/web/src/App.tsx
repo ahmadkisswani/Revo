@@ -30,6 +30,7 @@ const ForgotPassword = lazy(() =>
   import("./pages/ForgotPassword").then((m) => ({ default: m.ForgotPassword })),
 );
 const Search = lazy(() => import("./pages/Search").then((m) => ({ default: m.Search })));
+const AdminReports = lazy(() => import("./pages/AdminReports").then((m) => ({ default: m.AdminReports })));
 const Admin = lazy(() => import("./pages/Admin").then((m) => ({ default: m.Admin })));
 const ChatPage = lazy(() => import("./pages/ChatPage").then((m) => ({ default: m.ChatPage })));
 const Groups = lazy(() => import("./pages/Groups").then((m) => ({ default: m.Groups })));
@@ -125,6 +126,7 @@ export function App() {
         <Route path="/me" element={<Me />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/admin" element={<Admin />} />
+        <Route path="/admin/reports" element={<AdminReports />} />
         <Route path="/groups" element={<Groups />} />
         <Route path="/groups/new" element={<GroupForm />} />
         <Route path="/groups/:id" element={<GroupPage />} />

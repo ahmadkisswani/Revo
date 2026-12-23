@@ -1145,3 +1145,63 @@ button.topbar__back {
 .profile .me__name {
   overflow-wrap: anywhere;
 }
+
+/* Reports and appeals (ADR 0031) */
+.report__reasons {
+  border: 0;
+  margin: 0 0 var(--space-3, 12px);
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+.report__reasons legend {
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+.report__reason {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 4px;
+  border-radius: 10px;
+}
+.report__reason:has(input:checked) {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+.sheet__panel .button--block + .button--block {
+  margin-top: 8px;
+}
+.queue {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.queue__item {
+  padding: 12px 0;
+  border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+  display: grid;
+  gap: 6px;
+}
+.queue__item:first-child {
+  border-top: 0;
+}
+.queue__meta {
+  margin: 0;
+  font-size: 0.85rem;
+  opacity: 0.8;
+}
+.queue__snippet {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.suspended-banner p {
+  margin: 0 0 8px;
+}
+.appeal {
+  display: grid;
+  gap: 8px;
+}
+.appeal__note {
+  font-size: 0.9rem;
+}

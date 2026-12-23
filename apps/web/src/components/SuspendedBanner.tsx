@@ -1,3 +1,4 @@
+import { AppealForm } from "./AppealForm";
 import { useSession } from "../api/session";
 import { useI18n } from "../i18n";
 
@@ -14,8 +15,9 @@ export function SuspendedBanner() {
     timeStyle: "short",
   });
   return (
-    <p className="notice suspended-banner" role="alert">
-      {banned ? t("suspended.banned") : t("suspended.until").replace("{date}", date)}
-    </p>
+    <div className="notice suspended-banner" role="alert">
+      <p>{banned ? t("suspended.banned") : t("suspended.until").replace("{date}", date)}</p>
+      <AppealForm />
+    </div>
   );
 }

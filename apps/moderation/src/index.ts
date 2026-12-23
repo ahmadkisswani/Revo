@@ -2,6 +2,7 @@ import type { ModerationResult } from "@revo/contracts";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { findPhotoProblem, findProblem, type CheckEnv } from "./check";
 import { recordStrike, suspendedUntil } from "./standing";
+import * as reports from "./reports";
 
 export type Env = CheckEnv;
 
@@ -40,5 +41,31 @@ export default class ModerationService extends WorkerEntrypoint<Env> {
   /** The end of the account's current suspension, or null. */
   suspendedUntil(me: string): Promise<string | null> {
     return suspendedUntil(this.env, me);
+  }
+
+  // ---- Reports and appeals (ADR 0031): called by the API, which checks who may do what.
+  report(input: Parameters<typeof reports.addReport>[1]) {
+    return reports.addReport(this.env, input);
+  }
+  openReports() {
+    return reports.openReports(this.env);
+  }
+  closeReports(kind: string, targetId: string, status: "dismissed" | "removed", by: string) {
+    return reports.closeReports(this.env, kind, targetId, status, by);
+  }
+  suspend(accountId: string, days: number) {
+    return reports.suspend(this.env, accountId, days);
+  }
+  appeal(accountId: string, text: string) {
+    return reports.addAppeal(this.env, accountId, text);
+  }
+  myAppeal(accountId: string) {
+    return reports.myAppeal(this.env, accountId);
+  }
+  openAppeals() {
+    return reports.openAppeals(this.env);
+  }
+  decideAppeal(id: string, accept: boolean, by: string) {
+    return reports.decideAppeal(this.env, id, accept, by);
   }
 }

@@ -401,12 +401,19 @@ export async function updatePost(env: Env, me: string, id: string, body: string)
 }
 
 /** Soft delete: the post disappears everywhere at once; its photos are removed from storage. */
-export async function deletePost(env: Env, photos: PhotoStore, me: string, id: string): Promise<void> {
+export async function deletePost(
+  env: Env,
+  photos: PhotoStore,
+  me: string,
+  id: string,
+  asAdmin = false,
+): Promise<void> {
   const db = env.POSTS_DB;
   // The author, or a moderator of the group it's in (ADR 0030).
   const row = await findPostRow(env, id);
   const groupMod = row.group_id ? await isGroupModerator(env, me, row.group_id) : false;
-  if (row.author_id !== me && !groupMod) throw ApiError.notFound("No such post");
+  // Admins remove reported posts (ADR 0031).
+  if (row.author_id !== me && !groupMod && !asAdmin) throw ApiError.notFound("No such post");
   const now = nowIso();
   const [gallery] = await db.batch<{ photo_id: string }>([
     db.prepare("DELETE FROM post_photos WHERE post_id = ? RETURNING photo_id").bind(id),
@@ -675,12 +682,18 @@ export async function editComment(
 }
 
 /** The writer or the post's author may delete. Replies go with their comment. */
-export async function deleteComment(env: Env, me: string, postId: string, commentId: string): Promise<void> {
+export async function deleteComment(
+  env: Env,
+  me: string,
+  postId: string,
+  commentId: string,
+  asAdmin = false,
+): Promise<void> {
   const db = env.POSTS_DB;
   const post = await findPostRow(env, postId);
   const comment = await findComment(env, postId, commentId);
   const groupMod = post.group_id ? await isGroupModerator(env, me, post.group_id) : false;
-  if (comment.author_id !== me && post.author_id !== me && !groupMod)
+  if (comment.author_id !== me && post.author_id !== me && !groupMod && !asAdmin)
     throw ApiError.notFound("No such comment");
   const now = nowIso();
   await db.batch([
