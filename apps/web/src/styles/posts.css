@@ -2210,6 +2210,8 @@ button.msg__media:focus-visible {
 }
 .tag-page__post {
   justify-self: start;
+}
+
 /* Photos and GIFs: same width, so their edges line up, and a little air between them and their
    neighbours (text bubbles stay close together, 2px, like other chat apps). */
 .msg__media,
