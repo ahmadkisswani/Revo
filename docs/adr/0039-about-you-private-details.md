@@ -17,6 +17,18 @@ Revo knows almost nothing about people beyond name and email, so it can't show m
 - **A one-tap card** on Me ("Find people near you", Add / Skip) while country or birth year is missing; Skip is remembered.
 - Free text (city) goes through the same word checks as a bio. Birth year must give an age of at least 13.
 
+## Update: Google photo (step 2)
+
+- Each Google sign-in saves the token's photo address in `identities.photo_url` (one new column), only if it is on Google's photo host (`lhN.googleusercontent.com`, https). Any other address is ignored, so Revo never fetches a place someone slipped into a token.
+- Someone with no profile photo sees "Use the photo from your Google account?" with a preview served through Revo (Google doesn't see who looks). Only "Use it" sets it, after the same photo checks as an upload. Redirects are not followed; the download times out after 5 seconds.
+
+## Update: asked when needed (step 3)
+
+- Creating a Market listing, starting a new chat request (a first message to someone who doesn't follow you) and sharing need a birth year. Without one the API answers `428 details_needed` with `fields: { birthYear }`.
+- The web app's shared request function shows a small "One quick thing" sheet, saves the year, and sends the same request again, so the action carries on by itself. Phone apps do the same with the same answer.
+- **Child safety:** an adult can't start a chat request with someone under 18 (`chat.minor`); if the young person follows the adult, that was their choice and it's allowed. Teenagers can message each other. Age is counted by birth year only, so it errs on the young side.
+- Test people get an adult birth year by default.
+
 ## Later steps
 
-Google photo, asking for birth year/city at the moment a feature needs it, using details in suggestions, download my data, delete my account.
+Using details in suggestions, download my data, delete my account.
