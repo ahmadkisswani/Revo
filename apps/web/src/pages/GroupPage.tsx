@@ -3,9 +3,17 @@ import { ReportSheet } from "../components/ReportSheet";
 import type { GroupMember } from "@revo/contracts";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
-import { useGroup, useGroupAction, useGroupMembers, useGroupPosts, useModerate } from "../api/groups";
+import {
+  useGroup,
+  useGroupAction,
+  useGroupMembers,
+  useGroupPhoto,
+  useGroupPosts,
+  useModerate,
+} from "../api/groups";
 import { useSession } from "../api/session";
 import { Avatar } from "../components/Avatar";
+import { GroupPhoto } from "../components/GroupPhoto";
 import { Icon } from "../components/Icon";
 import { LoadMore } from "../components/LoadMore";
 import { PostCard } from "../components/PostCard";
@@ -101,6 +109,7 @@ export function GroupPage() {
   const [tab, setTab] = useState<Tab>("posts");
   const action = useGroupAction(id);
   const isMod = g?.me?.status === "active" && (g.me.role === "owner" || g.me.role === "moderator");
+  const photo = useGroupPhoto();
   const posts = useGroupPosts(id, !!g?.canRead && tab === "posts");
   const members = useGroupMembers(id, "active", !!g?.canRead && tab === "members");
   const pending = useGroupMembers(id, "pending", isMod && tab === "members");
@@ -138,9 +147,11 @@ export function GroupPage() {
         {g && (
           <>
             <div className="group-head">
-              <span className="group-row__pic group-head__pic" aria-hidden="true">
-                {g.photoUrl ? <img src={`${g.photoUrl}?w=320`} alt="" /> : <Icon name="people" size={32} />}
-              </span>
+              <GroupPhoto
+                url={g.photoUrl}
+                busy={photo.isPending}
+                onPick={isMod ? (blob) => photo.mutate({ groupId: id, photo: blob }) : undefined}
+              />
               <div>
                 <p className="field__hint">
                   {t(g.visibility === "public" ? "group.public" : "group.private")} ·{" "}

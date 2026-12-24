@@ -11,6 +11,7 @@ import { newId } from "../../lib/crypto";
 import { ApiError } from "../../lib/errors";
 import { garageMakes } from "../garage/public";
 import { avatarUrls, blockedSet } from "../people/service";
+import { photoStore } from "../../lib/photos";
 
 interface GroupRow {
   id: string;
@@ -148,10 +149,19 @@ export async function updateGroup(
   me: string,
   id: string,
   input: GroupUpdateInput,
-  photoId?: string,
+  /** A new photo, or null to remove it. The old photo is deleted from storage. */
+  photoId?: string | null,
 ): Promise<Group> {
   const m = await membership(env, id, me);
   if (!isMod(m)) throw ApiError.notFound("No such group");
+  const oldPhoto =
+    photoId !== undefined
+      ? (
+          await env.GROUPS_DB.prepare("SELECT photo_id FROM groups WHERE id = ?")
+            .bind(id)
+            .first<{ photo_id: string | null }>()
+        )?.photo_id
+      : null;
   if (input.visibility && m!.role !== "owner") throw ApiError.forbidden("Only the owner can change this");
   const sets: string[] = [];
   const values: (string | null)[] = [];
@@ -172,7 +182,7 @@ export async function updateGroup(
       values.push(input[key]?.toLowerCase() || null);
     }
   }
-  if (photoId) {
+  if (photoId !== undefined) {
     sets.push("photo_id = ?");
     values.push(photoId);
   }
@@ -180,6 +190,7 @@ export async function updateGroup(
     await env.GROUPS_DB.prepare(`UPDATE groups SET ${sets.join(", ")} WHERE id = ?`)
       .bind(...values, id)
       .run();
+  if (oldPhoto && oldPhoto !== photoId) await photoStore(env).delete(oldPhoto);
   return getGroup(env, me, id);
 }
 

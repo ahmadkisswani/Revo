@@ -1,7 +1,8 @@
 import type { GroupInput } from "@revo/contracts";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { useGroup, useSaveGroup } from "../api/groups";
+import { useGroup, useGroupPhoto, useSaveGroup } from "../api/groups";
+import { GroupPhoto, usePreview } from "../components/GroupPhoto";
 import { useI18n } from "../i18n";
 import { requestErrors } from "./form-errors";
 
@@ -25,12 +26,22 @@ export function GroupForm() {
   const set = (patch: Partial<GroupInput>) => setForm({ ...value, ...patch });
   const [problem, setProblem] = useState<string | null>(null);
   const isOwner = !id || g?.me?.role === "owner";
+  // The photo: picked now, uploaded after the group is saved (a new group has no id yet).
+  const [photo, setPhoto] = useState<Blob | null>(null);
+  const [removePhoto, setRemovePhoto] = useState(false);
+  const preview = usePreview(photo);
+  const savePhoto = useGroupPhoto();
+  const shownPhoto = preview ?? (removePhoto ? null : (g?.photoUrl ?? null));
 
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setProblem(null);
     try {
       const saved = await save.mutateAsync(isOwner ? value : { ...value, visibility: g!.visibility });
+      if (photo || (removePhoto && g?.photoUrl)) {
+        // The group is saved either way; a failed photo upload is retried from the group page.
+        await savePhoto.mutateAsync({ groupId: saved.id, photo }).catch(() => undefined);
+      }
       navigate(`/groups/${saved.id}`, { replace: true });
     } catch (failure) {
       setProblem(Object.values(requestErrors(failure))[0] ?? "generic");
@@ -47,6 +58,31 @@ export function GroupForm() {
         <span aria-hidden="true" />
       </header>
       <form className="page__body stack" onSubmit={onSubmit}>
+        <div className="group-form__photo">
+          <GroupPhoto
+            url={shownPhoto}
+            onPick={(blob) => {
+              setPhoto(blob);
+              setRemovePhoto(false);
+            }}
+          />
+          <div className="stack stack--tight">
+            <span className="field__label">{t("group.photo")}</span>
+            <span className="field__hint">{t("group.photoHint")}</span>
+            {shownPhoto && (
+              <button
+                type="button"
+                className="button button--quiet button--small group-form__remove"
+                onClick={() => {
+                  setPhoto(null);
+                  setRemovePhoto(true);
+                }}
+              >
+                {t("group.photoRemove")}
+              </button>
+            )}
+          </div>
+        </div>
         <label className="field">
           <span className="field__label">{t("group.name")}</span>
           <input

@@ -66,6 +66,9 @@ export const groupRoutes = new Hono<AppEnv>()
     const photoId = await photoStore(c.env).put(photo.bytes, photo.type);
     return c.json(await updateGroup(c.env, me, id, {}, photoId));
   })
+  .delete("/:id/photo", rateLimit("WRITE_LIMITER", "group"), async (c) =>
+    c.json(await updateGroup(c.env, callerOf(c).accountId, c.req.param("id"), {}, null)),
+  )
   .delete("/:id", async (c) => {
     await deleteGroup(c.env, callerOf(c).accountId, c.req.param("id"));
     return c.body(null, 204);

@@ -148,3 +148,46 @@ describe("groups", () => {
     expect((await friend.client.call("GET", "/alerts/unread")).body).toMatchObject({ count: 0 });
   });
 });
+
+describe("group photo", () => {
+  const PNG = Uint8Array.from(
+    atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="),
+    (char) => char.charCodeAt(0),
+  );
+  const upload = (client: Client, groupId: string) =>
+    fetch(`${BASE}/groups/${groupId}/photo`, {
+      method: "PUT",
+      headers: { Cookie: client.cookie, [CLIENT_HEADER]: CLIENT_HEADER_VALUE, "Content-Type": "image/png" },
+      body: PNG,
+    });
+
+  it("the owner and moderators set, replace and remove it; members can't", async () => {
+    const owner = await person("Photo Owner");
+    const mod = await person("Photo Mod");
+    const member = await person("Photo Member");
+    const group = (await owner.client.call("POST", "/groups", { name: "Photo Club", visibility: "public" }))
+      .body as { id: string };
+    for (const p of [mod, member]) await p.client.call("POST", `/groups/${group.id}/join`);
+    await act(owner.client, group.id, mod.id, "moderator");
+
+    // A member (not a moderator) can't change it.
+    expect((await upload(member.client, group.id)).status).toBe(404);
+
+    const first = (await (await upload(owner.client, group.id)).json()) as { photoUrl: string | null };
+    expect(first.photoUrl).toMatch(/^\/api\/v1\/photos\//);
+
+    // A moderator replaces it; the old picture is deleted.
+    const second = (await (await upload(mod.client, group.id)).json()) as { photoUrl: string | null };
+    expect(second.photoUrl).not.toBe(first.photoUrl);
+    expect((await fetch(`${BASE.replace("/api/v1", "")}${first.photoUrl}`)).status).toBe(404);
+
+    // Everyone sees it; a member can't remove it; a moderator can.
+    expect(
+      ((await member.client.call("GET", `/groups/${group.id}`)).body as { photoUrl: string }).photoUrl,
+    ).toBe(second.photoUrl);
+    expect((await member.client.call("DELETE", `/groups/${group.id}/photo`)).status).toBe(404);
+    const removed = await mod.client.call("DELETE", `/groups/${group.id}/photo`);
+    expect(removed.status).toBe(200);
+    expect((removed.body as { photoUrl: string | null }).photoUrl).toBeNull();
+  });
+});
