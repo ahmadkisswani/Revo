@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Client, eventually, uniqueEmail } from "./helpers";
 
 async function person(name: string) {
-  const client = new Client();
+  const client = new Client(true, null);
   const res = await client.call("POST", "/auth/sign-up", {
     displayName: name,
     email: uniqueEmail(),

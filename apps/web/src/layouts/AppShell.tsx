@@ -1,3 +1,4 @@
+import { BirthYearPrompt } from "../components/BirthYearPrompt";
 import { useChatUnread } from "../api/chats";
 import { Suspense } from "react";
 import { NavLink, Outlet } from "react-router";
@@ -42,6 +43,7 @@ export function AppShell() {
           <Outlet />
         </Suspense>
         <InstallHint />
+        <BirthYearPrompt />
       </main>
       <nav className="tabbar" aria-label={t("tabs.main")}>
         <span className="tabbar__brand wordmark" aria-hidden="true">

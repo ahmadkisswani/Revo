@@ -10,6 +10,7 @@ const TITLES: Record<ApiErrorCode, string> = {
   not_found: "Not found",
   conflict: "Already exists",
   rate_limited: "Too many tries, wait a minute",
+  details_needed: "One detail is needed first",
   internal: "Something went wrong on our side",
 };
 
@@ -24,6 +25,10 @@ export class ApiError extends Error {
     super(detail ?? TITLES[code]);
   }
 
+  /** Asks for one "About you" detail the feature needs, e.g. { birthYear: "details.birthYearNeeded" } (ADR 0039). */
+  static detailsNeeded(fields: Record<string, string>) {
+    return new ApiError(428, "details_needed", "Add this first", fields);
+  }
   static validation(fields: Record<string, string>) {
     return new ApiError(400, "validation_failed", "Check the highlighted fields", fields);
   }

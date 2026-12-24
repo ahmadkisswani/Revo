@@ -1,3 +1,4 @@
+import { requireBirthYear } from "../people/details";
 import { ApiError } from "../../lib/errors";
 import { blockedBetween, blockedSet } from "../people/service";
 import { sharedCache } from "../../lib/edge-cache";
@@ -70,6 +71,8 @@ export const marketRoutes = new Hono<AppEnv>()
   })
   .post("/listings", rateLimit("WRITE_LIMITER", "listing"), async (c) => {
     const input = await parseBody(c.req.raw, listingInput);
+    // Selling needs a birth year; asked once, here (ADR 0039).
+    await requireBirthYear(c.env, callerOf(c).accountId);
     await screen(c, ...listingTexts(input));
     const listing = await createListing(c.env, callerOf(c), input);
     relaySoon(c, "MARKET_DB");

@@ -174,6 +174,8 @@ export type ApiErrorCode =
   | "not_found"
   | "conflict"
   | "rate_limited"
+  /** A feature needs one detail first (birth year); `fields` names it (ADR 0039). */
+  | "details_needed"
   | "internal";
 
 /** Header every state-changing request from the web app must carry (CSRF defence). */
