@@ -1,10 +1,13 @@
+import { useSession } from "../api/session";
+import { PeekMenu, usePeek, type PeekAction } from "./PeekMenu";
+import { ReportSheet } from "./ReportSheet";
 import { useState } from "react";
 import { ShareSheet } from "./ShareSheet";
 import { PostText } from "./PostText";
 import { useViewTime } from "../lib/useViewTime";
 import type { Post } from "@revo/contracts";
 import { Link } from "react-router";
-import { useToggleLike } from "../api/posts";
+import { useDeletePost, useToggleLike } from "../api/posts";
 import { useI18n } from "../i18n";
 import { timeAgo } from "../lib/time";
 import { Gallery } from "./Gallery";
@@ -16,21 +19,58 @@ export function PostCard({
   post,
   linkToPost = true,
   trackViews = false,
+  inPreview = false,
 }: {
   post: Post;
   linkToPost?: boolean;
   /** Report time on screen for For you (feed lists only). */
   trackViews?: boolean;
+  /** Drawn inside the long-press menu: no menu of its own. */
+  inPreview?: boolean;
 }) {
   const { t, language } = useI18n();
   const seen = useViewTime<HTMLElement>(post.id, trackViews);
   const like = useToggleLike();
   const [sharing, setSharing] = useState(false);
+  const [reporting, setReporting] = useState(false);
+  const { data: me } = useSession();
+  const remove = useDeletePost(post.id);
+  const peek = usePeek();
+  const mine = me?.id === post.author.id;
+  const link = `${location.origin}/posts/${post.id}`;
+  const actions: PeekAction[] = [
+    { label: t("share.title"), onSelect: () => setSharing(true) },
+    {
+      label: t("share.copy"),
+      onSelect: () => void navigator.clipboard?.writeText(link).catch(() => undefined),
+    },
+    ...(post.body
+      ? [
+          {
+            label: t("peek.copyText"),
+            onSelect: () => void navigator.clipboard?.writeText(post.body!).catch(() => undefined),
+          },
+        ]
+      : []),
+    mine
+      ? {
+          label: t("posts.delete"),
+          danger: true,
+          confirm: t("peek.tapToDelete"),
+          onSelect: () => remove.mutate(),
+        }
+      : { label: t("report.report"), danger: true, onSelect: () => setReporting(true) },
+  ];
   const photos = post.photoUrls.length > 0 ? post.photoUrls : post.car?.photoUrl ? [post.car.photoUrl] : [];
   const commentsLabel = `${t("posts.comments")}: ${post.commentCount}`;
 
   return (
-    <article ref={seen} className="post" aria-labelledby={`post-${post.id}`}>
+    <article
+      ref={seen}
+      className="post"
+      aria-labelledby={`post-${post.id}`}
+      {...(inPreview ? {} : peek.handlers)}
+    >
       <header className="post__head">
         <Link to={`/people/${post.author.id}`} className="avatar-link" tabIndex={-1} aria-hidden="true">
           <Avatar id={post.author.id} name={post.author.name} url={post.author.avatarUrl} size="small" />
@@ -122,6 +162,16 @@ export function PostCard({
           />
         )}
       </footer>
+      {peek.open && (
+        <PeekMenu
+          preview={<PostCard post={post} linkToPost={false} inPreview />}
+          actions={actions}
+          onClose={peek.close}
+        />
+      )}
+      {reporting && (
+        <ReportSheet target={{ kind: "post", targetId: post.id }} onClose={() => setReporting(false)} />
+      )}
     </article>
   );
 }

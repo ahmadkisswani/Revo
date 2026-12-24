@@ -816,4 +816,11 @@ export const ar: Record<MessageKey, string> = {
   "details.askLater": "ليس الآن",
   "details.birthYearNeeded": "أضف سنة ميلادك أولاً.",
   "error.chat.minor": "للأمان، لا يمكنك بدء محادثة مع شخص دون ١٨ عاماً إلا إذا كان يتابعك.",
+  "peek.actions": "إجراءات",
+  "peek.copyText": "نسخ النص",
+  "peek.tapToDelete": "اضغط مرة أخرى للحذف",
+  "peek.editListing": "تعديل الإعلان",
+  "peek.closeListing": "إغلاق الإعلان",
+  "peek.tapToClose": "اضغط مرة أخرى للإغلاق",
+  "peek.messageSeller": "راسل البائع",
 };

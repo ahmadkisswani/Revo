@@ -828,6 +828,13 @@ export const en = {
   "details.askLater": "Not now",
   "details.birthYearNeeded": "Add your birth year first.",
   "error.chat.minor": "For safety, you can't start a chat with someone under 18 unless they follow you.",
+  "peek.actions": "Actions",
+  "peek.copyText": "Copy text",
+  "peek.tapToDelete": "Tap again to delete",
+  "peek.editListing": "Edit listing",
+  "peek.closeListing": "Close listing",
+  "peek.tapToClose": "Tap again to close it",
+  "peek.messageSeller": "Message seller",
 } as const;
 
 export type MessageKey = keyof typeof en;

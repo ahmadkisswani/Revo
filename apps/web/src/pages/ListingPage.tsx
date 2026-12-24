@@ -1,7 +1,7 @@
 import { ShareSheet } from "../components/ShareSheet";
 import { MoreMenu } from "../components/MoreMenu";
 import { ReportSheet } from "../components/ReportSheet";
-import { useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { MAX_LISTING_PHOTOS, type Listing } from "@revo/contracts";
@@ -159,9 +159,17 @@ function Contact({ listing }: { listing: Listing }) {
     }
   }
 
+  // "Message seller" from a long press opens the listing here (ADR 0041).
+  useEffect(() => {
+    if (location.hash !== "#contact") return;
+    const form = document.getElementById("contact");
+    form?.scrollIntoView({ block: "center" });
+    form?.querySelector("textarea")?.focus({ preventScroll: true });
+  }, []);
+
   return (
     <div className="stack">
-      <form className="panel stack" onSubmit={onSubmit}>
+      <form id="contact" className="panel stack" onSubmit={onSubmit}>
         <label className="field__label" htmlFor="first-message">
           {t("market.message")}
         </label>
