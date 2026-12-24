@@ -6,7 +6,10 @@ import { DAY_MS } from "../../lib/time";
 import { pepperOf } from "./service";
 
 /** Confirm a new account's email, or reset a forgotten password. See ADR 0015. */
-export type CodePurpose = "verify" | "reset";
+export type CodePurpose = "verify" | "reset" | "delete";
+
+/** The delete code has its own table (the email_codes purpose list is fixed; ADR 0043). */
+const tableOf = (purpose: CodePurpose) => (purpose === "delete" ? "deletion_codes" : "email_codes");
 
 export const CODE_TTL_MS = 10 * 60_000;
 /** A new code can be asked for once a minute… */
@@ -57,17 +60,17 @@ export async function issueCode(
   const nowText = new Date(now).toISOString();
   const hourAgo = new Date(now - HOUR_MS).toISOString();
   const result = await env.AUTH_DB.prepare(
-    `INSERT INTO email_codes (account_id, purpose, code_hash, attempts, sent_count, window_start, created_at, expires_at)
+    `INSERT INTO ${tableOf(purpose)} (account_id, purpose, code_hash, attempts, sent_count, window_start, created_at, expires_at)
      VALUES (?1, ?2, ?3, 0, 1, ?4, ?4, ?5)
      ON CONFLICT (account_id, purpose) DO UPDATE SET
        code_hash = excluded.code_hash,
        attempts = 0,
-       sent_count = CASE WHEN email_codes.window_start > ?6 THEN email_codes.sent_count + 1 ELSE 1 END,
-       window_start = CASE WHEN email_codes.window_start > ?6 THEN email_codes.window_start ELSE excluded.window_start END,
+       sent_count = CASE WHEN window_start > ?6 THEN sent_count + 1 ELSE 1 END,
+       window_start = CASE WHEN window_start > ?6 THEN window_start ELSE excluded.window_start END,
        created_at = excluded.created_at,
        expires_at = excluded.expires_at
-     WHERE email_codes.created_at <= ?7
-       AND NOT (email_codes.window_start > ?6 AND email_codes.sent_count >= ?8)`,
+     WHERE created_at <= ?7
+       AND NOT (window_start > ?6 AND sent_count >= ?8)`,
   )
     .bind(
       account.id,
@@ -87,7 +90,7 @@ export async function issueCode(
   } catch (error) {
     // Not sent: drop the code so the person can ask again at once instead of waiting.
     await env.AUTH_DB.prepare(
-      "DELETE FROM email_codes WHERE account_id = ? AND purpose = ? AND created_at = ?",
+      `DELETE FROM ${tableOf(purpose)} WHERE account_id = ? AND purpose = ? AND created_at = ?`,
     )
       .bind(account.id, purpose, nowText)
       .run();
@@ -103,7 +106,7 @@ export async function issueCode(
  */
 export async function checkCode(env: Env, accountId: string, purpose: CodePurpose, code: string) {
   const row = await env.AUTH_DB.prepare(
-    `UPDATE email_codes SET attempts = attempts + 1
+    `UPDATE ${tableOf(purpose)} SET attempts = attempts + 1
       WHERE account_id = ? AND purpose = ? AND attempts < ?
       RETURNING code_hash, expires_at`,
   )
@@ -111,7 +114,9 @@ export async function checkCode(env: Env, accountId: string, purpose: CodePurpos
     .first<{ code_hash: string; expires_at: string }>();
 
   if (!row) {
-    const used = await env.AUTH_DB.prepare("SELECT 1 FROM email_codes WHERE account_id = ? AND purpose = ?")
+    const used = await env.AUTH_DB.prepare(
+      `SELECT 1 FROM ${tableOf(purpose)} WHERE account_id = ? AND purpose = ?`,
+    )
       .bind(accountId, purpose)
       .first();
     throw ApiError.validation({ code: used ? "code.tooMany" : "code.expired" });
@@ -136,6 +141,10 @@ const COPY = {
       subject: (code: string) => `${code} is your Revo password reset code`,
       line: "Use this code to choose a new password on Revo:",
     },
+    delete: {
+      subject: (code: string) => `${code} is your code to delete your Revo account`,
+      line: "Use this code to delete your Revo account. It will be removed for good after 30 days; signing in before then cancels it:",
+    },
     expires: "It works for 10 minutes.",
     ignore: "If you didn't ask for this, you can ignore this email.",
   },
@@ -147,6 +156,10 @@ const COPY = {
     reset: {
       subject: (code: string) => `رمز تغيير كلمة المرور في Revo هو ${code}`,
       line: "استخدم هذا الرمز لاختيار كلمة مرور جديدة في Revo:",
+    },
+    delete: {
+      subject: (code: string) => `رمز حذف حسابك في Revo هو ${code}`,
+      line: "استخدم هذا الرمز لحذف حسابك في Revo. سيُحذف نهائياً بعد 30 يوماً، وتسجيل الدخول قبل ذلك يلغي الحذف:",
     },
     expires: "يعمل الرمز لمدة 10 دقائق.",
     ignore: "إذا لم تطلب هذا، يمكنك تجاهل هذه الرسالة.",

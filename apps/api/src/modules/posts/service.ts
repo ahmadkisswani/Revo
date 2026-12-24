@@ -185,7 +185,7 @@ export async function toPosts(env: Env, rows: PostRow[], me: string): Promise<Po
 
 async function findPostRow(env: Env, id: string): Promise<PostRow> {
   const row = await env.POSTS_DB.prepare(
-    `SELECT ${POST_COLUMNS} FROM posts WHERE id = ? AND deleted_at IS NULL`,
+    `SELECT ${POST_COLUMNS} FROM posts WHERE id = ? AND deleted_at IS NULL AND hidden_at IS NULL`,
   )
     .bind(id)
     .first<PostRow>();
@@ -230,7 +230,7 @@ async function page(
   },
 ): Promise<PostPage> {
   const size = pageSize(filter.limit);
-  const where = ["deleted_at IS NULL", NOT_BLOCKED];
+  const where = ["deleted_at IS NULL", "hidden_at IS NULL", NOT_BLOCKED];
   const params: string[] = [me, me];
   // Group posts only show inside their group (and For you for members), never in other lists.
   if (filter.groupId) {
@@ -865,7 +865,7 @@ export async function applyCarAdded(env: Env, event: CarAdded): Promise<string |
 export async function postsByIds(env: Env, ids: string[], me: string): Promise<Post[]> {
   if (ids.length === 0) return [];
   const { results } = await env.POSTS_DB.prepare(
-    `SELECT ${POST_COLUMNS} FROM posts WHERE deleted_at IS NULL AND group_id IS NULL AND ${NOT_BLOCKED} AND id IN (${placeholders(ids.length)})`,
+    `SELECT ${POST_COLUMNS} FROM posts WHERE deleted_at IS NULL AND hidden_at IS NULL AND group_id IS NULL AND ${NOT_BLOCKED} AND id IN (${placeholders(ids.length)})`,
   )
     .bind(me, me, ...ids)
     .all<PostRow>();
@@ -889,7 +889,7 @@ const toSearchDoc = (row: SearchRow): SearchDoc => ({
 /** What search keeps for one post, or null when it is gone. */
 export async function postSearchDoc(env: Env, id: string): Promise<SearchDoc | null> {
   const row = await env.POSTS_DB.prepare(
-    "SELECT id, body, car_title, like_count, created_at FROM posts WHERE id = ? AND deleted_at IS NULL AND group_id IS NULL",
+    "SELECT id, body, car_title, like_count, created_at FROM posts WHERE id = ? AND deleted_at IS NULL AND hidden_at IS NULL AND group_id IS NULL",
   )
     .bind(id)
     .first<SearchRow>();
@@ -900,7 +900,7 @@ export async function postSearchDoc(env: Env, id: string): Promise<SearchDoc | n
 export async function postSearchDocs(env: Env, after: string | null, limit: number) {
   const { results } = await env.POSTS_DB.prepare(
     `SELECT id, body, car_title, like_count, created_at FROM posts
-      WHERE deleted_at IS NULL AND group_id IS NULL AND (?1 IS NULL OR created_at || '|' || id > ?1)
+      WHERE deleted_at IS NULL AND hidden_at IS NULL AND group_id IS NULL AND (?1 IS NULL OR created_at || '|' || id > ?1)
       ORDER BY created_at, id LIMIT ?2`,
   )
     .bind(after, limit)

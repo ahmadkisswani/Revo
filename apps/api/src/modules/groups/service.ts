@@ -396,7 +396,9 @@ export async function moderate(
       return;
     case "invite": {
       if (theirs) return;
-      const person = await env.PEOPLE_DB.prepare("SELECT 1 AS ok FROM profiles WHERE id = ?")
+      const person = await env.PEOPLE_DB.prepare(
+        "SELECT 1 AS ok FROM profiles WHERE id = ? AND hidden_at IS NULL",
+      )
         .bind(target)
         .first();
       if (!person || (await blockedSet(env, me)).has(target)) throw ApiError.notFound("No such person");

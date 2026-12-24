@@ -40,6 +40,7 @@ import {
   type RelyingParty,
 } from "./passkeys";
 import { checkCode, deleteCodes, issueCode, languageOf } from "./email-codes";
+import { cancelDeletionIfPending, requestDeletion } from "./deletion";
 import {
   createSession,
   findAccount,
@@ -138,8 +139,11 @@ export const authRoutes = new Hono<AppEnv>()
     async (c) => {
       const input = await parseBody(c.req.raw, signInInput);
       const account = await signIn(c.env, input);
-      await startSession(c, account.id);
-      return c.json(await sessionUser(c, account));
+      const cancelled = await startSession(c, account.id);
+      return c.json({
+        ...(await sessionUser(c, account)),
+        ...(cancelled ? { deletionCancelled: true } : {}),
+      });
     },
   )
   // Public settings the app needs: Google (hidden when not set up) and where photos load from.
@@ -152,8 +156,11 @@ export const authRoutes = new Hono<AppEnv>()
     const { idToken } = await parseBody(c.req.raw, googleSignInInput);
     const { account, eventId } = await signInWithGoogle(c.env, idToken);
     if (eventId) c.executionCtx.waitUntil(relayOutbox(c.env, "AUTH_DB", [eventId]).catch(() => undefined));
-    await startSession(c, account.id);
-    return c.json(await sessionUser(c, account), eventId ? 201 : 200);
+    const cancelled = await startSession(c, account.id);
+    return c.json(
+      { ...(await sessionUser(c, account)), ...(cancelled ? { deletionCancelled: true } : {}) },
+      eventId ? 201 : 200,
+    );
   })
   .post("/google/link", requireCaller, rateLimit("AUTH_LIMITER", "google"), async (c) => {
     const { idToken } = await parseBody(c.req.raw, googleSignInInput);
@@ -175,8 +182,24 @@ export const authRoutes = new Hono<AppEnv>()
       takeChallengeCookie(c),
       response as unknown as AuthenticationResponseJSON,
     );
-    await startSession(c, account.id);
-    return c.json(await sessionUser(c, account));
+    const cancelled = await startSession(c, account.id);
+    return c.json({ ...(await sessionUser(c, account)), ...(cancelled ? { deletionCancelled: true } : {}) });
+  })
+  // Delete my account (ADR 0043): an emailed code, then a 30-day wait.
+  .post("/delete/code", requireCaller, rateLimit("AUTH_LIMITER", "delete-code"), async (c) => {
+    const account = await findAccount(c.env, callerOf(c).accountId);
+    if (!account) throw ApiError.unauthenticated();
+    const sent = await issueCode(c.env, account, "delete", languageOf(c.req.header("accept-language")));
+    if (!sent) throw ApiError.rateLimited();
+    return c.json({ sent: true });
+  })
+  .post("/delete", requireCaller, rateLimit("AUTH_LIMITER", "delete"), async (c) => {
+    const { code } = await parseBody(c.req.raw, verifyEmailInput);
+    const me = callerOf(c).accountId;
+    await checkCode(c.env, me, "delete", code);
+    const deleteAfter = await requestDeletion(c.env, me);
+    c.header("Set-Cookie", clearSessionCookie(isSecure(c.req.url)));
+    return c.json({ deleteAfter });
   })
   .get("/passkeys", requireCaller, async (c) => c.json(await listPasskeys(c.env, callerOf(c).accountId)))
   .post("/passkeys/register/options", requireCaller, rateLimit("AUTH_LIMITER", "passkey"), async (c) => {
@@ -225,16 +248,21 @@ async function sessionUser(c: Context<AppEnv>, account: Parameters<typeof toSess
   return toSessionUser(account, await c.env.MODERATION.suspendedUntil(account.id));
 }
 
-/** Password, passkey and Google sign-in all end here: one kind of Revo session. */
-async function startSession(c: Context<AppEnv>, accountId: string) {
+/**
+ * Password, passkey and Google sign-in all end here: one kind of Revo session. Signing in while
+ * the account waits to be deleted cancels the deletion (ADR 0043); returns whether it did.
+ */
+async function startSession(c: Context<AppEnv>, accountId: string): Promise<boolean> {
+  const cancelled = await cancelDeletionIfPending(c.env, accountId);
   const token = await createSession(c.env, accountId, c.req.header("user-agent"));
   // Phone apps ask for the token itself (ADR 0026); browsers get it as an HttpOnly cookie.
   if (c.req.header(SESSION_MODE_HEADER) === "token") {
     c.header(SESSION_TOKEN_HEADER, token);
     c.header("Cache-Control", "no-store");
-    return;
+    return cancelled;
   }
   c.header("Set-Cookie", serializeSessionCookie(token, cookieOptions(c.req.url)), { append: true });
+  return cancelled;
 }
 
 /** Passkeys belong to the site's own host name; the browser enforces it too. */

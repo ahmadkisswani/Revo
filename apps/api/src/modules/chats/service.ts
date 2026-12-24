@@ -62,7 +62,7 @@ export async function chatFor(env: Env, me: string, id: string): Promise<ChatRow
 async function names(env: Env, ids: string[]): Promise<Map<string, string>> {
   if (ids.length === 0) return new Map();
   const { results } = await env.PEOPLE_DB.prepare(
-    `SELECT id, display_name FROM profiles WHERE id IN (${ids.map(() => "?").join(",")})`,
+    `SELECT id, display_name FROM profiles WHERE hidden_at IS NULL AND id IN (${ids.map(() => "?").join(",")})`,
   )
     .bind(...ids)
     .all<{ id: string; display_name: string }>();
@@ -98,7 +98,11 @@ async function summaries(env: Env, me: string, rows: ChatRow[]): Promise<ChatSum
 export async function openChat(env: Env, me: string, to: string): Promise<ChatSummary> {
   if (to === me) throw ApiError.validation({ to: "chat.self" });
   if (await blockedBetween(env, me, to)) throw ApiError.blocked();
-  const exists = await env.PEOPLE_DB.prepare("SELECT 1 AS ok FROM profiles WHERE id = ?").bind(to).first();
+  const exists = await env.PEOPLE_DB.prepare(
+    "SELECT 1 AS ok FROM profiles WHERE id = ? AND hidden_at IS NULL",
+  )
+    .bind(to)
+    .first();
   if (!exists) throw ApiError.notFound("No such person");
   const [a, b] = pair(me, to);
   const followsMe = await env.PEOPLE_DB.prepare(

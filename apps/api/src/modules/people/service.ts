@@ -44,7 +44,9 @@ const toProfile = (row: ProfileRow, followedByMe = false, blockedByMe = false): 
 });
 
 export async function findByUsername(env: Env, username: string): Promise<Profile> {
-  const row = await env.PEOPLE_DB.prepare(`SELECT ${PROFILE_COLUMNS} FROM profiles WHERE username = ?`)
+  const row = await env.PEOPLE_DB.prepare(
+    `SELECT ${PROFILE_COLUMNS} FROM profiles WHERE username = ? AND hidden_at IS NULL`,
+  )
     .bind(username.toLowerCase())
     .first<ProfileRow>();
   if (!row) throw ApiError.notFound("No one with that username");
@@ -52,7 +54,9 @@ export async function findByUsername(env: Env, username: string): Promise<Profil
 }
 
 export async function findById(env: Env, id: string): Promise<Profile | null> {
-  const row = await env.PEOPLE_DB.prepare(`SELECT ${PROFILE_COLUMNS} FROM profiles WHERE id = ?`)
+  const row = await env.PEOPLE_DB.prepare(
+    `SELECT ${PROFILE_COLUMNS} FROM profiles WHERE id = ? AND hidden_at IS NULL`,
+  )
     .bind(id)
     .first<ProfileRow>();
   return row ? toProfile(row) : null;
@@ -60,7 +64,10 @@ export async function findById(env: Env, id: string): Promise<Profile | null> {
 
 export async function updateProfile(env: Env, id: string, input: UpdateProfileInput): Promise<Profile> {
   const db = env.PEOPLE_DB;
-  const exists = await db.prepare("SELECT 1 FROM profiles WHERE id = ?").bind(id).first();
+  const exists = await db
+    .prepare("SELECT 1 FROM profiles WHERE id = ? AND hidden_at IS NULL")
+    .bind(id)
+    .first();
   if (!exists) throw ApiError.notFound("Your profile is still being set up. Try again in a moment.");
   // The change and "look again" for search, in one transaction.
   const [updated] = await db.batch<ProfileRow>([
@@ -106,7 +113,7 @@ export async function applyUserRegistered(env: Env, event: UserRegistered): Prom
 export async function profileFor(env: Env, id: string, me: string): Promise<Profile> {
   const db = env.PEOPLE_DB;
   const [profile, follow, blocked] = await db.batch([
-    db.prepare(`SELECT ${PROFILE_COLUMNS} FROM profiles WHERE id = ?`).bind(id),
+    db.prepare(`SELECT ${PROFILE_COLUMNS} FROM profiles WHERE id = ? AND hidden_at IS NULL`).bind(id),
     db.prepare("SELECT 1 AS yes FROM follows WHERE follower_id = ? AND followee_id = ?").bind(me, id),
     db
       .prepare(
@@ -148,7 +155,10 @@ export async function blockedBetween(env: Env, a: string, b: string): Promise<bo
 export async function setBlock(env: Env, me: string, targetId: string, blocking: boolean): Promise<string[]> {
   if (me === targetId) throw ApiError.validation({ person: "follow.self" });
   const db = env.PEOPLE_DB;
-  const target = await db.prepare("SELECT id FROM profiles WHERE id = ?").bind(targetId).first();
+  const target = await db
+    .prepare("SELECT id FROM profiles WHERE id = ? AND hidden_at IS NULL")
+    .bind(targetId)
+    .first();
   if (!target) throw ApiError.notFound("No such person");
   const occurredAt = nowIso();
   const blocked: PersonBlocked = {
@@ -219,7 +229,9 @@ export async function setFollow(
   followerName?: string,
 ): Promise<{ state: FollowState; eventId: string }> {
   if (me === targetId) throw ApiError.validation({ person: "follow.self" });
-  const target = await env.PEOPLE_DB.prepare("SELECT id FROM profiles WHERE id = ?").bind(targetId).first();
+  const target = await env.PEOPLE_DB.prepare("SELECT id FROM profiles WHERE id = ? AND hidden_at IS NULL")
+    .bind(targetId)
+    .first();
   if (!target) throw ApiError.notFound("No such person");
   if (following && (await blockedBetween(env, me, targetId))) throw ApiError.blocked();
   const db = env.PEOPLE_DB;
@@ -299,11 +311,11 @@ export async function searchPeople(env: Env, query: string): Promise<PersonSumma
   const { results } = await env.PEOPLE_DB.prepare(
     `SELECT id, username, display_name, followers_count FROM (
        SELECT id, username, display_name, followers_count FROM profiles
-        WHERE username >= ?1 AND username < ?2 ORDER BY followers_count DESC LIMIT 8)
+        WHERE username >= ?1 AND username < ?2 AND hidden_at IS NULL ORDER BY followers_count DESC LIMIT 8)
      UNION
      SELECT id, username, display_name, followers_count FROM (
        SELECT id, username, display_name, followers_count FROM profiles
-        WHERE display_name >= ?1 COLLATE NOCASE AND display_name < ?2 COLLATE NOCASE
+        WHERE display_name >= ?1 COLLATE NOCASE AND display_name < ?2 COLLATE NOCASE AND hidden_at IS NULL
         ORDER BY followers_count DESC LIMIT 8)
      ORDER BY followers_count DESC LIMIT 8`,
   )
@@ -378,7 +390,7 @@ export async function avatarUrls(env: Env, ids: string[]): Promise<Map<string, s
 export async function peopleByIds(env: Env, ids: string[]): Promise<PersonResult[]> {
   if (ids.length === 0) return [];
   const { results } = await env.PEOPLE_DB.prepare(
-    `SELECT ${PROFILE_COLUMNS} FROM profiles WHERE id IN (${ids.map(() => "?").join(",")})`,
+    `SELECT ${PROFILE_COLUMNS} FROM profiles WHERE hidden_at IS NULL AND id IN (${ids.map(() => "?").join(",")})`,
   )
     .bind(...ids)
     .all<ProfileRow>();
@@ -414,7 +426,9 @@ const toSearchDoc = (row: SearchRow): SearchDoc => ({
 const SEARCH_COLUMNS = "id, username, display_name, bio, followers_count, created_at";
 
 export async function personSearchDoc(env: Env, id: string): Promise<SearchDoc | null> {
-  const row = await env.PEOPLE_DB.prepare(`SELECT ${SEARCH_COLUMNS} FROM profiles WHERE id = ?`)
+  const row = await env.PEOPLE_DB.prepare(
+    `SELECT ${SEARCH_COLUMNS} FROM profiles WHERE id = ? AND hidden_at IS NULL`,
+  )
     .bind(id)
     .first<SearchRow>();
   return row ? toSearchDoc(row) : null;
@@ -422,7 +436,7 @@ export async function personSearchDoc(env: Env, id: string): Promise<SearchDoc |
 
 export async function personSearchDocs(env: Env, after: string | null, limit: number) {
   const { results } = await env.PEOPLE_DB.prepare(
-    `SELECT ${SEARCH_COLUMNS} FROM profiles WHERE (?1 IS NULL OR created_at || '|' || id > ?1)
+    `SELECT ${SEARCH_COLUMNS} FROM profiles WHERE hidden_at IS NULL AND (?1 IS NULL OR created_at || '|' || id > ?1)
       ORDER BY created_at, id LIMIT ?2`,
   )
     .bind(after, limit)

@@ -854,6 +854,28 @@ export const en = {
   "data.notIncluded":
     "Not included: messages other people sent you and other people's posts, because they belong to them. Passwords and sign-in keys are never included. The file is in JSON, which any computer can open.",
   "data.download": "Download my data",
+  "deleteAccount.title": "Delete my account",
+  "deleteAccount.intro": "Here's what happens when you delete your account:",
+  "deleteAccount.point1":
+    "You're signed out on every device right away, and your profile, posts and listings are hidden.",
+  "deleteAccount.point2":
+    "You have 30 days to change your mind: just sign in again and everything comes back.",
+  "deleteAccount.point3": "After 30 days your account and everything in it is deleted for good.",
+  "deleteAccount.point4": 'Messages you sent stay in other people\'s chats, shown as "Deleted account".',
+  "deleteAccount.downloadFirst": "Want a copy first? Use Download my data before you delete.",
+  "deleteAccount.sendCode": "Email me a code to confirm",
+  "deleteAccount.codeSent": "We sent a 6-digit code to",
+  "deleteAccount.codeLabel": "Code from the email",
+  "deleteAccount.confirm": "Delete my account",
+  "deleteAccount.resend": "Send a new code",
+  "deleteAccount.wait": "A code was just sent. Wait a minute, then try again.",
+  "deleteAccount.doneTitle": "Your account will be deleted",
+  "deleteAccount.doneText":
+    "You've been signed out. Your account will be deleted for good on {date}. Sign in before then to keep it.",
+  "deleteAccount.ok": "OK",
+  "deleteAccount.welcomeBack": "Welcome back! Your account won't be deleted.",
+  "chat.deletedAccount": "Deleted account",
+  "settings.groupAdmin": "Admin",
 } as const;
 
 export type MessageKey = keyof typeof en;
