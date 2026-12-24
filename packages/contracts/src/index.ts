@@ -730,6 +730,8 @@ export interface AdminOverview {
   databases: { name: string; bytes: number }[];
   /** Per hour, last 48 hours. Requests are estimated from a 1-in-100 sample. */
   health: { hour: string; requests: number; errors: number; avgMs: number }[];
+  /** The numbers the dashboard shows, worked out by the API (ADR 0052). */
+  analysis: AdminAnalysis;
 }
 
 /** Private messages (ADR 0029). */
@@ -1016,6 +1018,59 @@ export interface ShareTargets {
   groups: { id: string; name: string; photoUrl: string | null; visibility: "public" | "private" }[];
   /** Set when the thing is in a private group: it can only be shared there, so no people. */
   onlyGroup: string | null;
+}
+
+// ---------------------------------------------------------------- admin dashboard analysis (ADR 0052)
+
+/** One daily series as the dashboard shows it. The API works these out; apps only draw them. */
+export interface AdminSeries {
+  /** Every one of the last 30 days, oldest first; days with nothing are 0. */
+  days: DayCount[];
+  /** The 30 days added up. */
+  total: number;
+  /** The 30-day total divided by 30, rounded (for series that can't be added up, like active people). */
+  dailyAverage: number;
+  /** Last 7 days against the 7 before, in percent (rounded); null when there is nothing to compare. */
+  weekChange: number | null;
+}
+
+/** One row of a ranked list, with its share of the people active this month. */
+export interface AdminRankedRow {
+  name: string;
+  n: number;
+  /** Rounded percent of the people active this month. */
+  share: number;
+  /** Bar length, 0 to 100. */
+  bar: number;
+}
+
+/** A ranked list cut to the top five; the rest folded into one "Other" row (null if not needed). */
+export interface AdminRanked {
+  /** Every row, for "Show all". */
+  rows: AdminRankedRow[];
+  top: AdminRankedRow[];
+  other: { count: number; n: number; share: number; bar: number } | null;
+}
+
+export interface AdminAnalysis {
+  signUps: AdminSeries;
+  active: AdminSeries;
+  posts: AdminSeries;
+  likes: AdminSeries;
+  comments: AdminSeries;
+  listings: AdminSeries;
+  messages: AdminSeries;
+  countries: AdminRanked;
+  platforms: AdminRanked;
+  apps: AdminRanked;
+  /** People active today out of people active this month, rounded percent. */
+  stickiness: number;
+  /** Rounded to one decimal; null when there is nothing to divide by. */
+  ratios: { postsPerActive: number | null; likesPerPost: number | null; commentsPerPost: number | null };
+  /** The last 48 hours. errorRate is a percent with two decimals, null with no requests. */
+  health: { requests: number; errors: number; errorRate: number | null; avgMs: number };
+  /** The fullest database: its size, how full it is (percent, one decimal) and whether it is near the 10 GB limit. */
+  storage: { biggestBytes: number; usedPercent: number; nearFull: boolean };
 }
 // ---------------------------------------------------------------- Explore (ADR 0050)
 

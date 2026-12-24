@@ -64,3 +64,29 @@ export async function api<T>(
   }
   return data as T;
 }
+
+/**
+ * Sends a file as the raw request body (a photo, already resized and without location data), or
+ * a form, with the app's client header. Errors come back as ApiRequestError, like `api`.
+ * The one place the web app uploads (ADR 0052).
+ */
+export async function upload<T>(method: "POST" | "PUT", path: string, body: Blob | FormData): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(`/api/v1${path}`, {
+      method,
+      credentials: "same-origin",
+      headers: {
+        [CLIENT_HEADER]: CLIENT_HEADER_VALUE,
+        // A form sets its own type (with the boundary); a file says what it is.
+        ...(body instanceof Blob ? { "Content-Type": body.type || "image/jpeg" } : {}),
+      },
+      body,
+    });
+  } catch {
+    throw new ApiRequestError({ type: "about:blank", title: "No connection", status: 0, code: "internal" });
+  }
+  const data = await response.json().catch(() => null);
+  if (!response.ok) throw new ApiRequestError(data as ApiProblem);
+  return data as T;
+}

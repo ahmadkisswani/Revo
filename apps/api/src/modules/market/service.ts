@@ -1,8 +1,7 @@
 import { avatarUrls } from "../people/service";
 import { MAX_LISTING_PHOTOS } from "@revo/contracts";
-import { outboxInsert } from "../../lib/outbox";
 import type { SearchDoc } from "@revo/search";
-import { blockedBetween } from "../people/service";
+import { blockedBetween, blockedSet } from "../people/service";
 import { searchChanged } from "../search/events";
 import type {
   Conversation,
@@ -11,7 +10,6 @@ import type {
   ListingCategory,
   ListingKind,
   ListingPage,
-  PartCondition,
   PartType,
   Message,
   UpdateListingInput,
@@ -22,48 +20,38 @@ import { ApiError } from "../../lib/errors";
 import { nowIso } from "../../lib/time";
 import type { PhotoStore, PhotoType } from "../../lib/photos";
 import { carsByIds } from "../garage/public";
+import { sharedCache } from "../../lib/edge-cache";
+import {
+  type BrowseQuery,
+  activeListingRows,
+  activeListingRowsByIds,
+  activeListingRowsOfSeller,
+  activeSearchRow,
+  activeSearchRowsAfter,
+  appendListingPhoto,
+  closeListingRow,
+  conversationRow,
+  conversationRowOf,
+  conversationRowsOf,
+  deleteListingPhoto,
+  galleryRows,
+  insertListing,
+  listingRowsOfSeller,
+  markConversationRead,
+  messageRowsAfter,
+  photoCountOfListing,
+  saveBuyerMessage,
+  saveListingFor,
+  saveReply,
+  savedActiveListingRows,
+  shownListingRow,
+  unsaveListingFor,
+  updateListingRow,
+  type ConversationRow,
+  type ListingRow,
+  type SearchRow,
+} from "./repository";
 
-interface ListingRow {
-  id: string;
-  category: ListingCategory;
-  car_id: string | null;
-  seller_id: string;
-  seller_name: string;
-  title: string;
-  make: string | null;
-  model: string | null;
-  year: number | null;
-  part_type: PartType | null;
-  part_condition: PartCondition | null;
-  kind: ListingKind;
-  price: number;
-  currency: Listing["currency"];
-  rent_period: Listing["rentPeriod"];
-  city: string;
-  description: string | null;
-  phone: string | null;
-  whatsapp: number;
-  status: Listing["status"];
-  created_at: string;
-}
-
-interface ConversationRow {
-  id: string;
-  listing_id: string;
-  buyer_id: string;
-  buyer_name: string;
-  seller_id: string;
-  seller_name: string;
-  last_message_at: string;
-  last_message_body: string;
-  last_sender_id: string;
-  buyer_last_read_at: string | null;
-  seller_last_read_at: string | null;
-  listing_title: string;
-}
-
-const LISTING_COLUMNS =
-  "id, category, car_id, seller_id, seller_name, title, make, model, year, part_type, part_condition, kind, price, currency, rent_period, city, description, phone, whatsapp, status, created_at";
 const PAGE_SIZE = 20;
 
 const photoUrl = (photoId: string) => `/api/v1/photos/${photoId}`;
@@ -71,13 +59,7 @@ const photoUrl = (photoId: string) => `/api/v1/photos/${photoId}`;
 async function galleries(env: Env, listingIds: string[]): Promise<Map<string, string[]>> {
   const map = new Map<string, string[]>();
   if (listingIds.length === 0) return map;
-  const { results } = await env.MARKET_DB.prepare(
-    `SELECT listing_id, photo_id FROM listing_photos WHERE listing_id IN (${listingIds.map(() => "?").join(",")})
-      ORDER BY listing_id, position`,
-  )
-    .bind(...listingIds)
-    .all<{ listing_id: string; photo_id: string }>();
-  for (const row of results)
+  for (const row of await galleryRows(env, listingIds))
     map.set(row.listing_id, [...(map.get(row.listing_id) ?? []), photoUrl(row.photo_id)]);
   return map;
 }
@@ -143,11 +125,7 @@ function decodeCursor(cursor: string | undefined): { createdAt: string; id: stri
 }
 
 async function findListingRow(env: Env, id: string): Promise<ListingRow> {
-  const row = await env.MARKET_DB.prepare(
-    `SELECT ${LISTING_COLUMNS} FROM listings WHERE id = ? AND hidden_at IS NULL`,
-  )
-    .bind(id)
-    .first<ListingRow>();
+  const row = await shownListingRow(env, id);
   if (!row) throw ApiError.notFound("No such listing");
   return row;
 }
@@ -207,17 +185,8 @@ export async function createListing(env: Env, caller: Caller, input: ListingInpu
       rent_period: null,
     };
   }
-  const columns = LISTING_COLUMNS.split(", ");
-  const db = env.MARKET_DB;
   try {
-    await db.batch([
-      db
-        .prepare(
-          `INSERT INTO listings (${LISTING_COLUMNS}, updated_at) VALUES (${columns.map(() => "?").join(", ")}, ?)`,
-        )
-        .bind(...columns.map((column) => row[column as keyof ListingRow]), now),
-      outboxInsert(db, searchChanged("listing", row.id)),
-    ]);
+    await insertListing(env, row, now, searchChanged("listing", row.id));
   } catch (error) {
     if (String(error).includes("UNIQUE")) {
       throw ApiError.conflict("This car is already on the market", { carId: "listing.car.alreadyListed" });
@@ -238,51 +207,24 @@ export async function browseListings(
     cursor?: string;
   },
 ): Promise<ListingPage> {
-  const where = ["status = 'active'", "hidden_at IS NULL"];
-  const params: (string | number)[] = [];
-  if (filters.kind) {
-    where.push("kind = ?");
-    params.push(filters.kind);
-  }
-  if (filters.category) {
-    where.push("category = ?");
-    params.push(filters.category);
-  }
-  if (filters.partType) {
-    where.push("part_type = ?");
-    params.push(filters.partType);
-  }
+  const query: BrowseQuery = {
+    kind: filters.kind,
+    category: filters.category,
+    partType: filters.partType,
+    make: filters.make?.trim(),
+    after: decodeCursor(filters.cursor),
+    limit: PAGE_SIZE + 1,
+  };
   if (filters.q) {
     // The search index finds matching listings fast (no scan of every title). If it has none
     // yet (a listing made seconds ago) or can't answer, fall back to words in the title.
     const hits = await env.SEARCH.search(filters.q, "listing").catch(() => []);
     const ids = hits.slice(0, 100).map((hit) => hit.id);
-    if (ids.length > 0) {
-      where.push(`id IN (${ids.map(() => "?").join(",")})`);
-      params.push(...ids);
-    } else {
-      // Words in the title, e.g. "rims 18". Escaped so % and _ are literal.
-      for (const word of filters.q.trim().split(/\s+/).slice(0, 5)) {
-        where.push("title LIKE ? ESCAPE '\\'");
-        params.push(`%${word.replace(/[\\%_]/g, (m) => `\\${m}`)}%`);
-      }
-    }
+    if (ids.length > 0) query.ids = ids;
+    // Words in the title, e.g. "rims 18".
+    else query.titleWords = filters.q.trim().split(/\s+/).slice(0, 5);
   }
-  if (filters.make) {
-    where.push("make = ? COLLATE NOCASE");
-    params.push(filters.make.trim());
-  }
-  const after = decodeCursor(filters.cursor);
-  if (after) {
-    where.push("(created_at < ? OR (created_at = ? AND id < ?))");
-    params.push(after.createdAt, after.createdAt, after.id);
-  }
-  const { results } = await env.MARKET_DB.prepare(
-    `SELECT ${LISTING_COLUMNS} FROM listings WHERE ${where.join(" AND ")}
-      ORDER BY created_at DESC, id DESC LIMIT ?`,
-  )
-    .bind(...params, PAGE_SIZE + 1)
-    .all<ListingRow>();
+  const results = await activeListingRows(env, query);
 
   const page = results.slice(0, PAGE_SIZE);
   const last = page.at(-1);
@@ -300,84 +242,44 @@ export async function getListing(env: Env, id: string): Promise<Listing> {
 
 /** What a person has on the market now (their profile page). */
 export async function activeListingsBy(env: Env, sellerId: string): Promise<Listing[]> {
-  const { results } = await env.MARKET_DB.prepare(
-    `SELECT ${LISTING_COLUMNS} FROM listings WHERE seller_id = ? AND status = 'active' AND hidden_at IS NULL ORDER BY created_at DESC LIMIT 50`,
-  )
-    .bind(sellerId)
-    .all<ListingRow>();
-  return toListings(env, results);
+  return toListings(env, await activeListingRowsOfSeller(env, sellerId));
 }
 
 export async function myListings(env: Env, sellerId: string): Promise<Listing[]> {
-  const { results } = await env.MARKET_DB.prepare(
-    `SELECT ${LISTING_COLUMNS} FROM listings WHERE seller_id = ? ORDER BY created_at DESC LIMIT 50`,
-  )
-    .bind(sellerId)
-    .all<ListingRow>();
-  return toListings(env, results);
+  return toListings(env, await listingRowsOfSeller(env, sellerId));
 }
 
 export async function updateListing(env: Env, sellerId: string, id: string, input: UpdateListingInput) {
   const row = await findOwnListing(env, id, sellerId);
   if (row.status !== "active")
     throw ApiError.conflict("This listing is closed", { listing: "listing.closed" });
-  const db = env.MARKET_DB;
-  await db.batch([
-    db
-      .prepare(
-        `UPDATE listings SET price = COALESCE(?, price), city = COALESCE(?, city),
-                description = COALESCE(?, description), phone = COALESCE(?, phone),
-                whatsapp = COALESCE(?, whatsapp), updated_at = ? WHERE id = ?`,
-      )
-      .bind(
-        input.price ?? null,
-        input.city ?? null,
-        input.description ?? null,
-        input.phone ?? null,
-        input.whatsapp === undefined ? null : input.whatsapp ? 1 : 0,
-        nowIso(),
-        id,
-      ),
-    outboxInsert(db, searchChanged("listing", id)),
-  ]);
+  await updateListingRow(
+    env,
+    id,
+    {
+      price: input.price ?? null,
+      city: input.city ?? null,
+      description: input.description ?? null,
+      phone: input.phone ?? null,
+      whatsapp: input.whatsapp === undefined ? null : input.whatsapp ? 1 : 0,
+      at: nowIso(),
+    },
+    searchChanged("listing", id),
+  );
   return getListing(env, id);
 }
 
 export async function closeListing(env: Env, sellerId: string, id: string) {
   await findOwnListing(env, id, sellerId);
-  const now = nowIso();
-  const db = env.MARKET_DB;
-  await db.batch([
-    db
-      .prepare(
-        "UPDATE listings SET status = 'closed', closed_at = ?, updated_at = ? WHERE id = ? AND status = 'active'",
-      )
-      .bind(now, now, id),
-    outboxInsert(db, searchChanged("listing", id)),
-  ]);
+  await closeListingRow(env, id, nowIso(), searchChanged("listing", id));
 }
 
 /** An admin takes a reported listing down (ADR 0031). */
 export async function adminCloseListing(env: Env, id: string) {
-  const now = nowIso();
-  const db = env.MARKET_DB;
-  await db.batch([
-    db
-      .prepare(
-        "UPDATE listings SET status = 'closed', closed_at = ?, updated_at = ? WHERE id = ? AND status = 'active'",
-      )
-      .bind(now, now, id),
-    outboxInsert(db, searchChanged("listing", id)),
-  ]);
+  await closeListingRow(env, id, nowIso(), searchChanged("listing", id));
 }
 
 // ---------------------------------------------------------------- conversations
-
-const CONVERSATION_SELECT = `
-  SELECT c.id, c.listing_id, c.buyer_id, c.buyer_name, c.seller_id, c.seller_name, c.last_message_at,
-         c.last_message_body, c.last_sender_id, c.buyer_last_read_at, c.seller_last_read_at,
-         l.title AS listing_title
-    FROM conversations c JOIN listings l ON l.id = c.listing_id`;
 
 function toConversation(row: ConversationRow, me: string): Conversation {
   const iAmBuyer = row.buyer_id === me;
@@ -396,9 +298,7 @@ function toConversation(row: ConversationRow, me: string): Conversation {
 }
 
 async function findParticipantConversation(env: Env, id: string, me: string): Promise<ConversationRow> {
-  const row = await env.MARKET_DB.prepare(`${CONVERSATION_SELECT} WHERE c.id = ?`)
-    .bind(id)
-    .first<ConversationRow>();
+  const row = await conversationRow(env, id);
   // Not a participant looks the same as not existing.
   if (!row || (row.buyer_id !== me && row.seller_id !== me)) throw ApiError.notFound("No such conversation");
   return row;
@@ -414,36 +314,16 @@ export async function messageSeller(env: Env, caller: Caller, listingId: string,
   }
   // Blocked either way: no messages (ADR 0018).
   if (await blockedBetween(env, caller.accountId, listing.seller_id)) throw ApiError.blocked();
-  const now = nowIso();
-  await env.MARKET_DB.batch([
-    env.MARKET_DB.prepare(
-      `INSERT INTO conversations (id, listing_id, buyer_id, buyer_name, seller_id, seller_name, created_at,
-                                  last_message_at, last_message_body, last_sender_id, buyer_last_read_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT (listing_id, buyer_id) DO UPDATE SET
-         last_message_at = excluded.last_message_at, last_message_body = excluded.last_message_body,
-         last_sender_id = excluded.last_sender_id, buyer_last_read_at = excluded.buyer_last_read_at`,
-    ).bind(
-      newId(),
-      listingId,
-      caller.accountId,
-      caller.displayName,
-      listing.seller_id,
-      listing.seller_name,
-      now,
-      now,
-      body,
-      caller.accountId,
-      now,
-    ),
-    env.MARKET_DB.prepare(
-      `INSERT INTO messages (id, conversation_id, sender_id, body, created_at)
-       VALUES (?, (SELECT id FROM conversations WHERE listing_id = ? AND buyer_id = ?), ?, ?, ?)`,
-    ).bind(newId(), listingId, caller.accountId, caller.accountId, body, now),
-  ]);
-  const row = await env.MARKET_DB.prepare(`${CONVERSATION_SELECT} WHERE c.listing_id = ? AND c.buyer_id = ?`)
-    .bind(listingId, caller.accountId)
-    .first<ConversationRow>();
+  await saveBuyerMessage(env, {
+    listingId,
+    buyer: { id: caller.accountId, name: caller.displayName },
+    seller: { id: listing.seller_id, name: listing.seller_name },
+    body,
+    at: nowIso(),
+    conversationId: newId(),
+    messageId: newId(),
+  });
+  const row = await conversationRowOf(env, listingId, caller.accountId);
   return toConversation(row!, caller.accountId);
 }
 
@@ -458,29 +338,21 @@ export async function reply(
   if (await blockedBetween(env, caller.accountId, other)) throw ApiError.blocked();
   const readColumn = row.buyer_id === caller.accountId ? "buyer_last_read_at" : "seller_last_read_at";
   const message: Message = { id: newId(), fromMe: true, body, createdAt: nowIso() };
-  await env.MARKET_DB.batch([
-    env.MARKET_DB.prepare(
-      "INSERT INTO messages (id, conversation_id, sender_id, body, created_at) VALUES (?, ?, ?, ?, ?)",
-    ).bind(message.id, conversationId, caller.accountId, body, message.createdAt),
-    env.MARKET_DB.prepare(
-      `UPDATE conversations SET last_message_at = ?, last_message_body = ?, last_sender_id = ?, ${readColumn} = ?
-        WHERE id = ?`,
-    ).bind(message.createdAt, body, caller.accountId, message.createdAt, conversationId),
-  ]);
+  await saveReply(env, {
+    conversationId,
+    messageId: message.id,
+    senderId: caller.accountId,
+    body,
+    at: message.createdAt,
+    readColumn,
+  });
   return { message, recipientId: row.buyer_id === caller.accountId ? row.seller_id : row.buyer_id };
 }
 
 export async function listConversations(env: Env, me: string): Promise<Conversation[]> {
   // Two indexed queries instead of one OR, then merged by time.
-  const [asBuyer, asSeller] = await env.MARKET_DB.batch<ConversationRow>([
-    env.MARKET_DB.prepare(
-      `${CONVERSATION_SELECT} WHERE c.buyer_id = ? ORDER BY c.last_message_at DESC LIMIT 50`,
-    ).bind(me),
-    env.MARKET_DB.prepare(
-      `${CONVERSATION_SELECT} WHERE c.seller_id = ? ORDER BY c.last_message_at DESC LIMIT 50`,
-    ).bind(me),
-  ]);
-  const list = [...(asBuyer?.results ?? []), ...(asSeller?.results ?? [])]
+  const { asBuyer, asSeller } = await conversationRowsOf(env, me);
+  const list = [...asBuyer, ...asSeller]
     .sort((a, b) => b.last_message_at.localeCompare(a.last_message_at))
     .slice(0, 50)
     .map((row) => toConversation(row, me));
@@ -494,18 +366,9 @@ export async function listConversations(env: Env, me: string): Promise<Conversat
 /** Messages oldest first; `after` returns only newer ones (for polling). Reading marks them read. */
 export async function readMessages(env: Env, caller: Caller, conversationId: string, after?: string) {
   const row = await findParticipantConversation(env, conversationId, caller.accountId);
-  const { results } = await env.MARKET_DB.prepare(
-    `SELECT id, sender_id, body, created_at FROM messages
-      WHERE conversation_id = ? AND created_at > ?
-      ORDER BY created_at, id LIMIT 200`,
-  )
-    .bind(conversationId, after ?? "")
-    .all<{ id: string; sender_id: string; body: string; created_at: string }>();
-
+  const results = await messageRowsAfter(env, conversationId, after ?? "");
   const readColumn = row.buyer_id === caller.accountId ? "buyer_last_read_at" : "seller_last_read_at";
-  await env.MARKET_DB.prepare(`UPDATE conversations SET ${readColumn} = ? WHERE id = ?`)
-    .bind(nowIso(), conversationId)
-    .run();
+  await markConversationRead(env, conversationId, readColumn, nowIso());
 
   return {
     conversation: toConversation(row, caller.accountId),
@@ -534,18 +397,11 @@ export async function addListingPhoto(
   const row = await findOwnListing(env, listingId, sellerId);
   if (row.status !== "active")
     throw ApiError.conflict("This listing is closed", { listing: "listing.closed" });
-  const count = await env.MARKET_DB.prepare("SELECT COUNT(*) AS n FROM listing_photos WHERE listing_id = ?")
-    .bind(listingId)
-    .first<{ n: number }>();
-  if ((count?.n ?? 0) >= MAX_LISTING_PHOTOS) throw ApiError.validation({ photo: "listing.photos.full" });
+  if ((await photoCountOfListing(env, listingId)) >= MAX_LISTING_PHOTOS)
+    throw ApiError.validation({ photo: "listing.photos.full" });
   const photoId = await photos.put(photo.bytes, photo.type);
-  // Position is computed in the same statement; the count check above keeps the gallery at 8.
-  await env.MARKET_DB.prepare(
-    `INSERT INTO listing_photos (listing_id, photo_id, position, created_at)
-     VALUES (?, ?, (SELECT COALESCE(MAX(position), -1) + 1 FROM listing_photos WHERE listing_id = ?), ?)`,
-  )
-    .bind(listingId, photoId, listingId, nowIso())
-    .run();
+  // The count check above keeps the gallery at 8.
+  await appendListingPhoto(env, listingId, photoId, nowIso());
   return getListing(env, listingId);
 }
 
@@ -557,12 +413,7 @@ export async function removeListingPhoto(
   photoId: string,
 ): Promise<Listing> {
   await findOwnListing(env, listingId, sellerId);
-  const result = await env.MARKET_DB.prepare(
-    "DELETE FROM listing_photos WHERE listing_id = ? AND photo_id = ?",
-  )
-    .bind(listingId, photoId)
-    .run();
-  if (result.meta.changes === 0) throw ApiError.notFound("No such photo");
+  if (!(await deleteListingPhoto(env, listingId, photoId))) throw ApiError.notFound("No such photo");
   await photos.delete(photoId);
   return getListing(env, listingId);
 }
@@ -572,11 +423,7 @@ export async function removeListingPhoto(
 /** Active listings by id for search results, in the given order. */
 export async function listingsByIds(env: Env, ids: string[]): Promise<Listing[]> {
   if (ids.length === 0) return [];
-  const { results } = await env.MARKET_DB.prepare(
-    `SELECT ${LISTING_COLUMNS} FROM listings WHERE status = 'active' AND hidden_at IS NULL AND id IN (${ids.map(() => "?").join(",")})`,
-  )
-    .bind(...ids)
-    .all<ListingRow>();
+  const results = await activeListingRowsByIds(env, ids);
   const byId = new Map(results.map((row) => [row.id, row]));
   return toListings(
     env,
@@ -584,11 +431,6 @@ export async function listingsByIds(env: Env, ids: string[]): Promise<Listing[]>
   );
 }
 
-type SearchRow = Pick<
-  ListingRow,
-  "id" | "title" | "make" | "model" | "year" | "part_type" | "city" | "description" | "created_at"
->;
-const SEARCH_COLUMNS = "id, title, make, model, year, part_type, city, description, created_at";
 const toSearchDoc = (row: SearchRow): SearchDoc => ({
   kind: "listing",
   id: row.id,
@@ -601,21 +443,12 @@ const toSearchDoc = (row: SearchRow): SearchDoc => ({
 
 /** What search keeps for one listing, or null once it is closed. */
 export async function listingSearchDoc(env: Env, id: string): Promise<SearchDoc | null> {
-  const row = await env.MARKET_DB.prepare(
-    `SELECT ${SEARCH_COLUMNS} FROM listings WHERE id = ? AND status = 'active' AND hidden_at IS NULL`,
-  )
-    .bind(id)
-    .first<SearchRow>();
+  const row = await activeSearchRow(env, id);
   return row ? toSearchDoc(row) : null;
 }
 
 export async function listingSearchDocs(env: Env, after: string | null, limit: number) {
-  const { results } = await env.MARKET_DB.prepare(
-    `SELECT ${SEARCH_COLUMNS} FROM listings WHERE status = 'active' AND hidden_at IS NULL AND (?1 IS NULL OR created_at || '|' || id > ?1)
-      ORDER BY created_at, id LIMIT ?2`,
-  )
-    .bind(after, limit)
-    .all<SearchRow>();
+  const results = await activeSearchRowsAfter(env, after, limit);
   const last = results.at(-1);
   return { docs: results.map(toSearchDoc), cursor: last ? `${last.created_at}|${last.id}` : after };
 }
@@ -625,29 +458,54 @@ export async function listingSearchDocs(env: Env, after: string | null, limit: n
 /** Save or unsave a listing that exists and is shown. Private to me. */
 export async function setListingSaved(env: Env, me: string, id: string, saved: boolean) {
   await getListing(env, id);
-  await (
-    saved
-      ? env.MARKET_DB.prepare(
-          "INSERT INTO saved_listings (account_id, listing_id, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
-        ).bind(me, id, nowIso())
-      : env.MARKET_DB.prepare("DELETE FROM saved_listings WHERE account_id = ? AND listing_id = ?").bind(
-          me,
-          id,
-        )
-  ).run();
+  const at = nowIso();
+  await (saved ? saveListingFor(env, me, id, at) : unsaveListingFor(env, me, id));
   return { savedByMe: saved };
 }
 
 /** My saved listings that are still for sale, newest saved first. */
 export async function savedListings(env: Env, me: string): Promise<Listing[]> {
-  const { results } = await env.MARKET_DB.prepare(
-    `SELECT ${LISTING_COLUMNS.split(", ")
-      .map((c) => `l.${c}`)
-      .join(", ")} FROM saved_listings s JOIN listings l ON l.id = s.listing_id
-      WHERE s.account_id = ? AND l.status = 'active' AND l.hidden_at IS NULL
-      ORDER BY s.created_at DESC LIMIT 100`,
-  )
-    .bind(me)
-    .all<ListingRow>();
+  const results = await savedActiveListingRows(env, me);
   return toListings(env, results);
+}
+
+// ---------------------------------------------------------------- what each person sees
+
+type Wait = (work: Promise<unknown>) => void;
+type BrowseFilters = Parameters<typeof browseListings>[1];
+
+/**
+ * The market list for one person. The list is the same for everyone, so busy pages are kept for
+ * 30 seconds; `version` is the app's "I just changed a listing" marker and skips copies made
+ * before that. People blocked either way are then taken out for this person.
+ */
+export async function browseListingsFor(
+  env: Env,
+  me: string,
+  filters: BrowseFilters,
+  version: string | undefined,
+  wait: Wait,
+): Promise<ListingPage> {
+  const key = `market/v1/browse?${new URLSearchParams(
+    Object.entries({ ...filters, v: version }).filter((entry): entry is [string, string] => !!entry[1]),
+  )}`;
+  const [page, blocked] = await Promise.all([
+    sharedCache(env, key, 30, () => browseListings(env, filters), wait),
+    blockedSet(env, me),
+  ]);
+  return blocked.size ? { ...page, items: page.items.filter((item) => !blocked.has(item.seller.id)) } : page;
+}
+
+/** One listing as I see it: blocked either way, it looks like it doesn't exist. */
+export async function listingFor(env: Env, me: string, id: string): Promise<Listing> {
+  const listing = await getListing(env, id);
+  if (await blockedBetween(env, me, listing.seller.id)) throw ApiError.notFound("No such listing");
+  return listing;
+}
+
+/** Every text of a new listing that others will read (for the word checks). */
+export function listingTexts(input: ListingInput): (string | undefined)[] {
+  return input.category === "part"
+    ? [input.title, input.description, input.fitsMake, input.fitsModel]
+    : [input.description];
 }

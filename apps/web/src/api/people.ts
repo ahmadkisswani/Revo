@@ -8,9 +8,9 @@ import type {
   UpdateDetailsInput,
 } from "@revo/contracts";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CLIENT_HEADER, CLIENT_HEADER_VALUE, type ApiProblem, type Note } from "@revo/contracts";
+import type { Note } from "@revo/contracts";
 import { bumpAvatar } from "../components/Avatar";
-import { ApiRequestError, api } from "./client";
+import { ApiRequestError, api, upload } from "./client";
 import { SESSION_KEY } from "./session";
 
 export const MY_PROFILE_KEY = ["people", "me"] as const;
@@ -95,25 +95,7 @@ export function useSetAvatar(myId: string | undefined) {
   return useMutation({
     mutationFn: async (photo: Blob | null) => {
       if (!photo) return api<Profile>("DELETE", "/people/me/avatar");
-      let response: Response;
-      try {
-        response = await fetch("/api/v1/people/me/avatar", {
-          method: "PUT",
-          credentials: "same-origin",
-          headers: { [CLIENT_HEADER]: CLIENT_HEADER_VALUE, "Content-Type": photo.type || "image/jpeg" },
-          body: photo,
-        });
-      } catch {
-        throw new ApiRequestError({
-          type: "about:blank",
-          title: "No connection",
-          status: 0,
-          code: "internal",
-        });
-      }
-      const data = await response.json().catch(() => null);
-      if (!response.ok) throw new ApiRequestError(data as ApiProblem);
-      return data as Profile;
+      return upload<Profile>("PUT", "/people/me/avatar", photo);
     },
     onSuccess: (profile) => {
       queryClient.setQueryData(MY_PROFILE_KEY, profile);

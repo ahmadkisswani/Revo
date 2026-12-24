@@ -8,9 +8,8 @@ import type {
   Message,
   UpdateListingInput,
 } from "@revo/contracts";
-import { CLIENT_HEADER, CLIENT_HEADER_VALUE, type ApiProblem } from "@revo/contracts";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ApiRequestError, api } from "./client";
+import { api, upload } from "./client";
 import { useSafetyNet } from "./live";
 
 /**
@@ -103,21 +102,9 @@ export function useCloseListing(id: string) {
 
 /** Photos go up one at a time after the listing exists, already resized and without location data. */
 export async function uploadListingPhoto(listingId: string, photo: Blob): Promise<Listing> {
-  let response: Response;
-  try {
-    response = await fetch(`/api/v1/market/listings/${listingId}/photos`, {
-      method: "POST",
-      credentials: "same-origin",
-      headers: { [CLIENT_HEADER]: CLIENT_HEADER_VALUE, "Content-Type": photo.type || "image/jpeg" },
-      body: photo,
-    });
-  } catch {
-    throw new ApiRequestError({ type: "about:blank", title: "No connection", status: 0, code: "internal" });
-  }
-  const data = await response.json().catch(() => null);
-  if (!response.ok) throw new ApiRequestError(data as ApiProblem);
+  const data = await upload<Listing>("POST", `/market/listings/${listingId}/photos`, photo);
   marketChanged();
-  return data as Listing;
+  return data;
 }
 
 export function removeListingPhoto(listingId: string, photoUrl: string) {

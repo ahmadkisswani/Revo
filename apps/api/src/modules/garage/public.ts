@@ -4,31 +4,15 @@
  */
 import type { Car } from "@revo/contracts";
 import type { Env } from "../../env";
+import { sameCarOwnerRows } from "./repository";
 import { toCar } from "./service";
-
-interface CarRow {
-  id: string;
-  owner_id: string;
-  make: string;
-  model: string;
-  year: number;
-  nickname: string | null;
-  photo_id: string | null;
-  created_at: string;
-}
-
-const COLUMNS = "id, owner_id, make, model, year, nickname, photo_id, created_at";
+import { carRowsByIds, makesOfOwner, newestCarsOfMakes } from "./repository";
 
 /** Cars by id in one query; removed cars are simply missing from the result. */
 export async function carsByIds(env: Env, ids: string[]): Promise<Map<string, Car>> {
   const unique = [...new Set(ids)];
   if (unique.length === 0) return new Map();
-  const { results } = await env.GARAGE_DB.prepare(
-    `SELECT ${COLUMNS} FROM cars WHERE deleted_at IS NULL AND id IN (${unique.map(() => "?").join(",")})`,
-  )
-    .bind(...unique)
-    .all<CarRow>();
-  return new Map(results.map((row) => [row.id, toCar(row)]));
+  return new Map((await carRowsByIds(env, unique)).map((row) => [row.id, toCar(row)]));
 }
 
 /**
@@ -47,12 +31,7 @@ export async function carTags(env: Env, ids: string[]): Promise<Map<string, stri
 
 /** The car makes in someone's garage, lower case and without repeats (For you). */
 export async function garageMakes(env: Env, ownerId: string): Promise<string[]> {
-  const { results } = await env.GARAGE_DB.prepare(
-    "SELECT DISTINCT LOWER(TRIM(make)) AS make FROM cars WHERE owner_id = ? AND deleted_at IS NULL LIMIT 5",
-  )
-    .bind(ownerId)
-    .all<{ make: string }>();
-  return results.map((row) => row.make);
+  return makesOfOwner(env, ownerId);
 }
 
 /** Recent owners of cars of these makes, one car each ("Nissan GT-R"), for People to follow. */
@@ -63,13 +42,7 @@ export async function ownersOfMakes(
 ): Promise<{ ownerId: string; car: string }[]> {
   const unique = [...new Set(makes.map((make) => make.trim()).filter(Boolean))].slice(0, 5);
   if (unique.length === 0) return [];
-  const { results } = await env.GARAGE_DB.prepare(
-    `SELECT owner_id, make, model FROM cars
-      WHERE deleted_at IS NULL AND make COLLATE NOCASE IN (${unique.map(() => "?").join(",")})
-      ORDER BY created_at DESC LIMIT ?`,
-  )
-    .bind(...unique, limit * 2)
-    .all<{ owner_id: string; make: string; model: string }>();
+  const results = await newestCarsOfMakes(env, unique, limit * 2);
   const byOwner = new Map<string, string>();
   for (const row of results)
     if (!byOwner.has(row.owner_id)) byOwner.set(row.owner_id, `${row.make} ${row.model}`);
@@ -84,16 +57,6 @@ export async function ownersOfMakes(
 export async function sameCarOwners(env: Env, me: string, ids: string[]): Promise<Map<string, string>> {
   const others = [...new Set(ids)].filter((id) => id !== me);
   if (others.length === 0) return new Map();
-  const { results } = await env.GARAGE_DB.prepare(
-    `WITH mine AS (
-       SELECT LOWER(TRIM(make)) AS mk, LOWER(TRIM(model)) AS md, MIN(make || ' ' || model) AS title
-         FROM cars WHERE owner_id = ?1 AND deleted_at IS NULL GROUP BY 1, 2)
-     SELECT c.owner_id, MIN(mine.title) AS title FROM cars c
-       JOIN mine ON LOWER(TRIM(c.make)) = mine.mk AND LOWER(TRIM(c.model)) = mine.md
-      WHERE c.deleted_at IS NULL AND c.owner_id IN (SELECT value FROM json_each(?2))
-      GROUP BY c.owner_id`,
-  )
-    .bind(me, JSON.stringify(others))
-    .all<{ owner_id: string; title: string }>();
-  return new Map(results.map((row) => [row.owner_id, row.title.trim()]));
+  const rows = await sameCarOwnerRows(env, me, others);
+  return new Map(rows.map((row) => [row.owner_id, row.title.trim()]));
 }

@@ -1,11 +1,8 @@
 import { deleteNote, listNotes, setNote } from "./notes";
 import { hideSuggestion, suggestions } from "./suggestions";
-import { sharedCache } from "../../lib/edge-cache";
-import { photoCdnUrl, variantBucket } from "../../lib/photos";
 import { noteInput, updateDetailsInput, updateProfileInput } from "@revo/contracts";
 import { Hono, type Context } from "hono";
-import type { AppEnv, Env } from "../../env";
-import { ApiError } from "../../lib/errors";
+import type { AppEnv } from "../../env";
 import { screen, screenPhotos } from "../../lib/moderation";
 import { parseBody } from "../../lib/validation";
 import { rateLimit } from "../../middleware/rate-limit";
@@ -14,11 +11,11 @@ import { relayOutbox, relaySoon } from "../../lib/outbox";
 import { photoStore, readPhoto } from "../../lib/photos";
 import {
   setBlock,
-  avatarPhotoId,
-  findById,
+  avatarLocation,
   findByUsername,
   listFollows,
-  profileFor,
+  myProfile,
+  profilePage,
   removeAvatar,
   setAvatar,
   searchPeople,
@@ -32,11 +29,7 @@ import { exportMyData } from "./export";
 
 export const peopleRoutes = new Hono<AppEnv>()
   .use(requireCaller)
-  .get("/me", async (c) => {
-    const profile = await findById(c.env, callerOf(c).accountId);
-    if (!profile) throw ApiError.notFound("Your profile is still being set up. Try again in a moment.");
-    return c.json({ ...profile, postsCount: await postsCount(c.env, profile.id) });
-  })
+  .get("/me", async (c) => c.json(await myProfile(c.env, callerOf(c).accountId)))
   .patch("/me", rateLimit("WRITE_LIMITER", "profile"), async (c) => {
     const input = await parseBody(c.req.raw, updateProfileInput);
     await screen(c, input.displayName, input.bio);
@@ -106,10 +99,7 @@ export const peopleRoutes = new Hono<AppEnv>()
     return c.json({ people: await suggestions(c.env, callerOf(c).accountId, wait, limit) });
   })
   .get("/search", async (c) => c.json(await searchPeople(c.env, (c.req.query("q") ?? "").slice(0, 40))))
-  .get("/id/:id", async (c) => {
-    const profile = await profileFor(c.env, c.req.param("id"), callerOf(c).accountId);
-    return c.json({ ...profile, postsCount: await postsCount(c.env, profile.id) });
-  })
+  .get("/id/:id", async (c) => c.json(await profilePage(c.env, c.req.param("id"), callerOf(c).accountId)))
   .get("/id/:id/followers", async (c) =>
     c.json(await listFollows(c.env, c.req.param("id"), "followers", c.req.query("cursor") || undefined)),
   )
@@ -147,38 +137,14 @@ async function follow(c: Context<AppEnv>, following: boolean) {
  * (cached for a year, small copy); answers 404 when there is none. Rechecked every 5 minutes.
  */
 export const avatarRoutes = new Hono<AppEnv>().get("/:id", async (c) => {
-  const id = c.req.param("id");
-  // Which photo is someone's avatar, kept 5 minutes so most avatars skip the database trip.
-  const { photoId, onCdn } = await sharedCache(
-    c.env,
+  const location = await avatarLocation(c.env, c.req.param("id"), {
     // `v` changes when the person picks a new picture, so the new one shows at once.
-    `avatars/v1/${encodeURIComponent(id)}?v=${encodeURIComponent(c.req.query("v") ?? "")}`,
-    300,
-    async () => {
-      const photoId = await avatarPhotoId(c.env, id);
-      // Whether the small copy is already on the photo domain; if not, the Worker makes it.
-      const onCdn = !!photoId && !!(await variantBucket(c.env).head(`variants/${photoId}/320.webp`));
-      return { photoId, onCdn };
-    },
-    (work) => c.executionCtx.waitUntil(work),
-  );
+    version: c.req.query("v") ?? "",
+    // `direct=1` is the app's second try when the photo domain didn't work: always the Worker.
+    direct: !!c.req.query("direct"),
+    wait: (work) => c.executionCtx.waitUntil(work),
+  });
   const cache = { "Cache-Control": "public, max-age=300" };
-  if (!photoId) return new Response(null, { status: 404, headers: cache });
-  // 320 px is sharp enough for every avatar size on a phone screen. With a photo domain the
-  // browser goes straight there; a copy not made yet comes through the Worker once.
-  const cdn = photoCdnUrl(c.env);
-  // `direct=1` is the app's second try when the photo domain didn't work: always the Worker.
-  const useCdn = cdn && onCdn && !c.req.query("direct");
-  const location = useCdn ? `${cdn}/variants/${photoId}/320.webp` : `/api/v1/photos/${photoId}?w=320`;
+  if (!location) return new Response(null, { status: 404, headers: cache });
   return new Response(null, { status: 302, headers: { ...cache, Location: location } });
 });
-
-/** How many posts someone has (outside groups). One indexed count (idx_posts_author). */
-async function postsCount(env: Env, accountId: string): Promise<number> {
-  const row = await env.POSTS_DB.prepare(
-    "SELECT COUNT(*) AS n FROM posts WHERE author_id = ? AND deleted_at IS NULL AND group_id IS NULL",
-  )
-    .bind(accountId)
-    .first<{ n: number }>();
-  return row?.n ?? 0;
-}
