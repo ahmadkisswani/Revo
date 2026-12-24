@@ -65,7 +65,8 @@
   font-size: 14px;
   cursor: pointer;
 }
-.chip[aria-selected="true"] {
+.chip[aria-selected="true"],
+.chip[aria-pressed="true"] {
   background: var(--ink);
   color: var(--paper);
 }

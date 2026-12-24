@@ -1,4 +1,5 @@
 import { SharedCard } from "../components/SharedCard";
+import { voiceFormat } from "../lib/voiceFormat";
 import { ExpressionSheet } from "../components/ExpressionSheet";
 import { MessageBar } from "../components/MessageBar";
 import { insertAtCursor } from "../lib/text";
@@ -26,7 +27,7 @@ function useRecorder(onDone: (blob: Blob, ms: number, peaks?: number[]) => void)
   const start = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const media = new MediaRecorder(stream);
+      const media = new MediaRecorder(stream, voiceFormat());
       const chunks: Blob[] = [];
       const began = performance.now();
       media.ondataavailable = (event) => chunks.push(event.data);

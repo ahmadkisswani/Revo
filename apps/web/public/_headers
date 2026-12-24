@@ -14,3 +14,7 @@
 # The service worker must be checked for updates on every visit.
 /sw.js
   Cache-Control: no-cache
+
+# Asked by open apps to spot a new deploy; never cached.
+/version.json
+  Cache-Control: no-store

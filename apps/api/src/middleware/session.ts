@@ -69,7 +69,11 @@ export const loadCaller: MiddlewareHandler<AppEnv> = async (c, next) => {
 
       // First visit of the day (UTC): count the person as active today (admin dashboard, ADR
       // 0025) and slide the session. Once a day per session, so it costs one write a day.
-      const firstToday = row.last_seen_at.slice(0, 10) !== new Date(now).toISOString().slice(0, 10);
+      // A session that was never refreshed (still exactly its creation time) was opened today by a
+      // sign-in or sign-up: that day counts too, or a fresh sign-in would never be counted.
+      const firstToday =
+        row.last_seen_at === row.created_at ||
+        row.last_seen_at.slice(0, 10) !== new Date(now).toISOString().slice(0, 10);
       if (firstToday) c.executionCtx.waitUntil(recordActive(c.env, caller, c.req.raw).catch(() => undefined));
       if (firstToday || now - Date.parse(row.last_seen_at) > DAY_MS) {
         const end = slidExpiry(Date.parse(row.created_at), now);

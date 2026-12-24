@@ -132,7 +132,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 56px;
+  /* Added to the iPhone home screen, the app runs under the status bar (clock, battery): leave room. */
+  min-height: calc(56px + env(safe-area-inset-top));
+  padding-top: env(safe-area-inset-top);
   padding-inline: var(--space-4);
   border-bottom: 1px solid var(--line);
 }
@@ -568,8 +570,20 @@
 }
 
 /* "About you" (ADR 0039). */
+/* A suggestion, not a problem: quiet, with a small dot, never the colour of an error. */
 .about-you__guess {
-  color: var(--signal);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-soft);
+}
+.about-you__guess::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--ink-soft);
 }
 .about-you__gender {
   border: 0;
@@ -617,4 +631,45 @@
 .google-photo__text {
   flex: 1;
   min-width: 140px;
+}
+
+/* "A new version is ready" (after a deploy): above the tab bar, out of the way. */
+.update-bar {
+  position: fixed;
+  inset-inline: 12px;
+  bottom: calc(76px + env(safe-area-inset-bottom));
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  max-width: 520px;
+  margin-inline: auto;
+  padding: 10px 10px 10px 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--paper-raised);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.4);
+}
+
+/* The phone's autofill must not paint inputs yellow on the dark theme. */
+.field__input:-webkit-autofill,
+.field__input:-webkit-autofill:hover,
+.field__input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--ink);
+  -webkit-box-shadow: 0 0 0 1000px var(--paper-raised) inset;
+  caret-color: var(--ink);
+  transition: background-color 9999s ease-out 0s;
+}
+
+/* A dark strip behind the iPhone status bar, so content scrolling up never shows through the
+   clock and battery when Revo runs from the home screen. Zero height in a browser tab. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 90;
+  height: env(safe-area-inset-top);
+  background: var(--paper);
+  pointer-events: none;
 }

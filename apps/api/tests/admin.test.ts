@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Client, uniqueEmail } from "./helpers";
+import { Client, eventually, uniqueEmail } from "./helpers";
 
 async function signUp(email: string) {
   const client = new Client();
@@ -17,6 +17,25 @@ describe("admin dashboard", () => {
     expect((await client.call("GET", "/admin/overview")).status).toBe(404);
     expect((await client.call("GET", "/auth/session")).body).toMatchObject({ isAdmin: false });
     expect((await new Client().call("GET", "/admin/overview")).status).toBe(401);
+  });
+
+  it("counts someone as active on the day they sign up or sign in, not only the next day", async () => {
+    const email = `admin+${Date.now()}@test.revo`.replace(/\+\d+/, "");
+    let admin = await signUp(email);
+    if ((await admin.call("GET", "/auth/session")).status !== 200) {
+      admin = new Client();
+      await admin.call("POST", "/auth/sign-in", { email, password: "correct-horse-battery" });
+    }
+    const before = ((await admin.call("GET", "/admin/overview")).body as { users: { today: number } }).users
+      .today;
+    // A brand-new person uses the app once.
+    const someone = await signUp(uniqueEmail());
+    await someone.call("GET", "/people/me");
+    await eventually(async () => {
+      const today = ((await admin.call("GET", "/admin/overview")).body as { users: { today: number } }).users
+        .today;
+      return today > before ? true : undefined;
+    });
   });
 
   it("shows the admin users, activity, content and health", async () => {

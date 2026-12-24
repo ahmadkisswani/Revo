@@ -34,7 +34,6 @@ import {
   shareTo,
 } from "./service";
 import { getPost } from "../posts/service";
-import { requireBirthYear } from "../people/details";
 import { getListing } from "../market/service";
 import { parseBody } from "../../lib/validation";
 
@@ -72,8 +71,6 @@ export const chatRoutes = new Hono<AppEnv>()
   .post("/share", rateLimit("WRITE_LIMITER", "chat-share"), async (c) => {
     const me = callerOf(c).accountId;
     const input = await parseBody(c.req.raw, shareInput);
-    // Sharing can open chats with new people, which needs a birth year: ask up front (ADR 0039).
-    await requireBirthYear(c.env, me);
     // Only what the sharer can see (a 404 otherwise); each person sees it only if they may too.
     if (input.kind === "post") await getPost(c.env, input.id, me);
     else await getListing(c.env, input.id);

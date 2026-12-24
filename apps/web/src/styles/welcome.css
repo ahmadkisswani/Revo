@@ -18,7 +18,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  padding: var(--space-3) var(--edge);
+  padding: calc(var(--space-3) + env(safe-area-inset-top)) var(--edge) var(--space-3);
   background: color-mix(in srgb, var(--paper) 85%, transparent);
   backdrop-filter: blur(10px);
 }

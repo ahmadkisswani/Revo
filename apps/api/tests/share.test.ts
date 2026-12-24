@@ -2,8 +2,8 @@ import { CLIENT_HEADER, CLIENT_HEADER_VALUE } from "@revo/contracts";
 import { describe, expect, it } from "vitest";
 import { BASE, Client, eventually, uniqueEmail } from "./helpers";
 
-async function person(name: string) {
-  const client = new Client();
+async function person(name: string, birthYear: number | null = 1990) {
+  const client = new Client(true, birthYear);
   const res = await client.call("POST", "/auth/sign-up", {
     displayName: name,
     email: uniqueEmail(),
@@ -109,6 +109,20 @@ describe("share to chats", () => {
     expect(
       (await me.client.call("POST", "/chats/share", { kind: "post", id: "nope", to: [ok.id] })).status,
     ).toBe(404);
+  });
+
+  it("never stops to ask for a birth year: without one, only new people are skipped", async () => {
+    const me = await person("No Year Sharer", null);
+    const [friend, stranger] = await Promise.all([person("Share Friend"), person("Share Stranger")]);
+    await friend.client.call("PUT", `/people/id/${me.id}/follow`);
+    const postId = await post(me.client, "Hi all");
+    const res = await me.client.call("POST", "/chats/share", {
+      kind: "post",
+      id: postId,
+      to: [friend.id, stranger.id],
+    });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ sent: [friend.id], failed: [stranger.id] });
   });
 
   it("limits how many people at once", async () => {
