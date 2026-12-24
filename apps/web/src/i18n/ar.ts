@@ -859,5 +859,6 @@ export const ar: Record<MessageKey, string> = {
   "deleteAccount.ok": "حسناً",
   "deleteAccount.welcomeBack": "أهلاً بعودتك! لن يُحذف حسابك.",
   "chat.deletedAccount": "حساب محذوف",
-  "settings.groupAdmin": "الإدارة",
+  "settings.groupAdmin": "المشرف العام",
+  "settings.adminDashboard": "لوحة الإدارة",
 };
