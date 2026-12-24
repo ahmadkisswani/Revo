@@ -2,15 +2,7 @@ import { storedGif } from "../../lib/gifs";
 import { assertCanPost, canReadGroup, isGroupModerator } from "../groups/service";
 import { avatarUrls } from "../people/service";
 import { extractTags, MAX_POST_PHOTOS, type TrendingTag } from "@revo/contracts";
-import type {
-  CommentPage,
-  LikeState,
-  Post,
-  PostComment,
-  PostInput,
-  PostKind,
-  PostPage,
-} from "@revo/contracts";
+import type { CommentPage, LikeState, Post, PostComment, PostInput, PostPage } from "@revo/contracts";
 import type { Caller, Env } from "../../env";
 import type {
   CarAdded,
