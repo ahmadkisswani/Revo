@@ -134,8 +134,19 @@ export function useToggleBlock(id: string) {
           ? { ...profile, blockedByMe, followedByMe: blockedByMe ? false : profile.followedByMe }
           : profile,
       );
+      void queryClient.invalidateQueries({ queryKey: BLOCKED_KEY });
       setTimeout(() => queryClient.invalidateQueries({ queryKey: ["posts"] }), 1500);
     },
+  });
+}
+
+const BLOCKED_KEY = ["people", "blocked"] as const;
+
+/** The people I blocked (Settings › Blocked). */
+export function useBlocked() {
+  return useQuery({
+    queryKey: BLOCKED_KEY,
+    queryFn: () => api<{ people: PersonSummary[] }>("GET", "/people/me/blocked").then((r) => r.people),
   });
 }
 

@@ -122,3 +122,33 @@ describe("blocking hides market listings both ways", () => {
     expect((await seller.client.call("GET", `/market/listings/${listing.id}`)).status).toBe(200);
   });
 });
+
+describe("the people you blocked (Settings)", () => {
+  it("lists them, newest first, only to you, and unblocking takes them off", async () => {
+    const make = async (name: string) => {
+      const client = new Client();
+      const res = await client.call("POST", "/auth/sign-up", {
+        displayName: name,
+        email: uniqueEmail(),
+        password: "correct-horse-battery",
+      });
+      await eventually(async () =>
+        (await client.call("GET", "/people/me")).status === 200 ? true : undefined,
+      );
+      return { client, id: res.body.id as string };
+    };
+    const [me, a, b] = await Promise.all([make("Blocker Me"), make("Blocked A"), make("Blocked B")]);
+    await me.client.call("PUT", `/people/id/${a.id}/block`);
+    await me.client.call("PUT", `/people/id/${b.id}/block`);
+    const list = await me.client.call("GET", "/people/me/blocked");
+    expect(list.status).toBe(200);
+    expect(list.body.people.map((p: { id: string }) => p.id)).toEqual([b.id, a.id]);
+    expect(list.body.people[0]).toMatchObject({ id: b.id, displayName: "Blocked B" });
+    // Someone else's list doesn't show mine.
+    expect((await a.client.call("GET", "/people/me/blocked")).body.people).toEqual([]);
+    await me.client.call("DELETE", `/people/id/${a.id}/block`);
+    expect(
+      (await me.client.call("GET", "/people/me/blocked")).body.people.map((p: { id: string }) => p.id),
+    ).toEqual([b.id]);
+  });
+});
