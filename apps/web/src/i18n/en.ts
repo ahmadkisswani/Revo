@@ -820,6 +820,13 @@ export const en = {
   "error.share.note": "Keep the note under 500 letters.",
   "details.googlePhoto": "Use the photo from your Google account?",
   "details.googlePhotoUse": "Use it",
+  "peek.actions": "Actions",
+  "peek.copyText": "Copy text",
+  "peek.tapToDelete": "Tap again to delete",
+  "peek.editListing": "Edit listing",
+  "peek.closeListing": "Close listing",
+  "peek.tapToClose": "Tap again to close it",
+  "peek.messageSeller": "Message seller",
 } as const;
 
 export type MessageKey = keyof typeof en;
