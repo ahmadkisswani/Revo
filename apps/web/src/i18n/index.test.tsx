@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { ar } from "./ar";
 import { en } from "./en";
@@ -36,7 +36,8 @@ describe("languages", () => {
     );
     expect(screen.queryByText(en["app.loading"])).not.toBeInTheDocument();
     expect(await screen.findByText(ar["app.loading"])).toBeInTheDocument();
-    expect(document.documentElement).toHaveAttribute("lang", "ar");
+    // The page language is set by an effect just after the words render: wait for it.
+    await waitFor(() => expect(document.documentElement).toHaveAttribute("lang", "ar"));
     expect(document.documentElement).toHaveAttribute("dir", "rtl");
   });
 
