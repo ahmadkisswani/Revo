@@ -127,12 +127,12 @@ export async function profileFor(env: Env, id: string, me: string): Promise<Prof
   return toProfile(row, follows, blockers.includes(me));
 }
 
-/** True when either of the two has blocked the other. Other modules ask this before letting them meet. */
 /** Everyone `me` blocked or was blocked by (both ways), for hiding them from lists. */
 export async function blockedSet(env: Env, me: string): Promise<Set<string>> {
   return new Set(await blockedEitherWayIds(env, me));
 }
 
+/** True when either of the two has blocked the other. Other modules ask this before letting them meet. */
 export async function blockedBetween(env: Env, a: string, b: string): Promise<boolean> {
   return blockExistsBetween(env, a, b);
 }
