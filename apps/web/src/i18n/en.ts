@@ -913,6 +913,10 @@ export const en = {
   "admin.perDay": "a day",
   "admin.appWeb": "Website",
   "admin.appPhone": "Phone app",
+  "group.photo": "Group photo",
+  "group.photoHint": "Tap the photo to choose one.",
+  "group.photoRemove": "Remove photo",
+  "group.photoChange": "Change the group photo",
 } as const;
 
 export type MessageKey = keyof typeof en;

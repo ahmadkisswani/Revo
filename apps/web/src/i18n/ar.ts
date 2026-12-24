@@ -897,4 +897,8 @@ export const ar: Record<MessageKey, string> = {
   "admin.perDay": "يوميًا",
   "admin.appWeb": "الموقع",
   "admin.appPhone": "تطبيق الهاتف",
+  "group.photo": "صورة المجموعة",
+  "group.photoHint": "اضغط على الصورة لاختيار واحدة.",
+  "group.photoRemove": "إزالة الصورة",
+  "group.photoChange": "تغيير صورة المجموعة",
 };

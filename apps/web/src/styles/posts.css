@@ -2670,3 +2670,74 @@ aside .suggest {
   color: var(--muted);
   font-size: 12px;
 }
+
+/* Group photo: owner and moderators tap it to change it. */
+.group-photo--edit {
+  position: relative;
+  overflow: visible;
+  cursor: pointer;
+}
+.group-photo--edit img {
+  border-radius: inherit;
+}
+.group-photo--edit .me-profile__badge {
+  width: 26px;
+  height: 26px;
+  inset-block-end: -4px;
+  inset-inline-end: -4px;
+}
+.group-photo--edit:focus-within {
+  outline: 2px solid var(--signal);
+  outline-offset: 3px;
+}
+.group-photo--edit[aria-busy="true"] {
+  opacity: 0.6;
+}
+.group-form__photo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+.group-form__remove {
+  align-self: flex-start;
+  justify-self: start;
+  padding-inline: 0;
+}
+
+/* Group form "Who can see posts?": two choice cards, radio at the start, text beside it. */
+.field.choices {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.field.choices > legend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+}
+.choices > .choice {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper-raised);
+  cursor: pointer;
+}
+.choices > .choice:has(input:checked) {
+  border-color: var(--signal);
+}
+.choices > .choice input {
+  flex: none;
+  margin-top: 3px;
+  accent-color: var(--signal);
+}
+.choices > .choice > span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
