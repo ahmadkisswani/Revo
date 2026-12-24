@@ -1,4 +1,4 @@
-import { suggestions } from "./suggestions";
+import { hideSuggestion, suggestions } from "./suggestions";
 import { sharedCache } from "../../lib/edge-cache";
 import { photoCdnUrl, variantBucket } from "../../lib/photos";
 import { updateDetailsInput, updateProfileInput } from "@revo/contracts";
@@ -84,6 +84,10 @@ export const peopleRoutes = new Hono<AppEnv>()
   .delete("/me/avatar", rateLimit("WRITE_LIMITER", "avatar"), async (c) =>
     c.json(await removeAvatar(c.env, photoStore(c.env), callerOf(c).accountId)),
   )
+  .put("/suggestions/:id/hide", rateLimit("WRITE_LIMITER", "suggestion-hide"), async (c) => {
+    await hideSuggestion(c.env, callerOf(c).accountId, c.req.param("id"));
+    return c.body(null, 204);
+  })
   .get("/suggestions", async (c) => {
     const limit = Math.min(20, Math.max(1, Number(c.req.query("limit")) || 10));
     const wait = (work: Promise<unknown>) => c.executionCtx.waitUntil(work);

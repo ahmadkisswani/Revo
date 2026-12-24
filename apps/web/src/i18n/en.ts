@@ -877,6 +877,8 @@ export const en = {
   "chat.deletedAccount": "Deleted account",
   "settings.groupAdmin": "Super admin",
   "settings.adminDashboard": "Admin dashboard",
+  "suggest.discover": "Discover people",
+  "suggest.hide": "Don't suggest {name}",
 } as const;
 
 export type MessageKey = keyof typeof en;

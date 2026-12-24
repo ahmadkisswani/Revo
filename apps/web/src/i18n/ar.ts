@@ -861,4 +861,6 @@ export const ar: Record<MessageKey, string> = {
   "chat.deletedAccount": "حساب محذوف",
   "settings.groupAdmin": "المشرف العام",
   "settings.adminDashboard": "لوحة الإدارة",
+  "suggest.discover": "اكتشف أشخاصاً",
+  "suggest.hide": "لا تقترح {name}",
 };

@@ -156,6 +156,7 @@ export async function purgeAccount(env: Env, me: string): Promise<void> {
     env.PEOPLE_DB.prepare("DELETE FROM follows WHERE follower_id = ?1 OR followee_id = ?1").bind(me),
     env.PEOPLE_DB.prepare("DELETE FROM blocks WHERE blocker_id = ?1 OR blocked_id = ?1").bind(me),
     env.PEOPLE_DB.prepare("DELETE FROM private_details WHERE account_id = ?").bind(me),
+    env.PEOPLE_DB.prepare("DELETE FROM suggestion_hides WHERE account_id = ?1 OR person_id = ?1").bind(me),
     env.PEOPLE_DB.prepare("DELETE FROM profiles WHERE id = ?").bind(me),
   ]);
   await env.ANALYTICS_DB.prepare("DELETE FROM active_days WHERE account_id = ?").bind(me).run();
