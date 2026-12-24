@@ -2741,3 +2741,48 @@ aside .suggest {
   gap: 2px;
   min-width: 0;
 }
+/* Admins page (ADR 0048). */
+.admin__head-links {
+  display: flex;
+  gap: var(--space-2);
+}
+.admins__form {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+.admins__form .field__input {
+  flex: 1;
+  min-width: 0;
+}
+.admins__ok {
+  color: var(--ok, #3fb950);
+}
+.admins__list {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+.admins__list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.admins__who {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.admins__who a {
+  color: inherit;
+  text-decoration: none;
+}
+.admins__who span {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

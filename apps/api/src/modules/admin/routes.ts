@@ -7,22 +7,22 @@ import { ApiError } from "../../lib/errors";
 import { callerOf, requireCaller } from "../../middleware/session";
 import { parseBody } from "../../lib/validation";
 import { checkReported, removeReported } from "../reports/service";
+import { addAdmin, adminRole, assertMayActOn, listAdmins, removeAdmin } from "./roles";
 import { REPORT_KINDS } from "@revo/contracts";
 import * as z from "zod/mini";
-
-/** Whether this account may open the admin area: its id (or email) is in ADMIN_IDS. */
-export function isAdmin(env: Pick<Env, "ADMIN_IDS">, account: { id: string; email: string }): boolean {
-  const allowed = (env.ADMIN_IDS ?? "")
-    .split(",")
-    .map((entry) => entry.trim().toLowerCase())
-    .filter(Boolean);
-  return allowed.includes(account.id.toLowerCase()) || allowed.includes(account.email.toLowerCase());
-}
 
 const requireAdmin: MiddlewareHandler<AppEnv> = async (c, next) => {
   const caller = callerOf(c);
   // Not "forbidden": people who aren't admins shouldn't learn the admin area exists.
-  if (!isAdmin(c.env, { id: caller.accountId, email: caller.email })) throw ApiError.notFound();
+  const role = await adminRole(c.env, { id: caller.accountId, email: caller.email });
+  if (!role) throw ApiError.notFound();
+  c.set("adminRole", role);
+  await next();
+};
+
+/** Only the super admin (ADR 0048). Admins see this exists, so here it is "forbidden". */
+const requireSuper: MiddlewareHandler<AppEnv> = async (c, next) => {
+  if (c.get("adminRole") !== "super") throw ApiError.forbidden("admin.superOnly");
   await next();
 };
 
@@ -118,7 +118,23 @@ export const adminRoutes = new Hono<AppEnv>()
   .use(requireCaller, requireAdmin)
   // Runs the deletions that are due now (the nightly job does the same; ADR 0043). In local
   // development only, `force` deletes one account that asked to be deleted without waiting.
-  .post("/purge-accounts", async (c) => {
+  // Admins (ADR 0048): only the super admin adds or removes them.
+  .get("/admins", requireSuper, async (c) => c.json({ admins: await listAdmins(c.env) }))
+  .post("/admins", requireSuper, async (c) => {
+    const { email } = await parseBody(
+      c.req.raw,
+      z.object({ email: z.string().check(z.trim(), z.minLength(3), z.maxLength(254)) }),
+    );
+    const added = await addAdmin(c.env, callerOf(c).accountId, email, (id) =>
+      c.env.ALERTS.notify([id], { kind: "admin", url: "/admin", extra: "added" }),
+    );
+    return c.json(added, 201);
+  })
+  .delete("/admins/:id", requireSuper, async (c) => {
+    await removeAdmin(c.env, c.req.param("id"));
+    return c.body(null, 204);
+  })
+  .post("/purge-accounts", requireSuper, async (c) => {
     const body = (await c.req.json().catch(() => ({}))) as { force?: unknown };
     const force = typeof body.force === "string" ? body.force : undefined;
     return c.json({ deleted: await purgeDueAccounts(c.env, force) });
@@ -170,6 +186,7 @@ export const adminRoutes = new Hono<AppEnv>()
   .post("/suspend", async (c) => {
     const { accountId, days } = await parseBody(c.req.raw, suspendInput);
     if (accountId === callerOf(c).accountId) throw ApiError.conflict("You can't suspend yourself");
+    await assertMayActOn(c.env, c.get("adminRole")!, accountId);
     await c.env.MODERATION.suspend(accountId, days);
     return c.body(null, 204);
   })

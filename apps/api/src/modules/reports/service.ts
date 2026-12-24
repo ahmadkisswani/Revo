@@ -1,5 +1,6 @@
 import type { ReportInput } from "@revo/contracts";
 import type { Env } from "../../env";
+import { isSuperAdmin } from "../admin/roles";
 import { ApiError } from "../../lib/errors";
 import { photoStore } from "../../lib/photos";
 import { canReadGroup } from "../groups/service";
@@ -148,6 +149,11 @@ export async function checkReported(env: Env): Promise<{ removed: number }> {
   let removed = 0;
   for (const d of decisions) {
     try {
+      // The super admin's content is never taken down by the AI (ADR 0048); it stays flagged.
+      const owner = await env.AUTH_DB.prepare("SELECT email FROM accounts WHERE id = ?")
+        .bind(d.ownerId)
+        .first<{ email: string }>();
+      if (owner && isSuperAdmin(env, { id: d.ownerId, email: owner.email })) continue;
       await removeReported(env, AI_MODERATOR, d.kind, d.targetId, d.parentId);
       await env.MODERATION.aiRemoved({
         kind: d.kind,

@@ -180,6 +180,7 @@ export async function purgeAccount(env: Env, me: string): Promise<void> {
   // Last: the account itself, so a stopped run is picked up again next night.
   await env.AUTH_DB.batch([
     env.AUTH_DB.prepare("DELETE FROM sessions WHERE account_id = ?").bind(me),
+    env.AUTH_DB.prepare("DELETE FROM admins WHERE account_id = ?").bind(me),
     env.AUTH_DB.prepare("DELETE FROM passkeys WHERE account_id = ?").bind(me),
     env.AUTH_DB.prepare("DELETE FROM passkey_challenges WHERE account_id = ?").bind(me),
     env.AUTH_DB.prepare("DELETE FROM identities WHERE account_id = ?").bind(me),
