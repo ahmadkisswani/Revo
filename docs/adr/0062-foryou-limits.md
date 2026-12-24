@@ -18,9 +18,9 @@ use an index for that, so every page read all older posts first (the full fill w
 ## Decision
 
 - Every For you query takes its id lists as **one JSON value**:
-  `id IN (SELECT value FROM json_each(?))`. This is `popularPostIds`, `forYouCandidateRows`
-  (picked ids and groups), `forYouPageRows` (ids and groups) and `seenPostIds`. Lists can be any
-  size; the bound values stay at 3–4.
+  `id IN (SELECT value FROM json_each(?))`. This is `forYouCandidateRows` (picked ids and
+  groups), `forYouPageRows` (ids and groups) and `seenPostIds`. Lists can be any size; the bound
+  values stay at 3–4. (`popularPostIds` binds no list; it only gained `hidden_at IS NULL`.)
 - All of those queries add `hidden_at IS NULL`.
 - `searchRowsAfter` compares a row value `(created_at, id) > (?, ?)`. SQLite starts at the cursor
   in `idx_posts_feed` (EXPLAIN shows `SEARCH`, not `SCAN`). The `createdAt|id` cursor format and
