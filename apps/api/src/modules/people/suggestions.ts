@@ -57,7 +57,8 @@ async function candidates(env: Env, me: string): Promise<Pick[]> {
       reason: { kind: "friends", via: viaNames.get(f.via) ?? "", count: f.n },
     });
   }
-  owners.forEach((o, i) => add({ id: o.ownerId, score: 2.5 - i / 100, reason: { kind: "car", car: o.car } }));
+  // The same car comes first: it's what Revo is about.
+  owners.forEach((o, i) => add({ id: o.ownerId, score: 4.5 - i / 100, reason: { kind: "car", car: o.car } }));
   tasteIds.forEach((id, i) => add({ id, score: 2 - i / 100, reason: { kind: "taste" } }));
   popular.forEach((id, i) => add({ id, score: 1 - i / 100, reason: { kind: "popular" } }));
   return [...picks.values()].sort((a, b) => b.score - a.score).slice(0, 60);
@@ -73,13 +74,17 @@ export async function suggestions(env: Env, me: string, wait: Wait, limit = 10):
   if (list.length === 0) list = await candidates(env, me);
   if (list.length === 0) return [];
   const ids = list.map((pick) => pick.id);
-  const marks = ids.map(() => "?").join(",");
+  // The whole list goes in as one JSON value: the database takes at most 100 values per query,
+  // and the list can be longer than that.
+  const pickedIds = JSON.stringify(ids);
   const { results } = await env.PEOPLE_DB.prepare(
-    `SELECT followee_id AS id FROM follows WHERE follower_id = ? AND followee_id IN (${marks})
-     UNION SELECT blocked_id FROM blocks WHERE blocker_id = ? AND blocked_id IN (${marks})
-     UNION SELECT blocker_id FROM blocks WHERE blocked_id = ? AND blocker_id IN (${marks})`,
+    `WITH picked(id) AS (SELECT value FROM json_each(?2))
+     SELECT followee_id AS id FROM follows WHERE follower_id = ?1 AND followee_id IN picked
+     UNION SELECT blocked_id FROM blocks WHERE blocker_id = ?1 AND blocked_id IN picked
+     UNION SELECT blocker_id FROM blocks WHERE blocked_id = ?1 AND blocker_id IN picked
+     UNION SELECT person_id FROM suggestion_hides WHERE account_id = ?1 AND person_id IN picked`,
   )
-    .bind(me, ...ids, me, ...ids, me, ...ids)
+    .bind(me, pickedIds)
     .all<{ id: string }>();
   const hidden = new Set(results.map((row) => row.id));
   const kept = list.filter((pick) => !hidden.has(pick.id)).slice(0, limit);
@@ -95,4 +100,13 @@ export async function suggestions(env: Env, me: string, wait: Wait, limit = 10):
     const person = people.get(pick.id);
     return person ? [{ ...person, reason: pick.reason }] : [];
   });
+}
+
+/** ✕ on a suggestion: never suggest that person to me again. */
+export async function hideSuggestion(env: Env, me: string, personId: string): Promise<void> {
+  await env.PEOPLE_DB.prepare(
+    "INSERT INTO suggestion_hides (account_id, person_id, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
+  )
+    .bind(me, personId, new Date().toISOString())
+    .run();
 }

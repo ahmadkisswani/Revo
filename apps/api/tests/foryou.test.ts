@@ -169,6 +169,38 @@ describe("people to follow", () => {
     expect(people.map((p) => p.id)).not.toContain(blocked.id);
   });
 
+  it("puts people with the same car before friends of friends", async () => {
+    const me = await driver("Same Car Me");
+    await me.client.call("POST", "/garage/cars", { make: "Mazda", model: "MX-5", year: 2016 });
+    const friend = await driver("Middle Friend");
+    const theirFriend = await driver("Friend Of Friend");
+    const owner = await driver("Mazda Owner");
+    await owner.client.call("POST", "/garage/cars", { make: "Mazda", model: "RX-7", year: 1993 });
+    await follow(me.client, friend.id);
+    await follow(friend.client, theirFriend.id);
+    const people = await eventually(async () => {
+      const list = await suggestions(me.client);
+      return list.some((p) => p.id === owner.id) && list.some((p) => p.id === theirFriend.id)
+        ? list
+        : undefined;
+    });
+    const ids = people.map((p) => p.id);
+    expect(ids.indexOf(owner.id)).toBeLessThan(ids.indexOf(theirFriend.id));
+  });
+
+  it("✕ hides someone from your suggestions for good", async () => {
+    const me = await driver("Dismisser");
+    const friend = await driver("Dismiss Middle");
+    const notInterested = await driver("Not Interested");
+    await follow(me.client, friend.id);
+    await follow(friend.client, notInterested.id);
+    await eventually(async () =>
+      (await suggestions(me.client)).some((p) => p.id === notInterested.id) ? true : undefined,
+    );
+    expect((await me.client.call("PUT", `/people/suggestions/${notInterested.id}/hide`)).status).toBe(204);
+    expect((await suggestions(me.client)).map((p) => p.id)).not.toContain(notInterested.id);
+  });
+
   it("suggests someone to a person who follows nobody", async () => {
     const me = await driver("Newbie");
     await driver("Somebody");

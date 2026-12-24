@@ -16,6 +16,18 @@ export function useSuggestions(limit = 10) {
   });
 }
 
+/** ✕ on a suggestion card: gone at once, and never suggested again. */
+export function useHideSuggestion() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api<void>("PUT", `/people/suggestions/${id}/hide`),
+    onMutate: (id) =>
+      queryClient.setQueriesData<Suggestion[]>({ queryKey: SUGGESTIONS_KEY }, (list) =>
+        list?.filter((person) => person.id !== id),
+      ),
+  });
+}
+
 /** Follow someone from a suggestion card; the card goes away at once. */
 export function useFollowSuggestion() {
   const queryClient = useQueryClient();

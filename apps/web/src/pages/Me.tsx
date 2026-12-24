@@ -1,3 +1,4 @@
+import { PeopleSuggestions } from "../components/PeopleSuggestions";
 import { GooglePhotoOffer } from "../components/GooglePhotoOffer";
 import { CompleteProfile } from "../components/CompleteProfile";
 import { useState } from "react";
@@ -123,6 +124,7 @@ export function Me() {
           </div>
           <GooglePhotoOffer />
           <CompleteProfile />
+          <PeopleSuggestions title="suggest.discover" />
         </aside>
 
         <section className="me-profile__content">

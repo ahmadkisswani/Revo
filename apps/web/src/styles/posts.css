@@ -832,6 +832,7 @@ button.topbar__back {
   scroll-snap-type: x mandatory;
 }
 .suggest__card {
+  position: relative;
   display: grid;
   justify-items: center;
   gap: var(--space-2);
@@ -1635,6 +1636,12 @@ button.topbar__back {
 .me-profile__card {
   justify-items: stretch;
   text-align: start;
+  /* One column no wider than the screen: a long row inside (Discover people) scrolls sideways
+     instead of making the whole page wider. */
+  grid-template-columns: minmax(0, 1fr);
+}
+.suggest {
+  min-width: 0;
 }
 .ig-head {
   display: flex;
@@ -2494,4 +2501,29 @@ img.msg__media--gif {
   .peek__backdrop {
     animation: none;
   }
+}
+
+/* ✕ on a Discover people card. */
+.suggest__hide {
+  all: unset;
+  position: absolute;
+  top: 6px;
+  inset-inline-end: 6px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+.suggest__hide:hover {
+  background: rgb(255 255 255 / 0.08);
+}
+.suggest__hide:focus-visible {
+  outline: 2px solid var(--signal);
+}
+.me-profile .suggest,
+aside .suggest {
+  margin-top: var(--space-4);
 }
