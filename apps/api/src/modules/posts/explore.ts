@@ -35,11 +35,21 @@ export const exploreTopics = (): ExploreTopic[] => EXPLORE_TOPICS.map(({ id, lab
  * What a topic matches, as LIKE patterns over the folded text (see explore-topics.ts): words
  * anywhere, whole words with a space on each side (the text gets a space added at both ends).
  */
+/**
+ * A whole word, plus its form with "ال" ("the") in front when it is an Arabic word without it:
+ * بنز also matches البنز, فحص also matches الفحص (Ahmad: "ال" is just "the").
+ */
+export function wholeWordForms(word: string): string[] {
+  const folded = normalizeText(word);
+  const arabic = /^[\u0600-\u06FF]/.test(folded);
+  return arabic && !folded.startsWith("ال") ? [folded, `ال${folded}`] : [folded];
+}
+
 const topicMatch = (topic: TopicRule) => ({
   tags: topic.tags,
   patterns: [
     ...topic.words.map((word) => `%${normalizeText(word)}%`),
-    ...topic.wholeWords.map((word) => `% ${normalizeText(word)} %`),
+    ...topic.wholeWords.flatMap(wholeWordForms).map((word) => `% ${word} %`),
   ],
   folds: TEXT_FOLDS,
 });
