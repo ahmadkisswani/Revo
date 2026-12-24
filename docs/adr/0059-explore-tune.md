@@ -68,3 +68,10 @@ unchanged. No API shape change and no database change (the `followings` copy alr
 - Folding runs on each post's text only when a topic is chosen, inside the time window. Fine at
   our size; a topics table filled when a post is made can come later if needed.
 - A small app may take two queries for the first page (14 days, then 30). Later pages take one.
+
+## Update after Ahmad's review (native speaker)
+
+- تخميس is confirmed as drifting.
+- Exhaust is written أكزوست: added with its spellings (اكزوست، اكزست، اجزوست).
+- نيسان now matches Nissan as a whole word. It is also the month April in Jordan, so a post about April may sometimes show under JDM; missing every Nissan post would be worse.
+- New topic **Maintenance & inspection (صيانة وفحص)**: فحص، فحص كمبيوتر، تخمين، صيانة، زيت، بنزين، فرامل، بطارية.
