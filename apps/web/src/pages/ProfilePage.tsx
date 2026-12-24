@@ -9,7 +9,6 @@ import { usePersonListings } from "../api/market";
 import { MoreMenu } from "../components/MoreMenu";
 import { useProfile, useToggleBlock, useToggleFollow } from "../api/people";
 import { usePeoplePosts } from "../api/posts";
-import { useSession } from "../api/session";
 import { CarCard } from "../components/CarCard";
 import { ListingCard } from "../components/ListingCard";
 import { PostCard } from "../components/PostCard";
@@ -28,14 +27,13 @@ export const TABS: { id: Tab; label: MessageKey; icon: IconName }[] = [
 export function ProfilePage() {
   const { t, tn } = useI18n();
   const { id = "" } = useParams();
-  const { data: me } = useSession();
   const profile = useProfile(id);
   const follow = useToggleFollow(id);
   const block = useToggleBlock(id);
   const [confirmBlock, setConfirmBlock] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [tab, setTab] = useState<Tab>("posts");
-  const isMe = me?.id === id;
+  const isMe = !!profile.data?.isMe;
   const openChat = useOpenChat();
   const navigate = useNavigate();
   const p = profile.data;

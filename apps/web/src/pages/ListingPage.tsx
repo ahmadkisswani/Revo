@@ -13,7 +13,6 @@ import {
   useMessageSeller,
 } from "../api/market";
 import { useSavedListings, useToggleSaveListing } from "../api/market";
-import { useSession } from "../api/session";
 import { Gallery } from "../components/Gallery";
 import { Icon } from "../components/Icon";
 import { coverOf, listingBadge, usePrice } from "../components/ListingCard";
@@ -28,7 +27,6 @@ export function ListingPage() {
   const { t } = useI18n();
   const { id = "" } = useParams();
   const listing = useListing(id);
-  const { data: user } = useSession();
   const [reporting, setReporting] = useState(false);
 
   return (
@@ -37,7 +35,7 @@ export function ListingPage() {
         <Link to="/market" className="topbar__back">
           {t("app.back")}
         </Link>
-        {listing.data && user && listing.data.seller.id !== user.id ? (
+        {listing.data && !listing.data.mine ? (
           <MoreMenu
             label={t("profile.more")}
             items={[{ label: t("report.report"), danger: true, onSelect: () => setReporting(true) }]}
@@ -55,7 +53,7 @@ export function ListingPage() {
           <p className="notice">{t("market.notFound")}</p>
         </div>
       )}
-      {listing.data && <ListingDetails listing={listing.data} isMine={listing.data.seller.id === user?.id} />}
+      {listing.data && <ListingDetails listing={listing.data} isMine={listing.data.mine} />}
     </>
   );
 }

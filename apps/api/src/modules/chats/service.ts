@@ -138,9 +138,10 @@ export async function unreadChats(env: Env, me: string): Promise<{ count: number
   return { count: inbox.filter((chat) => chat.unread).length, requests: requests.length };
 }
 
-const toMessage = (chatId: string, row: MessageRow): ChatMessage => ({
+const toMessage = (chatId: string, row: MessageRow, me: string): ChatMessage => ({
   id: row.id,
   senderId: row.sender_id,
+  mine: row.sender_id === me,
   body: row.body,
   media: (JSON.parse(row.media) as StoredMedia[]).map((m): ChatMedia =>
     // GIFs come from GIPHY by their checked id; photos and voice from our private storage.
@@ -174,7 +175,14 @@ export async function thread(env: Env, me: string, id: string, cursor?: string):
   ]);
   return {
     chat: chat!,
-    items: page.reverse().map((m) => ({ ...toMessage(id, m), reactions: reactions.get(m.id) ?? [] })),
+    items: page.reverse().map((m) => {
+      const all = reactions.get(m.id) ?? [];
+      return {
+        ...toMessage(id, m, me),
+        reactions: all,
+        myReaction: all.find((r) => r.accountId === me)?.emoji ?? null,
+      };
+    }),
     nextCursor: results.length > PAGE ? page[0]!.created_at : null,
     otherReadAt: theirRead(row, me),
   };
@@ -218,13 +226,17 @@ export async function sendMessage(
     { preview, senderSide: row.a_id === me ? "a" : "b", open: accepts },
   );
   return {
-    message: toMessage(id, {
-      id: messageId,
-      sender_id: me,
-      body: body.trim(),
-      media: JSON.stringify(media),
-      created_at: now,
-    }),
+    message: toMessage(
+      id,
+      {
+        id: messageId,
+        sender_id: me,
+        body: body.trim(),
+        media: JSON.stringify(media),
+        created_at: now,
+      },
+      me,
+    ),
     to,
     /** Still a request: the other person hasn't answered yet. */
     requested: row.status === "request" && !accepts,

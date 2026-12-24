@@ -339,3 +339,15 @@ export async function groupVisibilityRow(env: Env, id: string): Promise<"public"
     .first<{ visibility: "public" | "private" }>();
   return row?.visibility ?? null;
 }
+
+/** Of these groups, the ones where `me` is an active owner or moderator. */
+export async function moderatedGroupIdsOf(env: Env, me: string, groupIds: string[]): Promise<string[]> {
+  const { results } = await env.GROUPS_DB.prepare(
+    `SELECT group_id FROM group_members
+      WHERE account_id = ? AND status = 'active' AND role IN ('owner', 'moderator')
+        AND group_id IN (SELECT value FROM json_each(?))`,
+  )
+    .bind(me, JSON.stringify(groupIds))
+    .all<{ group_id: string }>();
+  return results.map((row) => row.group_id);
+}

@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useSyncExternalStore } from "react";
+import { refreshInbox } from "./inbox-key";
 
 /**
  * Whether the live connection is open. While it is, the server tells the app about new alerts and
@@ -58,10 +59,10 @@ export function useLiveUpdates() {
       } else if (signal.type === "chat") {
         // A private message: the chat, the list and the badge update at once (ADR 0029).
         void queryClient.invalidateQueries({ queryKey: ["chats"] });
+        void refreshInbox(queryClient);
       } else {
         void queryClient.invalidateQueries({ queryKey: ["market", "thread", signal.conversationId] });
-        void queryClient.invalidateQueries({ queryKey: ["market", "conversations"] });
-        void queryClient.invalidateQueries({ queryKey: ["market", "unread"] });
+        void refreshInbox(queryClient);
       }
     };
 

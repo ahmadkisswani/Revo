@@ -10,6 +10,7 @@ import type {
 } from "@revo/contracts";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, upload } from "./client";
+import { refreshInbox } from "./inbox-key";
 import { useSafetyNet } from "./live";
 
 /**
@@ -28,7 +29,6 @@ export interface MarketFilter {
 }
 
 const listingKey = (id: string) => ["market", "listing", id] as const;
-const UNREAD_KEY = ["market", "unread"] as const;
 
 export function useListings(filter: MarketFilter) {
   return useInfiniteQuery({
@@ -118,27 +118,7 @@ export function useMessageSeller(listingId: string) {
   return useMutation({
     mutationFn: (body: string) =>
       api<Conversation>("POST", `/market/listings/${listingId}/messages`, { body }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["market", "conversations"] }),
-  });
-}
-
-export function useConversations() {
-  const every = useSafetyNet(60_000);
-  return useQuery({
-    queryKey: ["market", "conversations"],
-    queryFn: () => api<Conversation[]>("GET", "/market/conversations"),
-    refetchInterval: every,
-  });
-}
-
-/** Drives the dot on the Inbox tab. */
-export function useUnreadCount() {
-  const every = useSafetyNet(60_000);
-  return useQuery({
-    queryKey: UNREAD_KEY,
-    queryFn: () => api<{ count: number }>("GET", "/market/conversations/unread"),
-    refetchInterval: every,
-    select: (data) => data.count,
+    onSuccess: () => refreshInbox(queryClient),
   });
 }
 
@@ -152,7 +132,8 @@ export function useThread(conversationId: string) {
         "GET",
         `/market/conversations/${conversationId}/messages`,
       );
-      queryClient.invalidateQueries({ queryKey: UNREAD_KEY });
+      // Reading marks it read: the Inbox and its tab number change.
+      void refreshInbox(queryClient);
       return thread;
     },
     // Live updates bring new messages at once; this is only the safety net.
@@ -167,7 +148,7 @@ export function useReply(conversationId: string) {
       api<Message>("POST", `/market/conversations/${conversationId}/messages`, { body }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["market", "thread", conversationId] });
-      queryClient.invalidateQueries({ queryKey: ["market", "conversations"] });
+      void refreshInbox(queryClient);
     },
   });
 }

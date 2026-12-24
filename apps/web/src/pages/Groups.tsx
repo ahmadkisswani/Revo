@@ -39,9 +39,9 @@ export function Groups() {
   const [text, setText] = useState("");
   const q = useDebounced(text.trim(), 250);
   const mine = useMyGroups();
+  // Suggestions come without the groups you're in (the server leaves them out, ADR 0054).
   const found = useGroups(q);
-  const mineIds = new Set(mine.data?.map((g) => g.id));
-  const others = (found.data ?? []).filter((g) => q || !mineIds.has(g.id));
+  const others = found.data ?? [];
   return (
     <>
       <header className="topbar">

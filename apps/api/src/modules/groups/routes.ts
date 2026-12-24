@@ -12,7 +12,7 @@ import { tellAfterModeration, tellModeratorsIfAsked } from "./alerts";
 import {
   createGroup,
   deleteGroup,
-  findGroups,
+  discoverGroups,
   getGroup,
   joinGroup,
   leaveGroup,
@@ -41,7 +41,7 @@ const ACTIONS: ModAction[] = [
 export const groupRoutes = new Hono<AppEnv>()
   .use(requireCaller)
   .get("/", async (c) =>
-    c.json({ groups: await findGroups(c.env, callerOf(c).accountId, c.req.query("q")?.slice(0, 60)) }),
+    c.json({ groups: await discoverGroups(c.env, callerOf(c).accountId, c.req.query("q")?.slice(0, 60)) }),
   )
   .get("/mine", async (c) => c.json({ groups: await myGroups(c.env, callerOf(c).accountId) }))
   .post("/", rateLimit("WRITE_LIMITER", "group"), async (c) => {

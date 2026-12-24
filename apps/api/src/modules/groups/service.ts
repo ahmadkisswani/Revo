@@ -1,4 +1,4 @@
-import type { Group, GroupInput, GroupMember, GroupUpdateInput } from "@revo/contracts";
+import type { Group, GroupInput, GroupMember, GroupMemberAction, GroupUpdateInput } from "@revo/contracts";
 import type { Env } from "../../env";
 import { newId } from "../../lib/crypto";
 import { ApiError } from "../../lib/errors";
@@ -21,6 +21,7 @@ import {
   memberRow,
   memberRowsIn,
   memberRowsOf,
+  moderatedGroupIdsOf,
   saveApproval,
   saveBan,
   saveGroupChange,
@@ -61,7 +62,16 @@ function toGroup(row: GroupRow, m: MemberRow | null): Group {
     photoUrl: row.photo_id ? `/api/v1/photos/${row.photo_id}` : null,
     memberCount: row.member_count,
     createdAt: row.created_at,
-    me: m && m.status !== "banned" ? { role: m.role, status: m.status, mutedUntil: m.muted_until } : null,
+    me:
+      m && m.status !== "banned"
+        ? {
+            role: m.role,
+            status: m.status,
+            mutedUntil: m.muted_until,
+            muted: isMuted(m),
+            canModerate: isMod(m),
+          }
+        : null,
     canRead: row.visibility === "public" || isActive(m),
   };
 }
@@ -234,6 +244,8 @@ export async function listMembers(
     role: r.role,
     status: r.status,
     mutedUntil: r.muted_until,
+    muted: isMuted(r),
+    actions: actionsOn(m, me, r),
   }));
 }
 
@@ -340,4 +352,39 @@ export async function groupsICanPostIn(env: Env, me: string, q?: string) {
 /** Whether a group is private (posts in it must stay in it), public, or gone (null). */
 export function groupVisibility(env: Env, id: string) {
   return groupVisibilityRow(env, id);
+}
+
+// ---------------------------------------------------------------- decided here for the apps (ADR 0054)
+
+/** Of these groups, the ones `me` moderates (so they may delete posts there), in one query. */
+export async function groupsIModerate(env: Env, me: string, groupIds: string[]): Promise<Set<string>> {
+  const unique = [...new Set(groupIds)];
+  if (unique.length === 0) return new Set();
+  return new Set(await moderatedGroupIdsOf(env, me, unique));
+}
+
+/**
+ * What a moderator (or the owner) may do to one person in the member lists, in menu order; the
+ * same rules `moderate` checks. Moderators act on members; only the owner acts on moderators,
+ * makes moderators or hands the group over; nobody acts on themselves or on the owner.
+ */
+function actionsOn(mine: MemberRow | null, me: string, theirs: MemberRow): GroupMemberAction[] {
+  if (!isMod(mine) || theirs.account_id === me || theirs.role === "owner") return [];
+  const owner = mine!.role === "owner";
+  if (theirs.role === "moderator" && !owner) return [];
+  if (theirs.status === "pending") return ["approve", "reject"];
+  if (theirs.status === "invited") return [];
+  if (theirs.status === "banned") return ["unban"];
+  return [
+    isMuted(theirs) ? "unmute" : "mute",
+    "remove",
+    "ban",
+    ...(owner ? ([theirs.role === "moderator" ? "member" : "moderator", "owner"] as const) : []),
+  ];
+}
+
+/** Group suggestions and search (GET /groups): suggestions leave out groups I'm already in. */
+export async function discoverGroups(env: Env, me: string, q?: string): Promise<Group[]> {
+  const groups = await findGroups(env, me, q);
+  return q?.trim() ? groups : groups.filter((group) => !group.me);
 }

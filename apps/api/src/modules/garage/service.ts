@@ -16,7 +16,8 @@ import {
   type CarRow,
 } from "./repository";
 
-export const toCar = (row: CarRow): Car => ({
+/** A car; with `me` (the person asking) it also says whether it is theirs (ADR 0054). */
+export const toCar = (row: CarRow, me?: string): Car => ({
   id: row.id,
   ownerId: row.owner_id,
   make: row.make,
@@ -25,10 +26,11 @@ export const toCar = (row: CarRow): Car => ({
   nickname: row.nickname,
   photoUrl: row.photo_id ? `/api/v1/photos/${row.photo_id}` : null,
   createdAt: row.created_at,
+  ...(me !== undefined ? { mine: row.owner_id === me } : {}),
 });
 
-export async function listCars(env: Env, ownerId: string): Promise<Car[]> {
-  return (await carRowsOfOwner(env, ownerId)).map(toCar);
+export async function listCars(env: Env, ownerId: string, me: string = ownerId): Promise<Car[]> {
+  return (await carRowsOfOwner(env, ownerId)).map((row) => toCar(row, me));
 }
 
 async function findRow(env: Env, carId: string): Promise<CarRow> {
@@ -37,8 +39,8 @@ async function findRow(env: Env, carId: string): Promise<CarRow> {
   return row;
 }
 
-export async function getCar(env: Env, carId: string): Promise<Car> {
-  return toCar(await findRow(env, carId));
+export async function getCar(env: Env, carId: string, me?: string): Promise<Car> {
+  return toCar(await findRow(env, carId), me);
 }
 
 /** Only the owner may change a car; others get 404, so car ids cannot be probed. */
@@ -73,7 +75,7 @@ export async function addCar(env: Env, ownerId: string, input: CarInput, ownerNa
   };
   // The car and its event are saved together or not at all.
   await insertCar(env, row, now, event);
-  return { car: toCar(row), eventId: event.id };
+  return { car: toCar(row, ownerId), eventId: event.id };
 }
 
 export async function updateCar(env: Env, ownerId: string, carId: string, input: UpdateCarInput) {
@@ -86,7 +88,7 @@ export async function updateCar(env: Env, ownerId: string, carId: string, input:
     nickname: input.nickname ?? null,
     at: nowIso(),
   });
-  return toCar(row!);
+  return toCar(row!, ownerId);
 }
 
 export async function removeCar(env: Env, photos: PhotoStore, ownerId: string, carId: string) {
@@ -106,5 +108,5 @@ export async function setPhoto(
   const photoId = await photos.put(photo.bytes, photo.type);
   await saveCarPhotoId(env, carId, photoId, nowIso());
   if (row.photo_id) await photos.delete(row.photo_id);
-  return toCar({ ...row, photo_id: photoId });
+  return toCar({ ...row, photo_id: photoId }, ownerId);
 }

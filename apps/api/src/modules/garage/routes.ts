@@ -14,7 +14,9 @@ import { decodeVin } from "./vin";
 export const garageRoutes = new Hono<AppEnv>()
   .use(requireCaller)
   .get("/me", async (c) => c.json(await listCars(c.env, callerOf(c).accountId)))
-  .get("/people/:accountId", async (c) => c.json(await listCars(c.env, c.req.param("accountId"))))
+  .get("/people/:accountId", async (c) =>
+    c.json(await listCars(c.env, c.req.param("accountId"), callerOf(c).accountId)),
+  )
   .get("/vin/:vin", rateLimit("WRITE_LIMITER", "vin"), async (c) =>
     c.json(await decodeVin(c.req.param("vin"))),
   )
@@ -26,7 +28,7 @@ export const garageRoutes = new Hono<AppEnv>()
     c.executionCtx.waitUntil(relayOutbox(c.env, "GARAGE_DB", [eventId]).catch(() => undefined));
     return c.json(car, 201);
   })
-  .get("/cars/:id", async (c) => c.json(await getCar(c.env, c.req.param("id"))))
+  .get("/cars/:id", async (c) => c.json(await getCar(c.env, c.req.param("id"), callerOf(c).accountId)))
   .patch("/cars/:id", rateLimit("WRITE_LIMITER", "car"), async (c) => {
     const input = await parseBody(c.req.raw, updateCarInput);
     await screen(c, input.nickname);
