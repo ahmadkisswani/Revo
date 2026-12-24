@@ -2926,10 +2926,14 @@ aside .suggest {
    on phones. Trending tags and people to follow are full-width rows between the photos. */
 .explore {
   display: grid;
+  /* One column no wider than the page: the sideways-scrolling rows (trending, people) must not
+     stretch it when they sit outside the photo grid (loading, failed or empty). */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
 }
 .explore__break {
   grid-column: 1 / -1;
+  min-width: 0;
   padding: var(--space-4) var(--space-5);
 }
 .explore__break:empty {

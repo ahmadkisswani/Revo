@@ -58,7 +58,10 @@ whole words need a space after them.
 cost time; now they run once per post.
 
 **Web.** Trending tags and People to follow now also show while Explore loads and when it fails.
-They come from their own API calls, so they don't need the grid.
+They come from their own API calls, so they don't need the grid. The Explore column is now
+`minmax(0, 1fr)`: before, these sideways-scrolling rows made the page wider than the phone when
+they sat outside the photo grid (this already happened when a topic had no photos).
+Screenshots: `docs/screenshots/explore-fast-failed-en.png`, `-failed-ar.png`, `-loading-en.png`.
 
 ## Speed
 
