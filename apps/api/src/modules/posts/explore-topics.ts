@@ -270,7 +270,27 @@ export const EXPLORE_TOPICS: TopicRule[] = [
       "فرامل",
       "بطاريه",
     ],
-    wholeWords: ["فحص", "الفحص", "بنزين", "البنزين", "service"],
+    wholeWords: ["فحص", "service"],
+  },
+  {
+    id: "electric",
+    label: { en: "Electric & hybrid", ar: "كهربا وهايبرد" },
+    tags: ["ev", "electric", "hybrid", "tesla", "كهربا", "كهرباء", "هايبرد", "هايبريد", "تسلا"],
+    words: [
+      "electric car",
+      "plug in",
+      "hybrid",
+      "tesla",
+      "سياره كهربا",
+      "سياره كهرباء",
+      "كهربائيه",
+      "هايبرد",
+      "هايبريد",
+      "تسلا",
+      "شحن السياره",
+    ],
+    // Plain بنزين (petrol) is left out: almost every car runs on it, it would match too much.
+    wholeWords: ["ev", "كهربا", "كهرباء", "byd"],
   },
   {
     id: "detailing",

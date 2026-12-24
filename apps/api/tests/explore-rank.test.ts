@@ -139,7 +139,11 @@ describe("explore topics", () => {
     ["drift", "تخميس على الحلبه"],
     ["maintenance", "فحص كمبيوتر قبل الشراء"],
     ["maintenance", "تخمين السياره كم؟"],
-    ["maintenance", "سعر البنزين ارتفع"],
+    ["maintenance", "عملت الفحص اليوم"],
+    ["mercedes", "البنز الجديد"],
+    ["electric", "سيارتي كهربا مش بنزين"],
+    ["electric", "الكهربا أوفر من البنزين"],
+    ["electric", "هايبرد ولا بنزين؟"],
     ["off-road", "رحلة أوف رود"],
     ["off-road", "جيب رانجلر"],
     ["detailing", "تلميع كامل"],
@@ -154,6 +158,9 @@ describe("explore topics", () => {
   it.each([
     // Benzine (petrol) is not Mercedes-Benz.
     ["mercedes", "سعر البنزين ارتفع"],
+    // Petrol alone is not a topic: too common.
+    ["maintenance", "سعر البنزين ارتفع"],
+    ["electric", "سعر البنزين ارتفع"],
     // "bring" in everyday Jordanian talk, not a Jeep.
     ["off-road", "بجيب القهوة"],
     // A rate or average, not a modified car.
