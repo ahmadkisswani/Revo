@@ -32,6 +32,22 @@ const FAKE_GIFS: Record<string, { id: string; rating: string; title: string; ima
     images: { fixed_width: { width: "200", height: "200" } },
   },
 };
+/**
+ * What the fake moderation model flags, and how sure it is (0–1), like OpenAI's answer.
+ * TESTHARASS is flagged but below the posting threshold (ADR 0066): it can be posted, and only
+ * matters once reported (ADR 0046). TESTVIOLENT is plain violence (a crash): never blocked.
+ */
+const FAKE_MODERATION_MARKERS: [word: string, flag: string, score: number][] = [
+  ["TESTHARASS", "harassment", 0.6],
+  ["TESTVIOLENT", "violence", 0.9],
+  ["TESTBULLY", "harassment", 0.95],
+  ["TESTTHREAT", "harassment/threatening", 0.9],
+  ["TESTTHREAT", "harassment", 0.85],
+  ["TESTTHREAT", "violence", 0.85],
+  ["TESTSELFHARM", "self-harm/instructions", 0.9],
+  ["TESTHATE", "hate", 0.9],
+];
+
 /** Words the fake moderation model flags once a test armed them, with each flag's score. */
 const ARMED = new Map<string, Record<string, number>>();
 function startFakeGiphy(): Promise<void> {
@@ -58,13 +74,13 @@ function startFakeGiphy(): Promise<void> {
       req.on("end", () => {
         const input = (JSON.parse(raw || "{}") as { input?: { type: string; text?: string }[] }).input ?? [];
         const text = input.map((i) => i.text ?? "").join(" ");
-        const categories: Record<string, boolean> = {
-          harassment: text.includes("TESTHARASS"),
-          violence: text.includes("TESTVIOLENT"),
-        };
-        const category_scores: Record<string, number> = Object.fromEntries(
-          Object.entries(categories).map(([flag, on]) => [flag, on ? 0.9 : 0.01]),
-        );
+        const categories: Record<string, boolean> = {};
+        const category_scores: Record<string, number> = {};
+        for (const [word, flag, score] of FAKE_MODERATION_MARKERS) {
+          if (!text.includes(word)) continue;
+          categories[flag] = true;
+          category_scores[flag] = Math.max(category_scores[flag] ?? 0, score);
+        }
         // Words a test armed (ADR 0067): clean when posted, flagged when reported later.
         for (const [word, flags] of ARMED)
           if (text.includes(word))

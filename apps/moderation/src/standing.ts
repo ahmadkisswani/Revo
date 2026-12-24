@@ -1,18 +1,32 @@
-import type { ModerationAction, ModerationCategory } from "@revo/contracts";
+import type { ModerationAction, ModerationCategory, ModerationPlace } from "@revo/contracts";
 import { DAY_MS, newId, nowIso } from "@revo/server-kit";
 
 /**
  * The rules, like other big apps:
  * - Bad words: each block is a strike. 3 strikes in 30 days → a warning. Another strike
  *   within 30 days of the warning → a suspension.
- * - Hate, sexual content, child abuse, violence: a suspension at once.
+ * - Bullying and insults ("harassment", ADR 0066) count like bad words: a normal strike.
+ * - Hate, sexual content, child abuse, violence, threats and self-harm instructions: a
+ *   suspension at once.
  * - Suspensions grow: 3 days, then 30 days, then a ban.
  */
 const WINDOW_MS = 30 * DAY_MS;
 const STRIKES_FOR_WARNING = 3;
 const SUSPENSIONS_MS = [3 * DAY_MS, 30 * DAY_MS];
 export const BANNED_UNTIL = "9999-12-31T00:00:00.000Z";
-const SEVERE = new Set<ModerationCategory>(["hate", "sexual", "child", "violence"]);
+const SEVERE = new Set<ModerationCategory>(["hate", "sexual", "child", "violence", "threat", "self-harm"]);
+
+/**
+ * strikes.category only allows the first five kinds (a CHECK the table can't drop without a
+ * rebuild), so newer kinds are kept in `detail` and the old column gets the closest old kind
+ * with the same weight: bullying is a normal strike like bad words; threats and self-harm
+ * instructions are serious like violence. The real kind is COALESCE(detail, category).
+ */
+const STORED_AS: Partial<Record<ModerationCategory, ModerationCategory>> = {
+  harassment: "words",
+  threat: "violence",
+  "self-harm": "violence",
+};
 
 export interface Env {
   MODERATION_DB: D1Database;
@@ -23,13 +37,23 @@ export async function recordStrike(
   accountId: string,
   category: ModerationCategory,
   excerpt: string,
+  place?: ModerationPlace | null,
 ): Promise<{ action: ModerationAction; until: string | null }> {
   const now = Date.now();
   const since = new Date(now - WINDOW_MS).toISOString();
   const [, recent, warning, suspensions] = await env.MODERATION_DB.batch([
     env.MODERATION_DB.prepare(
-      "INSERT INTO strikes (id, account_id, category, excerpt, created_at) VALUES (?, ?, ?, ?, ?)",
-    ).bind(newId(), accountId, category, excerpt.slice(0, 280), nowIso()),
+      `INSERT INTO strikes (id, account_id, category, detail, place, excerpt, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    ).bind(
+      newId(),
+      accountId,
+      STORED_AS[category] ?? category,
+      STORED_AS[category] ? category : null,
+      place ?? null,
+      excerpt.slice(0, 280),
+      nowIso(),
+    ),
     env.MODERATION_DB.prepare(
       "SELECT COUNT(*) AS n FROM strikes WHERE account_id = ? AND created_at > ?",
     ).bind(accountId, since),

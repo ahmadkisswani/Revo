@@ -193,9 +193,20 @@ export async function applyReportRows(
     statements.push(
       db
         .prepare(
-          `INSERT INTO strikes (id, account_id, category, excerpt, created_at) SELECT ?, ?, ?, ?, ? WHERE ${OPEN_REPORTS}`,
+          `INSERT INTO strikes (id, account_id, category, detail, place, excerpt, created_at)
+           SELECT ?, ?, ?, ?, ?, ?, ? WHERE ${OPEN_REPORTS}`,
         )
-        .bind(strikeId, d.ownerId, strikeCategory(d.category), d.strike.excerpt.slice(0, 280), at, ...open),
+        .bind(
+          strikeId,
+          d.ownerId,
+          strikeCategory(d.category),
+          // The real kind when the old column can't hold it (ADR 0066), and where it was.
+          strikeCategory(d.category) === d.category ? null : d.category,
+          d.kind,
+          d.strike.excerpt.slice(0, 280),
+          at,
+          ...open,
+        ),
     );
   if (d.action)
     statements.push(
@@ -250,7 +261,7 @@ const DECISION_COLUMNS = `d.id, d.source, d.kind, d.target_id, d.parent_id, d.ow
 /** The newest decisions, for the admin log. */
 export async function latestDecisions(env: Env, limit: number): Promise<DecisionRow[]> {
   const { results } = await env.MODERATION_DB.prepare(
-    `SELECT ${DECISION_COLUMNS} FROM decisions d ORDER BY d.decided_at DESC, d.id LIMIT ?`,
+    `SELECT ${DECISION_COLUMNS} FROM decisions d ORDER BY d.decided_at DESC, d.rowid DESC LIMIT ?`,
   )
     .bind(limit)
     .all<DecisionRow>();

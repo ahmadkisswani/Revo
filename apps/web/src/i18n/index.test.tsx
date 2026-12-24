@@ -57,3 +57,56 @@ describe("languages", () => {
     expect(Object.keys(ar).sort()).toEqual(Object.keys(en).sort());
   });
 });
+
+describe("why something can't be posted (ADR 0066)", () => {
+  function Problem({ code }: { code: string }) {
+    const { error } = useI18n();
+    return <p data-testid="problem">{error(code)}</p>;
+  }
+
+  it("says the reason and what happened to the account", () => {
+    render(
+      <I18nProvider language="en">
+        <Problem code="content.warning.harassment" />
+      </I18nProvider>,
+    );
+    const text = screen.getByTestId("problem").textContent ?? "";
+    expect(text).toContain(en["error.content.reason.harassment"]);
+    expect(text).toContain(en["error.content.next.warning"]);
+  });
+
+  it("says it in Arabic too", async () => {
+    render(
+      <I18nProvider language="ar">
+        <Problem code="content.suspended.threat" />
+      </I18nProvider>,
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId("problem")).toHaveTextContent(ar["error.content.reason.threat"]),
+    );
+    expect(screen.getByTestId("problem")).toHaveTextContent(ar["error.content.next.suspended"]);
+  });
+
+  it("falls back to the general message for a reason it doesn't know", () => {
+    render(
+      <I18nProvider language="en">
+        <Problem code="content.blocked.something-new" />
+      </I18nProvider>,
+    );
+    expect(screen.getByTestId("problem")).toHaveTextContent(en["error.content.blocked"]);
+  });
+
+  it("has a reason for every kind the server can send", () => {
+    for (const reason of [
+      "words",
+      "hate",
+      "sexual",
+      "child",
+      "violence",
+      "harassment",
+      "threat",
+      "self-harm",
+    ])
+      expect(`error.content.reason.${reason}` in en).toBe(true);
+  });
+});

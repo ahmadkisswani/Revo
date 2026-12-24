@@ -232,3 +232,16 @@ describe("appeals against the super admin's own suspension", () => {
     expect(d1.count("SELECT COUNT(*) AS n FROM appeals WHERE status = 'open'")).toBe(1);
   });
 });
+
+describe("strikes from reports", () => {
+  it("keep the real kind and where it was", async () => {
+    model.flag("BULLY", { harassment: 0.9 });
+    await report("p1", "BULLY");
+    await decide("p1");
+    expect(d1.sqlite.prepare("SELECT category, detail, place FROM strikes").get()).toEqual({
+      category: "words",
+      detail: "harassment",
+      place: "post",
+    });
+  });
+});

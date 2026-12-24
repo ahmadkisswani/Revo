@@ -1,6 +1,6 @@
 import type { ModerationCategory } from "@revo/contracts";
 import { openAiPhoto, openAiText } from "./openai";
-import { hasBadWords } from "./words";
+import { wordProblem } from "./words";
 
 /** Llama Guard 3 hazard codes Revo blocks. Others (advice, privacy, elections…) don't apply here. */
 const BLOCKED: Record<string, ModerationCategory> = {
@@ -77,14 +77,15 @@ async function llamaGuard(env: CheckEnv, text: string): Promise<ModerationCatego
 }
 
 /**
- * Llama Guard first (Cloudflare, free daily share); when it can't check, OpenAI (free).
- * If neither can, the text is allowed: being down must not stop people posting, and the word
- * list already ran.
+ * OpenAI first (free, no daily cap, and the only one of the two that sees bullying and threats,
+ * with a score for how sure it is: ADR 0066). When it can't answer, Llama Guard (Cloudflare,
+ * free daily share). If neither can, the text is allowed: being down must not stop people
+ * posting, and the word list already ran.
  */
 async function aiVerdict(env: CheckEnv, text: string): Promise<ModerationCategory | null> {
-  const first = await llamaGuard(env, text);
+  const first = await openAiText(env, text.slice(0, MAX_AI_CHARS));
   if (first !== undefined) return first;
-  return (await openAiText(env, text.slice(0, MAX_AI_CHARS))) ?? null;
+  return (await llamaGuard(env, text)) ?? null;
 }
 
 /** The first problem in any of the photos, or null. Checked side by side. */
@@ -96,10 +97,12 @@ export async function findPhotoProblem(
   return verdicts.find((verdict): verdict is ModerationCategory => typeof verdict === "string") ?? null;
 }
 
-/** The first problem in any of the texts, or null. Bad words first: free and instant. */
+/** The first problem in any of the texts, or null. The word list first: free and instant. */
 export async function findProblem(env: CheckEnv, texts: string[]): Promise<ModerationCategory | null> {
   const parts = texts.map((text) => text.trim()).filter(Boolean);
   if (parts.length === 0) return null;
-  if (parts.some(hasBadWords)) return "words";
+  const words = parts.map(wordProblem);
+  for (const category of ["threat", "words", "harassment"] as const)
+    if (words.includes(category)) return category;
   return aiVerdict(env, parts.join("\n\n"));
 }

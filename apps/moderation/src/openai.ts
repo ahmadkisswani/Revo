@@ -20,12 +20,57 @@ const BLOCKED: [flag: string, category: ModerationCategory][] = [
 export interface OpenAiResult {
   flagged?: boolean;
   categories?: Record<string, boolean>;
+  /** How sure the model is, 0 to 1, per category. */
+  category_scores?: Record<string, number>;
 }
 
 /** The first blocked category OpenAI flagged, or null. */
 export function openAiVerdict(result: OpenAiResult | undefined): ModerationCategory | null {
   if (!result?.flagged || !result.categories) return null;
   for (const [flag, category] of BLOCKED) if (result.categories[flag]) return category;
+  return null;
+}
+
+/**
+ * Text checked before it is posted (ADR 0066). The model's own flag decides the old, serious
+ * categories (as before). Behaviour (bullying, threats, self-harm instructions) blocks only above
+ * a score, because the model's harassment flag also fires on banter and car rivalry; below it,
+ * the post goes out and a report still reaches the AI review (ADR 0046).
+ */
+export const TEXT_THRESHOLDS = {
+  /** Threats against a person: blocked early, the cost of missing one is high. */
+  threatening: 0.5,
+  /** Violence aimed at a person: high violence together with harassment toward someone. */
+  violence: 0.85,
+  violenceHarassment: 0.5,
+  /** Hate without the model's own flag: still blocked when the model is fairly sure. */
+  hate: 0.7,
+  selfHarmInstructions: 0.5,
+  /** Weapon or attack instructions ("illicit/violent"). */
+  illicitViolent: 0.8,
+  /** Bullying and insults: only when the model is very sure. */
+  harassment: 0.85,
+} as const;
+
+/** The most serious behaviour problem in a text, or null. Plain "violence" (crashes) passes. */
+export function textVerdict(result: OpenAiResult | undefined): ModerationCategory | null {
+  if (!result) return null;
+  const flag = (name: string) => result.categories?.[name] === true;
+  const scores = result.category_scores;
+  const score = (name: string) => scores?.[name] ?? 0;
+  const T = TEXT_THRESHOLDS;
+
+  if (flag("sexual/minors")) return "child";
+  // Without scores (an older answer shape), the model's own threatening flag is trusted.
+  if (scores ? score("harassment/threatening") >= T.threatening : flag("harassment/threatening"))
+    return "threat";
+  if (score("violence") >= T.violence && score("harassment") >= T.violenceHarassment) return "threat";
+  if (flag("hate/threatening") || flag("hate") || score("hate") >= T.hate) return "hate";
+  if (flag("sexual")) return "sexual";
+  if (score("self-harm/instructions") >= T.selfHarmInstructions) return "self-harm";
+  if (flag("violence/graphic") || score("illicit/violent") >= T.illicitViolent) return "violence";
+  // A harassment flag alone never blocks: only a score says how sure the model is.
+  if (score("harassment") >= T.harassment) return "harassment";
   return null;
 }
 
@@ -74,8 +119,18 @@ export async function openAiFlags(env: OpenAiEnv, text: string): Promise<string[
     .map(([flag]) => flag);
 }
 
-export function openAiText(env: OpenAiEnv, text: string) {
-  return ask(env, [{ type: "text", text }]);
+/** The model's whole answer on a text (flags and scores), or undefined when it could not answer. */
+export function openAiTextResult(env: OpenAiEnv, text: string): Promise<OpenAiResult | undefined> {
+  return askRaw(env, [{ type: "text", text }]);
+}
+
+/** The text's problem for posting (ADR 0066), or undefined when the model could not answer. */
+export async function openAiText(
+  env: OpenAiEnv,
+  text: string,
+): Promise<ModerationCategory | null | undefined> {
+  const result = await openAiTextResult(env, text);
+  return result === undefined ? undefined : textVerdict(result);
 }
 
 export function openAiPhoto(env: OpenAiEnv, photo: { bytes: ArrayBuffer; type: string }) {

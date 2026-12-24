@@ -1,4 +1,4 @@
-import type { ModerationResult } from "@revo/contracts";
+import type { ModerationCategory, ModerationPlace, ModerationResult } from "@revo/contracts";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { findPhotoProblem, findProblem, type CheckEnv } from "./check";
 import { recordStrike, suspendedUntil } from "./standing";
@@ -21,12 +21,13 @@ export default class ModerationService extends WorkerEntrypoint<Env> {
 
   /**
    * Checks text before it is published. A problem is recorded as a strike, and the answer
-   * says what happened to the account: blocked only, warned, or suspended.
+   * says what happened to the account: blocked only, warned, or suspended. `place` is kept on
+   * the strike (ADR 0066).
    */
-  async check(me: string, texts: string[]): Promise<ModerationResult> {
+  async check(me: string, texts: string[], place?: ModerationPlace): Promise<ModerationResult> {
     const category = await findProblem(this.env, texts);
     if (!category) return { ok: true };
-    const { action, until } = await recordStrike(this.env, me, category, texts.join("\n"));
+    const { action, until } = await recordStrike(this.env, me, category, texts.join("\n"), place);
     return { ok: false, category, action, until };
   }
 
@@ -34,10 +35,15 @@ export default class ModerationService extends WorkerEntrypoint<Env> {
    * Checks photos before they are saved (nudity, child abuse, graphic violence). Same strikes
    * as text. Without OPENAI_API_KEY (local development) photos are not checked.
    */
-  async checkPhotos(me: string, photos: { bytes: ArrayBuffer; type: string }[]): Promise<ModerationResult> {
+  async checkPhotos(
+    me: string,
+    photos: { bytes: ArrayBuffer; type: string }[],
+    place?: ModerationPlace,
+  ): Promise<ModerationResult> {
     const category = await findPhotoProblem(this.env, photos);
     if (!category) return { ok: true };
-    const { action, until } = await recordStrike(this.env, me, category, `[photo, ${photos.length} sent]`);
+    const excerpt = `[photo, ${photos.length} sent]`;
+    const { action, until } = await recordStrike(this.env, me, category, excerpt, place);
     return { ok: false, category, action, until };
   }
 
@@ -45,12 +51,12 @@ export default class ModerationService extends WorkerEntrypoint<Env> {
    * Checks a voice note (ADR 0035): what was said is turned into text, then the same text rules
    * apply. A problem is a strike like any other; the strike keeps the words, not the audio.
    */
-  async checkVoice(me: string, audio: ArrayBuffer): Promise<ModerationResult> {
+  async checkVoice(me: string, audio: ArrayBuffer, place?: ModerationPlace): Promise<ModerationResult> {
     const said = await transcribe(this.env, audio);
     if (!said) return { ok: true };
     const category = await findProblem(this.env, [said]);
     if (!category) return { ok: true };
-    const { action, until } = await recordStrike(this.env, me, category, `[voice] ${said}`);
+    const { action, until } = await recordStrike(this.env, me, category, `[voice] ${said}`, place);
     return { ok: false, category, action, until };
   }
 
@@ -102,5 +108,13 @@ export default class ModerationService extends WorkerEntrypoint<Env> {
   }
   decideAppeal(id: string, accept: boolean, by: string) {
     return reports.decideAppeal(this.env, id, accept, by);
+  }
+
+  /**
+   * Checks text from someone who has no account yet (the name typed at sign-up, ADR 0066):
+   * the same rules, but there is nobody to give a strike to, so it only says what is wrong.
+   */
+  async checkOnly(texts: string[]): Promise<ModerationCategory | null> {
+    return findProblem(this.env, texts);
   }
 }

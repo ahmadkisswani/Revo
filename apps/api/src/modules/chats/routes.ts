@@ -71,7 +71,7 @@ export const chatRoutes = new Hono<AppEnv>()
     const caller = callerOf(c);
     const input = await parseBody(c.req.raw, shareInput);
     const note = input.note ?? "";
-    if (note) await screen(c, note);
+    if (note) await screen(c, "message", note);
     const { result, chats, events } = await share(c.env, caller, input, note);
     c.executionCtx.waitUntil(
       Promise.all([
@@ -168,9 +168,9 @@ export const chatRoutes = new Hono<AppEnv>()
       voice = { bytes, type };
     }
     // The same rules as posts: bad words, racism and adult photos are stopped (ADR 0016).
-    await screen(c, text);
-    if (photos.length) await screenPhotos(c, photos);
-    if (voice) await screenVoice(c, voice.bytes);
+    await screen(c, "message", text);
+    if (photos.length) await screenPhotos(c, "message", photos);
+    if (voice) await screenVoice(c, "message", voice.bytes);
 
     const stored: { kind: "photo" | "voice" | "gif"; id: string; ms?: number; w?: number; h?: number }[] = [];
     if (gifId) {
