@@ -1,5 +1,5 @@
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { exportJWK, generateKeyPair } from "jose";
 import { createServer, type Server } from "node:http";
 import path from "node:path";
@@ -14,6 +14,8 @@ const WRANGLER = path.resolve(process.cwd(), "../../node_modules/wrangler/bin/wr
 let child: ChildProcess | undefined;
 let giphy: Server | undefined;
 export const FAKE_GIPHY_PORT = TEST_PORT + 11;
+const MODERATION_VARS = path.resolve(process.cwd(), "../moderation/.dev.vars");
+let wroteModerationVars = false;
 
 /** A stand-in for GIPHY (ADR 0034): one clean GIF and one adult GIF, so tests never call GIPHY. */
 const FAKE_GIFS: Record<string, { id: string; rating: string; title: string; images: object }> = {
@@ -46,6 +48,21 @@ function startFakeGiphy(): Promise<void> {
           "base64",
         ),
       );
+    }
+    // Also stands in for OpenAI's moderation model (ADR 0046): flags only test marker words.
+    if (url.pathname === "/v1/moderations") {
+      let raw = "";
+      req.on("data", (chunk) => (raw += chunk));
+      req.on("end", () => {
+        const input = (JSON.parse(raw || "{}") as { input?: { type: string; text?: string }[] }).input ?? [];
+        const text = input.map((i) => i.text ?? "").join(" ");
+        const categories: Record<string, boolean> = {
+          harassment: text.includes("TESTHARASS"),
+          violence: text.includes("TESTVIOLENT"),
+        };
+        send(200, { results: [{ flagged: Object.values(categories).some(Boolean), categories }] });
+      });
+      return;
     }
     if (url.searchParams.get("api_key") !== "test-giphy-key") return send(401, {});
     if (/^\/v1\/(gifs|stickers)\/(trending|search)$/.test(url.pathname)) {
@@ -148,6 +165,20 @@ export async function setup() {
     ].join("\n"),
   );
 
+  // The moderation Worker reads its own .dev.vars (--env-file only reaches the main Worker).
+  // Written only for the test run, and only when the developer has none of their own.
+  if (!existsSync(MODERATION_VARS)) {
+    writeFileSync(
+      MODERATION_VARS,
+      [
+        "OPENAI_API_KEY=test-openai-key",
+        `OPENAI_MODERATION_URL=http://127.0.0.1:${FAKE_GIPHY_PORT}/v1/moderations`,
+        "# written by apps/api/tests/global-setup.ts, removed after the tests",
+      ].join("\n"),
+    );
+    wroteModerationVars = true;
+  }
+
   child = spawn(
     process.execPath,
     [
@@ -179,5 +210,6 @@ export async function setup() {
 
 export async function teardown() {
   child?.kill();
+  if (wroteModerationVars) rmSync(MODERATION_VARS, { force: true });
   giphy?.close();
 }

@@ -851,3 +851,30 @@ body::before {
   border-radius: 999px;
   background: rgb(255 255 255 / 0.2);
 }
+
+/* AI check note on a report (ADR 0046). */
+.queue__ai {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.queue__ai--flagged {
+  color: var(--signal-ink);
+}
+/* Report actions: same size, side by side, never wrapping inside a button. */
+.queue__actions {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 8px;
+}
+.queue__actions .button {
+  width: 100%;
+  min-height: 44px;
+  justify-content: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

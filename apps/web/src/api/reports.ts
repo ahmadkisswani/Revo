@@ -63,3 +63,12 @@ export function useAppeal() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["appeal"] }),
   });
 }
+
+/** Admin: runs the AI check on open reports now (ADR 0046); it also runs every 5 minutes. */
+export function useCheckReportsNow() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<{ removed: number }>("POST", "/admin/reports/check"),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin", "reports"] }),
+  });
+}

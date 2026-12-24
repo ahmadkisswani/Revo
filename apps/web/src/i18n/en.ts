@@ -892,6 +892,10 @@ export const en = {
   "saved.private": "Only you can see what you save.",
   "saved.nonePosts": "Tap the bookmark on a post to keep it here.",
   "saved.noneMarket": "Save a listing to find it again here.",
+  "admin.aiClean": "AI check: no problem found. Spam and scams need your eyes.",
+  "admin.aiFlagged": "AI check: flagged {flags}. Not sure enough to remove it.",
+  "admin.aiCheckNow": "Check with AI now",
+  "admin.aiRemoved": "AI removed {n}",
 } as const;
 
 export type MessageKey = keyof typeof en;

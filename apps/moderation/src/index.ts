@@ -1,8 +1,9 @@
-import type { ModerationResult } from "@revo/contracts";
+import type { ModerationCategory, ModerationResult } from "@revo/contracts";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { findPhotoProblem, findProblem, type CheckEnv } from "./check";
 import { recordStrike, suspendedUntil } from "./standing";
 import * as reports from "./reports";
+import { checkReports, saveCheck } from "./report-checks";
 import { transcribe } from "./voice";
 
 export type Env = CheckEnv;
@@ -63,6 +64,22 @@ export default class ModerationService extends WorkerEntrypoint<Env> {
   }
   openReports() {
     return reports.openReports(this.env);
+  }
+  /** The AI reads open reports (ADR 0046); returns what to take down. */
+  checkReports(limit: number) {
+    return checkReports(this.env, limit);
+  }
+  /** After the API took something down for the AI: note it and give the owner a strike. */
+  async aiRemoved(input: {
+    kind: string;
+    targetId: string;
+    ownerId: string;
+    category: ModerationCategory;
+    snippet: string;
+    flags: string[];
+  }) {
+    await saveCheck(this.env, input.kind, input.targetId, "removed", input.flags);
+    await recordStrike(this.env, input.ownerId, input.category, `[reported] ${input.snippet}`);
   }
   closeReports(kind: string, targetId: string, status: "dismissed" | "removed", by: string) {
     return reports.closeReports(this.env, kind, targetId, status, by);

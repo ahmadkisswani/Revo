@@ -38,7 +38,9 @@ export async function openReports(env: Env): Promise<ReportGroup[]> {
   const { results } = await env.MODERATION_DB.prepare(
     `SELECT kind, target_id, MAX(parent_id) AS parent_id, MAX(owner_id) AS owner_id, MAX(snippet) AS snippet,
             COUNT(*) AS count, GROUP_CONCAT(DISTINCT reason) AS reasons, MIN(created_at) AS first_at,
-            GROUP_CONCAT(NULLIF(note, ''), ' | ') AS notes
+            GROUP_CONCAT(NULLIF(note, ''), ' | ') AS notes,
+            (SELECT c.verdict FROM report_checks c WHERE c.kind = reports.kind AND c.target_id = reports.target_id) AS ai_verdict,
+            (SELECT c.flags FROM report_checks c WHERE c.kind = reports.kind AND c.target_id = reports.target_id) AS ai_flags
        FROM reports WHERE status = 'open'
       GROUP BY kind, target_id ORDER BY count DESC, first_at LIMIT 100`,
   ).all<{
@@ -51,6 +53,8 @@ export async function openReports(env: Env): Promise<ReportGroup[]> {
     reasons: string;
     first_at: string;
     notes: string | null;
+    ai_verdict: string | null;
+    ai_flags: string | null;
   }>();
   return results.map((r) => ({
     kind: r.kind,
@@ -62,6 +66,10 @@ export async function openReports(env: Env): Promise<ReportGroup[]> {
     reasons: r.reasons.split(","),
     firstAt: r.first_at,
     notes: r.notes ? r.notes.slice(0, 600) : "",
+    ai:
+      r.ai_verdict === "flagged" || r.ai_verdict === "clean"
+        ? { verdict: r.ai_verdict, flags: JSON.parse(r.ai_flags ?? "[]") as string[] }
+        : null,
   }));
 }
 

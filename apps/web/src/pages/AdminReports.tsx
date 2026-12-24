@@ -1,7 +1,14 @@
 import type { ReportGroup } from "@revo/contracts";
 import { useState } from "react";
 import { Link } from "react-router";
-import { useDecideAppeal, useDecideReport, useReportQueue, useSuspend } from "../api/reports";
+import {
+  useCheckReportsNow,
+  useDecideAppeal,
+  useDecideReport,
+  useReportQueue,
+  useSuspend,
+} from "../api/reports";
+import { Icon } from "../components/Icon";
 import { useI18n } from "../i18n";
 
 /** Where a reported thing lives in the app, so the admin can look at it first. */
@@ -29,6 +36,7 @@ export function AdminReports() {
   const decide = useDecideReport();
   const suspend = useSuspend();
   const appeal = useDecideAppeal();
+  const check = useCheckReportsNow();
   const [suspending, setSuspending] = useState<string | null>(null);
   const busy = decide.isPending || suspend.isPending || appeal.isPending;
   const reports = queue.data?.reports ?? [];
@@ -88,6 +96,22 @@ export function AdminReports() {
           <h2>
             {t("admin.reports")} ({reports.length})
           </h2>
+          <div className="row">
+            <button
+              type="button"
+              className="button button--soft button--small"
+              disabled={check.isPending || reports.length === 0}
+              onClick={() => check.mutate()}
+            >
+              <Icon name="shield" size={18} />
+              {t("admin.aiCheckNow")}
+            </button>
+            {check.data && (
+              <span className="muted" role="status">
+                {t("admin.aiRemoved").replace("{n}", String(check.data.removed))}
+              </span>
+            )}
+          </div>
           {queue.data && reports.length === 0 && <p className="muted">{t("admin.noReports")}</p>}
           <ul className="queue">
             {reports.map((r) => {
@@ -104,6 +128,14 @@ export function AdminReports() {
                   <p className="queue__snippet" dir="auto">
                     {href ? <Link to={href}>{r.snippet || "—"}</Link> : r.snippet || "—"}
                   </p>
+                  {r.ai && (
+                    <p className={`queue__ai queue__ai--${r.ai.verdict}`}>
+                      <Icon name="shield" size={16} />
+                      {r.ai.verdict === "clean"
+                        ? t("admin.aiClean")
+                        : t("admin.aiFlagged").replace("{flags}", r.ai.flags.join(", "))}
+                    </p>
+                  )}
                   {r.notes && (
                     <p className="muted" dir="auto">
                       “{r.notes}”
@@ -112,7 +144,7 @@ export function AdminReports() {
                   <p className="queue__meta">
                     {t("admin.by")} <Link to={`/people/${r.ownerId}`}>{r.ownerName || r.ownerId}</Link>
                   </p>
-                  <div className="row">
+                  <div className="queue__actions">
                     {r.kind !== "person" && (
                       <button
                         type="button"
@@ -147,7 +179,7 @@ export function AdminReports() {
                     </button>
                     <button
                       type="button"
-                      className="button button--quiet button--small"
+                      className="button button--outline button--small"
                       disabled={busy}
                       onClick={() => setSuspending(suspending === key ? null : key)}
                     >

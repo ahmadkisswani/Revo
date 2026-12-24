@@ -21,6 +21,8 @@ export interface CheckEnv {
   AI_DAILY_CHECKS?: string;
   /** OpenAI's free moderation model: photos, and text when Llama Guard can't check. */
   OPENAI_API_KEY?: string;
+  /** Tests only: a fake moderation model. */
+  OPENAI_MODERATION_URL?: string;
 }
 
 /**
@@ -82,7 +84,7 @@ async function llamaGuard(env: CheckEnv, text: string): Promise<ModerationCatego
 async function aiVerdict(env: CheckEnv, text: string): Promise<ModerationCategory | null> {
   const first = await llamaGuard(env, text);
   if (first !== undefined) return first;
-  return (await openAiText(env.OPENAI_API_KEY, text.slice(0, MAX_AI_CHARS))) ?? null;
+  return (await openAiText(env, text.slice(0, MAX_AI_CHARS))) ?? null;
 }
 
 /** The first problem in any of the photos, or null. Checked side by side. */
@@ -90,7 +92,7 @@ export async function findPhotoProblem(
   env: CheckEnv,
   photos: { bytes: ArrayBuffer; type: string }[],
 ): Promise<ModerationCategory | null> {
-  const verdicts = await Promise.all(photos.map((photo) => openAiPhoto(env.OPENAI_API_KEY, photo)));
+  const verdicts = await Promise.all(photos.map((photo) => openAiPhoto(env, photo)));
   return verdicts.find((verdict): verdict is ModerationCategory => typeof verdict === "string") ?? null;
 }
 

@@ -1,3 +1,4 @@
+import { checkReported } from "./modules/reports/service";
 import { app } from "./app";
 import type { Env } from "./env";
 import type { RevoEvent } from "./events";
@@ -86,6 +87,14 @@ export default {
 
   async scheduled(controller, env, ctx) {
     ctx.waitUntil(relayAllOutboxes(env));
+    // The AI reads new reports and takes down what it is sure about (ADR 0046).
+    ctx.waitUntil(
+      checkReported(env).catch((error) =>
+        console.error(
+          JSON.stringify({ level: "error", message: "AI report check failed", error: String(error) }),
+        ),
+      ),
+    );
     // Keeps the databases small: removes data nobody needs any more (ADR 0028).
     if (isNightlyRun(controller.scheduledTime)) {
       ctx.waitUntil(runRetention(env));

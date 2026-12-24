@@ -876,4 +876,8 @@ export const ar: Record<MessageKey, string> = {
   "saved.private": "أنت فقط ترى ما تحفظه.",
   "saved.nonePosts": "اضغط على علامة الحفظ في أي منشور ليبقى هنا.",
   "saved.noneMarket": "احفظ إعلانًا لتجده هنا لاحقًا.",
+  "admin.aiClean": "فحص الذكاء الاصطناعي: لا مشكلة. الرسائل المزعجة والاحتيال تحتاج نظرك.",
+  "admin.aiFlagged": "فحص الذكاء الاصطناعي: رصد {flags}. غير متأكد بما يكفي لحذفه.",
+  "admin.aiCheckNow": "افحص بالذكاء الاصطناعي الآن",
+  "admin.aiRemoved": "حذف الذكاء الاصطناعي {n}",
 };
