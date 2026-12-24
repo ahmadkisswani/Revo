@@ -819,5 +819,5 @@
   outline-offset: 2px;
 }
 .inbox-search {
-  margin: var(--space-3) 0;
+  margin: 0;
 }
