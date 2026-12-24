@@ -57,6 +57,10 @@ export function Inbox() {
       <>
         <Icon name="camera" size={14} /> {t("chat.photo")}
       </>
+    ) : chat.preview === "[post]" || chat.preview === "[listing]" ? (
+      <>
+        <Icon name="send" size={14} /> {t(chat.preview === "[post]" ? "share.aPost" : "share.aListing")}
+      </>
     ) : chat.preview === "[gif]" ? (
       <>
         <Icon name="gif" size={14} /> GIF

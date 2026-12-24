@@ -739,9 +739,12 @@ export interface Gif {
 }
 
 export interface ChatMedia {
-  kind: "photo" | "voice" | "gif";
-  /** Address to load it from (only the two people in the chat can). */
+  /** post / listing: a shared post or Market listing, shown as a card (ADR 0040). */
+  kind: "photo" | "voice" | "gif" | "post" | "listing";
+  /** Address to load it from (only the two people in the chat can); for shares, the app page. */
   url: string;
+  /** Shares: the post or listing id. */
+  id?: string;
   /** Voice notes: length in milliseconds. */
   ms?: number;
   /** GIFs: size, so the space is kept while it loads. */
@@ -933,3 +936,20 @@ export interface PushLatest {
 }
 export * from "./tags";
 export * from "./details";
+
+/** Share a post or Market listing into chats (ADR 0040): up to 10 people at once, with a note. */
+export const MAX_SHARE_PEOPLE = 10;
+export const shareInput = z.object({
+  kind: z.enum(["post", "listing"], "share.kind"),
+  id: z.string().check(z.minLength(1, "share.id"), z.maxLength(64, "share.id")),
+  to: z
+    .array(z.string().check(z.minLength(1), z.maxLength(64)))
+    .check(z.minLength(1, "share.to"), z.maxLength(MAX_SHARE_PEOPLE, "share.tooMany")),
+  note: z.optional(z.string().check(z.trim(), z.maxLength(500, "share.note"))),
+});
+export type ShareInput = z.infer<typeof shareInput>;
+export interface ShareResult {
+  sent: string[];
+  /** Blocked, closed chats or people who no longer exist; the app marks them. */
+  failed: string[];
+}

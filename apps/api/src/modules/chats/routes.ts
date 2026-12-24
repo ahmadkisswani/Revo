@@ -8,6 +8,7 @@ import {
   MAX_PHOTO_BYTES,
   MAX_VOICE_BYTES,
   MAX_VOICE_MS,
+  shareInput,
 } from "@revo/contracts";
 import { Hono } from "hono";
 import type { AppEnv, Env } from "../../env";
@@ -30,7 +31,11 @@ import {
   thread,
   unreadChats,
   unsendMessage,
+  shareTo,
 } from "./service";
+import { getPost } from "../posts/service";
+import { getListing } from "../market/service";
+import { parseBody } from "../../lib/validation";
 
 const ID = /^[0-9a-f-]{36}$/;
 const mediaKey = (chatId: string, mediaId: string) => `chat/${chatId}/${mediaId}`;
@@ -62,6 +67,32 @@ async function cleanPhoto(
 /** /api/v1/chats — private messages with text, photos and voice notes (ADR 0029). */
 export const chatRoutes = new Hono<AppEnv>()
   .use(requireCaller)
+  // Share a post or Market listing with up to 10 people (ADR 0040).
+  .post("/share", rateLimit("WRITE_LIMITER", "chat-share"), async (c) => {
+    const me = callerOf(c).accountId;
+    const input = await parseBody(c.req.raw, shareInput);
+    // Only what the sharer can see (a 404 otherwise); each person sees it only if they may too.
+    if (input.kind === "post") await getPost(c.env, input.id, me);
+    else await getListing(c.env, input.id);
+    const note = input.note ?? "";
+    if (note) await screen(c, note);
+    const { sent, failed } = await shareTo(c.env, me, input.kind, input.id, input.to, note);
+    c.executionCtx.waitUntil(
+      displayName(c.env, me).then((actor) =>
+        Promise.all(
+          sent.flatMap(({ to, chatId, requested }) => [
+            signal(c.env, to, { type: "chat", chatId }),
+            c.env.ALERTS.notify([to], {
+              kind: requested ? "request" : "message",
+              actor,
+              url: `/chats/${chatId}`,
+            }),
+          ]),
+        ),
+      ),
+    );
+    return c.json({ sent: sent.map((s) => s.to), failed });
+  })
   .get("/", async (c) =>
     c.json({
       chats: await listChats(
