@@ -3,7 +3,8 @@ import type { Env } from "../../env";
 import { ApiError } from "../../lib/errors";
 import { sendMail } from "../../lib/mail";
 import { nowIso } from "../../lib/time";
-import { accountByEmail, accountEmail, adminRows, deleteAdmin, insertAdmin, isAdminRow } from "./repository";
+import { accountByEmail, accountEmail, accountsByIds } from "../auth/public";
+import { adminRows, deleteAdmin, insertAdmin, isAdminRow } from "./repository";
 
 /**
  * Two levels (ADR 0048):
@@ -47,12 +48,17 @@ export interface AdminEntry {
 }
 
 export async function listAdmins(env: Env): Promise<AdminEntry[]> {
-  return (await adminRows(env)).map((r) => ({
-    id: r.id,
-    email: r.email,
-    name: r.display_name,
-    addedAt: r.created_at,
-  }));
+  const rows = await adminRows(env);
+  const accounts = await accountsByIds(
+    env,
+    rows.map((r) => r.account_id),
+  );
+  return rows.flatMap((r) => {
+    const account = accounts.get(r.account_id);
+    return account
+      ? [{ id: account.id, email: account.email, name: account.display_name, addedAt: r.created_at }]
+      : [];
+  });
 }
 
 /** Makes the account with this email an admin and tells them (push and email). */

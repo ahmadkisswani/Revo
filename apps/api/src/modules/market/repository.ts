@@ -402,3 +402,25 @@ export const savedActiveListingRows = (env: Env, me: string) =>
     .bind(me)
     .all<ListingRow>()
     .then((r) => r.results);
+
+// ---------------------------------------------------------------- admin dashboard and data export (ADR 0057)
+
+/** Listings or messages made per day since that day (the admin dashboard). */
+export const createdPerDayRows = (env: Env, table: "listings" | "messages", since: string) =>
+  env.MARKET_DB.prepare(
+    `SELECT substr(created_at, 1, 10) AS day, COUNT(*) AS n FROM ${table} WHERE created_at >= ? GROUP BY day ORDER BY day`,
+  )
+    .bind(since)
+    .all<{ day: string; n: number }>()
+    .then((r) => r.results);
+
+/** Someone's own listings and the messages they sent, as stored ("download my data"). */
+export async function personalMarketRows(env: Env, me: string) {
+  const [listings, marketMessages] = await env.MARKET_DB.batch<Record<string, unknown>>([
+    env.MARKET_DB.prepare("SELECT * FROM listings WHERE seller_id = ?").bind(me),
+    env.MARKET_DB.prepare("SELECT conversation_id, body, created_at FROM messages WHERE sender_id = ?").bind(
+      me,
+    ),
+  ]);
+  return { listings: listings!.results, marketMessages: marketMessages!.results };
+}

@@ -471,44 +471,17 @@ const rowsOf = (db: D1Database, sql: string, me: string) =>
     .all<Row>()
     .then((r) => r.results);
 
-/** Every row about one person, by section, from every database. Unfiltered: the service drops secrets. */
+/** What the people module keeps about someone, as stored ("download my data", ADR 0042, 0057). Unfiltered: the service drops secrets. */
 export async function personalDataRows(env: Env, me: string) {
-  const sections = {
-    account: [
-      env.AUTH_DB,
-      "SELECT id, email, username, display_name, email_verified, created_at FROM accounts WHERE id = ?",
-    ],
-    signInMethods: [env.AUTH_DB, "SELECT provider, email, created_at FROM identities WHERE account_id = ?"],
-    passkeys: [env.AUTH_DB, "SELECT * FROM passkeys WHERE account_id = ?"],
-    sessions: [
-      env.AUTH_DB,
-      "SELECT created_at, last_seen_at, expires_at, revoked_at, user_agent FROM sessions WHERE account_id = ?",
-    ],
-    profile: [env.PEOPLE_DB, "SELECT * FROM profiles WHERE id = ?"],
-    aboutYou: [env.PEOPLE_DB, "SELECT * FROM private_details WHERE account_id = ?"],
-    following: [env.PEOPLE_DB, "SELECT followee_id, created_at FROM follows WHERE follower_id = ?"],
-    followers: [env.PEOPLE_DB, "SELECT follower_id, created_at FROM follows WHERE followee_id = ?"],
-    blocked: [env.PEOPLE_DB, "SELECT blocked_id, created_at FROM blocks WHERE blocker_id = ?"],
-    cars: [env.GARAGE_DB, "SELECT * FROM cars WHERE owner_id = ?"],
-    posts: [env.POSTS_DB, "SELECT * FROM posts WHERE author_id = ? AND deleted_at IS NULL"],
-    comments: [env.POSTS_DB, "SELECT * FROM comments WHERE author_id = ?"],
-    likes: [env.POSTS_DB, "SELECT post_id, created_at FROM likes WHERE account_id = ?"],
-    listings: [env.MARKET_DB, "SELECT * FROM listings WHERE seller_id = ?"],
-    marketMessages: [
-      env.MARKET_DB,
-      "SELECT conversation_id, body, created_at FROM messages WHERE sender_id = ?",
-    ],
-    chatMessages: [env.CHATS_DB, "SELECT chat_id, body, created_at FROM chat_messages WHERE sender_id = ?"],
-    groupsOwned: [env.GROUPS_DB, "SELECT * FROM groups WHERE owner_id = ?"],
-    groupMemberships: [env.GROUPS_DB, "SELECT * FROM group_members WHERE account_id = ?"],
-    activeDays: [
-      env.ANALYTICS_DB,
-      "SELECT day, country, platform, app FROM active_days WHERE account_id = ?",
-    ],
-  } as const satisfies Record<string, readonly [D1Database, string]>;
-  const names = Object.keys(sections) as (keyof typeof sections)[];
-  const rows = await Promise.all(names.map((name) => rowsOf(sections[name][0], sections[name][1], me)));
-  return Object.fromEntries(names.map((name, i) => [name, rows[i]!])) as Record<keyof typeof sections, Row[]>;
+  const db = env.PEOPLE_DB;
+  const [profile, aboutYou, following, followers, blocked] = await Promise.all([
+    rowsOf(db, "SELECT * FROM profiles WHERE id = ?", me),
+    rowsOf(db, "SELECT * FROM private_details WHERE account_id = ?", me),
+    rowsOf(db, "SELECT followee_id, created_at FROM follows WHERE follower_id = ?", me),
+    rowsOf(db, "SELECT follower_id, created_at FROM follows WHERE followee_id = ?", me),
+    rowsOf(db, "SELECT blocked_id, created_at FROM blocks WHERE blocker_id = ?", me),
+  ]);
+  return { profile, aboutYou, following, followers, blocked };
 }
 
 // ---------------------------------------------------------------- for other modules (ADR 0053)

@@ -351,3 +351,14 @@ export async function moderatedGroupIdsOf(env: Env, me: string, groupIds: string
     .all<{ group_id: string }>();
   return results.map((row) => row.group_id);
 }
+
+// ---------------------------------------------------------------- data export (ADR 0057)
+
+/** The groups someone owns and their memberships, as stored ("download my data"). */
+export async function personalGroupRows(env: Env, me: string) {
+  const [groupsOwned, groupMemberships] = await env.GROUPS_DB.batch<Record<string, unknown>>([
+    env.GROUPS_DB.prepare("SELECT * FROM groups WHERE owner_id = ?").bind(me),
+    env.GROUPS_DB.prepare("SELECT * FROM group_members WHERE account_id = ?").bind(me),
+  ]);
+  return { groupsOwned: groupsOwned!.results, groupMemberships: groupMemberships!.results };
+}

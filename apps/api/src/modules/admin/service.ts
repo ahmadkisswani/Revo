@@ -4,16 +4,11 @@ import { ApiError } from "../../lib/errors";
 import { displayNames } from "../people/service";
 import { removeReported } from "../reports/service";
 import { analyse } from "./analysis";
-import {
-  activeOn,
-  activePerDay,
-  activeSince,
-  apiHoursSince,
-  countAccounts,
-  createdPerDay,
-  databaseBytes,
-  topActiveBy,
-} from "./repository";
+import { activeOn, activePerDay, activeSince, apiHoursSince, topActiveBy } from "../../lib/analytics";
+import { databaseBytes } from "../../lib/database-size";
+import { accountsCount, accountsPerDay } from "../auth/public";
+import { marketPerDay } from "../market/public";
+import { postsPerDay } from "../posts/public";
 import { assertMayActOn } from "./roles";
 
 const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
@@ -26,8 +21,8 @@ const SIZED = ["AUTH_DB", "PEOPLE_DB", "GARAGE_DB", "MARKET_DB", "POSTS_DB", "AN
 export async function overview(env: Env): Promise<AdminOverview> {
   const since = daysAgo(29);
   const [totalUsers, signUps, active, dau, wau, mau, countries, platforms, apps] = await Promise.all([
-    countAccounts(env),
-    createdPerDay(env.AUTH_DB, "accounts", since),
+    accountsCount(env),
+    accountsPerDay(env, since),
     activePerDay(env, since),
     activeOn(env, daysAgo(0)),
     activeSince(env, daysAgo(6)),
@@ -36,20 +31,14 @@ export async function overview(env: Env): Promise<AdminOverview> {
     topActiveBy(env, "platform", since),
     topActiveBy(env, "app", since),
   ]);
-  const [posts, likes, comments, listings, messages, hours] = await Promise.all([
-    createdPerDay(env.POSTS_DB, "posts", since),
-    createdPerDay(env.POSTS_DB, "likes", since),
-    createdPerDay(env.POSTS_DB, "comments", since),
-    createdPerDay(env.MARKET_DB, "listings", since),
-    createdPerDay(env.MARKET_DB, "messages", since),
+  const [posts, likes, comments, listings, messages, health] = await Promise.all([
+    postsPerDay(env, "posts", since),
+    postsPerDay(env, "likes", since),
+    postsPerDay(env, "comments", since),
+    marketPerDay(env, "listings", since),
+    marketPerDay(env, "messages", since),
     apiHoursSince(env, hoursAgo(48)),
   ]);
-  const health = hours.map((row) => ({
-    hour: row.hour,
-    requests: row.requests,
-    errors: row.errors,
-    avgMs: row.avg_ms,
-  }));
   const databases = await Promise.all(
     SIZED.map(async (name) => ({
       name: name.replace("_DB", "").toLowerCase(),

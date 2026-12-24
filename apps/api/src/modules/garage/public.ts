@@ -5,6 +5,7 @@
 import type { Car } from "@revo/contracts";
 import type { Env } from "../../env";
 import { sameCarOwnerRows } from "./repository";
+import { personalCarRows } from "./repository";
 import { toCar } from "./service";
 import { carRowsByIds, makesOfOwner, newestCarsOfMakes } from "./repository";
 
@@ -59,4 +60,9 @@ export async function sameCarOwners(env: Env, me: string, ids: string[]): Promis
   if (others.length === 0) return new Map();
   const rows = await sameCarOwnerRows(env, me, others);
   return new Map(rows.map((row) => [row.owner_id, row.title.trim()]));
+}
+
+/** Someone's own cars for "download my data" (ADR 0057). */
+export async function personalGarageData(env: Env, me: string) {
+  return { cars: await personalCarRows(env, me) };
 }
