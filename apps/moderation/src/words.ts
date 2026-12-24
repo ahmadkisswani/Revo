@@ -1,3 +1,4 @@
+import type { ModerationCategory } from "@revo/contracts";
 import { RegExpMatcher, englishDataset, englishRecommendedTransformers } from "obscenity";
 
 /**
@@ -72,4 +73,64 @@ export function joinSpacedLetters(text: string): string {
 export function hasBadWords(text: string): boolean {
   const joined = joinSpacedLetters(text);
   return english.hasMatch(text) || english.hasMatch(joined) || arabicMatch(text) || arabicMatch(joined);
+}
+
+/**
+ * Insults aimed at a person (ADR 0066), after `normalizeArabic`. Only counted when said to
+ * someone: after "يا" (calling them) or "انت" (you are), so "حمار الشغل" (a workhorse car) or a
+ * road nickname still pass.
+ */
+const ARABIC_INSULTS = new Set([
+  "حمار",
+  "غبي",
+  "حيوان",
+  "كلب",
+  "تافه",
+  "زباله",
+  "واطي",
+  "حقير",
+  "جحش",
+  "بهيم",
+  "اهبل",
+  "منحط",
+]);
+const YOU = new Set(["انت", "انتي", "انتا", "انتو"]);
+
+/** "I'll kill / slaughter you": a verb with "you" on the end (ك, كم, كي), never "قتلني" (me). */
+const ARABIC_THREAT = /^(?:ل|ب|ح)?ا?(?:قتل|ذبح|دبح)(?:ك|كم|كي)$/;
+
+/** Telling someone to kill themselves, or that you will kill them. Not "killer exhaust". */
+const ENGLISH_THREAT =
+  /\b(?:kill\s*(?:yo)?ur\s*self|kill\s*yourself|kys|go\s+die|(?:i\s*will|i'?ll|ill|i'?m\s+(?:gonna|going\s+to)|im\s+(?:gonna|going\s+to))\s+(?:kill|murder|stab|shoot)\s+(?:you|u|ya))\b/i;
+
+function arabicWords(text: string): string[] {
+  return normalizeArabic(text)
+    .split(/[^\u0600-\u06FF]+/)
+    .filter(Boolean)
+    .map((word) => word.replace(/^و(?=..)/, ""));
+}
+
+function arabicThreat(words: string[]): boolean {
+  return words.some((word) => ARABIC_THREAT.test(word));
+}
+
+function arabicInsult(words: string[]): boolean {
+  return words.some((word, i) => {
+    if (word.startsWith("يا") && ARABIC_INSULTS.has(word.slice(2))) return true;
+    const previous = words[i - 1];
+    return (previous === "يا" || (previous !== undefined && YOU.has(previous))) && ARABIC_INSULTS.has(word);
+  });
+}
+
+/**
+ * The word list's verdict, most serious first: a threat, bad words, then an insult aimed at a
+ * person. Free and instant, and it still works when the AI can't answer.
+ */
+export function wordProblem(text: string): ModerationCategory | null {
+  const joined = joinSpacedLetters(text);
+  const words = [...arabicWords(text), ...arabicWords(joined)];
+  if (ENGLISH_THREAT.test(text) || ENGLISH_THREAT.test(joined) || arabicThreat(words)) return "threat";
+  if (hasBadWords(text)) return "words";
+  if (arabicInsult(words)) return "harassment";
+  return null;
 }
