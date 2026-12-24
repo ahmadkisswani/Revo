@@ -63,12 +63,16 @@ export function Alerts() {
   );
 
   // Opening the page counts as seeing them. The "New" section still shows which ones were new.
+  // The server says whether anything is unread, also an alert no row shows (ADR 0061); an older
+  // server without `hasUnread` is asked by the rows it sent.
+  const firstPage = alerts.data?.pages[0];
+  const hasUnread = firstPage?.hasUnread ?? sections.some((s) => s.groups.some((g) => g.unread));
   useEffect(() => {
-    if (alerts.isSuccess && !marked.current && sections.some((s) => s.groups.some((g) => g.unread))) {
+    if (alerts.isSuccess && !marked.current && hasUnread) {
       marked.current = true;
       markRead.mutate();
     }
-  }, [alerts.isSuccess, sections, markRead]);
+  }, [alerts.isSuccess, hasUnread, markRead]);
 
   const who = (group: AlertGroup) => {
     const names = group.actors.map((a) => a.name);

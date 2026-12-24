@@ -35,17 +35,21 @@ Why this and not a `fold_key` column:
 
 **Paging stays exact.** The 1,000 are chosen with the same `asOf` on every page (fixed in the
 cursor), ordered by time then id, so every page sees the same set: no group is split or repeated.
+(This holds for alerts that arrive in time order. A late alert with an old time can shift the
+window by one between two pages; see ADR 0061.)
 
 ## Consequences
 
 - One page with 100,000 alerts: about 38 ms instead of about 740 ms (same test, Node SQLite).
 - The answer of the endpoint has the same shape. It is the same as before for anyone with up to
   1,000 alerts. Someone with more sees rows made from their newest 1,000 alerts only (for example
-  20 rows of 50 likes); older alerts are still in the flat list `GET /api/v1/alerts`. The unread
-  badge still counts all unread alerts.
+  20 rows of 50 likes). **Older alerts are not shown in the app**: the web uses only
+  `/alerts/sections`; the flat list `GET /api/v1/alerts` still has them, but no screen reads it.
+  The unread badge still counts all unread alerts (ADR 0061 makes sure it can always be cleared).
 - To show more history later, raise `SECTIONS_LOOK_BACK` (cost grows with it, not with the
   person's total).
 - Tests: `alert-sections.test.ts` (the window with 1,120 follows; `EXPLAIN QUERY PLAN` shows both
   tables searched by their recipient index in their own subquery with no sort before the limit),
   `layers.test.ts` (no SQL outside `apps/alerts/src/repository.ts`). No screen changed, so no
   screenshots.
+- Amended by ADR 0061 (badge never stuck, `moreHistory`, window tests, edge rows).

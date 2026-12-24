@@ -192,6 +192,33 @@ export async function groupedPage(
   return results;
 }
 
+/**
+ * Whether the person has more than `lookBack` alerts up to `asOf` (both tables together). Each table
+ * reads at most `lookBack + 1` rows through its (recipient, time) index.
+ */
+export async function hasAlertsBeyond(
+  db: D1Database,
+  me: string,
+  asOf: string,
+  lookBack: number,
+): Promise<boolean> {
+  const row = await db
+    .prepare(
+      `SELECT COUNT(*) AS n FROM (
+         SELECT * FROM (
+           SELECT id FROM alerts WHERE recipient_id = ?1 AND created_at <= ?2
+             ORDER BY created_at DESC, id DESC LIMIT ?3)
+         UNION ALL
+         SELECT * FROM (
+           SELECT id FROM group_alerts WHERE recipient_id = ?1 AND created_at <= ?2
+             ORDER BY created_at DESC, id DESC LIMIT ?3)
+       )`,
+    )
+    .bind(me, asOf, lookBack + 1)
+    .first<{ n: number }>();
+  return (row?.n ?? 0) > lookBack;
+}
+
 export async function countUnread(db: D1Database, me: string): Promise<number> {
   const row = await db
     .prepare(

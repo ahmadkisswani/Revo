@@ -6,6 +6,7 @@ import type { Env } from "../../alerts/src/index";
 import {
   listAlerts,
   listAlertSections,
+  markAllRead,
   SECTIONS_LOOK_BACK,
   startOfDay,
   unreadCount,
@@ -67,19 +68,41 @@ function add(
   return id;
 }
 
+/** A group invite (the group_alerts table): never folded, so one alert = one row on screen. */
+function addGroupInvite(sqlite: DatabaseSync, alert: { actor: string; at: string; readAt?: string | null }) {
+  seq += 1;
+  const id = `g${String(seq).padStart(5, "0")}`;
+  sqlite
+    .prepare(
+      `INSERT INTO group_alerts (id, recipient_id, kind, actor_id, actor_name, group_id, group_name, dedupe_key, created_at, read_at)
+       VALUES (?, ?, 'group_invite', ?, ?, ?, 'Group', ?, ?, ?)`,
+    )
+    .run(
+      id,
+      ME,
+      alert.actor,
+      `Name ${alert.actor}`,
+      `grp-${id}`,
+      `group_invite:${id}`,
+      alert.at,
+      alert.readAt === undefined ? "2026-12-24T09:59:00.000Z" : alert.readAt,
+    );
+  return id;
+}
+
 const NOW = new Date("2026-12-24T10:00:00.000Z");
 const groupsOf = (page: AlertSectionPage) => page.sections.flatMap((s) => s.groups);
 const sectionOf = (page: AlertSectionPage, key: string) =>
   page.sections.find((s) => s.groups.some((g) => g.key === key))?.key;
 
-async function everyPage(env: Env, pageSize: number, timeZone = "UTC") {
+async function everyPage(env: Env, pageSize: number, timeZone = "UTC", maxPages = 50) {
   const pages: AlertSectionPage[] = [];
   let cursor: string | undefined;
   do {
     const page = await listAlertSections(env, ME, { timeZone, cursor, now: NOW, pageSize });
     pages.push(page);
     cursor = page.nextCursor ?? undefined;
-  } while (cursor && pages.length < 50);
+  } while (cursor && pages.length < maxPages);
   return pages;
 }
 
@@ -289,14 +312,19 @@ describe("alert sections and groups (server side, ADR 0055)", () => {
       parent: number;
       detail: string;
     }[];
+    // This proves the plan of Node's own SQLite only. D1 runs its own SQLite version, and a newer
+    // SQLite can word the plan a little differently, so the checks match the important words
+    // (table, index, recipient) with a regex, not the whole line.
     const details = plan.map((p) => p.detail);
     // Both tables are searched by their (recipient, time) index, never scanned whole...
-    expect(details).toContain(
-      "SEARCH alerts USING INDEX idx_alerts_recipient (recipient_id=? AND created_at<?)",
-    );
-    expect(details).toContain(
-      "SEARCH group_alerts USING INDEX idx_group_alerts_recipient (recipient_id=? AND created_at<?)",
-    );
+    expect(
+      details.some((d) => /^SEARCH alerts USING .*INDEX idx_alerts_recipient \(recipient_id=/.test(d)),
+    ).toBe(true);
+    expect(
+      details.some((d) =>
+        /^SEARCH group_alerts USING .*INDEX idx_group_alerts_recipient \(recipient_id=/.test(d),
+      ),
+    ).toBe(true);
     expect(details.filter((d) => /^SCAN (alerts|group_alerts)\b/.test(d))).toEqual([]);
     // ...each in its own subquery read row by row in the index's order (no sort before it), so its
     // LIMIT (the look-back window) stops the read.
@@ -304,10 +332,94 @@ describe("alert sections and groups (server side, ADR 0055)", () => {
     for (const table of ["alerts", "group_alerts"]) {
       const search = plan.find((p) => p.detail.startsWith(`SEARCH ${table} `))!;
       const parent = plan.find((p) => p.id === search.parent)!;
-      expect(parent.detail, table).toMatch(/^CO-ROUTINE \(subquery-\d+\)$/);
+      expect(parent.detail, table).toMatch(/^CO-ROUTINE\b/);
       const siblings = plan.filter((p) => p.parent === search.parent).map((p) => p.detail);
       expect(siblings, table).toEqual([search.detail]);
     }
+  });
+
+  it("shows exactly the newest alerts of both tables together, on any page size (ADR 0058)", async () => {
+    const { env, sqlite } = fakeEnv();
+    // 700 comments and 600 group invites, mixed in time: 1,300 alerts, each its own row.
+    const start = Date.parse("2026-11-01T00:00:00.000Z");
+    const all: { key: string; at: string; id: string }[] = [];
+    sqlite.exec("BEGIN");
+    for (let i = 0; i < 1300; i += 1) {
+      const at = new Date(start + i * 60_000).toISOString();
+      if (i % 13 < 7) {
+        const id = add(sqlite, { kind: "comment", actor: `c${i}`, post: "x", at });
+        all.push({ key: `comment:${id}:0`, at, id });
+      } else {
+        const id = addGroupInvite(sqlite, { actor: `g${i}`, at });
+        all.push({ key: `group_invite:${id}:0`, at, id });
+      }
+    }
+    sqlite.exec("COMMIT");
+    const newest = all
+      .sort((a, b) => (a.at === b.at ? (a.id < b.id ? 1 : -1) : a.at < b.at ? 1 : -1))
+      .slice(0, SECTIONS_LOOK_BACK)
+      .map((a) => a.key);
+
+    const onePage = await everyPage(env, 5000);
+    expect(onePage).toHaveLength(1);
+    const keys = groupsOf(onePage[0]!).map((g) => g.key);
+    expect(keys).toEqual(newest);
+    // Both tables are in the window.
+    expect(keys.some((k) => k.startsWith("comment:"))).toBe(true);
+    expect(keys.some((k) => k.startsWith("group_invite:"))).toBe(true);
+
+    for (const size of [7, 333]) {
+      const pages = await everyPage(env, size, "UTC", 1000);
+      expect(
+        pages.flatMap(groupsOf).map((g) => g.key),
+        `page size ${size}`,
+      ).toEqual(newest);
+      // Older alerts exist: only the last page says so.
+      expect(pages.at(-1)!.moreHistory, `page size ${size}`).toBe(true);
+      expect(pages.slice(0, -1).every((p) => !p.moreHistory)).toBe(true);
+    }
+  });
+
+  it("says when there is no older history", async () => {
+    const { env, sqlite } = fakeEnv();
+    for (let i = 0; i < SECTIONS_LOOK_BACK; i += 1)
+      add(sqlite, {
+        kind: "comment",
+        actor: `c${i}`,
+        post: "x",
+        at: new Date(Date.parse("2026-11-01T00:00:00.000Z") + i * 60_000).toISOString(),
+      });
+    const pages = await everyPage(env, 400);
+    expect(pages.flatMap(groupsOf)).toHaveLength(SECTIONS_LOOK_BACK);
+    expect(pages.map((p) => p.moreHistory)).toEqual([false, false, false]);
+  });
+
+  it("tells the app about an unread alert it cannot show, so the badge does not stay stuck", async () => {
+    // A late event (retried, or parked and sent again) is saved with its own old time, so it can
+    // land behind the newest 1,000. The badge counts it, but no row shows it.
+    const { env, sqlite } = fakeEnv();
+    const start = Date.parse("2026-11-01T00:00:00.000Z");
+    sqlite.exec("BEGIN");
+    for (let i = 0; i < SECTIONS_LOOK_BACK; i += 1)
+      add(sqlite, {
+        kind: "comment",
+        actor: `c${i}`,
+        post: "x",
+        at: new Date(start + i * 60_000).toISOString(),
+      });
+    sqlite.exec("COMMIT");
+    add(sqlite, { kind: "comment", actor: "late", post: "x", at: "2026-10-01T00:00:00.000Z", readAt: null });
+
+    expect(await unreadCount(env, ME)).toBe(1);
+    const first = await listAlertSections(env, ME, { timeZone: "UTC", now: NOW });
+    expect(groupsOf(first).some((g) => g.unread)).toBe(false);
+    // The server says so; the app then marks all read (POST /alerts/read), as when a row is new.
+    expect(first.hasUnread).toBe(true);
+
+    await markAllRead(env, ME);
+    expect(await unreadCount(env, ME)).toBe(0);
+    const again = await listAlertSections(env, ME, { timeZone: "UTC", now: NOW });
+    expect(again.hasUnread).toBe(false);
   });
 
   it("starts again from the top when the cursor is not one of ours", async () => {

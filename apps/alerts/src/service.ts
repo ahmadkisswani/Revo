@@ -185,7 +185,8 @@ const ACTORS = 3;
 const WEEK_DAYS = 6;
 /**
  * The sections show a person's newest 1,000 alerts at most (ADR 0058), so a page costs the same for
- * someone with 10 alerts and someone with a million. Older ones stay in the flat list.
+ * someone with 10 alerts and someone with a million. Older ones are not shown in the app; the last
+ * page says they exist (`moreHistory`).
  */
 export const SECTIONS_LOOK_BACK = 1000;
 
@@ -329,20 +330,27 @@ export async function listAlertSections(
     if (last?.key === key) last.groups.push(group);
     else sections.push({ key, groups: [group] });
   }
-  const end = shown.at(-1)?.[0];
+  const end = groups.length > pageSize ? shown.at(-1)?.[0] : undefined;
+  // The badge counts every unread alert, also one outside the window (it came late with an old
+  // time, ADR 0061). Saying so lets the app mark it read, so the badge does not stay stuck.
+  const [unread, beyond] = await Promise.all([
+    repo.countUnread(env.ALERTS_DB, me),
+    end ? false : repo.hasAlertsBeyond(env.ALERTS_DB, me, asOf, SECTIONS_LOOK_BACK),
+  ]);
   return {
     sections,
-    nextCursor:
-      groups.length > pageSize && end
-        ? encodeSectionCursor({
-            v: 1,
-            asOf,
-            tz: timeZone,
-            section: end.section,
-            latestAt: end.latest_at,
-            key: end.gkey,
-          })
-        : null,
+    nextCursor: end
+      ? encodeSectionCursor({
+          v: 1,
+          asOf,
+          tz: timeZone,
+          section: end.section,
+          latestAt: end.latest_at,
+          key: end.gkey,
+        })
+      : null,
     timeZone,
+    hasUnread: unread > 0,
+    moreHistory: beyond,
   };
 }
