@@ -2,6 +2,7 @@ import { checkReported } from "./modules/reports/service";
 import { app } from "./app";
 import type { Env } from "./env";
 import type { RevoEvent } from "./events";
+import { CRON_BUDGET_MS, runInTurn, type CronJob } from "./lib/cron";
 import { relayAllOutboxes } from "./lib/outbox";
 import { handlePeopleEvent } from "./modules/people/consumer";
 import { signal } from "./modules/live/hub";
@@ -85,29 +86,23 @@ export default {
     }
   },
 
+  /**
+   * Every 5 minutes. The jobs run one after another inside a time budget, never all at once:
+   * together they overloaded D1 (ADR 0064). Events first, as people wait for those.
+   */
   async scheduled(controller, env, ctx) {
-    ctx.waitUntil(relayAllOutboxes(env));
-    // The AI reads new reports and takes down what it is sure about (ADR 0046).
-    ctx.waitUntil(
-      checkReported(env).catch((error) =>
-        console.error(
-          JSON.stringify({ level: "error", message: "AI report check failed", error: String(error) }),
-        ),
-      ),
-    );
-    // Keeps the databases small: removes data nobody needs any more (ADR 0028).
-    if (isNightlyRun(controller.scheduledTime)) {
-      ctx.waitUntil(runRetention(env));
+    const nightly = isNightlyRun(controller.scheduledTime);
+    const jobs: CronJob[] = [
+      { name: "outbox relay", run: () => relayAllOutboxes(env) },
+      // The AI reads new reports and takes down what it is sure about (ADR 0046).
+      { name: "AI report check", run: () => checkReported(env) },
+      // Keeps the databases small: removes data nobody needs any more (ADR 0028).
+      ...(nightly ? [{ name: "retention", run: () => runRetention(env) }] : []),
       // Accounts whose 30-day wait is over are deleted for good (ADR 0043).
-      ctx.waitUntil(purgeDueAccounts(env).catch(() => undefined));
-    }
-    // Fills the search index from what already exists, then gives vectors to what waits.
-    ctx.waitUntil(
-      backfillSearch(env).catch((error) =>
-        console.error(
-          JSON.stringify({ level: "error", message: "search backfill failed", error: String(error) }),
-        ),
-      ),
-    );
+      ...(nightly ? [{ name: "account purge", run: () => purgeDueAccounts(env) }] : []),
+      // Fills the search index from what already exists, then gives vectors to what waits.
+      { name: "search backfill", run: (deadline: number) => backfillSearch(env, { deadline }) },
+    ];
+    ctx.waitUntil(runInTurn(jobs, { budgetMs: CRON_BUDGET_MS }));
   },
 } satisfies ExportedHandler<Env, RevoEvent>;

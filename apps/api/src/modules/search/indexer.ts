@@ -11,10 +11,7 @@ const LOADERS: Record<SearchKind, (env: Env, id: string) => Promise<SearchDoc | 
   listing: listingSearchDoc,
 };
 
-const PAGES: Record<
-  SearchKind,
-  (env: Env, after: string | null, limit: number) => Promise<{ docs: SearchDoc[]; cursor: string | null }>
-> = {
+const PAGES: Record<SearchKind, PageLoader> = {
   person: personSearchDocs,
   post: postSearchDocs,
   listing: listingSearchDocs,
@@ -31,23 +28,47 @@ export async function reindex(env: Env, kind: SearchKind, id: string): Promise<v
   else await env.SEARCH.remove(kind, id);
 }
 
-/** Pages per kind per cron run (each up to 50 things). */
-const PAGE_SIZE = 50;
-const PAGES_PER_RUN = 4;
+/**
+ * Things per page and pages per kind per cron run. Small on purpose: each page is one batch
+ * on the search database, and the cron must not crowd D1 (P1-3, ADR 0064).
+ */
+export const BACKFILL_PAGE_SIZE = 25;
+const PAGES_PER_RUN = 2;
+
+type PageLoader = (
+  env: Env,
+  after: string | null,
+  limit: number,
+) => Promise<{ docs: SearchDoc[]; cursor: string | null }>;
+
+export interface BackfillOptions {
+  /** Time (ms) by which to stop; checked before each page. */
+  deadline?: number;
+  now?: () => number;
+  /** Other page loaders, for tests. */
+  pages?: Partial<Record<SearchKind, PageLoader>>;
+}
 
 /**
  * The first fill of the index, a few pages each cron run, then the waiting meaning vectors.
- * Idempotent: it remembers where it got to, and re-sending a thing just updates it.
+ * One call at a time. Idempotent: it remembers where it got to, and re-sending a thing just
+ * updates it. Once all kinds are filled, a run is one read and the vectors step.
  */
-export async function backfillSearch(env: Env): Promise<void> {
+export async function backfillSearch(env: Env, options: BackfillOptions = {}): Promise<void> {
+  const now = options.now ?? Date.now;
+  const deadline = options.deadline ?? Infinity;
+  const states = await env.SEARCH.backfillStates();
   for (const kind of ["person", "post", "listing"] as const) {
-    let state: { cursor: string | null; done: boolean } = await env.SEARCH.backfillState(kind);
+    let state = states[kind];
+    const load = options.pages?.[kind] ?? PAGES[kind];
     for (let page = 0; page < PAGES_PER_RUN && !state.done; page++) {
-      const { docs, cursor } = await PAGES[kind](env, state.cursor, PAGE_SIZE);
+      if (now() >= deadline) return;
+      const { docs, cursor } = await load(env, state.cursor, BACKFILL_PAGE_SIZE);
       if (docs.length > 0) await env.SEARCH.upsert(docs);
-      state = { cursor, done: docs.length < PAGE_SIZE };
+      state = { cursor, done: docs.length < BACKFILL_PAGE_SIZE };
       await env.SEARCH.saveBackfill(kind, state.cursor, state.done);
     }
   }
-  await env.SEARCH.embedPending(undefined, 50);
+  if (now() >= deadline) return;
+  await env.SEARCH.embedPending(undefined, BACKFILL_PAGE_SIZE * 2);
 }
