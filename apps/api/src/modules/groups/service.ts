@@ -12,6 +12,7 @@ import { ApiError } from "../../lib/errors";
 import { garageMakes } from "../garage/public";
 import { avatarUrls, blockedSet } from "../people/service";
 import { photoStore } from "../../lib/photos";
+import { groupsOpenToPostFor, groupVisibilityRow } from "./repository";
 
 interface GroupRow {
   id: string;
@@ -479,4 +480,23 @@ export async function moderate(
       ]);
       return;
   }
+}
+
+// ---------------------------------------------------------------- share into groups (ADR 0051)
+
+/** Groups `me` may post in now (active member, not muted), for the share sheet; `q` filters by name. */
+export async function groupsICanPostIn(env: Env, me: string, q?: string) {
+  const words = (q ?? "").trim().slice(0, 60);
+  const rows = await groupsOpenToPostFor(env, me, now(), words || null, 50);
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    photoUrl: row.photo_id ? `/api/v1/photos/${row.photo_id}` : null,
+    visibility: row.visibility,
+  }));
+}
+
+/** Whether a group is private (posts in it must stay in it), public, or gone (null). */
+export function groupVisibility(env: Env, id: string) {
+  return groupVisibilityRow(env, id);
 }

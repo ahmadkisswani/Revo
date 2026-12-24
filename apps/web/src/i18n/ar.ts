@@ -928,4 +928,13 @@ export const ar: Record<MessageKey, string> = {
   "notes.remove": "إزالة الملاحظة",
   "error.note.empty": "اكتب شيئًا أولًا.",
   "error.note.long": "اجعلها 60 حرفًا أو أقل.",
+  "share.groups": "المجموعات",
+  "share.searchAll": "ابحث عن أشخاص ومجموعات",
+  "share.sameCar": "يقود أيضاً {car}",
+  "share.posted": "تم النشر",
+  "share.onlyGroup": "هذا المنشور من مجموعة خاصة، لذلك يمكنك مشاركته فيها فقط.",
+  "share.sendAll": "مشاركة مع {n}",
+  "share.postGone": "هذا المنشور غير متاح",
+  "share.listingGone": "هذا الإعلان غير متاح",
+  "error.share.tooManyGroups": "اختر حتى ٥ مجموعات.",
 };

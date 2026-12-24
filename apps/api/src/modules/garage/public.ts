@@ -75,3 +75,25 @@ export async function ownersOfMakes(
     if (!byOwner.has(row.owner_id)) byOwner.set(row.owner_id, `${row.make} ${row.model}`);
   return [...byOwner].slice(0, limit).map(([ownerId, car]) => ({ ownerId, car }));
 }
+
+/**
+ * Of these people, the ones with a car of the same make and model as one in `me`'s garage
+ * (case and spaces don't matter), with that car's name as `me` wrote it ("BMW 330i"). For the
+ * share sheet's car mark (ADR 0051).
+ */
+export async function sameCarOwners(env: Env, me: string, ids: string[]): Promise<Map<string, string>> {
+  const others = [...new Set(ids)].filter((id) => id !== me);
+  if (others.length === 0) return new Map();
+  const { results } = await env.GARAGE_DB.prepare(
+    `WITH mine AS (
+       SELECT LOWER(TRIM(make)) AS mk, LOWER(TRIM(model)) AS md, MIN(make || ' ' || model) AS title
+         FROM cars WHERE owner_id = ?1 AND deleted_at IS NULL GROUP BY 1, 2)
+     SELECT c.owner_id, MIN(mine.title) AS title FROM cars c
+       JOIN mine ON LOWER(TRIM(c.make)) = mine.mk AND LOWER(TRIM(c.model)) = mine.md
+      WHERE c.deleted_at IS NULL AND c.owner_id IN (SELECT value FROM json_each(?2))
+      GROUP BY c.owner_id`,
+  )
+    .bind(me, JSON.stringify(others))
+    .all<{ owner_id: string; title: string }>();
+  return new Map(results.map((row) => [row.owner_id, row.title.trim()]));
+}

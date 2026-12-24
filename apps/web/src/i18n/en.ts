@@ -945,6 +945,15 @@ export const en = {
   "notes.remove": "Remove note",
   "error.note.empty": "Write something first.",
   "error.note.long": "Keep it to 60 characters.",
+  "share.groups": "Groups",
+  "share.searchAll": "Search people and groups",
+  "share.sameCar": "Also drives a {car}",
+  "share.posted": "Posted",
+  "share.onlyGroup": "This post is from a private group, so you can only share it there.",
+  "share.sendAll": "Share to {n}",
+  "share.postGone": "This post isn't available",
+  "share.listingGone": "This listing isn't available",
+  "error.share.tooManyGroups": "Choose up to 5 groups.",
 } as const;
 
 export type MessageKey = keyof typeof en;
