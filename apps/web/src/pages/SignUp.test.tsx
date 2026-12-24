@@ -86,7 +86,8 @@ describe("SignUp", () => {
     vi.stubGlobal("fetch", fakeServer());
     renderSignUp("ar");
 
-    await userEvent.click(screen.getByRole("button", { name: "أنشئ الحساب" }));
+    // Arabic is its own file, so it shows a moment after the first render.
+    await userEvent.click(await screen.findByRole("button", { name: "أنشئ الحساب" }));
 
     expect(screen.getByText("اكتب اسمك")).toBeInTheDocument();
     expect(document.documentElement).toHaveAttribute("dir", "rtl");

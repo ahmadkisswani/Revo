@@ -1,10 +1,37 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { ar } from "./ar";
 import { en, type MessageKey } from "./en";
 
 export type Language = "en" | "ar";
+type Dictionary = Record<MessageKey, string>;
 
-const DICTIONARIES: Record<Language, Record<MessageKey, string>> = { en, ar };
+/**
+ * English is in the main file (it is also the fallback). Arabic is its own file, downloaded only
+ * by people who use Arabic, so nobody downloads both languages before the first screen.
+ */
+const DICTIONARIES: Partial<Record<Language, Dictionary>> = { en };
+const LOADERS: Record<Language, () => Promise<Dictionary>> = {
+  en: () => Promise.resolve(en),
+  ar: () => import("./ar").then((m) => m.ar),
+};
+const loading = new Map<Language, Promise<Dictionary>>();
+
+/** Downloads a language once; later calls get the same answer. A failed download can be tried again. */
+export function loadLanguage(language: Language): Promise<Dictionary> {
+  const ready = DICTIONARIES[language];
+  if (ready) return Promise.resolve(ready);
+  let pending = loading.get(language);
+  if (!pending) {
+    pending = LOADERS[language]().then(
+      (dictionary) => (DICTIONARIES[language] = dictionary),
+      (problem: unknown) => {
+        loading.delete(language);
+        throw problem;
+      },
+    );
+    loading.set(language, pending);
+  }
+  return pending;
+}
 const STORAGE_KEY = "revo.language";
 
 export const LANGUAGES: { code: Language; label: string }[] = [
@@ -21,6 +48,10 @@ function initialLanguage(): Language {
   }
   return navigator.language?.toLowerCase().startsWith("ar") ? "ar" : "en";
 }
+
+// Start the download while the rest of the app loads, so the first screen does not wait longer.
+if (typeof window !== "undefined" && initialLanguage() !== "en")
+  void loadLanguage(initialLanguage()).catch(() => undefined);
 
 interface I18n {
   language: Language;
@@ -39,8 +70,25 @@ const I18nContext = createContext<I18n | null>(null);
 
 export function I18nProvider({ children, language: forced }: { children: ReactNode; language?: Language }) {
   const [language, setLanguageState] = useState<Language>(() => forced ?? initialLanguage());
+  const dictionary = DICTIONARIES[language];
+  const [, setLoaded] = useState(0);
+
+  // The language's file is not here yet (the first visit in Arabic): show nothing for that moment,
+  // not English. If it can't be downloaded (offline), English it is.
+  useEffect(() => {
+    if (dictionary) return;
+    let current = true;
+    loadLanguage(language).then(
+      () => current && setLoaded((n) => n + 1),
+      () => current && setLanguageState("en"),
+    );
+    return () => {
+      current = false;
+    };
+  }, [language, dictionary]);
 
   useEffect(() => {
+    if (!dictionary) return;
     document.documentElement.lang = language;
     // The service worker writes notifications in the app's language (ADR 0032).
     if (typeof caches !== "undefined")
@@ -49,19 +97,24 @@ export function I18nProvider({ children, language: forced }: { children: ReactNo
         .then((cache) => cache.put("/__lang", new Response(language)))
         .catch(() => undefined);
     document.documentElement.dir = language === "ar" ? "rtl" : "ltr";
-  }, [language]);
+  }, [language, dictionary]);
 
+  // The screen keeps its language until the new one is downloaded, then switches at once.
   const setLanguage = useCallback((next: Language) => {
-    setLanguageState(next);
-    try {
-      localStorage.setItem(STORAGE_KEY, next);
-    } catch {
-      // not persisted; still applied for this visit
-    }
+    const apply = () => {
+      setLanguageState(next);
+      try {
+        localStorage.setItem(STORAGE_KEY, next);
+      } catch {
+        // not persisted; still applied for this visit
+      }
+    };
+    if (DICTIONARIES[next]) apply();
+    else void loadLanguage(next).then(apply, () => undefined);
   }, []);
 
-  const value = useMemo<I18n>(() => {
-    const dictionary = DICTIONARIES[language];
+  const value = useMemo<I18n | null>(() => {
+    if (!dictionary) return null;
     const t = (key: MessageKey) => dictionary[key];
     const error = (code: string | undefined) => {
       const key = `error.${code}` as MessageKey;
@@ -77,8 +130,9 @@ export function I18nProvider({ children, language: forced }: { children: ReactNo
       );
     };
     return { language, setLanguage, t, tn, error };
-  }, [language, setLanguage]);
+  }, [language, dictionary, setLanguage]);
 
+  if (!value) return null;
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }
 

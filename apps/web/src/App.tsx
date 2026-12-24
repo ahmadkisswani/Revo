@@ -1,19 +1,19 @@
-import { TagPage } from "./pages/TagPage";
 import { Suspense, lazy, type ReactNode } from "react";
 import { Navigate, Route, Routes } from "react-router";
 import { useSession } from "./api/session";
 import { useI18n } from "./i18n";
 import { AppShell } from "./layouts/AppShell";
 import { Home } from "./pages/Home";
-import { Saved } from "./pages/Saved";
 import { SignIn } from "./pages/SignIn";
-import { SignUp } from "./pages/SignUp";
 import { Welcome } from "./pages/Welcome";
 
 /**
- * The first screens (welcome, sign-in, sign-up, the feed) are in the main file; every other page
- * loads the first time it is opened, so phones download less before anything shows.
+ * The first screens (welcome, sign-in, the feed) are in the main file; every other page loads the
+ * first time it is opened, so phones download less before anything shows.
  */
+const SignUp = lazy(() => import("./pages/SignUp").then((m) => ({ default: m.SignUp })));
+const Saved = lazy(() => import("./pages/Saved").then((m) => ({ default: m.Saved })));
+const TagPage = lazy(() => import("./pages/TagPage").then((m) => ({ default: m.TagPage })));
 const AddCar = lazy(() => import("./pages/AddCar").then((m) => ({ default: m.AddCar })));
 const CarPage = lazy(() => import("./pages/CarPage").then((m) => ({ default: m.CarPage })));
 const Garage = lazy(() => import("./pages/Garage").then((m) => ({ default: m.Garage })));
@@ -81,7 +81,9 @@ export function App() {
         path="/sign-up"
         element={
           <Gate need="guest">
-            <SignUp />
+            <Suspense fallback={<Loading />}>
+              <SignUp />
+            </Suspense>
           </Gate>
         }
       />

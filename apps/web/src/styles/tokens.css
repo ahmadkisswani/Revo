@@ -14,7 +14,8 @@
   --line: #2c2e34;
   --signal: #ff5b1f;
   --signal-ink: #ff8a5c;
-  --on-signal: #ffffff;
+  /* Text on orange is dark: white on #ff5b1f is only 3.1:1, dark is 6.2:1 (WCAG AA needs 4.5). */
+  --on-signal: #0e0f11;
   --danger: #ff5a4f;
   --focus: #6ea0ff;
 
@@ -33,6 +34,16 @@
   --tap: 48px;
   --app-width: 480px;
 }
+
+/*
+ * Screen sizes (breakpoints). CSS can't use a variable inside @media, so every file writes the
+ * number itself; use only these:
+ *   380px  very small phones (max-width)
+ *   720px  big phones and small tablets: wider cards, two columns
+ *   840px  computers: the side menu replaces the bottom bar (max-width: 839px below it)
+ *   1180px wide computers: three columns
+ * Older rules still use 600, 700 and 960px; move them to the nearest one when the file is next changed.
+ */
 
 /* Arabic: Archivo has no Arabic letters, so Arabic text uses IBM Plex Sans Arabic. */
 :root:lang(ar) {
