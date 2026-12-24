@@ -5,6 +5,7 @@ import { useSession } from "./api/session";
 import { useI18n } from "./i18n";
 import { AppShell } from "./layouts/AppShell";
 import { Home } from "./pages/Home";
+import { Saved } from "./pages/Saved";
 import { SignIn } from "./pages/SignIn";
 import { SignUp } from "./pages/SignUp";
 import { Welcome } from "./pages/Welcome";
@@ -137,6 +138,7 @@ export function App() {
         <Route path="/groups/:id/edit" element={<GroupForm />} />
         <Route path="/settings/:part" element={<Settings />} />
         <Route path="/garage" element={<Garage />} />
+        <Route path="/saved" element={<Saved />} />
         <Route path="/garage/new" element={<AddCar />} />
         <Route path="/post/new" element={<NewPost />} />
         <Route path="/posts/:id" element={<PostPage />} />

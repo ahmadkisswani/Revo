@@ -132,6 +132,7 @@ export async function purgeAccount(env: Env, me: string): Promise<void> {
     env.POSTS_DB.prepare("DELETE FROM likes WHERE account_id = ?").bind(me),
     env.POSTS_DB.prepare("DELETE FROM comment_likes WHERE account_id = ?").bind(me),
     env.POSTS_DB.prepare("DELETE FROM post_views WHERE account_id = ?").bind(me),
+    env.POSTS_DB.prepare("DELETE FROM saved_posts WHERE account_id = ?").bind(me),
     env.POSTS_DB.prepare("DELETE FROM followings WHERE follower_id = ?1 OR followee_id = ?1").bind(me),
     env.POSTS_DB.prepare("DELETE FROM blocks WHERE blocker_id = ?1 OR blocked_id = ?1").bind(me),
   ]);
@@ -143,6 +144,7 @@ export async function purgeAccount(env: Env, me: string): Promise<void> {
     env.MARKET_DB.prepare(
       "UPDATE listings SET status = 'closed', closed_at = COALESCE(closed_at, ?1), description = NULL, phone = NULL, whatsapp = 0, seller_name = '' WHERE seller_id = ?2",
     ).bind(now, me),
+    env.MARKET_DB.prepare("DELETE FROM saved_listings WHERE account_id = ?").bind(me),
     // Their name in buyers' and sellers' conversations: the app shows "Deleted account".
     env.MARKET_DB.prepare("UPDATE conversations SET buyer_name = '' WHERE buyer_id = ?").bind(me),
     env.MARKET_DB.prepare("UPDATE conversations SET seller_name = '' WHERE seller_id = ?").bind(me),

@@ -2527,3 +2527,16 @@ img.msg__media--gif {
 aside .suggest {
   margin-top: var(--space-4);
 }
+
+/* Saved (ADR 0045): bookmark fills when saved; private list page. */
+.post__action--save.is-saved svg path {
+  fill: currentColor;
+}
+.listing-share.is-saved svg path {
+  fill: currentColor;
+}
+.saved__empty {
+  color: var(--muted);
+  text-align: center;
+  padding: 32px 16px;
+}

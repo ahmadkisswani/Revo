@@ -114,6 +114,7 @@ function SettingsList({ current }: { current: Part | null }) {
   const q = query.trim().toLocaleLowerCase(language);
   const matches = (label: string) => !q || label.toLocaleLowerCase(language).includes(q);
   const garageLabel = t("garage.title");
+  const savedLabel = t("saved.title");
   const signOutLabel = t("me.signOut");
 
   const row = (item: (typeof PARTS)[number]) => (
@@ -166,24 +167,32 @@ function SettingsList({ current }: { current: Part | null }) {
 
       {GROUPS.map((group) => {
         const items = PARTS.filter((p) => p.group === group.id && matches(t(p.label)));
-        const garage = group.id === "use" && matches(garageLabel);
-        if (items.length === 0 && !garage) return null;
+        const links =
+          group.id === "use"
+            ? (
+                [
+                  { to: "/garage", icon: "garage", label: garageLabel },
+                  { to: "/saved", icon: "bookmark", label: savedLabel },
+                ] as const
+              ).filter((l) => matches(l.label))
+            : [];
+        if (items.length === 0 && links.length === 0) return null;
         return (
           <section key={group.id}>
             <h2 className="settings__group">{t(group.label)}</h2>
             <ul className="rows">
               {items.map(row)}
-              {garage && (
-                <li>
-                  <Link to="/garage" className="row-link">
-                    <Icon name="garage" size={22} />
-                    <span className="row-link__label">{garageLabel}</span>
+              {links.map((l) => (
+                <li key={l.to}>
+                  <Link to={l.to} className="row-link">
+                    <Icon name={l.icon} size={22} />
+                    <span className="row-link__label">{l.label}</span>
                     <span className="row-link__chevron" aria-hidden="true">
                       ›
                     </span>
                   </Link>
                 </li>
-              )}
+              ))}
             </ul>
           </section>
         );
@@ -199,9 +208,11 @@ function SettingsList({ current }: { current: Part | null }) {
           </li>
         </ul>
       )}
-      {q && PARTS.every((p) => !matches(t(p.label))) && !matches(garageLabel) && !matches(signOutLabel) && (
-        <p className="field__hint">{t("settings.noMatch")}</p>
-      )}
+      {q &&
+        PARTS.every((p) => !matches(t(p.label))) &&
+        !matches(garageLabel) &&
+        !matches(savedLabel) &&
+        !matches(signOutLabel) && <p className="field__hint">{t("settings.noMatch")}</p>}
       <p className="field__hint settings__email">
         {t("me.signedInAs")} <bdi>{user?.email}</bdi>
       </p>

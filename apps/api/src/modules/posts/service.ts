@@ -135,7 +135,7 @@ export async function toPosts(env: Env, rows: PostRow[], me: string): Promise<Po
   const db = env.POSTS_DB;
   const ids = rows.map((row) => row.id);
   const carIds = rows.flatMap((row) => (row.car_id ? [row.car_id] : []));
-  const [[photoResult, likeResult], cars] = await Promise.all([
+  const [[photoResult, likeResult, saveResult], cars] = await Promise.all([
     db.batch([
       db
         .prepare(
@@ -148,6 +148,11 @@ export async function toPosts(env: Env, rows: PostRow[], me: string): Promise<Po
           `SELECT post_id FROM likes WHERE account_id = ? AND post_id IN (${placeholders(ids.length)})`,
         )
         .bind(me, ...ids),
+      db
+        .prepare(
+          `SELECT post_id FROM saved_posts WHERE account_id = ? AND post_id IN (${placeholders(ids.length)})`,
+        )
+        .bind(me, ...ids),
     ]),
     carsByIds(env, carIds),
   ]);
@@ -157,6 +162,7 @@ export async function toPosts(env: Env, rows: PostRow[], me: string): Promise<Po
     galleries.set(row.post_id, [...(galleries.get(row.post_id) ?? []), photoUrl(row.photo_id)]);
   }
   const liked = new Set(((likeResult?.results ?? []) as { post_id: string }[]).map((row) => row.post_id));
+  const saved = new Set(((saveResult?.results ?? []) as { post_id: string }[]).map((row) => row.post_id));
 
   return withAvatars(
     env,
@@ -177,6 +183,7 @@ export async function toPosts(env: Env, rows: PostRow[], me: string): Promise<Po
       likeCount: row.like_count,
       commentCount: row.comment_count,
       likedByMe: liked.has(row.id),
+      savedByMe: saved.has(row.id),
       createdAt: row.created_at,
       editedAt: row.edited_at,
     })),
@@ -227,6 +234,7 @@ async function page(
     groupId?: string;
     questions?: { unanswered?: boolean; topic?: string };
     tag?: string;
+    savedBy?: string;
   },
 ): Promise<PostPage> {
   const size = pageSize(filter.limit);
@@ -246,6 +254,10 @@ async function page(
       where.push("topic = ? COLLATE NOCASE");
       params.push(filter.questions.topic);
     }
+  }
+  if (filter.savedBy) {
+    where.push("id IN (SELECT post_id FROM saved_posts WHERE account_id = ?)");
+    params.push(filter.savedBy);
   }
   if (filter.tag) {
     where.push("id IN (SELECT post_id FROM post_tags WHERE tag = ?)");
@@ -1052,4 +1064,29 @@ export async function trendingTags(env: Env, limit = 10): Promise<TrendingTag[]>
     .bind(day, week, TREND_MIN_PEOPLE, Math.min(Math.max(limit, 1), 30))
     .all<{ tag: string; posts: number; people: number }>();
   return results.map(({ tag, posts, people }) => ({ tag, posts, people }));
+}
+
+// ---------------------------------------------------------------- saved (bookmarks)
+
+/** Save or unsave a post I can see. Private: nobody is told, nothing is counted. */
+export async function setSaved(
+  env: Env,
+  me: string,
+  postId: string,
+  saved: boolean,
+): Promise<{ savedByMe: boolean }> {
+  await findVisiblePostRow(env, postId, me);
+  await (
+    saved
+      ? env.POSTS_DB.prepare(
+          "INSERT INTO saved_posts (account_id, post_id, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
+        ).bind(me, postId, nowIso())
+      : env.POSTS_DB.prepare("DELETE FROM saved_posts WHERE account_id = ? AND post_id = ?").bind(me, postId)
+  ).run();
+  return { savedByMe: saved };
+}
+
+/** My saved posts that I can still see, newest first. */
+export function savedPosts(env: Env, me: string, cursor?: string, limit?: number): Promise<PostPage> {
+  return page(env, me, { savedBy: me, cursor, limit });
 }

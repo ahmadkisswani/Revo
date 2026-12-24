@@ -12,6 +12,7 @@ import {
   useListing,
   useMessageSeller,
 } from "../api/market";
+import { useSavedListings, useToggleSaveListing } from "../api/market";
 import { useSession } from "../api/session";
 import { Gallery } from "../components/Gallery";
 import { Icon } from "../components/Icon";
@@ -96,6 +97,7 @@ function ListingDetails({ listing, isMine }: { listing: Listing; isMine: boolean
             <Icon name="send" size={18} />
             {t("share.title")}
           </button>
+          {!isMine && <SaveListingButton listing={listing} />}
           {sharing && (
             <ShareSheet
               kind="listing"
@@ -310,5 +312,22 @@ function OwnerTools({ listing }: { listing: Listing }) {
         </div>
       )}
     </div>
+  );
+}
+
+function SaveListingButton({ listing }: { listing: Listing }) {
+  const { t } = useI18n();
+  const saved = useSavedListings().data?.some((l) => l.id === listing.id) ?? false;
+  const toggle = useToggleSaveListing();
+  return (
+    <button
+      type="button"
+      className={`button button--soft button--small listing-share${saved ? " is-saved" : ""}`}
+      aria-pressed={saved}
+      onClick={() => toggle.mutate({ listing, saved })}
+    >
+      <Icon name="bookmark" size={18} />
+      {t(saved ? "saved.unsave" : "saved.save")}
+    </button>
   );
 }

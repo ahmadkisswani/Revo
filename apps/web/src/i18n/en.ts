@@ -884,6 +884,14 @@ export const en = {
   "qr.codeFor": "QR code for {name}'s profile",
   "qr.share": "Share",
   "qr.download": "Download",
+  "saved.title": "Saved",
+  "saved.save": "Save",
+  "saved.unsave": "Unsave",
+  "saved.posts": "Posts",
+  "saved.market": "Market",
+  "saved.private": "Only you can see what you save.",
+  "saved.nonePosts": "Tap the bookmark on a post to keep it here.",
+  "saved.noneMarket": "Save a listing to find it again here.",
 } as const;
 
 export type MessageKey = keyof typeof en;

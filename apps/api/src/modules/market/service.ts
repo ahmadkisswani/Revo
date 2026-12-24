@@ -619,3 +619,35 @@ export async function listingSearchDocs(env: Env, after: string | null, limit: n
   const last = results.at(-1);
   return { docs: results.map(toSearchDoc), cursor: last ? `${last.created_at}|${last.id}` : after };
 }
+
+// ---------------------------------------------------------------- saved (bookmarks)
+
+/** Save or unsave a listing that exists and is shown. Private to me. */
+export async function setListingSaved(env: Env, me: string, id: string, saved: boolean) {
+  await getListing(env, id);
+  await (
+    saved
+      ? env.MARKET_DB.prepare(
+          "INSERT INTO saved_listings (account_id, listing_id, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
+        ).bind(me, id, nowIso())
+      : env.MARKET_DB.prepare("DELETE FROM saved_listings WHERE account_id = ? AND listing_id = ?").bind(
+          me,
+          id,
+        )
+  ).run();
+  return { savedByMe: saved };
+}
+
+/** My saved listings that are still for sale, newest saved first. */
+export async function savedListings(env: Env, me: string): Promise<Listing[]> {
+  const { results } = await env.MARKET_DB.prepare(
+    `SELECT ${LISTING_COLUMNS.split(", ")
+      .map((c) => `l.${c}`)
+      .join(", ")} FROM saved_listings s JOIN listings l ON l.id = s.listing_id
+      WHERE s.account_id = ? AND l.status = 'active' AND l.hidden_at IS NULL
+      ORDER BY s.created_at DESC LIMIT 100`,
+  )
+    .bind(me)
+    .all<ListingRow>();
+  return toListings(env, results);
+}

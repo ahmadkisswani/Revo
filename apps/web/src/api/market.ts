@@ -184,3 +184,27 @@ export function useReply(conversationId: string) {
     },
   });
 }
+
+const SAVED_LISTINGS = ["market", "saved"] as const;
+
+/** My saved listings (newest saved first); also tells every card whether it's saved. */
+export function useSavedListings() {
+  return useQuery({
+    queryKey: SAVED_LISTINGS,
+    queryFn: () => api<{ listings: Listing[] }>("GET", "/market/saved").then((r) => r.listings),
+    staleTime: 60_000,
+  });
+}
+
+export function useToggleSaveListing() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ listing, saved }: { listing: Listing; saved: boolean }) =>
+      api<{ savedByMe: boolean }>(saved ? "DELETE" : "PUT", `/market/listings/${listing.id}/save`),
+    onMutate: ({ listing, saved }) =>
+      queryClient.setQueryData<Listing[]>(SAVED_LISTINGS, (list) =>
+        saved ? list?.filter((l) => l.id !== listing.id) : [listing, ...(list ?? [])],
+      ),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: SAVED_LISTINGS }),
+  });
+}

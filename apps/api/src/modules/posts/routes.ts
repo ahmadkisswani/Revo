@@ -39,6 +39,8 @@ import {
   questions,
   postsWithTag,
   trendingTags,
+  savedPosts,
+  setSaved,
 } from "./service";
 
 /** Room for four full-size photos plus the text fields. */
@@ -129,6 +131,23 @@ export const postsRoutes = new Hono<AppEnv>()
       ),
     );
   })
+  // Saved posts (bookmarks), private to me. Before /:id, so "saved" isn't read as a post id.
+  .get("/saved", async (c) =>
+    c.json(
+      await savedPosts(
+        c.env,
+        callerOf(c).accountId,
+        c.req.query("cursor") || undefined,
+        Number(c.req.query("limit")) || undefined,
+      ),
+    ),
+  )
+  .put("/:id/save", rateLimit("WRITE_LIMITER", "save"), async (c) =>
+    c.json(await setSaved(c.env, callerOf(c).accountId, c.req.param("id"), true)),
+  )
+  .delete("/:id/save", rateLimit("WRITE_LIMITER", "save"), async (c) =>
+    c.json(await setSaved(c.env, callerOf(c).accountId, c.req.param("id"), false)),
+  )
   // Ask the community (ADR 0033). Before /:id, so "questions" isn't read as a post id.
   .get("/questions", async (c) =>
     c.json(
