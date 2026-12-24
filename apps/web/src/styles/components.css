@@ -22,11 +22,7 @@
 .button--primary:hover {
   background: var(--ink-soft);
 }
-.button--signal {
-  background: var(--signal);
-  border-color: var(--signal);
-  color: var(--ink);
-}
+/* .button--signal (the orange action) is in theme.css. */
 .button--block {
   width: 100%;
 }

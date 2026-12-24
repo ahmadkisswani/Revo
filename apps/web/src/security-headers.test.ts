@@ -25,3 +25,21 @@ describe("security headers on the app's pages", () => {
     expect(rules).toMatch(/Permissions-Policy: .*geolocation=\(\)/);
   });
 });
+
+describe("where the app's pages may connect", () => {
+  const connect = rules.match(/connect-src ([^;]+);/)?.[1]?.split(/\s+/) ?? [];
+
+  it("opens live updates only to Revo itself, not to any WebSocket host", () => {
+    expect(connect).toContain("'self'");
+    expect(connect).not.toContain("wss:");
+    expect(connect).not.toContain("ws:");
+    expect(connect.filter((source) => /^wss?:/.test(source))).toEqual([]);
+  });
+
+  it("allows no wildcard source except Google's sign-in hosts", () => {
+    expect(connect.filter((source) => source.includes("*"))).toEqual([
+      "https://*.googleapis.com",
+      "https://*.firebaseapp.com",
+    ]);
+  });
+});

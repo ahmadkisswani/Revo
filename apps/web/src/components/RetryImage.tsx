@@ -4,8 +4,14 @@ import { useI18n } from "../i18n";
 /**
  * A photo that shows a grey box while it loads and "Tap to retry" if it fails (weak network),
  * instead of a broken image. A fallback the photo sources already have (another address) runs first.
+ * Every photo must say what it shows (`alt`), so the description can't be forgotten.
  */
-export function RetryImage(props: ImgHTMLAttributes<HTMLImageElement>) {
+export type RetryImageProps = Omit<ImgHTMLAttributes<HTMLImageElement>, "alt"> & {
+  /** What the photo shows, for screen readers; "" only for a photo that is decoration. */
+  alt: string;
+};
+
+export function RetryImage(props: RetryImageProps) {
   const { t } = useI18n();
   const [attempt, setAttempt] = useState(0);
   const [failed, setFailed] = useState(false);
@@ -30,6 +36,12 @@ export function RetryImage(props: ImgHTMLAttributes<HTMLImageElement>) {
     );
   }
   return (
-    <img key={attempt} {...rest} onError={handleError} className={`photo-loading ${rest.className ?? ""}`} />
+    <img
+      key={attempt}
+      {...rest}
+      alt={rest.alt}
+      onError={handleError}
+      className={`photo-loading ${rest.className ?? ""}`}
+    />
   );
 }
