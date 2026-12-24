@@ -83,7 +83,11 @@ export interface SessionUser {
   suspendedUntil: string | null;
   /** Can open the admin dashboard (ADR 0025). */
   isAdmin?: boolean;
+  /** super: set on the server, manages admins. admin: added by the super admin (ADR 0048). */
+  adminRole?: AdminRole | null;
 }
+
+export type AdminRole = "super" | "admin";
 
 // ---------------------------------------------------------------- search (ADR 0017)
 
@@ -887,6 +891,7 @@ export const PUSH_KINDS = [
   "group_request",
   "appeal",
   "best_answer",
+  "admin",
 ] as const;
 export type PushKind = (typeof PUSH_KINDS)[number];
 /** The switch in Settings that each kind belongs to ("account" can't be turned off). */
@@ -905,6 +910,7 @@ export const PUSH_GROUP: Record<
   group_request: "groups",
   appeal: "account",
   best_answer: "comments",
+  admin: "account",
 };
 export const pushPrefsInput = z.object({
   likes: z.boolean(),

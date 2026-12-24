@@ -913,6 +913,25 @@ export const en = {
   "admin.perDay": "a day",
   "admin.appWeb": "Website",
   "admin.appPhone": "Phone app",
+  "settings.groupAdminLimited": "Admin",
+  "admins.title": "Admins",
+  "admins.superOnly": "Only the super admin can manage admins.",
+  "admins.add": "Add an admin",
+  "admins.addHint":
+    "Type the email of someone who already has a Revo account. They get a notification and an email.",
+  "admins.email": "Their email",
+  "admins.addButton": "Add",
+  "admins.noAccount": "No Revo account uses this email.",
+  "admins.already": "This person is already an admin.",
+  "admins.added": "{name} is now an admin.",
+  "admins.list": "Who can manage Revo",
+  "admins.roleSuper": "Super admin",
+  "admins.remove": "Remove",
+  "admins.none": "No other admins yet.",
+  "admins.rules":
+    "Admins can open the dashboard and reports, and suspend people who break the rules. They can't manage admins, and nobody can suspend or remove the super admin.",
+  "admins.removeAsk": "Remove {name} as admin?",
+  "admins.removeHint": "They keep their account; they just lose the admin pages.",
 } as const;
 
 export type MessageKey = keyof typeof en;

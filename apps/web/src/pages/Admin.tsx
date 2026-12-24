@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router";
 import { api } from "../api/client";
+import { useSession } from "../api/session";
 import { Count } from "../components/Count";
 import { useI18n } from "../i18n";
 
@@ -181,6 +182,7 @@ const percent = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : 0
 /** The admin dashboard (ADR 0025, 0047): people, where they are, what they do, health. */
 export function Admin() {
   const { t, language } = useI18n();
+  const isSuper = useSession().data?.adminRole === "super";
   const data = useQuery({
     queryKey: ["admin", "overview"],
     queryFn: () => api<AdminOverview>("GET", "/admin/overview"),
@@ -203,9 +205,16 @@ export function Admin() {
           {t("app.back")}
         </Link>
         <h1 className="topbar__title">{t("admin.title")}</h1>
-        <Link to="/admin/reports" className="button button--small">
-          {t("admin.reports")}
-        </Link>
+        <span className="admin__head-links">
+          {isSuper && (
+            <Link to="/admin/admins" className="button button--small button--soft">
+              {t("admins.title")}
+            </Link>
+          )}
+          <Link to="/admin/reports" className="button button--small">
+            {t("admin.reports")}
+          </Link>
+        </span>
       </header>
       <section className="page__body admin">
         {data.isPending && <div className="skeleton post post--skeleton" aria-busy="true" />}
