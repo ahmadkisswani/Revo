@@ -1166,3 +1166,61 @@ export interface Inbox {
   /** Chat requests waiting for an answer: how many, and the newest few (for the faces). */
   requests: { count: number; preview: ChatSummary[] };
 }
+
+// ---------------------------------------------------------------- alerts in sections (ADR 0055)
+
+/**
+ * The app's time zone (IANA name such as "Asia/Amman"), sent on every request. The server uses it
+ * where a day matters, like the Alerts sections. Missing or unknown means UTC.
+ */
+export const TIME_ZONE_HEADER = "X-Revo-TZ";
+
+/** A real IANA time zone name the runtime knows. */
+export function isTimeZone(value: string | null | undefined): value is string {
+  if (!value || value.length > 64 || !/^[A-Za-z0-9_+\-/]+$/.test(value)) return false;
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** "new" = not read yet; the others are by the person's own day. */
+export type AlertSectionKey = "new" | "today" | "week" | "earlier";
+
+/** One row of the Alerts list: one alert, or many likes on one post / many follows folded together. */
+export interface AlertGroup {
+  /** Stable for this row. */
+  key: string;
+  kind: AlertKind;
+  /** The newest people first (at most 3). */
+  actors: { id: string; name: string; avatarUrl?: string | null }[];
+  /** How many people are in the row. */
+  count: number;
+  postId: string | null;
+  group: { id: string; name: string } | null;
+  /** The start of the comment, only when the row is one alert. */
+  snippet: string | null;
+  /** The newest alert in the row. */
+  latestAt: string;
+  unread: boolean;
+  /** Where tapping the row goes. "followers" = the list of my followers (id = my id). */
+  target: { type: "post" | "group" | "person" | "followers"; id: string };
+}
+
+export interface AlertSection {
+  key: AlertSectionKey;
+  groups: AlertGroup[];
+}
+
+/**
+ * GET /api/v1/alerts/sections. A group is never split over two pages. The next page may start with
+ * the same section key as the end of this one: the app adds its groups to that section.
+ */
+export interface AlertSectionPage {
+  sections: AlertSection[];
+  nextCursor: string | null;
+  /** The time zone the days were counted in. */
+  timeZone: string;
+}

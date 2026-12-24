@@ -1,9 +1,16 @@
-import type { AlertPage } from "@revo/contracts";
+import type { AlertPage, AlertSectionPage } from "@revo/contracts";
 import type { CommentAdded, PersonFollowed, PostLiked } from "@revo/contracts/events";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import type { PushPrefs } from "@revo/contracts";
 import * as push from "./push";
-import { addGroupAlert, applyAlertEvent, listAlerts, markAllRead, unreadCount } from "./service";
+import {
+  addGroupAlert,
+  applyAlertEvent,
+  listAlertSections,
+  listAlerts,
+  markAllRead,
+  unreadCount,
+} from "./service";
 
 export interface Env extends push.PushEnv {
   ALERTS_DB: D1Database;
@@ -21,6 +28,11 @@ export default class AlertsService extends WorkerEntrypoint<Env> {
 
   list(me: string, cursor?: string): Promise<AlertPage> {
     return listAlerts(this.env, me, cursor);
+  }
+
+  /** The list in sections and folded rows (ADR 0055). `timeZone` is the app's; unknown = UTC. */
+  sections(me: string, timeZone: string, cursor?: string): Promise<AlertSectionPage> {
+    return listAlertSections(this.env, me, { timeZone, cursor });
   }
 
   unreadCount(me: string): Promise<number> {

@@ -1,24 +1,21 @@
 import { notify } from "./push";
-import type { Alert, AlertKind, AlertPage } from "@revo/contracts";
+import type {
+  Alert,
+  AlertGroup,
+  AlertKind,
+  AlertPage,
+  AlertSection,
+  AlertSectionKey,
+  AlertSectionPage,
+} from "@revo/contracts";
+import { isTimeZone } from "@revo/contracts";
 import type { Env } from "./index";
 import type { CommentAdded, PersonFollowed, PostLiked } from "@revo/contracts/events";
-import { decodeCursor, encodeCursor, newId, nowIso } from "@revo/server-kit";
-
-interface AlertRow {
-  id: string;
-  kind: AlertKind;
-  actor_id: string;
-  actor_name: string;
-  post_id: string | null;
-  snippet: string | null;
-  group_id?: string | null;
-  group_name?: string | null;
-  created_at: string;
-  read_at: string | null;
-}
+import { decodeCursor, encodeCursor, nowIso } from "@revo/server-kit";
+import * as repo from "./repository";
+import type { AlertRow, GroupedRow, NewAlert } from "./repository";
 
 const PAGE = 30;
-const COLUMNS = "id, kind, actor_id, actor_name, post_id, snippet, created_at, read_at";
 
 const toAlert = (row: AlertRow): Alert => ({
   id: row.id,
@@ -39,15 +36,6 @@ export async function applyAlertEvent(
   env: Env,
   event: PostLiked | CommentAdded | PersonFollowed,
 ): Promise<string[]> {
-  type NewAlert = {
-    recipient: string;
-    kind: AlertKind;
-    actorId: string;
-    actorName: string;
-    postId: string | null;
-    snippet: string | null;
-    dedupe: string;
-  };
   const alerts: NewAlert[] = [];
   switch (event.type) {
     case "post.liked":
@@ -110,33 +98,9 @@ export async function applyAlertEvent(
       }
       break;
   }
-  const db = env.ALERTS_DB;
-  const written = await db.batch([
-    db
-      .prepare("INSERT INTO processed_events (event_id, processed_at) VALUES (?, ?) ON CONFLICT DO NOTHING")
-      .bind(event.id, nowIso()),
-    ...alerts.map((alert) =>
-      db
-        .prepare(
-          `INSERT INTO alerts (id, recipient_id, kind, actor_id, actor_name, post_id, snippet, dedupe_key, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-           ON CONFLICT (recipient_id, dedupe_key) DO NOTHING`,
-        )
-        .bind(
-          newId(),
-          alert.recipient,
-          alert.kind,
-          alert.actorId,
-          alert.actorName,
-          alert.postId,
-          alert.snippet,
-          alert.dedupe,
-          event.occurredAt,
-        ),
-    ),
-  ]);
+  const isNew = await repo.insertEventAlerts(env.ALERTS_DB, event.id, event.occurredAt, alerts);
   // A phone notification only for alerts that are really new (not a like after an unlike).
-  const fresh = alerts.filter((_, i) => (written[i + 1]?.meta.changes ?? 0) > 0);
+  const fresh = alerts.filter((_, i) => isNew[i]);
   await Promise.allSettled(
     fresh.map((alert) =>
       notify(env, [alert.recipient], {
@@ -150,19 +114,7 @@ export async function applyAlertEvent(
 }
 
 export async function listAlerts(env: Env, me: string, cursor?: string): Promise<AlertPage> {
-  const after = decodeCursor(cursor);
-  // Both tables, newest first; each side reads only its own index (recipient, time).
-  const page = after ? "AND (created_at < ?2 OR (created_at = ?2 AND id < ?3))" : "";
-  const { results } = await env.ALERTS_DB.prepare(
-    `SELECT * FROM (
-       SELECT ${COLUMNS}, NULL AS group_id, NULL AS group_name FROM alerts WHERE recipient_id = ?1 ${page}
-       UNION ALL
-       SELECT id, kind, actor_id, actor_name, NULL, NULL, created_at, read_at, group_id, group_name
-         FROM group_alerts WHERE recipient_id = ?1 ${page}
-     ) ORDER BY created_at DESC, id DESC LIMIT ?4`,
-  )
-    .bind(me, after?.createdAt ?? "", after?.id ?? "", PAGE + 1)
-    .all<AlertRow>();
+  const results = await repo.alertsPage(env.ALERTS_DB, me, decodeCursor(cursor), PAGE + 1);
   const rows = results.slice(0, PAGE);
   const last = rows.at(-1);
   return {
@@ -172,25 +124,12 @@ export async function listAlerts(env: Env, me: string, cursor?: string): Promise
   };
 }
 
-export async function unreadCount(env: Env, me: string): Promise<number> {
-  const row = await env.ALERTS_DB.prepare(
-    `SELECT (SELECT COUNT(*) FROM alerts WHERE recipient_id = ?1 AND read_at IS NULL)
-          + (SELECT COUNT(*) FROM group_alerts WHERE recipient_id = ?1 AND read_at IS NULL) AS n`,
-  )
-    .bind(me)
-    .first<{ n: number }>();
-  return row?.n ?? 0;
+export function unreadCount(env: Env, me: string): Promise<number> {
+  return repo.countUnread(env.ALERTS_DB, me);
 }
 
-export async function markAllRead(env: Env, me: string): Promise<void> {
-  const db = env.ALERTS_DB;
-  const now = nowIso();
-  await db.batch([
-    db.prepare("UPDATE alerts SET read_at = ? WHERE recipient_id = ? AND read_at IS NULL").bind(now, me),
-    db
-      .prepare("UPDATE group_alerts SET read_at = ? WHERE recipient_id = ? AND read_at IS NULL")
-      .bind(now, me),
-  ]);
+export function markAllRead(env: Env, me: string): Promise<void> {
+  return repo.markRead(env.ALERTS_DB, me, nowIso());
 }
 
 /**
@@ -208,31 +147,20 @@ export async function addGroupAlert(
     groupName: string;
   },
 ): Promise<string[]> {
-  const db = env.ALERTS_DB;
   const people = [...new Set(recipients)].filter((id) => id !== alert.actorId);
   if (people.length === 0) return [];
-  const now = nowIso();
-  const written = await db.batch(
-    people.map((id) =>
-      db
-        .prepare(
-          `INSERT INTO group_alerts (id, recipient_id, kind, actor_id, actor_name, group_id, group_name, dedupe_key, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (recipient_id, dedupe_key) DO NOTHING`,
-        )
-        .bind(
-          newId(),
-          id,
-          alert.kind,
-          alert.actorId,
-          alert.actorName.slice(0, 80),
-          alert.groupId,
-          alert.groupName.slice(0, 80),
-          `${alert.kind}:${alert.groupId}:${alert.actorId}`,
-          now,
-        ),
-    ),
+  const isNew = await repo.insertGroupAlerts(
+    env.ALERTS_DB,
+    people,
+    {
+      ...alert,
+      actorName: alert.actorName.slice(0, 80),
+      groupName: alert.groupName.slice(0, 80),
+      dedupe: `${alert.kind}:${alert.groupId}:${alert.actorId}`,
+    },
+    nowIso(),
   );
-  const fresh = people.filter((_, i) => (written[i]?.meta.changes ?? 0) > 0);
+  const fresh = people.filter((_, i) => isNew[i]);
   await notify(env, fresh, {
     kind: alert.kind,
     actor: alert.actorName,
@@ -240,4 +168,175 @@ export async function addGroupAlert(
     extra: alert.groupName,
   });
   return fresh;
+}
+
+// ---------------------------------------------------------------- sections and groups (ADR 0055)
+
+/** Section order on screen. "new" = not read when the list was opened. */
+const SECTIONS: AlertSectionKey[] = ["new", "today", "week", "earlier"];
+/** Likes on the same post fold into one row; all follows fold into one row. */
+const FOLD_BY_POST: AlertKind[] = ["like"];
+const FOLD_ALL: AlertKind[] = ["follow"];
+/** A row holds at most this many alerts; older ones start a new row. */
+const GROUP_MAX = 50;
+/** People sent with each row (the app shows two faces and two names). */
+const ACTORS = 3;
+/** "This week" = the 6 days before today. */
+const WEEK_DAYS = 6;
+
+/** The UTC offset of a zone at an instant, in ms (local = utc + offset). */
+function offsetAt(ms: number, timeZone: string): number {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      hourCycle: "h23",
+      year: "numeric",
+      month: "numeric",
+      day: "numeric",
+      hour: "numeric",
+      minute: "numeric",
+      second: "numeric",
+    })
+      .formatToParts(new Date(ms))
+      .map((p) => [p.type, Number(p.value)]),
+  ) as Record<string, number>;
+  const local = Date.UTC(
+    parts.year!,
+    parts.month! - 1,
+    parts.day!,
+    parts.hour!,
+    parts.minute!,
+    parts.second!,
+  );
+  return local - Math.floor(ms / 1000) * 1000;
+}
+
+/** The instant a local day starts in a zone, `daysBack` days before the day of `ms`. */
+export function startOfDay(ms: number, timeZone: string, daysBack = 0): number {
+  const local = new Date(ms + offsetAt(ms, timeZone));
+  const midnight = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() - daysBack);
+  // Two steps, so a change of summer time between the two moments is taken into account.
+  let start = midnight - offsetAt(midnight, timeZone);
+  start = midnight - offsetAt(start, timeZone);
+  return start;
+}
+
+interface SectionCursor {
+  v: 1;
+  /** The moment the first page was read: later pages use the same days and the same "new". */
+  asOf: string;
+  tz: string;
+  section: number;
+  latestAt: string;
+  key: string;
+}
+
+function encodeSectionCursor(cursor: SectionCursor): string {
+  return btoa(JSON.stringify(cursor));
+}
+
+function decodeSectionCursor(cursor: string | undefined): SectionCursor | null {
+  if (!cursor) return null;
+  try {
+    const c = JSON.parse(atob(cursor)) as Partial<SectionCursor>;
+    if (
+      c.v === 1 &&
+      typeof c.asOf === "string" &&
+      !Number.isNaN(Date.parse(c.asOf)) &&
+      isTimeZone(c.tz) &&
+      Number.isInteger(c.section) &&
+      typeof c.latestAt === "string" &&
+      typeof c.key === "string"
+    )
+      return c as SectionCursor;
+  } catch {
+    // Not one of ours: start from the top.
+  }
+  return null;
+}
+
+function toGroup(me: string, rows: GroupedRow[]): AlertGroup {
+  const first = rows[0]!;
+  const actors = [...new Map(rows.map((r) => [r.actor_id, { id: r.actor_id, name: r.actor_name }])).values()];
+  const count = first.people;
+  const group = first.group_id ? { id: first.group_id, name: first.group_name ?? "" } : null;
+  const target: AlertGroup["target"] = group
+    ? { type: "group", id: group.id }
+    : first.post_id
+      ? { type: "post", id: first.post_id }
+      : rows.length > 1 || count > 1
+        ? { type: "followers", id: me }
+        : { type: "person", id: first.actor_id };
+  return {
+    key: first.gkey,
+    kind: first.kind,
+    actors: actors.slice(0, ACTORS),
+    count,
+    postId: first.post_id,
+    group,
+    snippet: count === 1 && rows.length === 1 ? first.snippet : null,
+    latestAt: first.latest_at,
+    unread: first.section === 0,
+    target,
+  };
+}
+
+/**
+ * The Alerts list as the app shows it: sections ("new", then today / this week / earlier in the
+ * person's own time zone), each with rows where likes on one post, and follows, are folded.
+ */
+export async function listAlertSections(
+  env: Env,
+  me: string,
+  options: { timeZone: string; cursor?: string; now?: Date; pageSize?: number },
+): Promise<AlertSectionPage> {
+  const after = decodeSectionCursor(options.cursor);
+  const timeZone = after?.tz ?? (isTimeZone(options.timeZone) ? options.timeZone : "UTC");
+  const asOf = after?.asOf ?? (options.now ?? new Date()).toISOString();
+  const pageSize = options.pageSize ?? PAGE;
+  const asOfMs = Date.parse(asOf);
+  const rows = await repo.groupedPage(env.ALERTS_DB, me, {
+    asOf,
+    todayFrom: new Date(startOfDay(asOfMs, timeZone)).toISOString(),
+    weekFrom: new Date(startOfDay(asOfMs, timeZone, WEEK_DAYS)).toISOString(),
+    foldByPost: FOLD_BY_POST,
+    foldAll: FOLD_ALL,
+    groupMax: GROUP_MAX,
+    after: after && { section: after.section, latestAt: after.latestAt, key: after.key },
+    limit: pageSize + 1,
+    members: ACTORS,
+  });
+
+  // Rows come ordered by group; cut them into groups, then into sections.
+  const groups: GroupedRow[][] = [];
+  for (const row of rows) {
+    const last = groups.at(-1);
+    if (last && last[0]!.section === row.section && last[0]!.gkey === row.gkey) last.push(row);
+    else groups.push([row]);
+  }
+  const shown = groups.slice(0, pageSize);
+  const sections: AlertSection[] = [];
+  for (const members of shown) {
+    const key = SECTIONS[members[0]!.section] ?? "earlier";
+    const group = toGroup(me, members);
+    const last = sections.at(-1);
+    if (last?.key === key) last.groups.push(group);
+    else sections.push({ key, groups: [group] });
+  }
+  const end = shown.at(-1)?.[0];
+  return {
+    sections,
+    nextCursor:
+      groups.length > pageSize && end
+        ? encodeSectionCursor({
+            v: 1,
+            asOf,
+            tz: timeZone,
+            section: end.section,
+            latestAt: end.latest_at,
+            key: end.gkey,
+          })
+        : null,
+    timeZone,
+  };
 }

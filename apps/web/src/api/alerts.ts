@@ -1,16 +1,20 @@
-import type { AlertPage } from "@revo/contracts";
+import type { AlertSectionPage } from "@revo/contracts";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
 import { useSafetyNet } from "./live";
 
 const UNREAD_KEY = ["alerts", "unread"] as const;
 
+/** The Alerts list, already in sections and folded rows by the server (ADR 0055). */
 export function useAlerts() {
   return useInfiniteQuery({
-    queryKey: ["alerts", "list"],
+    queryKey: ["alerts", "sections"],
     initialPageParam: "",
     queryFn: ({ pageParam }) =>
-      api<AlertPage>("GET", `/alerts${pageParam ? `?cursor=${encodeURIComponent(pageParam)}` : ""}`),
+      api<AlertSectionPage>(
+        "GET",
+        `/alerts/sections${pageParam ? `?cursor=${encodeURIComponent(pageParam)}` : ""}`,
+      ),
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   });
 }

@@ -1,6 +1,16 @@
 import { askBirthYear } from "../lib/askDetails";
 import { reportNetworkFailure, reportNetworkOk } from "../lib/network";
-import { CLIENT_HEADER, CLIENT_HEADER_VALUE, type ApiProblem } from "@revo/contracts";
+import { CLIENT_HEADER, CLIENT_HEADER_VALUE, TIME_ZONE_HEADER, type ApiProblem } from "@revo/contracts";
+
+/** The phone's or computer's time zone, sent on every request: the server counts days in it (ADR 0055). */
+function timeZone(): Record<string, string> {
+  try {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    return zone ? { [TIME_ZONE_HEADER]: zone } : {};
+  } catch {
+    return {};
+  }
+}
 
 /** An API error with the server's plain-language message and per-field errors. */
 export class ApiRequestError extends Error {
@@ -36,6 +46,7 @@ export async function api<T>(
       credentials: "same-origin",
       headers: {
         Accept: "application/json",
+        ...timeZone(),
         ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
         ...(method !== "GET" ? { [CLIENT_HEADER]: CLIENT_HEADER_VALUE } : {}),
       },
