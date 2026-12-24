@@ -12,8 +12,7 @@ import { assertCanPost, groupsICanPostIn, groupVisibility } from "../groups/serv
 import { getListing } from "../market/service";
 import { avatarUrls, blockedSet, listFollows, searchPeople } from "../people/service";
 import { getPost } from "../posts/service";
-import { createSharedPost } from "../posts/shared";
-import { hasSharedInto, sharesSince } from "../posts/shared-repository";
+import { alreadySharedInto, createSharedPost, sharedPostsSince } from "../posts/shared";
 
 /** Shares into groups one person may make in an hour, so groups aren't flooded. */
 export const GROUP_SHARES_PER_HOUR = 20;
@@ -73,13 +72,14 @@ export async function share(
     const sent: string[] = [];
     const failed: string[] = [];
     let used = input.groups.length
-      ? await sharesSince(env, me, new Date(Date.now() - 3_600_000).toISOString())
+      ? await sharedPostsSince(env, me, new Date(Date.now() - 3_600_000).toISOString())
       : 0;
     for (const groupId of [...new Set(input.groups)]) {
       try {
         if (onlyGroup && groupId !== onlyGroup) throw ApiError.forbidden("This post stays in its group");
         await assertCanPost(env, me, groupId);
-        if (await hasSharedInto(env, me, input.id, groupId)) throw ApiError.conflict("Already shared here");
+        if (await alreadySharedInto(env, me, input.id, groupId))
+          throw ApiError.conflict("Already shared here");
         if (used >= GROUP_SHARES_PER_HOUR) throw ApiError.forbidden("Too many shares");
         const made = await createSharedPost(env, caller, groupId, { kind: input.kind, id: input.id }, note);
         used += 1;

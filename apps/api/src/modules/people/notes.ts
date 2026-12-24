@@ -1,7 +1,8 @@
 import type { Note } from "@revo/contracts";
 import type { Env } from "../../env";
 import { avatarUrls, blockedSet } from "./service";
-import { deleteNoteRow, followeeIds, liveNoteRows, openChatPartnerIds, upsertNote } from "./repository";
+import { openChatPartnerIds } from "../chats/public";
+import { deleteNoteRow, followeeIds, liveNoteRows, upsertNote } from "./repository";
 
 const DAY_MS = 86_400_000;
 /** At most this many notes in the row: mine, then the newest. */

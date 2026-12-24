@@ -4,15 +4,14 @@ import type { Env } from "../../env";
 import { sharedCache } from "../../lib/edge-cache";
 import { garageMakes } from "../garage/public";
 import { rankForYou, type Candidate } from "./rank";
-import { feed, NOT_BLOCKED, pageSize, placeholders, POST_COLUMNS, toPosts, type PostRow } from "./service";
+import { forYouCandidateRows, forYouPageRows, popularPostIds, seenPostIds } from "./repository";
+import { feed, pageSize, toPosts } from "./service";
 
 /** One scroll session's ranked list is kept this long, so its pages don't repeat or jump. */
 const LIST_SECONDS = 15 * 60;
 const MAX_LIST = 100;
 
 type Wait = (work: Promise<unknown>) => void;
-type Row = Pick<PostRow, "id" | "created_at" | "like_count" | "comment_count" | "car_title">;
-const ROW = "id, created_at, like_count, comment_count, car_title";
 const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
 
 /**
@@ -20,23 +19,7 @@ const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISO
  * 5 minutes (per data centre) instead of for each person. Reads at most the newest 1,000 posts.
  */
 function popularIds(env: Env, wait: Wait): Promise<string[]> {
-  return sharedCache(
-    env,
-    "foryou/v1/popular",
-    300,
-    async () => {
-      const { results } = await env.POSTS_DB.prepare(
-        `SELECT id FROM (
-         SELECT id, like_count, comment_count, created_at FROM posts
-          WHERE deleted_at IS NULL AND group_id IS NULL AND created_at > ? ORDER BY created_at DESC LIMIT 1000)
-        ORDER BY like_count * 2 + comment_count * 3 DESC, created_at DESC LIMIT 60`,
-      )
-        .bind(daysAgo(14))
-        .all<{ id: string }>();
-      return results.map((row) => row.id);
-    },
-    wait,
-  );
+  return sharedCache(env, "foryou/v1/popular", 300, () => popularPostIds(env, daysAgo(14)), wait);
 }
 
 /**
@@ -45,9 +28,7 @@ function popularIds(env: Env, wait: Wait): Promise<string[]> {
  * their own, never blocked people's, never deleted ones.
  */
 async function buildList(env: Env, me: string, wait: Wait): Promise<string[]> {
-  const db = env.POSTS_DB;
   // Group posts stay out (ADR 0030), except the newest from groups you're in (added below).
-  const visible = `deleted_at IS NULL AND group_id IS NULL AND author_id != ? AND ${NOT_BLOCKED}`;
   const [matches, makes, popular, groups] = await Promise.all([
     env.SEARCH.forYou(me, 60).catch((error: unknown) => {
       console.error("for you taste failed", error);
@@ -59,43 +40,16 @@ async function buildList(env: Env, me: string, wait: Wait): Promise<string[]> {
   ]);
   const similarity = new Map(matches.map((m) => [m.id, m.score]));
   const picked = [...new Set([...matches.map((m) => m.id), ...popular])];
-  const [byId, garageRows, newest, groupRows] = await db.batch<Row>([
-    db
-      .prepare(
-        `SELECT ${ROW} FROM posts WHERE ${visible} AND id IN (${picked.length ? placeholders(picked.length) : "NULL"})`,
-      )
-      .bind(me, me, me, ...picked),
-    // Posts about the makes in their garage, among the newest 500 (cheap: no full scan).
-    db
-      .prepare(
-        `SELECT ${ROW} FROM (SELECT * FROM posts ORDER BY created_at DESC LIMIT 500)
-          WHERE ${visible} AND ${makes.length ? `(${makes.map(() => "LOWER(car_title) LIKE ?").join(" OR ")})` : "0"}
-          LIMIT 20`,
-      )
-      .bind(me, me, me, ...makes.map((make) => `%${make}%`)),
-    db
-      .prepare(`SELECT ${ROW} FROM posts WHERE ${visible} ORDER BY created_at DESC LIMIT 30`)
-      .bind(me, me, me),
-    // The newest posts from your groups (you're an active member, so you may read them).
-    db
-      .prepare(
-        `SELECT ${ROW} FROM posts WHERE deleted_at IS NULL AND author_id != ? AND ${NOT_BLOCKED}
-          AND group_id IN (${groups.length ? placeholders(groups.length) : "NULL"}) ORDER BY created_at DESC LIMIT 20`,
-      )
-      .bind(me, me, me, ...groups),
-  ]);
-  const garage = garageRows?.results ?? [];
-  const rows = [byId, garageRows, newest, groupRows].flatMap((result) => result?.results ?? []);
+  // Posts about the makes in their garage come from the newest 500 only (cheap: no full scan),
+  // and the newest posts from your groups (you're an active member, so you may read them).
+  const found = await forYouCandidateRows(env, me, { picked, makes, groups });
+  const garage = found.garage;
+  const rows = [found.byId, found.garage, found.newest, found.groups].flat();
   if (rows.length === 0) return [];
   const garageIds = new Set(garage.map((row) => row.id));
   const ids = [...new Set(rows.map((row) => row.id))];
-  const { results: seenRows } = await db
-    .prepare(
-      `SELECT post_id FROM post_views WHERE account_id = ? AND post_id IN (${placeholders(ids.length)})`,
-    )
-    .bind(me, ...ids)
-    .all<{ post_id: string }>();
-  const seen = new Set(seenRows.map((row) => row.post_id));
+  const seenRows = await seenPostIds(env, me, ids);
+  const seen = new Set(seenRows);
   const candidates: Candidate[] = rows.map((row) => ({
     id: row.id,
     similarity: similarity.get(row.id) ?? 0,
@@ -149,12 +103,7 @@ export async function forYou(
   const ids = list.slice(offset, offset + size);
   const next = offset + size < list.length ? `fy.${listId}.${offset + size}` : `ch.${listId}.`;
   if (ids.length === 0) return { items: [], nextCursor: `ch.${listId}.` };
-  const { results } = await env.POSTS_DB.prepare(
-    `SELECT ${POST_COLUMNS} FROM posts WHERE deleted_at IS NULL AND ${NOT_BLOCKED} AND id IN (${placeholders(ids.length)})
-      AND (group_id IS NULL OR group_id IN (SELECT value FROM json_each(?)))`,
-  )
-    .bind(me, me, ...ids, JSON.stringify(await myGroupIds(env, me)))
-    .all<PostRow>();
+  const results = await forYouPageRows(env, me, ids, await myGroupIds(env, me));
   const byId = new Map(results.map((row) => [row.id, row]));
   const rows = ids.flatMap((id) => byId.get(id) ?? []);
   return { items: await toPosts(env, rows, me), nextCursor: next };
