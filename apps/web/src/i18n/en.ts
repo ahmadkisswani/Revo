@@ -896,6 +896,23 @@ export const en = {
   "admin.aiFlagged": "AI check: flagged {flags}. Not sure enough to remove it.",
   "admin.aiCheckNow": "Check with AI now",
   "admin.aiRemoved": "AI removed {n}",
+  "admin.newUsers": "New in 30 days",
+  "admin.stickiness": "Come back daily",
+  "admin.stickinessHint": "Active today ÷ active this month",
+  "admin.vsPrevWeek": "Last 7 days against the 7 before",
+  "admin.other": "Other ({n})",
+  "admin.showAll": "Show all",
+  "admin.showLess": "Show less",
+  "admin.postsPerActive": "Posts per active person",
+  "admin.likesPerPost": "Likes per post",
+  "admin.commentsPerPost": "Comments per post",
+  "admin.errorRate": "Error rate",
+  "admin.errorsCount": "{n} server errors",
+  "admin.storage": "Fullest database",
+  "admin.storageHint": "{mb} MB of 10 GB",
+  "admin.perDay": "a day",
+  "admin.appWeb": "Website",
+  "admin.appPhone": "Phone app",
 } as const;
 
 export type MessageKey = keyof typeof en;

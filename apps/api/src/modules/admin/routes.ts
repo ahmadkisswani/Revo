@@ -47,7 +47,7 @@ const count = (db: D1Database, sql: string, ...args: unknown[]) =>
 const top = (db: D1Database, column: "country" | "platform" | "app", since: string) =>
   db
     .prepare(
-      `SELECT ${column} AS name, COUNT(DISTINCT account_id) AS n FROM active_days WHERE day >= ? GROUP BY ${column} ORDER BY n DESC LIMIT 12`,
+      `SELECT ${column} AS name, COUNT(DISTINCT account_id) AS n FROM active_days WHERE day >= ? GROUP BY ${column} ORDER BY n DESC LIMIT 250`,
     )
     .bind(since)
     .all<{ name: string; n: number }>()
