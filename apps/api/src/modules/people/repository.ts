@@ -104,18 +104,6 @@ export const displayNameRows = (env: Env, ids: string[]) =>
     .all<{ id: string; display_name: string }>()
     .then((r) => r.results);
 
-/**
- * How many posts someone has (outside groups). One indexed count (idx_posts_author).
- * Reads the posts database; it moves to the posts module's repository with ADR 0052's second step.
- */
-export const postsCountOf = (env: Env, accountId: string) =>
-  env.POSTS_DB.prepare(
-    "SELECT COUNT(*) AS n FROM posts WHERE author_id = ? AND deleted_at IS NULL AND group_id IS NULL",
-  )
-    .bind(accountId)
-    .first<{ n: number }>()
-    .then((row) => row?.n ?? 0);
-
 // ---------------------------------------------------------------- profile view, follows, blocks
 
 /** The profile, whether `me` follows it, and who blocked whom between the two — one round trip. */
@@ -413,19 +401,6 @@ export const followeeIds = (env: Env, me: string) =>
     .all<{ id: string }>()
     .then((r) => r.results.map((row) => row.id));
 
-/**
- * The other person of each open chat, newest first. Reads the chats database; it moves to the
- * chats module's repository with ADR 0052's second step.
- */
-export const openChatPartnerIds = (env: Env, me: string) =>
-  env.CHATS_DB.prepare(
-    `SELECT CASE WHEN a_id = ?1 THEN b_id ELSE a_id END AS id FROM chats
-      WHERE (a_id = ?1 OR b_id = ?1) AND status = 'open' ORDER BY last_at DESC LIMIT 200`,
-  )
-    .bind(me)
-    .all<{ id: string }>()
-    .then((r) => r.results.map((row) => row.id));
-
 /** Notes of these people not expired at `now`, shown profiles only, `me` first then newest. */
 export const liveNoteRows = (env: Env, ids: string[], me: string, now: string, limit: number) =>
   env.PEOPLE_DB.prepare(
@@ -535,3 +510,20 @@ export async function personalDataRows(env: Env, me: string) {
   const rows = await Promise.all(names.map((name) => rowsOf(sections[name][0], sections[name][1], me)));
   return Object.fromEntries(names.map((name, i) => [name, rows[i]!])) as Record<keyof typeof sections, Row[]>;
 }
+
+// ---------------------------------------------------------------- for other modules (ADR 0053)
+
+/** Names of shown (not hidden) profiles by id. */
+export const shownNameRows = (env: Env, ids: string[]) =>
+  env.PEOPLE_DB.prepare(
+    `SELECT id, display_name FROM profiles WHERE hidden_at IS NULL AND id IN (SELECT value FROM json_each(?))`,
+  )
+    .bind(JSON.stringify(ids))
+    .all<{ id: string; display_name: string }>()
+    .then((r) => r.results);
+
+/** Whether `follower` follows `followee`. */
+export const followExists = async (env: Env, follower: string, followee: string) =>
+  (await env.PEOPLE_DB.prepare("SELECT 1 AS ok FROM follows WHERE follower_id = ? AND followee_id = ?")
+    .bind(follower, followee)
+    .first()) !== null;

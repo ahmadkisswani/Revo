@@ -2,15 +2,7 @@ import { storedGif } from "../../lib/gifs";
 import { assertCanPost, canReadGroup, isGroupModerator } from "../groups/service";
 import { avatarUrls } from "../people/service";
 import { extractTags, MAX_POST_PHOTOS, type TrendingTag } from "@revo/contracts";
-import type {
-  CommentPage,
-  LikeState,
-  Post,
-  PostComment,
-  PostInput,
-  PostKind,
-  PostPage,
-} from "@revo/contracts";
+import type { CommentPage, LikeState, Post, PostComment, PostInput, PostPage } from "@revo/contracts";
 import type { Caller, Env } from "../../env";
 import type {
   CarAdded,
@@ -25,11 +17,51 @@ import { decodeCursor, encodeCursor } from "../../lib/cursor";
 import { ApiError } from "../../lib/errors";
 import type { SearchDoc } from "@revo/search";
 import { searchChanged } from "../search/events";
-import { outboxInsert } from "../../lib/outbox";
 import type { PhotoStore, PhotoType } from "../../lib/photos";
 import { nowIso } from "../../lib/time";
 import { carsByIds } from "../garage/public";
+import {
+  clearAnswer,
+  commentRow,
+  deleteViews,
+  eventSeen,
+  hasLiked,
+  hiddenAuthorIds,
+  insertCarAddedPost,
+  insertComment,
+  insertPost,
+  likedCommentIds,
+  liveCommentRow,
+  photoCountOf,
+  postExtras,
+  postFactRows,
+  postListRows,
+  postRow,
+  publicPostRowsByIds,
+  replyRows,
+  saveAnswer,
+  saveBlocking,
+  saveCommentEdit,
+  saveCommentLike,
+  saveFollowing,
+  saveLike,
+  savePinnedComment,
+  savePostEdit,
+  saveSaved,
+  saveViews,
+  searchRow,
+  searchRowsAfter,
+  softDeleteComment,
+  softDeletePost,
+  topCommentRows,
+  trendingTagRows,
+  type CommentRow,
+  type PostRow,
+  type SearchRow,
+} from "./repository";
 import { sharedRefs } from "./shared";
+
+export { NOT_BLOCKED, placeholders, POST_COLUMNS, type PostRow } from "./repository";
 
 export const FEED_PAGE_SIZE = 20;
 
@@ -43,48 +75,6 @@ export function pageSize(limit?: number): number {
     : FEED_PAGE_SIZE;
 }
 export const COMMENT_PAGE_SIZE = 50;
-
-export interface PostRow {
-  id: string;
-  /** The group it was posted in (ADR 0030), or null. */
-  group_id: string | null;
-  kind: PostKind;
-  author_id: string;
-  author_name: string;
-  body: string | null;
-  car_id: string | null;
-  car_title: string | null;
-  like_count: number;
-  comment_count: number;
-  created_at: string;
-  edited_at: string | null;
-  pinned_comment_id: string | null;
-  question: number;
-  answer_id: string | null;
-  topic: string | null;
-  /** A shared post or listing (ADR 0051), or null. */
-  shared_kind?: "post" | "listing" | null;
-  shared_id?: string | null;
-}
-
-interface CommentRow {
-  id: string;
-  /** {id, w, h} JSON of a GIF (ADR 0034). */
-  gif?: string | null;
-  post_id: string;
-  parent_id: string | null;
-  edited_at: string | null;
-  like_count: number;
-  author_id: string;
-  author_name: string;
-  body: string;
-  created_at: string;
-}
-
-export const POST_COLUMNS =
-  "id, kind, author_id, author_name, body, car_id, car_title, like_count, comment_count, created_at, edited_at, pinned_comment_id, group_id, question, answer_id, topic, shared_kind, shared_id";
-const COMMENT_COLUMNS =
-  "id, post_id, parent_id, author_id, author_name, body, created_at, edited_at, like_count, gif";
 
 const photoUrl = (photoId: string) => `/api/v1/photos/${photoId}`;
 
@@ -108,25 +98,9 @@ async function withAvatars<T extends { author: { id: string }; replies?: T[] }>(
   });
   return items.map(add);
 }
-export const placeholders = (count: number) => Array.from({ length: count }, () => "?").join(",");
-
-/**
- * SQL that leaves out authors the viewer blocked or who blocked the viewer (ADR 0018). It uses
- * this module's own copy of blocks; `?` is the viewer, bound twice.
- */
-export const NOT_BLOCKED = `author_id NOT IN (
-  SELECT blocked_id FROM blocks WHERE blocker_id = ? AND blocking = 1
-  UNION SELECT blocker_id FROM blocks WHERE blocked_id = ? AND blocking = 1)`;
-
 /** Everyone the viewer must not see, either way round. */
 async function hiddenAuthors(env: Env, me: string): Promise<Set<string>> {
-  const { results } = await env.POSTS_DB.prepare(
-    `SELECT blocked_id AS id FROM blocks WHERE blocker_id = ?1 AND blocking = 1
-     UNION SELECT blocker_id FROM blocks WHERE blocked_id = ?1 AND blocking = 1`,
-  )
-    .bind(me)
-    .all<{ id: string }>();
-  return new Set(results.map((row) => row.id));
+  return new Set(await hiddenAuthorIds(env, me));
 }
 
 /**
@@ -136,38 +110,20 @@ async function hiddenAuthors(env: Env, me: string): Promise<Set<string>> {
  */
 export async function toPosts(env: Env, rows: PostRow[], me: string): Promise<Post[]> {
   if (rows.length === 0) return [];
-  const db = env.POSTS_DB;
   const ids = rows.map((row) => row.id);
   const carIds = rows.flatMap((row) => (row.car_id ? [row.car_id] : []));
-  const [[photoResult, likeResult, saveResult], cars, shared] = await Promise.all([
-    db.batch([
-      db
-        .prepare(
-          `SELECT post_id, photo_id FROM post_photos WHERE post_id IN (${placeholders(ids.length)})
-            ORDER BY post_id, position`,
-        )
-        .bind(...ids),
-      db
-        .prepare(
-          `SELECT post_id FROM likes WHERE account_id = ? AND post_id IN (${placeholders(ids.length)})`,
-        )
-        .bind(me, ...ids),
-      db
-        .prepare(
-          `SELECT post_id FROM saved_posts WHERE account_id = ? AND post_id IN (${placeholders(ids.length)})`,
-        )
-        .bind(me, ...ids),
-    ]),
+  const [extras, cars, shared] = await Promise.all([
+    postExtras(env, ids, me),
     carsByIds(env, carIds),
     sharedRefs(env, me, rows),
   ]);
 
   const galleries = new Map<string, string[]>();
-  for (const row of (photoResult?.results ?? []) as { post_id: string; photo_id: string }[]) {
+  for (const row of extras.photos) {
     galleries.set(row.post_id, [...(galleries.get(row.post_id) ?? []), photoUrl(row.photo_id)]);
   }
-  const liked = new Set(((likeResult?.results ?? []) as { post_id: string }[]).map((row) => row.post_id));
-  const saved = new Set(((saveResult?.results ?? []) as { post_id: string }[]).map((row) => row.post_id));
+  const liked = new Set(extras.liked);
+  const saved = new Set(extras.saved);
 
   return withAvatars(
     env,
@@ -197,11 +153,7 @@ export async function toPosts(env: Env, rows: PostRow[], me: string): Promise<Po
 }
 
 async function findPostRow(env: Env, id: string): Promise<PostRow> {
-  const row = await env.POSTS_DB.prepare(
-    `SELECT ${POST_COLUMNS} FROM posts WHERE id = ? AND deleted_at IS NULL AND hidden_at IS NULL`,
-  )
-    .bind(id)
-    .first<PostRow>();
+  const row = await postRow(env, id);
   if (!row) throw ApiError.notFound("No such post");
   return row;
 }
@@ -244,53 +196,21 @@ async function page(
   },
 ): Promise<PostPage> {
   const size = pageSize(filter.limit);
-  const where = ["deleted_at IS NULL", "hidden_at IS NULL", NOT_BLOCKED];
-  const params: string[] = [me, me];
   // Group posts only show inside their group (and For you for members), never in other lists.
-  if (filter.groupId) {
-    where.push("group_id = ?");
-    params.push(filter.groupId);
-  } else {
-    where.push("group_id IS NULL");
-  }
-  if (filter.questions) {
-    where.push("question = 1");
-    if (filter.questions.unanswered) where.push("answer_id IS NULL");
-    if (filter.questions.topic) {
-      where.push("topic = ? COLLATE NOCASE");
-      params.push(filter.questions.topic);
-    }
-  }
-  if (filter.savedBy) {
-    where.push("id IN (SELECT post_id FROM saved_posts WHERE account_id = ?)");
-    params.push(filter.savedBy);
-  }
-  if (filter.tag) {
-    where.push("id IN (SELECT post_id FROM post_tags WHERE tag = ?)");
-    params.push(filter.tag);
-  }
-  if (filter.authorId) {
-    where.push("author_id = ?");
-    params.push(filter.authorId);
-  }
-  if (filter.followedBy) {
-    // People I follow, plus my own posts.
-    where.push(
-      "(author_id = ? OR author_id IN (SELECT followee_id FROM followings WHERE follower_id = ? AND following = 1))",
-    );
-    params.push(filter.followedBy, filter.followedBy);
-  }
-  const after = decodeCursor(filter.cursor);
-  if (after) {
-    where.push("(created_at < ? OR (created_at = ? AND id < ?))");
-    params.push(after.createdAt, after.createdAt, after.id);
-  }
-  const { results } = await env.POSTS_DB.prepare(
-    `SELECT ${POST_COLUMNS} FROM posts WHERE ${where.join(" AND ")}
-      ORDER BY created_at DESC, id DESC LIMIT ?`,
-  )
-    .bind(...params, size + 1)
-    .all<PostRow>();
+  const results = await postListRows(
+    env,
+    me,
+    {
+      groupId: filter.groupId ?? null,
+      authorId: filter.authorId,
+      followedBy: filter.followedBy,
+      questions: filter.questions,
+      tag: filter.tag,
+      savedBy: filter.savedBy,
+      after: decodeCursor(filter.cursor),
+    },
+    size + 1,
+  );
   const rows = results.slice(0, size);
   const last = rows.at(-1);
   return {
@@ -315,36 +235,12 @@ export function feed(
  * applies if it is newer than what is stored, and the event marker is written in the same batch.
  */
 export async function applyPersonFollowed(env: Env, event: PersonFollowed): Promise<void> {
-  const db = env.POSTS_DB;
-  await db.batch([
-    db
-      .prepare("INSERT INTO processed_events (event_id, processed_at) VALUES (?, ?) ON CONFLICT DO NOTHING")
-      .bind(event.id, nowIso()),
-    db
-      .prepare(
-        `INSERT INTO followings (follower_id, followee_id, following, changed_at) VALUES (?, ?, ?, ?)
-         ON CONFLICT (follower_id, followee_id) DO UPDATE SET following = excluded.following, changed_at = excluded.changed_at
-         WHERE excluded.changed_at > followings.changed_at`,
-      )
-      .bind(event.data.followerId, event.data.followeeId, event.data.following ? 1 : 0, event.occurredAt),
-  ]);
+  await saveFollowing(env, { eventId: event.id, ...event.data, changedAt: event.occurredAt }, nowIso());
 }
 
 /** Keeps the posts module's copy of blocks up to date; out-of-order events are safe. */
 export async function applyPersonBlocked(env: Env, event: PersonBlocked): Promise<void> {
-  const db = env.POSTS_DB;
-  await db.batch([
-    db
-      .prepare("INSERT INTO processed_events (event_id, processed_at) VALUES (?, ?) ON CONFLICT DO NOTHING")
-      .bind(event.id, nowIso()),
-    db
-      .prepare(
-        `INSERT INTO blocks (blocker_id, blocked_id, blocking, changed_at) VALUES (?, ?, ?, ?)
-         ON CONFLICT (blocker_id, blocked_id) DO UPDATE SET blocking = excluded.blocking, changed_at = excluded.changed_at
-         WHERE excluded.changed_at > blocks.changed_at`,
-      )
-      .bind(event.data.blockerId, event.data.blockedId, event.data.blocking ? 1 : 0, event.occurredAt),
-  ]);
+  await saveBlocking(env, { eventId: event.id, ...event.data, changedAt: event.occurredAt }, nowIso());
 }
 
 export function postsBy(
@@ -364,7 +260,6 @@ export async function createPost(
   input: PostInput,
   files: { bytes: ArrayBuffer; type: PhotoType }[],
 ): Promise<{ post: Post; eventId: string }> {
-  const db = env.POSTS_DB;
   if (files.length > MAX_POST_PHOTOS) throw ApiError.validation({ photos: "post.photos.full" });
   if (!input.body && files.length === 0) throw ApiError.validation({ body: "post.empty" });
   // A question needs words: a photo alone can't be asked about clearly.
@@ -398,34 +293,26 @@ export async function createPost(
     },
   };
   try {
-    // The post, its gallery and its event are saved together or not at all.
-    await db.batch([
-      db
-        .prepare(
-          `INSERT INTO posts (id, kind, author_id, author_name, body, car_id, car_title, created_at, updated_at, group_id, question, topic)
-           VALUES (?, 'post', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        )
-        .bind(
-          postId,
-          caller.accountId,
-          caller.displayName,
-          input.body ?? null,
-          car?.id ?? null,
-          car?.title ?? null,
-          now,
-          now,
-          input.groupId ?? null,
-          input.question ? 1 : 0,
-          input.question ? input.topic?.trim() || car?.title.split(" ")[1] || null : null,
-        ),
-      ...photoIds.map((photoId, position) =>
-        db
-          .prepare("INSERT INTO post_photos (post_id, photo_id, position) VALUES (?, ?, ?)")
-          .bind(postId, photoId, position),
-      ),
-      ...(input.groupId ? [] : tagRows(db, postId, caller.accountId, input.body, now)),
-      outboxInsert(db, event),
-    ]);
+    // The post, its gallery and its event are saved together or not at all. Group posts get no
+    // tags, so their tags stay in the group.
+    await insertPost(
+      env,
+      {
+        id: postId,
+        authorId: caller.accountId,
+        authorName: caller.displayName,
+        body: input.body ?? null,
+        carId: car?.id ?? null,
+        carTitle: car?.title ?? null,
+        at: now,
+        groupId: input.groupId ?? null,
+        question: !!input.question,
+        topic: input.question ? input.topic?.trim() || car?.title.split(" ")[1] || null : null,
+      },
+      photoIds,
+      input.groupId ? [] : extractTags(input.body),
+      event,
+    );
   } catch (error) {
     await Promise.all(photoIds.map((photoId) => photos.delete(photoId)));
     throw error;
@@ -434,25 +321,17 @@ export async function createPost(
 }
 
 export async function updatePost(env: Env, me: string, id: string, body: string): Promise<Post> {
-  const db = env.POSTS_DB;
   const row = await findOwnPostRow(env, id, me);
-  if (!body && row.kind === "post") {
-    const count = await db
-      .prepare("SELECT COUNT(*) AS n FROM post_photos WHERE post_id = ?")
-      .bind(id)
-      .first<{ n: number }>();
-    if ((count?.n ?? 0) === 0) throw ApiError.validation({ body: "post.empty" });
-  }
+  if (!body && row.kind === "post" && (await photoCountOf(env, id)) === 0)
+    throw ApiError.validation({ body: "post.empty" });
   const now = nowIso();
-  await db.batch([
-    db
-      .prepare("UPDATE posts SET body = ?, edited_at = ?, updated_at = ? WHERE id = ?")
-      .bind(body || null, now, now, id),
-    db.prepare("DELETE FROM post_tags WHERE post_id = ?").bind(id),
+  await savePostEdit(
+    env,
+    { id, body: body || null, at: now },
     // Keeps the post's first time, so editing doesn't push old posts up the trending list.
-    ...(row.group_id ? [] : tagRows(db, id, row.author_id, body, row.created_at)),
-    outboxInsert(db, searchChanged("post", id)),
-  ]);
+    { tags: row.group_id ? [] : extractTags(body), authorId: row.author_id, at: row.created_at },
+    searchChanged("post", id),
+  );
   return getPost(env, id, me);
 }
 
@@ -464,20 +343,14 @@ export async function deletePost(
   id: string,
   asAdmin = false,
 ): Promise<void> {
-  const db = env.POSTS_DB;
   // The author, or a moderator of the group it's in (ADR 0030).
   const row = await findPostRow(env, id);
   const groupMod = row.group_id ? await isGroupModerator(env, me, row.group_id) : false;
   // Admins remove reported posts (ADR 0031).
   if (row.author_id !== me && !groupMod && !asAdmin) throw ApiError.notFound("No such post");
   const now = nowIso();
-  const [gallery] = await db.batch<{ photo_id: string }>([
-    db.prepare("DELETE FROM post_photos WHERE post_id = ? RETURNING photo_id").bind(id),
-    db.prepare("UPDATE posts SET deleted_at = ?, updated_at = ? WHERE id = ?").bind(now, now, id),
-    db.prepare("DELETE FROM post_tags WHERE post_id = ?").bind(id),
-    outboxInsert(db, searchChanged("post", id)),
-  ]);
-  await Promise.all((gallery?.results ?? []).map((row) => photos.delete(row.photo_id)));
+  const gallery = await softDeletePost(env, id, now, searchChanged("post", id));
+  await Promise.all(gallery.map((photoId) => photos.delete(photoId)));
 }
 
 // ---------------------------------------------------------------- likes
@@ -492,14 +365,10 @@ export async function setLike(
   postId: string,
   liked: boolean,
 ): Promise<{ state: LikeState; eventId?: string }> {
-  const db = env.POSTS_DB;
   const me = caller.accountId;
   const post = await findVisiblePostRow(env, postId, me);
   // Tell the author about a new like (not a repeat tap, not their own post).
-  const already = await db
-    .prepare("SELECT 1 FROM likes WHERE post_id = ? AND account_id = ?")
-    .bind(postId, me)
-    .first();
+  const already = await hasLiked(env, postId, me);
   const event: PostLiked | null =
     liked && !already && post.author_id !== me
       ? {
@@ -510,19 +379,8 @@ export async function setLike(
           data: { postId, postAuthorId: post.author_id, likerId: me, likerName: caller.displayName },
         }
       : null;
-  const change = liked
-    ? db
-        .prepare(
-          "INSERT INTO likes (post_id, account_id, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
-        )
-        .bind(postId, me, nowIso())
-    : db.prepare("DELETE FROM likes WHERE post_id = ? AND account_id = ?").bind(postId, me);
-  const [, counted] = await db.batch<{ like_count: number }>([
-    change,
-    bumpCount(db, "posts", "like_count", postId, liked ? 1 : -1),
-    ...(event ? [outboxInsert(db, event)] : []),
-  ]);
-  return { state: { likeCount: counted?.results[0]?.like_count ?? 0, likedByMe: liked }, eventId: event?.id };
+  const likeCount = await saveLike(env, postId, me, liked, nowIso(), event);
+  return { state: { likeCount, likedByMe: liked }, eventId: event?.id };
 }
 
 // ---------------------------------------------------------------- comments
@@ -551,25 +409,8 @@ const toComment = (
   replies,
 });
 
-/**
- * Moves a counter by the rows the statement just before it changed (SQLite's changes()), in the
- * same batch. A repeat like or an already-deleted comment changes 0 rows, so the count stays
- * right without counting every like on a popular post again. Must come straight after that
- * statement in the batch.
- */
-const bumpCount = (db: D1Database, table: "posts" | "comments", column: string, id: string, sign: 1 | -1) =>
-  db
-    .prepare(
-      `UPDATE ${table} SET ${column} = MAX(0, ${column} + ?2 * changes()) WHERE id = ?1 RETURNING ${column}`,
-    )
-    .bind(id, sign);
-
 async function findComment(env: Env, postId: string, commentId: string): Promise<CommentRow> {
-  const row = await env.POSTS_DB.prepare(
-    `SELECT ${COMMENT_COLUMNS} FROM comments WHERE id = ? AND post_id = ? AND deleted_at IS NULL`,
-  )
-    .bind(commentId, postId)
-    .first<CommentRow>();
+  const row = await commentRow(env, postId, commentId);
   if (!row) throw ApiError.notFound("No such comment");
   return row;
 }
@@ -585,28 +426,16 @@ export async function listComments(
   postId: string,
   cursor?: string,
 ): Promise<CommentPage> {
-  const db = env.POSTS_DB;
   const post = await findVisiblePostRow(env, postId, me);
   const after = decodeCursor(cursor);
-  const { results } = await db
-    .prepare(
-      `SELECT ${COMMENT_COLUMNS} FROM comments
-        WHERE post_id = ? AND parent_id IS NULL AND deleted_at IS NULL
-          ${after ? "AND (created_at > ? OR (created_at = ? AND id > ?))" : ""}
-        ORDER BY created_at, id LIMIT ?`,
-    )
-    .bind(postId, ...(after ? [after.createdAt, after.createdAt, after.id] : []), COMMENT_PAGE_SIZE + 1)
-    .all<CommentRow>();
+  const results = await topCommentRows(env, postId, after, COMMENT_PAGE_SIZE + 1);
   let rows = results.slice(0, COMMENT_PAGE_SIZE);
   const last = rows.at(-1);
   // The pinned comment always shows first, on the first page only.
   if (!after && post.pinned_comment_id) {
     const pinned =
       rows.find((row) => row.id === post.pinned_comment_id) ??
-      (await db
-        .prepare(`SELECT ${COMMENT_COLUMNS} FROM comments WHERE id = ? AND deleted_at IS NULL`)
-        .bind(post.pinned_comment_id)
-        .first<CommentRow>());
+      (await liveCommentRow(env, post.pinned_comment_id));
     if (pinned) rows = [pinned, ...rows.filter((row) => row.id !== pinned.id)];
   } else if (post.pinned_comment_id) {
     rows = rows.filter((row) => row.id !== post.pinned_comment_id);
@@ -618,24 +447,9 @@ export async function listComments(
   let replies: CommentRow[] = [];
   let liked = new Set<string>();
   if (ids.length > 0) {
-    const [replyResult] = await db.batch([
-      db
-        .prepare(
-          `SELECT ${COMMENT_COLUMNS} FROM comments
-            WHERE parent_id IN (${placeholders(ids.length)}) AND deleted_at IS NULL
-            ORDER BY created_at, id LIMIT 500`,
-        )
-        .bind(...ids),
-    ]);
-    replies = ((replyResult?.results ?? []) as CommentRow[]).filter((reply) => !hidden.has(reply.author_id));
+    replies = (await replyRows(env, ids)).filter((reply) => !hidden.has(reply.author_id));
     const all = [...ids, ...replies.map((reply) => reply.id)];
-    const { results: likes } = await db
-      .prepare(
-        `SELECT comment_id FROM comment_likes WHERE account_id = ? AND comment_id IN (${placeholders(all.length)})`,
-      )
-      .bind(me, ...all)
-      .all<{ comment_id: string }>();
-    liked = new Set(likes.map((like) => like.comment_id));
+    liked = new Set(await likedCommentIds(env, me, all));
   }
   const repliesOf = new Map<string, PostComment[]>();
   for (const reply of replies) {
@@ -662,7 +476,6 @@ export async function addComment(
   gif: { id: string; w: number; h: number } | null = null,
 ): Promise<{ comment: PostComment; eventId?: string }> {
   if (!input.body.trim() && !gif) throw ApiError.validation({ body: "comment.required" });
-  const db = env.POSTS_DB;
   const post = await findPostRow(env, postId);
   const hidden = await hiddenAuthors(env, caller.accountId);
   // Blocked either way: their posts look gone, and their comments can't be answered.
@@ -709,25 +522,7 @@ export async function addComment(
     post.author_id !== caller.accountId ||
     (parent && parent.author_id !== caller.accountId) ||
     mentions.length > 0;
-  await db.batch([
-    db
-      .prepare(
-        `INSERT INTO comments (id, post_id, parent_id, author_id, author_name, body, created_at, gif)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      )
-      .bind(
-        row.id,
-        row.post_id,
-        row.parent_id,
-        row.author_id,
-        row.author_name,
-        row.body,
-        row.created_at,
-        row.gif ?? null,
-      ),
-    bumpCount(db, "posts", "comment_count", postId, 1),
-    ...(tellsSomeone ? [outboxInsert(db, event)] : []),
-  ]);
+  await insertComment(env, row, tellsSomeone ? event : null);
   return {
     comment: (await withAvatars(env, [toComment(row, caller.accountId, post, new Set())]))[0]!,
     eventId: tellsSomeone ? event.id : undefined,
@@ -746,9 +541,7 @@ export async function editComment(
   const comment = await findComment(env, postId, commentId);
   if (comment.author_id !== me) throw ApiError.notFound("No such comment");
   const editedAt = nowIso();
-  await env.POSTS_DB.prepare("UPDATE comments SET body = ?, edited_at = ? WHERE id = ?")
-    .bind(body, editedAt, commentId)
-    .run();
+  await saveCommentEdit(env, commentId, body, editedAt);
   return toComment({ ...comment, body, edited_at: editedAt }, me, post, new Set());
 }
 
@@ -760,24 +553,12 @@ export async function deleteComment(
   commentId: string,
   asAdmin = false,
 ): Promise<void> {
-  const db = env.POSTS_DB;
   const post = await findPostRow(env, postId);
   const comment = await findComment(env, postId, commentId);
   const groupMod = post.group_id ? await isGroupModerator(env, me, post.group_id) : false;
   if (comment.author_id !== me && post.author_id !== me && !groupMod && !asAdmin)
     throw ApiError.notFound("No such comment");
-  const now = nowIso();
-  await db.batch([
-    db
-      .prepare("UPDATE comments SET deleted_at = ?1 WHERE (id = ?2 OR parent_id = ?2) AND deleted_at IS NULL")
-      .bind(now, commentId),
-    // Straight after the delete: it removes the comment and its replies from the count.
-    bumpCount(db, "posts", "comment_count", postId, -1),
-    db
-      .prepare("UPDATE posts SET pinned_comment_id = NULL WHERE id = ? AND pinned_comment_id = ?")
-      .bind(postId, commentId),
-    db.prepare("UPDATE posts SET answer_id = NULL WHERE id = ? AND answer_id = ?").bind(postId, commentId),
-  ]);
+  await softDeleteComment(env, postId, commentId, nowIso());
 }
 
 /** Like or unlike a comment; the count is recounted in the same batch. */
@@ -788,20 +569,10 @@ export async function setCommentLike(
   commentId: string,
   liked: boolean,
 ): Promise<{ likeCount: number; likedByMe: boolean }> {
-  const db = env.POSTS_DB;
   await findVisiblePostRow(env, postId, me);
   await findComment(env, postId, commentId);
-  const [, counted] = await db.batch<{ like_count: number }>([
-    liked
-      ? db
-          .prepare(
-            "INSERT INTO comment_likes (comment_id, account_id, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
-          )
-          .bind(commentId, me, nowIso())
-      : db.prepare("DELETE FROM comment_likes WHERE comment_id = ? AND account_id = ?").bind(commentId, me),
-    bumpCount(db, "comments", "like_count", commentId, liked ? 1 : -1),
-  ]);
-  return { likeCount: counted?.results[0]?.like_count ?? 0, likedByMe: liked };
+  const likeCount = await saveCommentLike(env, commentId, me, liked, nowIso());
+  return { likeCount, likedByMe: liked };
 }
 
 /** The post's author pins one top-level comment (or unpins with null). */
@@ -817,9 +588,7 @@ export async function pinComment(
     const comment = await findComment(env, postId, commentId);
     if (comment.parent_id) throw ApiError.validation({ commentId: "comment.parent" });
   }
-  await env.POSTS_DB.prepare("UPDATE posts SET pinned_comment_id = ? WHERE id = ?")
-    .bind(commentId, postId)
-    .run();
+  await savePinnedComment(env, postId, commentId);
 }
 
 // ---------------------------------------------------------------- events
@@ -831,12 +600,7 @@ export async function pinComment(
  * Returns the id of the post.created event to relay, or null when nothing was done.
  */
 export async function applyCarAdded(env: Env, event: CarAdded): Promise<string | null> {
-  const db = env.POSTS_DB;
-  const seen = await db
-    .prepare("SELECT 1 AS seen FROM processed_events WHERE event_id = ?")
-    .bind(event.id)
-    .first();
-  if (seen) return null;
+  if (await eventSeen(env, event.id)) return null;
 
   const now = nowIso();
   const postId = newId();
@@ -849,26 +613,20 @@ export async function applyCarAdded(env: Env, event: CarAdded): Promise<string |
     data: { postId, authorId: ownerId, kind: "car_added", carId, photoCount: 0 },
   };
   try {
-    await db.batch([
-      db.prepare("INSERT INTO processed_events (event_id, processed_at) VALUES (?, ?)").bind(event.id, now),
-      db
-        .prepare(
-          `INSERT INTO posts (id, kind, author_id, author_name, body, car_id, car_title, source_event_id,
-                              created_at, updated_at)
-           VALUES (?, 'car_added', ?, ?, NULL, ?, ?, ?, ?, ?)`,
-        )
-        .bind(
-          postId,
-          ownerId,
-          ownerName ?? "",
-          carId,
-          `${year} ${make} ${model}`,
-          event.id,
-          event.occurredAt,
-          now,
-        ),
-      outboxInsert(db, created),
-    ]);
+    await insertCarAddedPost(
+      env,
+      event.id,
+      {
+        id: postId,
+        authorId: ownerId,
+        authorName: ownerName ?? "",
+        carId,
+        carTitle: `${year} ${make} ${model}`,
+        createdAt: event.occurredAt,
+      },
+      now,
+      created,
+    );
   } catch (error) {
     // Another delivery of the same event got there first; nothing was saved twice.
     if (String(error).includes("UNIQUE")) return null;
@@ -882,11 +640,7 @@ export async function applyCarAdded(env: Env, event: CarAdded): Promise<string |
 /** Posts by id for search results, in the given order; deleted ones are skipped. */
 export async function postsByIds(env: Env, ids: string[], me: string): Promise<Post[]> {
   if (ids.length === 0) return [];
-  const { results } = await env.POSTS_DB.prepare(
-    `SELECT ${POST_COLUMNS} FROM posts WHERE deleted_at IS NULL AND hidden_at IS NULL AND group_id IS NULL AND ${NOT_BLOCKED} AND id IN (${placeholders(ids.length)})`,
-  )
-    .bind(me, me, ...ids)
-    .all<PostRow>();
+  const results = await publicPostRowsByIds(env, ids, me);
   const byId = new Map(results.map((row) => [row.id, row]));
   return toPosts(
     env,
@@ -895,7 +649,6 @@ export async function postsByIds(env: Env, ids: string[], me: string): Promise<P
   );
 }
 
-type SearchRow = Pick<PostRow, "id" | "body" | "car_title" | "like_count" | "created_at">;
 const toSearchDoc = (row: SearchRow): SearchDoc => ({
   kind: "post",
   id: row.id,
@@ -906,23 +659,13 @@ const toSearchDoc = (row: SearchRow): SearchDoc => ({
 
 /** What search keeps for one post, or null when it is gone. */
 export async function postSearchDoc(env: Env, id: string): Promise<SearchDoc | null> {
-  const row = await env.POSTS_DB.prepare(
-    "SELECT id, body, car_title, like_count, created_at FROM posts WHERE id = ? AND deleted_at IS NULL AND hidden_at IS NULL AND group_id IS NULL",
-  )
-    .bind(id)
-    .first<SearchRow>();
+  const row = await searchRow(env, id);
   return row ? toSearchDoc(row) : null;
 }
 
 /** A page of posts for the first fill of the search index, oldest first. */
 export async function postSearchDocs(env: Env, after: string | null, limit: number) {
-  const { results } = await env.POSTS_DB.prepare(
-    `SELECT id, body, car_title, like_count, created_at FROM posts
-      WHERE deleted_at IS NULL AND hidden_at IS NULL AND group_id IS NULL AND (?1 IS NULL OR created_at || '|' || id > ?1)
-      ORDER BY created_at, id LIMIT ?2`,
-  )
-    .bind(after, limit)
-    .all<SearchRow>();
+  const results = await searchRowsAfter(env, after, limit);
   const last = results.at(-1);
   return { docs: results.map(toSearchDoc), cursor: last ? `${last.created_at}|${last.id}` : after };
 }
@@ -934,35 +677,19 @@ export async function postFacts(
 ): Promise<Map<string, { authorId: string; carId: string | null }>> {
   const unique = [...new Set(ids)].slice(0, 100);
   if (unique.length === 0) return new Map();
-  const { results } = await env.POSTS_DB.prepare(
-    `SELECT id, author_id, car_id FROM posts WHERE deleted_at IS NULL AND id IN (${placeholders(unique.length)})`,
-  )
-    .bind(...unique)
-    .all<{ id: string; author_id: string; car_id: string | null }>();
+  const results = await postFactRows(env, unique);
   return new Map(results.map((row) => [row.id, { authorId: row.author_id, carId: row.car_id }]));
 }
 
 /** Remembers which posts someone saw and for how long; seen posts rank lower in For you. */
 export async function recordViews(env: Env, me: string, views: { postId: string; ms: number }[]) {
   if (views.length === 0) return;
-  const db = env.POSTS_DB;
-  const now = new Date().toISOString();
-  await db.batch(
-    views.map((view) =>
-      db
-        .prepare(
-          `INSERT INTO post_views (account_id, post_id, ms, seen_at) VALUES (?, ?, ?, ?)
-           ON CONFLICT (account_id, post_id) DO UPDATE SET ms = MIN(post_views.ms + excluded.ms, 3600000),
-             seen_at = excluded.seen_at`,
-        )
-        .bind(me, view.postId, view.ms, now),
-    ),
-  );
+  await saveViews(env, me, views, new Date().toISOString());
 }
 
 /** Forgets which posts someone saw (Reset on Your interests). */
 export async function forgetViews(env: Env, me: string): Promise<void> {
-  await env.POSTS_DB.prepare("DELETE FROM post_views WHERE account_id = ?").bind(me).run();
+  await deleteViews(env, me);
 }
 
 /** A group's posts, newest first, for people who may read the group (ADR 0030). */
@@ -996,44 +723,18 @@ export async function markAnswer(
 ): Promise<string | null> {
   const post = await findPostRow(env, postId);
   if (post.author_id !== me || post.question !== 1) throw ApiError.notFound("No such question");
-  const db = env.POSTS_DB;
   if (!commentId) {
-    await db
-      .prepare(
-        "UPDATE posts SET answer_id = NULL, pinned_comment_id = CASE WHEN pinned_comment_id = answer_id THEN NULL ELSE pinned_comment_id END WHERE id = ?",
-      )
-      .bind(postId)
-      .run();
+    await clearAnswer(env, postId);
     return null;
   }
   const comment = await findComment(env, postId, commentId);
   if (comment.parent_id) throw ApiError.validation({ commentId: "comment.parent" });
   if (comment.author_id === me) throw ApiError.validation({ commentId: "answer.own" });
-  await db
-    .prepare("UPDATE posts SET answer_id = ?, pinned_comment_id = ? WHERE id = ?")
-    .bind(commentId, commentId, postId)
-    .run();
+  await saveAnswer(env, postId, commentId);
   return comment.author_id;
 }
 
 // ---------------------------------------------------------------- hashtags (ADR 0038)
-
-/** Rows for a public post's tags; group posts get none, so their tags stay in the group. */
-function tagRows(
-  db: D1Database,
-  postId: string,
-  authorId: string,
-  body: string | null | undefined,
-  at: string,
-) {
-  return extractTags(body).map((tag) =>
-    db
-      .prepare(
-        "INSERT INTO post_tags (post_id, tag, author_id, created_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING",
-      )
-      .bind(postId, tag, authorId, at),
-  );
-}
 
 /** Public posts with a tag, newest first (blocked people hidden, like every list). */
 export function postsWithTag(
@@ -1059,16 +760,12 @@ export async function trendingTags(env: Env, limit = 10): Promise<TrendingTag[]>
   const now = Date.now();
   const week = new Date(now - 7 * DAY_MS).toISOString();
   const day = new Date(now - DAY_MS).toISOString();
-  const { results } = await env.POSTS_DB.prepare(
-    `SELECT tag, COUNT(*) AS posts, COUNT(DISTINCT author_id) AS people,
-            COUNT(DISTINCT CASE WHEN created_at >= ? THEN author_id END) AS today
-       FROM post_tags WHERE created_at >= ?
-      GROUP BY tag HAVING people >= ?
-      ORDER BY (people + 3 * today) DESC, posts DESC, tag
-      LIMIT ?`,
-  )
-    .bind(day, week, TREND_MIN_PEOPLE, Math.min(Math.max(limit, 1), 30))
-    .all<{ tag: string; posts: number; people: number }>();
+  const results = await trendingTagRows(env, {
+    day,
+    week,
+    minPeople: TREND_MIN_PEOPLE,
+    limit: Math.min(Math.max(limit, 1), 30),
+  });
   return results.map(({ tag, posts, people }) => ({ tag, posts, people }));
 }
 
@@ -1082,13 +779,7 @@ export async function setSaved(
   saved: boolean,
 ): Promise<{ savedByMe: boolean }> {
   await findVisiblePostRow(env, postId, me);
-  await (
-    saved
-      ? env.POSTS_DB.prepare(
-          "INSERT INTO saved_posts (account_id, post_id, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
-        ).bind(me, postId, nowIso())
-      : env.POSTS_DB.prepare("DELETE FROM saved_posts WHERE account_id = ? AND post_id = ?").bind(me, postId)
-  ).run();
+  await saveSaved(env, me, postId, saved, nowIso());
   return { savedByMe: saved };
 }
 

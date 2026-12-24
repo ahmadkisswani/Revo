@@ -4,27 +4,35 @@ import type { ChatMedia, ChatMessage, ChatSummary, ChatThread } from "@revo/cont
 import type { Env } from "../../env";
 import { newId } from "../../lib/crypto";
 import { ApiError } from "../../lib/errors";
-import { avatarUrls, blockedBetween, blockedSet } from "../people/service";
-
-interface ChatRow {
-  id: string;
-  a_id: string;
-  b_id: string;
-  status: "open" | "request" | "declined";
-  requested_by: string | null;
-  last_at: string;
-  last_preview: string;
-  last_sender: string | null;
-  a_read_at: string | null;
-  b_read_at: string | null;
-}
-interface MessageRow {
-  id: string;
-  sender_id: string;
-  body: string;
-  media: string;
-  created_at: string;
-}
+import {
+  avatarUrls,
+  blockedBetween,
+  blockedSet,
+  isFollowing,
+  personShown,
+  shownDisplayNames,
+} from "../people/service";
+import {
+  chatRowFor,
+  chatRowOfPair,
+  chatRowsOf,
+  clearLastMessage,
+  deleteMessage,
+  deleteReaction,
+  insertChatIfMissing,
+  insertMessage,
+  lastMessageRow,
+  mediaRowInChat,
+  messageRowIn,
+  messageRows,
+  reactionRows,
+  saveChatStatus,
+  saveLastMessage,
+  saveReaction,
+  saveReadAt,
+  type ChatRow,
+  type MessageRow,
+} from "./repository";
 type StoredMedia = {
   /** post / listing: a share; id is the post or listing id, nothing is stored in R2 (ADR 0040). */
   kind: "photo" | "voice" | "gif" | "post" | "listing";
@@ -45,29 +53,20 @@ function previewOf(body: string, media: StoredMedia[]): string {
     if (media.some((m) => m.kind === kind)) return `[${kind}]`;
   return "[photo]";
 }
-const pair = (x: string, y: string) => (x < y ? [x, y] : [y, x]);
+const pair = (x: string, y: string): [string, string] => (x < y ? [x, y] : [y, x]);
 const other = (row: ChatRow, me: string) => (row.a_id === me ? row.b_id : row.a_id);
 const myRead = (row: ChatRow, me: string) => (row.a_id === me ? row.a_read_at : row.b_read_at);
 const theirRead = (row: ChatRow, me: string) => (row.a_id === me ? row.b_read_at : row.a_read_at);
 
 /** The chat if `me` is in it; anyone else gets "not found", so chats can't be discovered. */
 export async function chatFor(env: Env, me: string, id: string): Promise<ChatRow> {
-  const row = await env.CHATS_DB.prepare("SELECT * FROM chats WHERE id = ? AND (a_id = ?2 OR b_id = ?2)")
-    .bind(id, me)
-    .first<ChatRow>();
+  const row = await chatRowFor(env, id, me);
   if (!row) throw ApiError.notFound("No such chat");
   return row;
 }
 
-async function names(env: Env, ids: string[]): Promise<Map<string, string>> {
-  if (ids.length === 0) return new Map();
-  const { results } = await env.PEOPLE_DB.prepare(
-    `SELECT id, display_name FROM profiles WHERE hidden_at IS NULL AND id IN (${ids.map(() => "?").join(",")})`,
-  )
-    .bind(...ids)
-    .all<{ id: string; display_name: string }>();
-  return new Map(results.map((row) => [row.id, row.display_name]));
-}
+/** Names of shown profiles (a hidden person shows without a name). */
+const names = (env: Env, ids: string[]) => shownDisplayNames(env, ids);
 
 async function summaries(env: Env, me: string, rows: ChatRow[]): Promise<ChatSummary[]> {
   const others = [...new Set(rows.map((row) => other(row, me)))];
@@ -98,21 +97,10 @@ async function summaries(env: Env, me: string, rows: ChatRow[]): Promise<ChatSum
 export async function openChat(env: Env, me: string, to: string): Promise<ChatSummary> {
   if (to === me) throw ApiError.validation({ to: "chat.self" });
   if (await blockedBetween(env, me, to)) throw ApiError.blocked();
-  const exists = await env.PEOPLE_DB.prepare(
-    "SELECT 1 AS ok FROM profiles WHERE id = ? AND hidden_at IS NULL",
-  )
-    .bind(to)
-    .first();
-  if (!exists) throw ApiError.notFound("No such person");
+  if (!(await personShown(env, to))) throw ApiError.notFound("No such person");
   const [a, b] = pair(me, to);
-  const followsMe = await env.PEOPLE_DB.prepare(
-    "SELECT 1 AS ok FROM follows WHERE follower_id = ? AND followee_id = ?",
-  )
-    .bind(to, me)
-    .first();
-  const existing = await env.CHATS_DB.prepare("SELECT 1 AS ok FROM chats WHERE a_id = ? AND b_id = ?")
-    .bind(a, b)
-    .first();
+  const followsMe = await isFollowing(env, to, me);
+  const existing = await chatRowOfPair(env, a, b);
   if (!existing && !followsMe) {
     // A new chat request (ADR 0039): the sender gives a birth year, and an adult can't start one
     // with someone under 18; if the young person follows them, that was their choice.
@@ -121,31 +109,21 @@ export async function openChat(env: Env, me: string, to: string): Promise<ChatSu
     if (!isMinor(mine) && theirs && isMinor(theirs)) throw ApiError.validation({ to: "chat.minor" });
   }
   const now = new Date().toISOString();
-  await env.CHATS_DB.prepare(
-    `INSERT INTO chats (id, a_id, b_id, status, requested_by, created_at, last_at) VALUES (?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT (a_id, b_id) DO NOTHING`,
-  )
-    .bind(newId(), a, b, followsMe ? "open" : "request", followsMe ? null : me, now, now)
-    .run();
-  const row = await env.CHATS_DB.prepare("SELECT * FROM chats WHERE a_id = ? AND b_id = ?")
-    .bind(a, b)
-    .first<ChatRow>();
+  await insertChatIfMissing(env, {
+    id: newId(),
+    a: a,
+    b: b,
+    status: followsMe ? "open" : "request",
+    requestedBy: followsMe ? null : me,
+    at: now,
+  });
+  const row = await chatRowOfPair(env, a, b);
   return (await summaries(env, me, [row!]))[0]!;
 }
 
 /** Your chats ("inbox": open ones and requests you sent) or requests waiting for your answer. */
 export async function listChats(env: Env, me: string, box: "inbox" | "requests"): Promise<ChatSummary[]> {
-  const where =
-    box === "requests"
-      ? "status = 'request' AND requested_by != ?1"
-      : "(status = 'open' OR (status = 'request' AND requested_by = ?1))";
-  const { results } = await env.CHATS_DB.prepare(
-    `SELECT * FROM chats WHERE a_id = ?1 AND ${where}
-     UNION ALL SELECT * FROM chats WHERE b_id = ?1 AND ${where}
-     ORDER BY last_at DESC LIMIT 100`,
-  )
-    .bind(me)
-    .all<ChatRow>();
+  const results = await chatRowsOf(env, me, box);
   const blocked = await blockedSet(env, me);
   return summaries(
     env,
@@ -185,12 +163,7 @@ const toMessage = (chatId: string, row: MessageRow): ChatMessage => ({
 /** A page of messages (newest page first, each page oldest first), and marks the chat read. */
 export async function thread(env: Env, me: string, id: string, cursor?: string): Promise<ChatThread> {
   const row = await chatFor(env, me, id);
-  const { results } = await env.CHATS_DB.prepare(
-    `SELECT id, sender_id, body, media, created_at FROM chat_messages
-      WHERE chat_id = ? ${cursor ? "AND created_at < ?" : ""} ORDER BY created_at DESC, id DESC LIMIT ?`,
-  )
-    .bind(id, ...(cursor ? [cursor] : []), PAGE + 1)
-    .all<MessageRow>();
+  const results = await messageRows(env, id, cursor, PAGE + 1);
   const page = results.slice(0, PAGE);
   const [[chat], reactions] = await Promise.all([
     summaries(env, me, [row]),
@@ -209,19 +182,14 @@ export async function thread(env: Env, me: string, id: string, cursor?: string):
 
 export async function markRead(env: Env, me: string, id: string): Promise<void> {
   const row = await chatFor(env, me, id);
-  const column = row.a_id === me ? "a_read_at" : "b_read_at";
-  await env.CHATS_DB.prepare(`UPDATE chats SET ${column} = ? WHERE id = ?`)
-    .bind(new Date().toISOString(), id)
-    .run();
+  await saveReadAt(env, id, row.a_id === me ? "a" : "b", new Date().toISOString());
 }
 
 /** Accept or decline a request sent to you. */
 export async function answerRequest(env: Env, me: string, id: string, accept: boolean): Promise<void> {
   const row = await chatFor(env, me, id);
   if (row.status !== "request" || row.requested_by === me) throw ApiError.conflict("Nothing to answer");
-  await env.CHATS_DB.prepare("UPDATE chats SET status = ? WHERE id = ?")
-    .bind(accept ? "open" : "declined", id)
-    .run();
+  await saveChatStatus(env, id, accept ? "open" : "declined");
 }
 
 /**
@@ -244,15 +212,11 @@ export async function sendMessage(
   // A photo or voice note without text: a marker the app shows as an icon and a word.
   const preview = previewOf(body.trim(), media);
   const accepts = row.status === "request" && row.requested_by !== me;
-  const column = row.a_id === me ? "a_read_at" : "b_read_at";
-  await env.CHATS_DB.batch([
-    env.CHATS_DB.prepare(
-      "INSERT INTO chat_messages (id, chat_id, sender_id, body, media, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-    ).bind(messageId, id, me, body.trim(), JSON.stringify(media), now),
-    env.CHATS_DB.prepare(
-      `UPDATE chats SET last_at = ?, last_preview = ?, last_sender = ?, ${column} = ?${accepts ? ", status = 'open'" : ""} WHERE id = ?`,
-    ).bind(now, preview, me, now, id),
-  ]);
+  await insertMessage(
+    env,
+    { id: messageId, chatId: id, senderId: me, body: body.trim(), media: JSON.stringify(media), at: now },
+    { preview, senderSide: row.a_id === me ? "a" : "b", open: accepts },
+  );
   return {
     message: toMessage(id, {
       id: messageId,
@@ -269,12 +233,7 @@ export async function sendMessage(
 
 /** Whether this media belongs to a message in this chat (so links can't be swapped between chats). */
 export async function mediaInChat(env: Env, chatId: string, mediaId: string): Promise<boolean> {
-  const row = await env.CHATS_DB.prepare(
-    "SELECT 1 AS ok FROM chat_messages WHERE chat_id = ? AND media LIKE ? LIMIT 1",
-  )
-    .bind(chatId, `%"${mediaId}"%`)
-    .first();
-  return !!row;
+  return mediaRowInChat(env, chatId, mediaId);
 }
 
 /** Reactions for a page of messages, in one query. */
@@ -284,22 +243,13 @@ async function reactionsFor(
 ): Promise<Map<string, { emoji: string; accountId: string }[]>> {
   const out = new Map<string, { emoji: string; accountId: string }[]>();
   if (ids.length === 0) return out;
-  const { results } = await env.CHATS_DB.prepare(
-    `SELECT message_id, account_id, emoji FROM chat_reactions WHERE message_id IN (SELECT value FROM json_each(?))`,
-  )
-    .bind(JSON.stringify(ids))
-    .all<{ message_id: string; account_id: string; emoji: string }>();
-  for (const r of results)
+  for (const r of await reactionRows(env, ids))
     out.set(r.message_id, [...(out.get(r.message_id) ?? []), { emoji: r.emoji, accountId: r.account_id }]);
   return out;
 }
 
 async function messageIn(env: Env, chatId: string, messageId: string): Promise<MessageRow> {
-  const row = await env.CHATS_DB.prepare(
-    "SELECT id, sender_id, body, media, created_at FROM chat_messages WHERE id = ? AND chat_id = ?",
-  )
-    .bind(messageId, chatId)
-    .first<MessageRow>();
+  const row = await messageRowIn(env, chatId, messageId);
   if (!row) throw ApiError.notFound("No such message");
   return row;
 }
@@ -315,17 +265,10 @@ export async function setReaction(
   const row = await chatFor(env, me, chatId);
   await messageIn(env, chatId, messageId);
   if (emoji === null) {
-    await env.CHATS_DB.prepare("DELETE FROM chat_reactions WHERE message_id = ? AND account_id = ?")
-      .bind(messageId, me)
-      .run();
+    await deleteReaction(env, messageId, me);
   } else {
     if (await blockedBetween(env, me, other(row, me))) throw ApiError.blocked();
-    await env.CHATS_DB.prepare(
-      `INSERT INTO chat_reactions (message_id, account_id, emoji, created_at) VALUES (?, ?, ?, ?)
-       ON CONFLICT (message_id, account_id) DO UPDATE SET emoji = excluded.emoji, created_at = excluded.created_at`,
-    )
-      .bind(messageId, me, emoji, new Date().toISOString())
-      .run();
+    await saveReaction(env, messageId, me, emoji, new Date().toISOString());
   }
   return { to: other(row, me) };
 }
@@ -339,29 +282,14 @@ export async function unsendMessage(env: Env, me: string, chatId: string, messag
   const row = await chatFor(env, me, chatId);
   const message = await messageIn(env, chatId, messageId);
   if (message.sender_id !== me) throw ApiError.forbidden("You can only unsend your own messages");
-  const db = env.CHATS_DB;
-  await db.batch([
-    db.prepare("DELETE FROM chat_reactions WHERE message_id = ?").bind(messageId),
-    db.prepare("DELETE FROM chat_messages WHERE id = ?").bind(messageId),
-  ]);
-  const before = await db
-    .prepare(
-      "SELECT sender_id, body, media, created_at FROM chat_messages WHERE chat_id = ? ORDER BY created_at DESC, id DESC LIMIT 1",
-    )
-    .bind(chatId)
-    .first<{ sender_id: string; body: string; media: string; created_at: string }>();
+  await deleteMessage(env, messageId);
+  const before = await lastMessageRow(env, chatId);
   if (before) {
     const media = JSON.parse(before.media) as StoredMedia[];
     const preview = previewOf(before.body, media);
-    await db
-      .prepare("UPDATE chats SET last_at = ?, last_preview = ?, last_sender = ? WHERE id = ?")
-      .bind(before.created_at, preview, before.sender_id, chatId)
-      .run();
+    await saveLastMessage(env, chatId, { at: before.created_at, preview, senderId: before.sender_id });
   } else {
-    await db
-      .prepare("UPDATE chats SET last_preview = '', last_sender = NULL WHERE id = ?")
-      .bind(chatId)
-      .run();
+    await clearLastMessage(env, chatId);
   }
   const files = (JSON.parse(message.media) as StoredMedia[])
     .filter((m) => m.kind === "photo" || m.kind === "voice")
