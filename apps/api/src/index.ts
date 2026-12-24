@@ -56,6 +56,7 @@ async function dispatch(env: Env, event: RevoEvent): Promise<void> {
 import { learnFollow, learnPosts, WEIGHTS } from "./modules/foryou/learn";
 
 import { isNightlyRun, runRetention } from "./lib/retention";
+import { purgeDueAccounts } from "./modules/auth/purge";
 
 export { LiveHub } from "./modules/live/hub";
 
@@ -86,7 +87,11 @@ export default {
   async scheduled(controller, env, ctx) {
     ctx.waitUntil(relayAllOutboxes(env));
     // Keeps the databases small: removes data nobody needs any more (ADR 0028).
-    if (isNightlyRun(controller.scheduledTime)) ctx.waitUntil(runRetention(env));
+    if (isNightlyRun(controller.scheduledTime)) {
+      ctx.waitUntil(runRetention(env));
+      // Accounts whose 30-day wait is over are deleted for good (ADR 0043).
+      ctx.waitUntil(purgeDueAccounts(env).catch(() => undefined));
+    }
     // Fills the search index from what already exists, then gives vectors to what waits.
     ctx.waitUntil(
       backfillSearch(env).catch((error) =>
