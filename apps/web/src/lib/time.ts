@@ -24,12 +24,3 @@ export function listTime(iso: string, language: string, now = new Date()): strin
     return new Intl.DateTimeFormat(locale, { weekday: "short" }).format(at);
   return new Intl.DateTimeFormat(locale, { day: "numeric", month: "short" }).format(at);
 }
-
-/** Which part of the alerts list a time belongs to. */
-export function dayGroup(iso: string, now = new Date()): "today" | "week" | "earlier" {
-  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  const t = Date.parse(iso);
-  if (t >= startOfToday) return "today";
-  if (t >= startOfToday - 6 * 86_400_000) return "week";
-  return "earlier";
-}
