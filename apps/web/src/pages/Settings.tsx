@@ -16,8 +16,9 @@ import { prepareAvatar } from "../lib/image";
 import { LANGUAGES, useI18n } from "../i18n";
 import type { MessageKey } from "../i18n/en";
 
-type Part = "profile" | "about" | "security" | "notifications" | "language" | "interests" | "blocked";
-type Group = "account" | "use" | "visibility";
+type Part =
+  "profile" | "about" | "security" | "notifications" | "language" | "interests" | "blocked" | "data";
+type Group = "account" | "use" | "visibility" | "data";
 /** Grouped like other big apps: your account, how you use Revo, who can see your content. */
 const PARTS: { id: Part; icon: IconName; label: MessageKey; group: Group }[] = [
   { id: "profile", icon: "me", label: "me.editProfile", group: "account" },
@@ -27,6 +28,7 @@ const PARTS: { id: Part; icon: IconName; label: MessageKey; group: Group }[] = [
   { id: "language", icon: "globe", label: "me.language", group: "use" },
   { id: "interests", icon: "heart", label: "interests.title", group: "use" },
   { id: "blocked", icon: "block", label: "blocked.title", group: "visibility" },
+  { id: "data", icon: "download", label: "data.title", group: "data" },
 ];
 
 /**
@@ -60,6 +62,7 @@ export function Settings() {
           {current === "language" && <LanguagePicker />}
           {current === "interests" && <Interests />}
           {current === "blocked" && <BlockedPeople />}
+          {current === "data" && <DownloadData />}
           {!current && <p className="field__hint settings__pick">{t("settings.pick")}</p>}
         </section>
       </div>
@@ -71,6 +74,7 @@ const GROUPS: { id: Group; label: MessageKey }[] = [
   { id: "account", label: "settings.groupAccount" },
   { id: "use", label: "settings.groupUse" },
   { id: "visibility", label: "settings.groupVisibility" },
+  { id: "data", label: "settings.groupData" },
 ];
 
 function SettingsList({ current }: { current: Part | null }) {
@@ -92,6 +96,7 @@ function SettingsList({ current }: { current: Part | null }) {
     language: LANGUAGES.find((option) => option.code === language)?.label ?? "",
     interests: "",
     blocked: blocked.data ? String(blocked.data.length) : "",
+    data: "",
   };
   // Search: by the row's name, in the current language.
   const q = query.trim().toLocaleLowerCase(language);
@@ -272,5 +277,19 @@ function LanguagePicker() {
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Download my data (ADR 0042): what's in the file, then one button. */
+function DownloadData() {
+  const { t } = useI18n();
+  return (
+    <div className="stack">
+      <p>{t("data.intro")}</p>
+      <p className="field__hint">{t("data.notIncluded")}</p>
+      <a className="button button--signal button--block" href="/api/v1/people/me/export" download>
+        {t("data.download")}
+      </a>
+    </div>
   );
 }

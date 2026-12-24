@@ -847,6 +847,13 @@ export const en = {
     "People you blocked can't see your posts or message you, and you won't see theirs. They aren't told.",
   "blocked.none": "You haven't blocked anyone.",
   "blocked.unblock": "Unblock",
+  "settings.groupData": "Your data",
+  "data.title": "Download my data",
+  "data.intro":
+    "Get a copy of what Revo keeps about you: your account, profile, About you, cars, posts, comments, likes, listings, the messages you sent, who you follow, who you blocked, your groups and the days you used Revo.",
+  "data.notIncluded":
+    "Not included: messages other people sent you and other people's posts, because they belong to them. Passwords and sign-in keys are never included. The file is in JSON, which any computer can open.",
+  "data.download": "Download my data",
 } as const;
 
 export type MessageKey = keyof typeof en;

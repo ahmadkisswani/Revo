@@ -27,6 +27,7 @@ import {
 } from "./service";
 import { downloadGooglePhoto, googlePhotoUrl } from "../auth/google";
 import { getDetails, updateDetails } from "./details";
+import { exportMyData } from "./export";
 
 export const peopleRoutes = new Hono<AppEnv>()
   .use(requireCaller)
@@ -43,6 +44,16 @@ export const peopleRoutes = new Hono<AppEnv>()
     return c.json(profile);
   })
   .get("/me/blocked", async (c) => c.json({ people: await listBlocked(c.env, callerOf(c).accountId) }))
+  // Download my data (ADR 0042): one JSON file, only your own, no secrets.
+  .get("/me/export", rateLimit("WRITE_LIMITER", "export"), async (c) => {
+    const data = await exportMyData(c.env, callerOf(c).accountId);
+    const day = new Date().toISOString().slice(0, 10);
+    return c.body(JSON.stringify(data, null, 2), 200, {
+      "Content-Type": "application/json; charset=utf-8",
+      "Content-Disposition": `attachment; filename="revo-data-${day}.json"`,
+      "Cache-Control": "no-store",
+    });
+  })
   // "About you" (ADR 0039): private, only ever to their owner.
   .get("/me/details", async (c) => c.json(await getDetails(c.env, callerOf(c).accountId, c.req.raw)))
   .put("/me/details", rateLimit("WRITE_LIMITER", "profile"), async (c) => {
