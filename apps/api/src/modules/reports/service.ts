@@ -133,3 +133,41 @@ export async function removeReported(
 function ignoreGone(error: unknown) {
   if (!(error instanceof ApiError && error.status === 404)) throw error;
 }
+
+/** Who the AI acts as, in "resolved by". */
+export const AI_MODERATOR = "ai";
+/** Things the AI reads per run: the cron runs every 5 minutes, so up to ~5,700 a day. */
+const CHECKS_PER_RUN = 20;
+
+/**
+ * The AI reads open reports and takes down what it is sure about (ADR 0046); the rest waits
+ * for an admin with the AI's note. One failure doesn't stop the others.
+ */
+export async function checkReported(env: Env): Promise<{ removed: number }> {
+  const decisions = await env.MODERATION.checkReports(CHECKS_PER_RUN);
+  let removed = 0;
+  for (const d of decisions) {
+    try {
+      await removeReported(env, AI_MODERATOR, d.kind, d.targetId, d.parentId);
+      await env.MODERATION.aiRemoved({
+        kind: d.kind,
+        targetId: d.targetId,
+        ownerId: d.ownerId,
+        category: d.category,
+        snippet: d.snippet,
+        flags: d.flags,
+      });
+      removed++;
+    } catch (error) {
+      console.error(
+        JSON.stringify({
+          level: "error",
+          message: "AI report removal failed",
+          kind: d.kind,
+          error: String(error),
+        }),
+      );
+    }
+  }
+  return { removed };
+}

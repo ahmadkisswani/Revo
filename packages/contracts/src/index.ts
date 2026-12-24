@@ -861,6 +861,8 @@ export interface ReportGroup {
   reasons: string[];
   firstAt: string;
   notes: string;
+  /** What the AI check said (ADR 0046); null until it has looked. */
+  ai: { verdict: "flagged" | "clean"; flags: string[] } | null;
 }
 
 export interface AppealItem {

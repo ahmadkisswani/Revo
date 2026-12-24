@@ -6,7 +6,7 @@ import { sharedCache } from "../../lib/edge-cache";
 import { ApiError } from "../../lib/errors";
 import { callerOf, requireCaller } from "../../middleware/session";
 import { parseBody } from "../../lib/validation";
-import { removeReported } from "../reports/service";
+import { checkReported, removeReported } from "../reports/service";
 import { REPORT_KINDS } from "@revo/contracts";
 import * as z from "zod/mini";
 
@@ -157,6 +157,8 @@ export const adminRoutes = new Hono<AppEnv>()
       { "Cache-Control": "private, no-store" },
     );
   })
+  // Runs the AI check now (it also runs every few minutes on its own).
+  .post("/reports/check", async (c) => c.json(await checkReported(c.env)))
   .post("/reports/decide", async (c) => {
     const input = await parseBody(c.req.raw, decideInput);
     const admin = callerOf(c).accountId;
