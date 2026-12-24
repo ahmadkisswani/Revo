@@ -130,7 +130,7 @@ export function Inbox() {
           {unread > 0 && <span className="topbar__count">{unread}</span>}
         </h1>
       </header>
-      <section className="page__body">
+      <section className="page__body inbox">
         <NotesRow />
         {waiting.count > 0 && (
           <button type="button" className="requests-row" onClick={() => setShowRequests(true)}>
