@@ -17,7 +17,7 @@ export interface ExploreBreak {
  * Explore (ADR 0050, 0059): topic chips and a square grid of popular photo posts from everyone,
  * first on the Search page like other apps. `breaks` put rows such as trending tags between the
  * photos (after full rows: 12 is 4 rows of 3 on phones, 3 rows of 4 on wider screens); with fewer
- * photos they come after the grid. The topics, the order and what is left out all come from the
+ * photos they come after the grid, and they show while the grid loads or when it fails. The topics, the order and what is left out all come from the
  * server; this only draws them.
  */
 export function Explore({ breaks = [] }: { breaks?: ExploreBreak[] }) {
@@ -101,8 +101,9 @@ export function Explore({ breaks = [] }: { breaks?: ExploreBreak[] }) {
             ))}
         </ul>
       )}
-      {explore.isSuccess &&
-        items.length === 0 &&
+      {/* No photos to put them between (still loading, failed or empty): trending tags and people
+          come from their own calls, so they still show, under the grid. */}
+      {items.length === 0 &&
         breaks.map((row) => (
           <div key={row.key} className="explore__break">
             {row.node}

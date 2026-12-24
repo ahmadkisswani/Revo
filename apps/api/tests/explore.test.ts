@@ -128,6 +128,16 @@ describe("explore", () => {
     expect((await a.client.call("GET", "/posts/explore?topic=nope")).status).toBe(400);
   });
 
+  it("matches a post's new words after an edit, and stops matching its old ones (ADR 0060)", async () => {
+    const a = await person("Editor");
+    const id = await post(a.client, "رحت للفحص اليوم");
+    const viewer = await person("Edit Fan");
+    expect(await exploreAll(viewer.client, "maintenance")).toContain(id);
+    expect((await a.client.call("PATCH", `/posts/${id}`, { body: "والبنز جاهز" })).status).toBe(200);
+    expect(await exploreAll(viewer.client, "maintenance")).not.toContain(id);
+    expect(await exploreAll(viewer.client, "mercedes")).toContain(id);
+  });
+
   it("never shows your own posts, but keeps posts of people you follow", async () => {
     const me = await person("Self Viewer");
     const friend = await person("Followed Poster");

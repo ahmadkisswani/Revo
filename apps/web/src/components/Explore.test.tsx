@@ -1,6 +1,6 @@
 import type { ExplorePage } from "@revo/contracts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "../i18n";
@@ -20,17 +20,21 @@ const page = (count: number, nextCursor: string | null = null): ExplorePage => (
   nextCursor,
 });
 
-function draw(body: ExplorePage) {
+/** Draws Explore; `grid` is the posts answer: a page, a failure status, or "never" (still loading). */
+function draw(body: ExplorePage, grid: "ok" | number | "never" = "ok") {
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (url: string) =>
-      url.startsWith("/api/v1/posts/explore/topics")
-        ? new Response(JSON.stringify({ topics: body.topics }), { status: 200 })
-        : new Response(JSON.stringify(body), { status: 200 }),
-    ),
+    vi.fn(async (url: string) => {
+      if (url.startsWith("/api/v1/posts/explore/topics"))
+        return new Response(JSON.stringify({ topics: body.topics }), { status: 200 });
+      if (grid === "never") return new Promise<Response>(() => undefined);
+      if (typeof grid === "number")
+        return new Response(JSON.stringify({ error: { code: "internal" } }), { status: grid });
+      return new Response(JSON.stringify(body), { status: 200 });
+    }),
   );
   const { container } = render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <I18nProvider>
         <MemoryRouter>
           <Explore
@@ -84,5 +88,21 @@ describe("Explore", () => {
     draw(page(0));
     expect(await screen.findByText("Trending row")).toBeTruthy();
     expect(screen.getByText("People row")).toBeTruthy();
+  });
+
+  it("still shows the breaks when Explore fails", async () => {
+    const container = draw(page(0), 500);
+    expect(await screen.findByText("Trending row")).toBeTruthy();
+    expect(screen.getByText("People row")).toBeTruthy();
+    // The error notice shows, and the rows still sit under it.
+    await waitFor(() => expect(container.querySelector(".notice")).toBeTruthy());
+    expect(screen.getByText("Trending row")).toBeTruthy();
+  });
+
+  it("shows the breaks under the loading grid while Explore loads", async () => {
+    const container = draw(page(0), "never");
+    expect(await screen.findByText("Trending row")).toBeTruthy();
+    expect(screen.getByText("People row")).toBeTruthy();
+    expect(container.querySelector('[aria-busy="true"]')).toBeTruthy();
   });
 });
