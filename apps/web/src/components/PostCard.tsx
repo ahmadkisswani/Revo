@@ -1,4 +1,5 @@
 import { useSession } from "../api/session";
+import { SharedCard } from "./SharedCard";
 import { PeekMenu, usePeek, type PeekAction } from "./PeekMenu";
 import { ReportSheet } from "./ReportSheet";
 import { useState } from "react";
@@ -103,6 +104,21 @@ export function PostCard({
             <PostText text={post.body} />
           </p>
         )
+      )}
+      {post.shared && (
+        <div className="post__shared">
+          <p className="post__shared-label">
+            <Icon name="send" size={14} />
+            {t(post.shared.kind === "post" ? "share.aPost" : "share.aListing")}
+          </p>
+          {post.shared.available ? (
+            <SharedCard kind={post.shared.kind} id={post.shared.id} />
+          ) : (
+            <p className="shared shared--gone">
+              {t(post.shared.kind === "post" ? "share.postGone" : "share.listingGone")}
+            </p>
+          )}
+        </div>
       )}
       {post.kind === "post" && post.car && (
         <Link to={`/cars/${post.car.id}`} className="post__car">

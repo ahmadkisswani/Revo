@@ -4,6 +4,7 @@
  */
 import type { Car } from "@revo/contracts";
 import type { Env } from "../../env";
+import { sameCarOwnerRows } from "./repository";
 import { toCar } from "./service";
 import { carRowsByIds, makesOfOwner, newestCarsOfMakes } from "./repository";
 
@@ -46,4 +47,16 @@ export async function ownersOfMakes(
   for (const row of results)
     if (!byOwner.has(row.owner_id)) byOwner.set(row.owner_id, `${row.make} ${row.model}`);
   return [...byOwner].slice(0, limit).map(([ownerId, car]) => ({ ownerId, car }));
+}
+
+/**
+ * Of these people, the ones with a car of the same make and model as one in `me`'s garage
+ * (case and spaces don't matter), with that car's name as `me` wrote it ("BMW 330i"). For the
+ * share sheet's car mark (ADR 0051).
+ */
+export async function sameCarOwners(env: Env, me: string, ids: string[]): Promise<Map<string, string>> {
+  const others = [...new Set(ids)].filter((id) => id !== me);
+  if (others.length === 0) return new Map();
+  const rows = await sameCarOwnerRows(env, me, others);
+  return new Map(rows.map((row) => [row.owner_id, row.title.trim()]));
 }

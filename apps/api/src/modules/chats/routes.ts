@@ -31,10 +31,9 @@ import {
   thread,
   unreadChats,
   unsendMessage,
-  shareTo,
 } from "./service";
-import { getPost } from "../posts/service";
-import { getListing } from "../market/service";
+import { share, shareTargets } from "../share/service";
+import { relayOutbox } from "../../lib/outbox";
 import { parseBody } from "../../lib/validation";
 
 const ID = /^[0-9a-f-]{36}$/;
@@ -67,31 +66,42 @@ async function cleanPhoto(
 /** /api/v1/chats — private messages with text, photos and voice notes (ADR 0029). */
 export const chatRoutes = new Hono<AppEnv>()
   .use(requireCaller)
-  // Share a post or Market listing with up to 10 people (ADR 0040).
+  // Share a post or Market listing with up to 10 people and into up to 5 groups (ADR 0040, 0051).
   .post("/share", rateLimit("WRITE_LIMITER", "chat-share"), async (c) => {
-    const me = callerOf(c).accountId;
+    const caller = callerOf(c);
     const input = await parseBody(c.req.raw, shareInput);
-    // Only what the sharer can see (a 404 otherwise); each person sees it only if they may too.
-    if (input.kind === "post") await getPost(c.env, input.id, me);
-    else await getListing(c.env, input.id);
     const note = input.note ?? "";
     if (note) await screen(c, note);
-    const { sent, failed } = await shareTo(c.env, me, input.kind, input.id, input.to, note);
+    const { result, chats, events } = await share(c.env, caller, input, note);
     c.executionCtx.waitUntil(
-      displayName(c.env, me).then((actor) =>
-        Promise.all(
-          sent.flatMap(({ to, chatId, requested }) => [
-            signal(c.env, to, { type: "chat", chatId }),
-            c.env.ALERTS.notify([to], {
-              kind: requested ? "request" : "message",
-              actor,
-              url: `/chats/${chatId}`,
-            }),
-          ]),
+      Promise.all([
+        events.length ? relayOutbox(c.env, "POSTS_DB", events).catch(() => undefined) : undefined,
+        displayName(c.env, caller.accountId).then((actor) =>
+          Promise.all(
+            chats.flatMap(({ to, chatId, requested }) => [
+              signal(c.env, to, { type: "chat", chatId }),
+              c.env.ALERTS.notify([to], {
+                kind: requested ? "request" : "message",
+                actor,
+                url: `/chats/${chatId}`,
+              }),
+            ]),
+          ),
         ),
-      ),
+      ]),
     );
-    return c.json({ sent: sent.map((s) => s.to), failed });
+    return c.json(result);
+  })
+  // Who the share sheet offers: people (same car first) and groups you may post in (ADR 0051).
+  .get("/share/targets", async (c) => {
+    const kind = c.req.query("kind");
+    return c.json(
+      await shareTargets(c.env, callerOf(c).accountId, {
+        q: c.req.query("q"),
+        kind: kind === "post" || kind === "listing" ? kind : undefined,
+        id: c.req.query("id")?.slice(0, 64),
+      }),
+    );
   })
   .get("/", async (c) =>
     c.json({

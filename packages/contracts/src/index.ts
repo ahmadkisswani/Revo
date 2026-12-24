@@ -597,6 +597,8 @@ export interface Post {
   savedByMe: boolean;
   createdAt: string;
   editedAt: string | null;
+  /** A shared post or listing shown as a card (ADR 0051); available is false when the reader can't see it. */
+  shared?: SharedRef | null;
 }
 
 export interface PostPage {
@@ -951,21 +953,34 @@ export interface PushLatest {
 export * from "./tags";
 export * from "./details";
 
-/** Share a post or Market listing into chats (ADR 0040): up to 10 people at once, with a note. */
+/**
+ * Share a post or Market listing (ADR 0040, 0051): into chats with up to 10 people and into up to
+ * 5 of your groups, in one call, with a note. At least one person or group.
+ */
 export const MAX_SHARE_PEOPLE = 10;
-export const shareInput = z.object({
-  kind: z.enum(["post", "listing"], "share.kind"),
-  id: z.string().check(z.minLength(1, "share.id"), z.maxLength(64, "share.id")),
-  to: z
-    .array(z.string().check(z.minLength(1), z.maxLength(64)))
-    .check(z.minLength(1, "share.to"), z.maxLength(MAX_SHARE_PEOPLE, "share.tooMany")),
-  note: z.optional(z.string().check(z.trim(), z.maxLength(500, "share.note"))),
-});
+export const MAX_SHARE_GROUPS = 5;
+const shareId = z.string().check(z.minLength(1), z.maxLength(64));
+export const shareInput = z
+  .object({
+    kind: z.enum(["post", "listing"], "share.kind"),
+    id: z.string().check(z.minLength(1, "share.id"), z.maxLength(64, "share.id")),
+    to: z.optional(z.array(shareId).check(z.maxLength(MAX_SHARE_PEOPLE, "share.tooMany"))),
+    groups: z.optional(z.array(shareId).check(z.maxLength(MAX_SHARE_GROUPS, "share.tooManyGroups"))),
+    note: z.optional(z.string().check(z.trim(), z.maxLength(500, "share.note"))),
+  })
+  .check(
+    z.refine((value) => (value.to?.length ?? 0) + (value.groups?.length ?? 0) > 0, {
+      message: "share.to",
+      path: ["to"],
+    }),
+  );
 export type ShareInput = z.infer<typeof shareInput>;
 export interface ShareResult {
   sent: string[];
   /** Blocked, closed chats or people who no longer exist; the app marks them. */
   failed: string[];
+  /** Only when groups were asked for (ADR 0051): group ids posted in, and the ones refused. */
+  groups?: { sent: string[]; failed: string[] };
 }
 
 // ---------------------------------------------------------------- car notes (ADR 0049)
@@ -981,6 +996,28 @@ export interface Note {
   createdAt: string;
   expiresAt: string;
   mine: boolean;
+}
+
+// ---------------------------------------------------------------- share into groups (ADR 0051)
+
+/** What a shared post or listing points at, checked with the reader's own rights. */
+export interface SharedRef {
+  kind: "post" | "listing";
+  id: string;
+  /** The app page. */
+  url: string;
+  /** False when it was deleted, hidden, is in a private group, or its author blocked you. */
+  available: boolean;
+}
+
+/** Who the share sheet offers: GET /api/v1/chats/share/targets?q=&kind=&id= */
+export interface ShareTargets {
+  /** Same-car people first, then chats, then people you follow; or name matches when searching. */
+  people: { id: string; name: string; avatarUrl: string | null; sameCar: string | null }[];
+  /** Your groups you may post in (active, not muted). */
+  groups: { id: string; name: string; photoUrl: string | null; visibility: "public" | "private" }[];
+  /** Set when the thing is in a private group: it can only be shared there, so no people. */
+  onlyGroup: string | null;
 }
 
 // ---------------------------------------------------------------- admin dashboard analysis (ADR 0052)

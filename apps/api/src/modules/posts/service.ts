@@ -29,6 +29,7 @@ import { outboxInsert } from "../../lib/outbox";
 import type { PhotoStore, PhotoType } from "../../lib/photos";
 import { nowIso } from "../../lib/time";
 import { carsByIds } from "../garage/public";
+import { sharedRefs } from "./shared";
 
 export const FEED_PAGE_SIZE = 20;
 
@@ -61,6 +62,9 @@ export interface PostRow {
   question: number;
   answer_id: string | null;
   topic: string | null;
+  /** A shared post or listing (ADR 0051), or null. */
+  shared_kind?: "post" | "listing" | null;
+  shared_id?: string | null;
 }
 
 interface CommentRow {
@@ -78,7 +82,7 @@ interface CommentRow {
 }
 
 export const POST_COLUMNS =
-  "id, kind, author_id, author_name, body, car_id, car_title, like_count, comment_count, created_at, edited_at, pinned_comment_id, group_id, question, answer_id, topic";
+  "id, kind, author_id, author_name, body, car_id, car_title, like_count, comment_count, created_at, edited_at, pinned_comment_id, group_id, question, answer_id, topic, shared_kind, shared_id";
 const COMMENT_COLUMNS =
   "id, post_id, parent_id, author_id, author_name, body, created_at, edited_at, like_count, gif";
 
@@ -135,7 +139,7 @@ export async function toPosts(env: Env, rows: PostRow[], me: string): Promise<Po
   const db = env.POSTS_DB;
   const ids = rows.map((row) => row.id);
   const carIds = rows.flatMap((row) => (row.car_id ? [row.car_id] : []));
-  const [[photoResult, likeResult, saveResult], cars] = await Promise.all([
+  const [[photoResult, likeResult, saveResult], cars, shared] = await Promise.all([
     db.batch([
       db
         .prepare(
@@ -155,6 +159,7 @@ export async function toPosts(env: Env, rows: PostRow[], me: string): Promise<Po
         .bind(me, ...ids),
     ]),
     carsByIds(env, carIds),
+    sharedRefs(env, me, rows),
   ]);
 
   const galleries = new Map<string, string[]>();
@@ -186,6 +191,7 @@ export async function toPosts(env: Env, rows: PostRow[], me: string): Promise<Po
       savedByMe: saved.has(row.id),
       createdAt: row.created_at,
       editedAt: row.edited_at,
+      ...(row.shared_id ? { shared: shared.get(row.id) ?? null } : {}),
     })),
   );
 }

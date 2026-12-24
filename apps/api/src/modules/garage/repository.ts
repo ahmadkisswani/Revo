@@ -119,3 +119,19 @@ export const newestCarsOfMakes = (env: Env, makes: string[], limit: number) =>
     .bind(...makes, limit)
     .all<{ owner_id: string; make: string; model: string }>()
     .then((r) => r.results);
+
+/** People among `others` who own the same make and model as one of my cars, with that car's name. */
+export async function sameCarOwnerRows(env: Env, me: string, others: string[]) {
+  const { results } = await env.GARAGE_DB.prepare(
+    `WITH mine AS (
+       SELECT LOWER(TRIM(make)) AS mk, LOWER(TRIM(model)) AS md, MIN(make || ' ' || model) AS title
+         FROM cars WHERE owner_id = ?1 AND deleted_at IS NULL GROUP BY 1, 2)
+     SELECT c.owner_id, MIN(mine.title) AS title FROM cars c
+       JOIN mine ON LOWER(TRIM(c.make)) = mine.mk AND LOWER(TRIM(c.model)) = mine.md
+      WHERE c.deleted_at IS NULL AND c.owner_id IN (SELECT value FROM json_each(?2))
+      GROUP BY c.owner_id`,
+  )
+    .bind(me, JSON.stringify(others))
+    .all<{ owner_id: string; title: string }>();
+  return results;
+}

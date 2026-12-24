@@ -2507,6 +2507,67 @@ img.msg__media--gif {
   border-radius: 999px;
   background: var(--paper-high, var(--line));
 }
+/* Same car as you (ADR 0051): a small car mark on the face. */
+.share__car {
+  position: absolute;
+  inset-block-start: -2px;
+  inset-inline-start: -2px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--paper-raised);
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--paper-raised);
+}
+.share__groups {
+  display: grid;
+  gap: var(--space-2);
+}
+.share__heading {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+.share__face--group {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: var(--paper-high, var(--line));
+  color: var(--ink-soft);
+}
+.share__face--group img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 14px;
+}
+.share__person[aria-pressed="true"] .share__face--group {
+  box-shadow: 0 0 0 3px var(--signal);
+}
+.share__only {
+  margin: 0;
+}
+/* A shared post or listing inside a group post (ADR 0051). */
+.post__shared {
+  padding: var(--space-3) var(--space-4) 0;
+}
+.post__shared .shared {
+  width: 100%;
+  box-sizing: border-box;
+}
+.post__shared-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px;
+  color: var(--ink-soft);
+  font-size: 13px;
+}
 /* A shared post or listing in a chat. */
 .shared {
   display: grid;

@@ -1,5 +1,12 @@
 import { useI18n } from "../i18n";
-import type { ChatMessage, ChatSummary, ChatThread, ShareInput, ShareResult } from "@revo/contracts";
+import type {
+  ChatMessage,
+  ChatSummary,
+  ChatThread,
+  ShareInput,
+  ShareResult,
+  ShareTargets,
+} from "@revo/contracts";
 import { CLIENT_HEADER, CLIENT_HEADER_VALUE, type ApiProblem } from "@revo/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiRequestError, api } from "./client";
@@ -152,6 +159,24 @@ export function useShare() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: ShareInput) => api<ShareResult>("POST", "/chats/share", input),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["chats"] }),
+    onSuccess: (_result, input) => {
+      void queryClient.invalidateQueries({ queryKey: ["chats"] });
+      for (const g of input.groups ?? [])
+        void queryClient.invalidateQueries({ queryKey: ["groups", "posts", g] });
+    },
+  });
+}
+
+/**
+ * Who the share sheet offers (ADR 0051): people (same car first, marked by the server) and the
+ * groups you may post in; with `q`, matches by name. The server also says if it must stay in a group.
+ */
+export function useShareTargets(q: string, kind: "post" | "listing", id: string) {
+  return useQuery({
+    queryKey: ["chats", "share-targets", q, kind, id],
+    queryFn: () =>
+      api<ShareTargets>("GET", `/chats/share/targets?${new URLSearchParams({ q, kind, id }).toString()}`),
+    staleTime: 30_000,
+    placeholderData: (previous) => previous,
   });
 }
