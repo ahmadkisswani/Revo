@@ -20,7 +20,11 @@ Business logic lives only in the backend. Each module has the same layers:
 - **`repository.ts` — SQL.** Every query of the module, as small functions named by intent. No rules.
 - **Web app — renders.** Pages and components draw what the API sends and keep UI state only. `apps/web/src/api/` is the only code that talks to the server (`api()` for JSON, `upload()` for files). If a screen needs a number or a decision, the API returns it as a field: `mine`, `canEdit`, `canDelete`, `isMe`, a group member's `actions`, and the Inbox already merged and counted (`GET /api/v1/inbox`, ADR 0054). The web never compares the signed-in id with an owner id.
 
-`apps/api/tests/layers.test.ts` fails if a `routes.ts` runs SQL, or if a module that has moved keeps SQL outside its `repository.ts`.
+Modules with all their SQL in `repository.ts`: admin, chats, garage, groups, market, people, posts (ADR 0052, 0053).
+
+**A module reads only its own database (ADR 0053).** When it needs something of another module, it calls that module's public function (`posts/public.ts`, `chats/public.ts`, `garage/public.ts`, or an exported service function such as `people/service.ts` `displayNames`), never its tables.
+
+`apps/api/tests/layers.test.ts` fails if a `routes.ts` runs SQL, if a module that has moved keeps SQL outside its `repository.ts`, or if posts, chats or groups touch another module's database.
 
 ## Request path
 
