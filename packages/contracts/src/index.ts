@@ -1017,3 +1017,35 @@ export interface ShareTargets {
   /** Set when the thing is in a private group: it can only be shared there, so no people. */
   onlyGroup: string | null;
 }
+// ---------------------------------------------------------------- Explore (ADR 0050)
+
+/** A topic chip on Explore. The list and what each topic matches live on the server. */
+export interface ExploreTopic {
+  /** "all" shows everything; others filter, e.g. "jdm", "drift". */
+  id: string;
+  label: { en: string; ar: string };
+}
+/** One square on the Explore grid: the first photo of a popular public post. */
+export interface ExploreItem {
+  postId: string;
+  photoUrl: string;
+  /** How many photos the post has; more than 1 shows a small "more photos" icon. */
+  photoCount: number;
+  likeCount: number;
+}
+export interface ExplorePage {
+  /** Only on the first page (no cursor), so apps need no second call to draw the chips. */
+  topics?: ExploreTopic[];
+  items: ExploreItem[];
+  nextCursor: string | null;
+}
+export const EXPLORE_MAX_PAGE = 30;
+/** GET /posts/explore query. Unknown topics are refused by the server. */
+export const exploreQuery = z.object({
+  topic: z.optional(z.string().check(z.regex(/^[a-z0-9-]{1,32}$/, "explore.topic"))),
+  cursor: z.optional(z.string().check(z.maxLength(200, "explore.cursor"))),
+  limit: z.optional(
+    z.coerce.number().check(z.minimum(1, "explore.limit"), z.maximum(EXPLORE_MAX_PAGE, "explore.limit")),
+  ),
+});
+export type ExploreQuery = z.infer<typeof exploreQuery>;

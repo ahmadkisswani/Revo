@@ -954,6 +954,16 @@ export const en = {
   "share.postGone": "This post isn't available",
   "share.listingGone": "This listing isn't available",
   "error.share.tooManyGroups": "Choose up to 5 groups.",
+  "explore.title": "Explore",
+  "explore.topics": "Topics",
+  "explore.empty": "No popular photos here yet. Try another topic.",
+  "explore.morePhotos": "More photos",
+  "explore.open.zero": "Open post",
+  "explore.open.one": "Open post, 1 like",
+  "explore.open.two": "Open post, 2 likes",
+  "explore.open.few": "Open post, {n} likes",
+  "explore.open.many": "Open post, {n} likes",
+  "explore.open.other": "Open post, {n} likes",
 } as const;
 
 export type MessageKey = keyof typeof en;
