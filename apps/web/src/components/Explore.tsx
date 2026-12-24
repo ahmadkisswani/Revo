@@ -1,16 +1,26 @@
 import { Link } from "react-router";
-import { useState } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { useExplore, useExploreTopics } from "../api/explore";
 import { useI18n } from "../i18n";
 import { photoSources, SIZES } from "../lib/photos";
 import { Icon } from "./Icon";
 import { LoadMore } from "./LoadMore";
 
+/** Something shown across the whole grid after a number of photos (e.g. people to follow). */
+export interface ExploreBreak {
+  key: string;
+  after: number;
+  node: ReactNode;
+}
+
 /**
- * Explore (ADR 0050): topic chips and a square grid of popular photo posts from everyone. The
- * topics, the order and what is left out all come from the server; this only draws them.
+ * Explore (ADR 0050, 0059): topic chips and a square grid of popular photo posts from everyone,
+ * first on the Search page like other apps. `breaks` put rows such as trending tags between the
+ * photos (after full rows: 12 is 4 rows of 3 on phones, 3 rows of 4 on wider screens); with fewer
+ * photos they come after the grid. The topics, the order and what is left out all come from the
+ * server; this only draws them.
  */
-export function Explore() {
+export function Explore({ breaks = [] }: { breaks?: ExploreBreak[] }) {
   const { t, tn, language } = useI18n();
   const [topic, setTopic] = useState("all");
   const topics = useExploreTopics().data?.topics ?? [];
@@ -19,7 +29,7 @@ export function Explore() {
 
   return (
     <section className="explore" aria-labelledby="explore-title">
-      <h2 id="explore-title" className="search-section__title">
+      <h2 id="explore-title" className="visually-hidden">
         {t("explore.title")}
       </h2>
       {topics.length > 0 && (
@@ -52,24 +62,52 @@ export function Explore() {
       )}
       {items.length > 0 && (
         <ul className="explore__grid">
-          {items.map((item) => (
-            <li key={item.postId}>
-              <Link
-                to={`/posts/${item.postId}`}
-                className="explore__cell"
-                aria-label={tn("explore.open", item.likeCount)}
-              >
-                <img {...photoSources(item.photoUrl, SIZES.explore)} alt="" loading="lazy" decoding="async" />
-                {item.photoCount > 1 && (
-                  <span className="explore__more" title={t("explore.morePhotos")}>
-                    <Icon name="image" size={16} />
-                  </span>
-                )}
-              </Link>
-            </li>
+          {items.map((item, index) => (
+            <Fragment key={item.postId}>
+              {breaks
+                .filter((row) => row.after === index && index > 0)
+                .map((row) => (
+                  <li key={row.key} className="explore__break">
+                    {row.node}
+                  </li>
+                ))}
+              <li>
+                <Link
+                  to={`/posts/${item.postId}`}
+                  className="explore__cell"
+                  aria-label={tn("explore.open", item.likeCount)}
+                >
+                  <img
+                    {...photoSources(item.photoUrl, SIZES.explore)}
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                  />
+                  {item.photoCount > 1 && (
+                    <span className="explore__more" title={t("explore.morePhotos")}>
+                      <Icon name="image" size={16} />
+                    </span>
+                  )}
+                </Link>
+              </li>
+            </Fragment>
           ))}
+          {breaks
+            .filter((row) => row.after >= items.length && !explore.hasNextPage)
+            .map((row) => (
+              <li key={row.key} className="explore__break">
+                {row.node}
+              </li>
+            ))}
         </ul>
       )}
+      {explore.isSuccess &&
+        items.length === 0 &&
+        breaks.map((row) => (
+          <div key={row.key} className="explore__break">
+            {row.node}
+          </div>
+        ))}
       <LoadMore
         hasMore={Boolean(explore.hasNextPage)}
         loading={explore.isFetchingNextPage}

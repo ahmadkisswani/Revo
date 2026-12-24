@@ -2922,11 +2922,21 @@ aside .suggest {
   color: var(--danger);
 }
 
-/* Explore (ADR 0050): topic chips over a square photo grid, edge to edge on phones. */
+/* Explore (ADR 0050, 0059): first on Search, topic chips over a square photo grid, edge to edge
+   on phones. Trending tags and people to follow are full-width rows between the photos. */
 .explore {
   display: grid;
   gap: var(--space-3);
-  margin-top: var(--space-5);
+}
+.explore__break {
+  grid-column: 1 / -1;
+  padding: var(--space-4) var(--space-5);
+}
+.explore__break:empty {
+  display: none;
+}
+.explore__break .suggest {
+  padding-block: 0;
 }
 .explore__grid {
   display: grid;
@@ -2972,6 +2982,9 @@ aside .suggest {
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 4px;
     margin: 0;
+  }
+  .explore__break {
+    padding-inline: 0;
   }
   .explore__cell {
     border-radius: 6px;

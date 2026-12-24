@@ -2,7 +2,7 @@ import { CLIENT_HEADER, CLIENT_HEADER_VALUE, type ExplorePage } from "@revo/cont
 import { describe, expect, it } from "vitest";
 import { BASE, Client, eventually, uniqueEmail } from "./helpers";
 
-// Explore (ADR 0050): popular recent public posts with photos, by topic.
+// Explore (ADR 0050, 0059): popular recent public posts with photos, by topic, not your own.
 
 async function person(name: string) {
   const client = new Client();
@@ -114,10 +114,32 @@ describe("explore", () => {
     const worded = await post(a.client, "Learning to drift at the track");
     const arabic = await post(a.client, "تفحيط اليوم بالحلبة");
     const other = await post(a.client, "Wash day");
-    const ids = await exploreAll(a.client, "drift");
+    const benzine = await post(a.client, "سعر البنزين اليوم");
+    const viewer = await person("Drift Fan");
+    const ids = await exploreAll(viewer.client, "drift");
     expect(ids).toEqual(expect.arrayContaining([tagged, worded, arabic]));
     expect(ids).not.toContain(other);
+    // Arabic spellings people use, and a short word that must not match inside another word.
+    const modded = await post(a.client, "تعديلات جديدة على مارسيدس");
+    const mods = await exploreAll(viewer.client, "mods");
+    expect(mods).toContain(modded);
+    expect(await exploreAll(viewer.client, "mercedes")).toContain(modded);
+    expect(await exploreAll(viewer.client, "mercedes")).not.toContain(benzine);
     expect((await a.client.call("GET", "/posts/explore?topic=nope")).status).toBe(400);
+  });
+
+  it("never shows your own posts, but keeps posts of people you follow", async () => {
+    const me = await person("Self Viewer");
+    const friend = await person("Followed Poster");
+    const mine = await post(me.client, "My own build");
+    const theirs = await post(friend.client, "Friend's build");
+    expect((await me.client.call("PUT", `/people/id/${friend.id}/follow`)).status).toBeLessThan(300);
+    await eventually(async () => {
+      const ids = await exploreAll(me.client);
+      return ids.includes(theirs) ? ids : undefined;
+    });
+    expect(await exploreAll(me.client)).not.toContain(mine);
+    expect(await exploreAll(friend.client)).toContain(mine);
   });
 
   it("leaves out group posts, blocked people (both ways) and hidden accounts' posts", async () => {
