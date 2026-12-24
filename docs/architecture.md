@@ -18,7 +18,7 @@ Business logic lives only in the backend. Each module has the same layers:
 - **`apps/api/src/middleware/` — in between.** Only things every feature needs: the caller's session, the admin guard (`middleware/admin.ts`), rate limits, the client header. No feature logic.
 - **`service.ts` (and the module's other files) — rules.** Who may do what, limits, ranking, calculations, events. Calls the repository; never writes SQL.
 - **`repository.ts` — SQL.** Every query of the module, as small functions named by intent. No rules.
-- **Web app — renders.** Pages and components draw what the API sends and keep UI state only. `apps/web/src/api/` is the only code that talks to the server (`api()` for JSON, `upload()` for files). If a screen needs a number or a decision, the API returns it as a field.
+- **Web app — renders.** Pages and components draw what the API sends and keep UI state only. `apps/web/src/api/` is the only code that talks to the server (`api()` for JSON, `upload()` for files). If a screen needs a number or a decision, the API returns it as a field: `mine`, `canEdit`, `canDelete`, `isMe`, a group member's `actions`, and the Inbox already merged and counted (`GET /api/v1/inbox`, ADR 0054). The web never compares the signed-in id with an owner id.
 
 `apps/api/tests/layers.test.ts` fails if a `routes.ts` runs SQL, or if a module that has moved keeps SQL outside its `repository.ts`.
 
