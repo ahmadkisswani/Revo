@@ -30,6 +30,8 @@ export function AppShell() {
   const { pathname } = useLocation();
   // Inside a conversation the message box gets the whole bottom, like other chat apps.
   const inConversation = /^\/(chats|inbox)\/[^/]+$/.test(pathname);
+  // The admin dashboard uses the full desktop width for its columns.
+  const wide = pathname.startsWith("/admin");
   useLiveUpdates();
   const unreadMessages = useUnreadCount();
   const unreadChats = useChatUnread();
@@ -41,7 +43,7 @@ export function AppShell() {
     "/alerts": unreadAlerts.data,
   };
   return (
-    <div className={`app-frame shell${inConversation ? " shell--no-tabs" : ""}`}>
+    <div className={`app-frame shell${inConversation ? " shell--no-tabs" : ""}${wide ? " shell--wide" : ""}`}>
       <main className="page shell__main">
         <SuspendedBanner />
         <Suspense fallback={<div className="page__body" aria-busy="true" />}>

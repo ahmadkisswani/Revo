@@ -2,7 +2,7 @@ import { DeleteAccount } from "../components/DeleteAccount";
 import { GooglePhotoOffer } from "../components/GooglePhotoOffer";
 import { AboutYou } from "../components/AboutYou";
 import { NotificationsPanel } from "../components/NotificationsPanel";
-import { useState, type ReactNode } from "react";
+import { useState, type ReactNode, useEffect, useRef } from "react";
 import { Link, NavLink, useNavigate, useParams } from "react-router";
 import { useBlocked, useDetails, useMyProfile, useSetAvatar } from "../api/people";
 import { BlockedPeople } from "../components/BlockedPeople";
@@ -50,6 +50,19 @@ export function Settings() {
   const { t } = useI18n();
   const { part } = useParams();
   const current = PARTS.find((item) => item.id === part)?.id ?? null;
+  const detail = useRef<HTMLElement>(null);
+  // Picking a part far down the list: bring the part into view and move focus there,
+  // so it's clear something opened (on computers it shows beside the list).
+  useEffect(() => {
+    const el = detail.current;
+    if (!current || !el) return;
+    const top = el.getBoundingClientRect().top;
+    if (top < 0 || top > window.innerHeight * 0.6) {
+      const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      el.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
+    }
+    el.focus({ preventScroll: true });
+  }, [current]);
 
   return (
     <>
@@ -64,7 +77,7 @@ export function Settings() {
       </header>
       <div className={`page__body settings${current ? " settings--detail" : ""}`}>
         <SettingsList current={current} />
-        <section className="settings__detail">
+        <section className="settings__detail" ref={detail} tabIndex={-1}>
           {current === "profile" && <EditProfile />}
           {current === "about" && <AboutYou />}
           {current === "security" && <PasskeysPanel bare />}

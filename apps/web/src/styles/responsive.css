@@ -148,9 +148,43 @@
     flex: 0 0 auto;
     padding-block: var(--space-7);
   }
-  /* On wide pages, buttons in an empty state keep their natural width. */
+  /* On wide pages an empty state sits in the middle of the column, not stranded at the left. */
   .shell .empty {
-    align-items: flex-start;
-    padding-inline: 0;
+    align-items: center;
+    padding: 12vh var(--space-5) var(--space-6);
+    text-align: center;
+  }
+}
+
+/* The admin dashboard: wider main column on computers (ADR 0047). */
+@media (min-width: 840px) {
+  .shell--wide {
+    max-width: 1440px;
+  }
+  .shell--wide .shell__main {
+    max-width: 1160px;
+  }
+}
+
+/* Computers: fixes found by checking every main screen at 1440 px wide. */
+@media (min-width: 840px) {
+  /* Me: in the narrow side card the photo goes above the name, so the counts have room. */
+  .me-profile__card .ig-head {
+    flex-direction: column;
+    width: 100%;
+    text-align: center;
+  }
+  .me-profile__card .ig-head__info {
+    width: 100%;
+  }
+  .me-profile__card .ig-stats {
+    justify-content: space-around;
+  }
+  .me-profile__card .ig-stats li,
+  .me-profile__card .ig-stats li > * {
+    align-items: center;
+  }
+  .me-profile__card .me-profile__actions .button {
+    white-space: nowrap;
   }
 }

@@ -792,6 +792,17 @@ button.topbar__back {
   .settings__detail {
     display: block;
   }
+  /* The chosen part stays in view while the list scrolls. */
+  .settings__detail {
+    position: sticky;
+    top: var(--space-4);
+    max-block-size: calc(100dvh - 2 * var(--space-4));
+    overflow-y: auto;
+    scroll-margin-top: var(--space-4);
+  }
+  .settings__detail:focus {
+    outline: none;
+  }
   .settings__pick {
     display: block;
     padding-top: var(--space-6, 40px);
@@ -869,57 +880,122 @@ button.topbar__back {
 /* Admin dashboard (ADR 0025): number tiles, daily bars, ranked lists. One colour: the brand's. */
 .admin {
   display: grid;
+  /* Cards keep their own height; they don't stretch to fill the page. */
+  align-content: start;
   gap: var(--space-4);
 }
 .admin__tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-3);
+}
+@media (min-width: 700px) {
+  .admin__tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .admin__tiles--four {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 .admin__tile,
 .admin__card {
+  min-inline-size: 0;
   padding: var(--space-4);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--paper-raised);
 }
+.admin__tiles--flat {
+  margin-bottom: var(--space-4);
+}
+/* Three small numbers always sit in one row, also on phones. */
+.admin__tiles--three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.admin__tiles--three .admin__tile {
+  padding: var(--space-3);
+}
+.admin__tiles--three .admin__tile strong {
+  font-size: 20px;
+}
+.admin__tiles--flat .admin__tile {
+  background: var(--paper);
+}
 .admin__tile {
   display: grid;
-  gap: var(--space-1);
-}
-.admin__tile strong {
-  font-size: 26px;
-  font-weight: 900;
+  align-content: start;
+  gap: 4px;
 }
 .admin__tile span,
-.admin__chart figcaption span {
+.admin__chart figcaption > span:first-child {
   color: var(--muted);
-  font-size: 14px;
+  font-size: 13px;
+}
+.admin__tile strong {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 24px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+.admin__tile small {
+  color: var(--muted);
+  font-size: 12px;
 }
 .admin__tile--bad strong {
   color: var(--danger);
 }
 .admin__card h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin: 0 0 var(--space-3);
   font-size: 17px;
 }
+.admin__count {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
 .admin__charts {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: var(--space-4);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: var(--space-4) var(--space-5);
 }
 .admin__chart {
+  min-inline-size: 0;
   margin: 0;
 }
 .admin__chart figcaption {
   display: flex;
   justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
   margin-bottom: var(--space-2);
+}
+.admin__chart-total {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
 }
 .admin__chart svg {
   display: block;
   inline-size: 100%;
-  block-size: auto;
+  block-size: 64px;
+}
+.admin__chart-days {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 11px;
 }
 .admin__bar {
   fill: var(--signal);
@@ -933,35 +1009,85 @@ button.topbar__back {
 .admin__axis {
   stroke: var(--line);
 }
+.admin__trend {
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.admin__trend--up {
+  color: var(--ok, #3fb950);
+}
+.admin__trend--down {
+  color: var(--danger);
+}
+.admin__trend--flat {
+  color: var(--muted);
+}
 .admin__grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
   gap: var(--space-4);
+  align-items: start;
 }
 .admin__ranked {
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .admin__ranked li {
-  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px var(--space-3);
+  font-size: 15px;
+}
+.admin__ranked-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.admin__ranked-value {
   display: flex;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-3);
-  border-radius: 8px;
+  align-items: baseline;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.admin__ranked-value span {
+  min-inline-size: 3ch;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: end;
+}
+.admin__ranked-track {
+  grid-column: 1 / -1;
+  block-size: 4px;
+  border-radius: 2px;
+  background: var(--paper);
   overflow: hidden;
 }
-.admin__ranked-bar {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-start: 0;
-  background: color-mix(in srgb, var(--signal) 22%, transparent);
+.admin__ranked-track span {
+  display: block;
+  block-size: 100%;
+  border-radius: 2px;
+  background: var(--signal);
 }
-.admin__ranked li > :not(.admin__ranked-bar) {
-  position: relative;
+.admin__ranked-other {
+  color: var(--muted);
+}
+.admin__ranked-other .admin__ranked-track span {
+  background: var(--muted);
+}
+.admin__more {
+  margin-top: var(--space-3);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--signal-ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
 }
 
 /* Private messages (ADR 0029). */
@@ -2539,4 +2665,8 @@ aside .suggest {
   color: var(--muted);
   text-align: center;
   padding: 32px 16px;
+}
+.admin__chart-total small {
+  color: var(--muted);
+  font-size: 12px;
 }
