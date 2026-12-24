@@ -6,6 +6,7 @@ import {
   useMutation,
   useQuery,
   useQueryClient,
+  type QueryClient,
 } from "@tanstack/react-query";
 import { ApiRequestError, api } from "./client";
 
@@ -91,26 +92,31 @@ export function useCreatePost() {
   });
 }
 
+/** Every cached list of posts: feeds, profiles, tags (under "posts") and group posts. */
+const POST_LISTS = [["posts"], ["groups", "posts"]] as const;
+
 export function useDeletePost(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => api<void>("DELETE", `/posts/${id}`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["posts"] }),
+    onSuccess: () => Promise.all(POST_LISTS.map((queryKey) => queryClient.invalidateQueries({ queryKey }))),
   });
 }
 
 /** Changes one post wherever it is cached: the feed, a person's posts and the post page. */
-function patchPost(queryClient: ReturnType<typeof useQueryClient>, id: string, change: (post: Post) => Post) {
-  queryClient.setQueriesData<InfiniteData<PostPage>>({ queryKey: ["posts"] }, (data) => {
-    if (!data || !("pages" in data) || !Array.isArray(data.pages) || !data.pages[0]?.items) return data;
-    return {
-      ...data,
-      pages: data.pages.map((page) => ({
-        ...page,
-        items: page.items.map((post) => (post.id === id ? change(post) : post)),
-      })),
-    };
-  });
+/** Changes one post wherever it is shown, so a like shows at once in every list. */
+export function patchPost(queryClient: QueryClient, id: string, change: (post: Post) => Post) {
+  for (const queryKey of POST_LISTS)
+    queryClient.setQueriesData<InfiniteData<PostPage>>({ queryKey }, (data) => {
+      if (!data || !("pages" in data) || !Array.isArray(data.pages) || !data.pages[0]?.items) return data;
+      return {
+        ...data,
+        pages: data.pages.map((page) => ({
+          ...page,
+          items: page.items.map((post) => (post.id === id ? change(post) : post)),
+        })),
+      };
+    });
   queryClient.setQueryData<Post>(postKey(id), (post) => (post ? change(post) : post));
 }
 
