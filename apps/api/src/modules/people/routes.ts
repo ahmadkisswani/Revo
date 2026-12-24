@@ -23,6 +23,7 @@ import {
   searchPeople,
   setFollow,
   updateProfile,
+  listBlocked,
 } from "./service";
 import { downloadGooglePhoto, googlePhotoUrl } from "../auth/google";
 import { getDetails, updateDetails } from "./details";
@@ -41,6 +42,7 @@ export const peopleRoutes = new Hono<AppEnv>()
     relaySoon(c, "PEOPLE_DB");
     return c.json(profile);
   })
+  .get("/me/blocked", async (c) => c.json({ people: await listBlocked(c.env, callerOf(c).accountId) }))
   // "About you" (ADR 0039): private, only ever to their owner.
   .get("/me/details", async (c) => c.json(await getDetails(c.env, callerOf(c).accountId, c.req.raw)))
   .put("/me/details", rateLimit("WRITE_LIMITER", "profile"), async (c) => {

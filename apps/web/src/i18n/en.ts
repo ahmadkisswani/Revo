@@ -489,7 +489,7 @@ export const en = {
   "landing.finalButton": "Join Revo, it's free",
   "landing.footer": "Made in Jordan for people who love cars.",
 
-  "settings.title": "Settings",
+  "settings.title": "Settings and activity",
   "settings.account": "Account",
   "settings.more": "More",
   "settings.pick": "Choose a setting on the left.",
@@ -837,6 +837,16 @@ export const en = {
   "peek.messageSeller": "Message seller",
   "update.ready": "A new version of Revo is ready.",
   "update.refresh": "Refresh",
+  "settings.search": "Search settings",
+  "settings.noMatch": "Nothing matches. Try another word.",
+  "settings.groupAccount": "Your account",
+  "settings.groupUse": "How you use Revo",
+  "settings.groupVisibility": "Who can see your content",
+  "blocked.title": "Blocked",
+  "blocked.intro":
+    "People you blocked can't see your posts or message you, and you won't see theirs. They aren't told.",
+  "blocked.none": "You haven't blocked anyone.",
+  "blocked.unblock": "Unblock",
 } as const;
 
 export type MessageKey = keyof typeof en;

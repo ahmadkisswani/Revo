@@ -57,7 +57,7 @@ export function Me() {
           </Link>
         )}
         <Link to="/settings" className="icon-button" aria-label={t("settings.title")}>
-          <Icon name="settings" size={24} />
+          <Icon name="menu" size={24} />
         </Link>
       </header>
       <div className="page__body me-profile">

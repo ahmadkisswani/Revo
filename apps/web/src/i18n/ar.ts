@@ -482,7 +482,7 @@ export const ar: Record<MessageKey, string> = {
   "landing.finalButton": "انضم إلى Revo مجانًا",
   "landing.footer": "صُنع في الأردن لمحبي السيارات.",
 
-  "settings.title": "الإعدادات",
+  "settings.title": "الإعدادات والنشاط",
   "settings.account": "الحساب",
   "settings.more": "المزيد",
   "settings.pick": "اختر إعدادًا من القائمة.",
@@ -825,4 +825,13 @@ export const ar: Record<MessageKey, string> = {
   "peek.messageSeller": "راسل البائع",
   "update.ready": "نسخة جديدة من Revo جاهزة.",
   "update.refresh": "تحديث",
+  "settings.search": "ابحث في الإعدادات",
+  "settings.noMatch": "لا نتائج. جرّب كلمة أخرى.",
+  "settings.groupAccount": "حسابك",
+  "settings.groupUse": "كيف تستخدم Revo",
+  "settings.groupVisibility": "من يمكنه رؤية محتواك",
+  "blocked.title": "المحظورون",
+  "blocked.intro": "من تحظره لا يرى منشوراتك ولا يراسلك، ولن ترى منشوراته. ولا يتم إبلاغه.",
+  "blocked.none": "لم تحظر أحداً.",
+  "blocked.unblock": "إلغاء الحظر",
 };

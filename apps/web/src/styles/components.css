@@ -734,3 +734,33 @@ body::before {
     --tabbar-space: 0px;
   }
 }
+
+/* Settings and activity: search on top, rows grouped by meaning. */
+.settings__search {
+  margin-bottom: var(--space-3);
+  min-width: 0;
+}
+.settings__out {
+  margin-top: var(--space-5);
+}
+.blocked-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+}
+.blocked-row__who {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  color: var(--ink);
+  text-decoration: none;
+  font-weight: 600;
+}
+.blocked-row__who span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

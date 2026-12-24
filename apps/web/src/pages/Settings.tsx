@@ -3,7 +3,8 @@ import { AboutYou } from "../components/AboutYou";
 import { NotificationsPanel } from "../components/NotificationsPanel";
 import { useState, type ReactNode } from "react";
 import { Link, NavLink, useNavigate, useParams } from "react-router";
-import { useMyProfile, useSetAvatar } from "../api/people";
+import { useBlocked, useDetails, useMyProfile, useSetAvatar } from "../api/people";
+import { BlockedPeople } from "../components/BlockedPeople";
 import { usePasskeys } from "../api/easy-sign-in";
 import { useSession, useSignOut } from "../api/session";
 import { Avatar } from "../components/Avatar";
@@ -15,14 +16,17 @@ import { prepareAvatar } from "../lib/image";
 import { LANGUAGES, useI18n } from "../i18n";
 import type { MessageKey } from "../i18n/en";
 
-type Part = "profile" | "about" | "security" | "notifications" | "language" | "interests";
-const PARTS: { id: Part; icon: IconName; label: MessageKey }[] = [
-  { id: "profile", icon: "me", label: "me.editProfile" },
-  { id: "about", icon: "people", label: "details.title" },
-  { id: "security", icon: "key", label: "me.security" },
-  { id: "notifications", icon: "alerts", label: "push.title" },
-  { id: "language", icon: "globe", label: "me.language" },
-  { id: "interests", icon: "heart", label: "interests.title" },
+type Part = "profile" | "about" | "security" | "notifications" | "language" | "interests" | "blocked";
+type Group = "account" | "use" | "visibility";
+/** Grouped like other big apps: your account, how you use Revo, who can see your content. */
+const PARTS: { id: Part; icon: IconName; label: MessageKey; group: Group }[] = [
+  { id: "profile", icon: "me", label: "me.editProfile", group: "account" },
+  { id: "about", icon: "people", label: "details.title", group: "account" },
+  { id: "security", icon: "key", label: "me.security", group: "account" },
+  { id: "notifications", icon: "alerts", label: "push.title", group: "use" },
+  { id: "language", icon: "globe", label: "me.language", group: "use" },
+  { id: "interests", icon: "heart", label: "interests.title", group: "use" },
+  { id: "blocked", icon: "block", label: "blocked.title", group: "visibility" },
 ];
 
 /**
@@ -55,6 +59,7 @@ export function Settings() {
           {current === "notifications" && <NotificationsPanel />}
           {current === "language" && <LanguagePicker />}
           {current === "interests" && <Interests />}
+          {current === "blocked" && <BlockedPeople />}
           {!current && <p className="field__hint settings__pick">{t("settings.pick")}</p>}
         </section>
       </div>
@@ -62,62 +67,106 @@ export function Settings() {
   );
 }
 
+const GROUPS: { id: Group; label: MessageKey }[] = [
+  { id: "account", label: "settings.groupAccount" },
+  { id: "use", label: "settings.groupUse" },
+  { id: "visibility", label: "settings.groupVisibility" },
+];
+
 function SettingsList({ current }: { current: Part | null }) {
   const { t, language } = useI18n();
   const navigate = useNavigate();
   const { data: user } = useSession();
   const passkeys = usePasskeys();
+  const details = useDetails();
+  const blocked = useBlocked();
   const signOut = useSignOut();
   const [confirm, setConfirm] = useState(false);
+  const [query, setQuery] = useState("");
+  const city = details.data?.details.city;
   const values: Record<Part, string> = {
     profile: "",
-    about: "",
+    about: city || (details.data ? t("details.notSay") : ""),
     security: t("me.passkeyCount").replace("{n}", String(passkeys.data?.length ?? 0)),
     notifications: "",
     language: LANGUAGES.find((option) => option.code === language)?.label ?? "",
     interests: "",
+    blocked: blocked.data ? String(blocked.data.length) : "",
   };
+  // Search: by the row's name, in the current language.
+  const q = query.trim().toLocaleLowerCase(language);
+  const matches = (label: string) => !q || label.toLocaleLowerCase(language).includes(q);
+  const garageLabel = t("garage.title");
+  const signOutLabel = t("me.signOut");
+
+  const row = (item: (typeof PARTS)[number]) => (
+    <li key={item.id}>
+      <NavLink
+        to={`/settings/${item.id}`}
+        className="row-link"
+        aria-current={current === item.id ? "page" : undefined}
+      >
+        <Icon name={item.icon} size={22} />
+        <span className="row-link__label">{t(item.label)}</span>
+        {values[item.id] && <span className="row-link__value">{values[item.id]}</span>}
+        <span className="row-link__chevron" aria-hidden="true">
+          ›
+        </span>
+      </NavLink>
+    </li>
+  );
 
   return (
     <nav className="settings__list" aria-label={t("settings.title")}>
-      <h2 className="settings__group">{t("settings.account")}</h2>
-      <ul className="rows">
-        {PARTS.map((item) => (
-          <li key={item.id}>
-            <NavLink
-              to={`/settings/${item.id}`}
-              className="row-link"
-              aria-current={current === item.id ? "page" : undefined}
-            >
-              <Icon name={item.icon} size={22} />
-              <span className="row-link__label">{t(item.label)}</span>
-              {values[item.id] && <span className="row-link__value">{values[item.id]}</span>}
-              <span className="row-link__chevron" aria-hidden="true">
-                ›
-              </span>
-            </NavLink>
-          </li>
-        ))}
-      </ul>
+      <label className="search-bar__field settings__search">
+        <Icon name="search" size={18} />
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={t("settings.search")}
+          aria-label={t("settings.search")}
+        />
+      </label>
 
-      <h2 className="settings__group">{t("settings.more")}</h2>
-      <ul className="rows">
-        <li>
-          <Link to="/garage" className="row-link">
-            <Icon name="garage" size={22} />
-            <span className="row-link__label">{t("garage.title")}</span>
-            <span className="row-link__chevron" aria-hidden="true">
-              ›
-            </span>
-          </Link>
-        </li>
-        <li>
-          <button type="button" className="row-link row-link--danger" onClick={() => setConfirm(true)}>
-            <Icon name="logout" size={22} />
-            <span className="row-link__label">{t("me.signOut")}</span>
-          </button>
-        </li>
-      </ul>
+      {GROUPS.map((group) => {
+        const items = PARTS.filter((p) => p.group === group.id && matches(t(p.label)));
+        const garage = group.id === "use" && matches(garageLabel);
+        if (items.length === 0 && !garage) return null;
+        return (
+          <section key={group.id}>
+            <h2 className="settings__group">{t(group.label)}</h2>
+            <ul className="rows">
+              {items.map(row)}
+              {garage && (
+                <li>
+                  <Link to="/garage" className="row-link">
+                    <Icon name="garage" size={22} />
+                    <span className="row-link__label">{garageLabel}</span>
+                    <span className="row-link__chevron" aria-hidden="true">
+                      ›
+                    </span>
+                  </Link>
+                </li>
+              )}
+            </ul>
+          </section>
+        );
+      })}
+
+      {matches(signOutLabel) && (
+        <ul className="rows settings__out">
+          <li>
+            <button type="button" className="row-link row-link--danger" onClick={() => setConfirm(true)}>
+              <Icon name="logout" size={22} />
+              <span className="row-link__label">{signOutLabel}</span>
+            </button>
+          </li>
+        </ul>
+      )}
+      {q && PARTS.every((p) => !matches(t(p.label))) && !matches(garageLabel) && !matches(signOutLabel) && (
+        <p className="field__hint">{t("settings.noMatch")}</p>
+      )}
       <p className="field__hint settings__email">
         {t("me.signedInAs")} <bdi>{user?.email}</bdi>
       </p>

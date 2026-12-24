@@ -430,3 +430,17 @@ export async function personSearchDocs(env: Env, after: string | null, limit: nu
   const last = results.at(-1);
   return { docs: results.map(toSearchDoc), cursor: last ? `${last.created_at}|${last.id}` : after };
 }
+
+/** The people I blocked, newest first (Settings › Blocked). Only ever returned to me. */
+export async function listBlocked(env: Env, me: string): Promise<PersonSummary[]> {
+  const { results } = await env.PEOPLE_DB.prepare(
+    `SELECT p.id, p.username, p.display_name
+       FROM blocks b JOIN profiles p ON p.id = b.blocked_id
+      WHERE b.blocker_id = ?
+      ORDER BY b.created_at DESC, b.rowid DESC
+      LIMIT 500`,
+  )
+    .bind(me)
+    .all<{ id: string; username: string; display_name: string }>();
+  return results.map((row) => ({ id: row.id, username: row.username, displayName: row.display_name }));
+}
