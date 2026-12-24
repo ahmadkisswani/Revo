@@ -77,6 +77,8 @@ chats, market and people modules and puts the answer together. `/chats`, `/chats
 - `toPosts` makes one more small query (my moderator rows for the page's groups, none when the
   page has no group posts).
 - Nothing else looks different: `docs/screenshots/owned-*.png` (Inbox, a post menu and a listing
-  page, as the owner and as someone else; phone in English and Arabic, and desktop).
+  page, as the owner and as someone else; phone in English and Arabic, and desktop). Taken with
+  the web app of `main` and of this change on the same data: the pictures are the same pixels,
+  except the clock ("now" against "3 min. ago").
 - Tests: `apps/api/tests/owned.test.ts` (each field for the owner, someone else and a group
   moderator; the inbox order, unread count, blocked people, requests), `pages/Inbox.test.tsx`.
