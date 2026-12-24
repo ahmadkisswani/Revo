@@ -835,6 +835,8 @@ export const en = {
   "peek.closeListing": "Close listing",
   "peek.tapToClose": "Tap again to close it",
   "peek.messageSeller": "Message seller",
+  "update.ready": "A new version of Revo is ready.",
+  "update.refresh": "Refresh",
 } as const;
 
 export type MessageKey = keyof typeof en;

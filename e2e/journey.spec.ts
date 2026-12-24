@@ -176,7 +176,10 @@ test("a seller lists a part, a buyer messages them, and the seller replies", asy
   await seller.getByLabel("Price").fill("700");
   await seller.getByLabel("City").fill("Amman");
   await seller.getByLabel("Phone number").fill("+962 79 000 0000");
-  await seller.getByText("I also answer on WhatsApp").click();
+  // The WhatsApp box turns on only once a phone number is typed: wait for it, then tick it.
+  const whatsapp = seller.getByLabel("I also answer on WhatsApp");
+  await expect(whatsapp).toBeEnabled();
+  await whatsapp.check();
   await seller.getByRole("button", { name: "Publish" }).click();
   // Selling asks for the birth year once (ADR 0039); after Save the listing is published by itself.
   await seller.getByLabel("Birth year").selectOption("1990");

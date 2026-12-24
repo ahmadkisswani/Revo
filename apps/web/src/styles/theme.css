@@ -53,6 +53,7 @@ body {
   background: var(--paper-raised);
   color: var(--ink);
 }
+.chip[aria-pressed="true"],
 .chip[aria-selected="true"] {
   background: var(--signal);
   border-color: var(--signal);

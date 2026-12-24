@@ -823,4 +823,6 @@ export const ar: Record<MessageKey, string> = {
   "peek.closeListing": "إغلاق الإعلان",
   "peek.tapToClose": "اضغط مرة أخرى للإغلاق",
   "peek.messageSeller": "راسل البائع",
+  "update.ready": "نسخة جديدة من Revo جاهزة.",
+  "update.refresh": "تحديث",
 };
