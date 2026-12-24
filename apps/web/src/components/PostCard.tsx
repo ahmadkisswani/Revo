@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { ShareSheet } from "./ShareSheet";
 import { PostText } from "./PostText";
 import { useViewTime } from "../lib/useViewTime";
 import type { Post } from "@revo/contracts";
@@ -23,6 +25,7 @@ export function PostCard({
   const { t, language } = useI18n();
   const seen = useViewTime<HTMLElement>(post.id, trackViews);
   const like = useToggleLike();
+  const [sharing, setSharing] = useState(false);
   const photos = post.photoUrls.length > 0 ? post.photoUrls : post.car?.photoUrl ? [post.car.photoUrl] : [];
   const commentsLabel = `${t("posts.comments")}: ${post.commentCount}`;
 
@@ -101,6 +104,22 @@ export function PostCard({
             <Icon name="comment" size={22} />
             <span>{post.commentCount}</span>
           </span>
+        )}
+        <button
+          type="button"
+          className="post__action post__action--share"
+          aria-label={t("share.title")}
+          onClick={() => setSharing(true)}
+        >
+          <Icon name="send" size={22} />
+        </button>
+        {sharing && (
+          <ShareSheet
+            kind="post"
+            id={post.id}
+            title={post.body?.slice(0, 80) || post.author.name}
+            onClose={() => setSharing(false)}
+          />
         )}
       </footer>
     </article>

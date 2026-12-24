@@ -1,4 +1,4 @@
-import type { ChatMessage, ChatSummary, ChatThread } from "@revo/contracts";
+import type { ChatMessage, ChatSummary, ChatThread, ShareInput, ShareResult } from "@revo/contracts";
 import { CLIENT_HEADER, CLIENT_HEADER_VALUE, type ApiProblem } from "@revo/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiRequestError, api } from "./client";
@@ -130,5 +130,14 @@ export function useUnsend(chatId: string) {
         thread ? { ...thread, items: thread.items.filter((m) => m.id !== messageId) } : thread,
       ),
     onSettled: () => queryClient.invalidateQueries({ queryKey: CHATS }),
+  });
+}
+
+/** Share a post or listing with several people at once (ADR 0040). */
+export function useShare() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: ShareInput) => api<ShareResult>("POST", "/chats/share", input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["chats"] }),
   });
 }

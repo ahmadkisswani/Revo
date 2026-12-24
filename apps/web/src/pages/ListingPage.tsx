@@ -1,3 +1,4 @@
+import { ShareSheet } from "../components/ShareSheet";
 import { MoreMenu } from "../components/MoreMenu";
 import { ReportSheet } from "../components/ReportSheet";
 import { useState, type ChangeEvent, type FormEvent } from "react";
@@ -60,6 +61,7 @@ export function ListingPage() {
 
 function ListingDetails({ listing, isMine }: { listing: Listing; isMine: boolean }) {
   const { t } = useI18n();
+  const [sharing, setSharing] = useState(false);
   const price = usePrice();
   const photos = listing.photoUrls.length > 0 ? listing.photoUrls : [coverOf(listing)].filter(Boolean);
 
@@ -86,6 +88,22 @@ function ListingDetails({ listing, isMine }: { listing: Listing; isMine: boolean
             {listing.title}
           </h1>
           <p className="listing-price">{price(listing)}</p>
+          <button
+            type="button"
+            className="button button--soft button--small listing-share"
+            onClick={() => setSharing(true)}
+          >
+            <Icon name="send" size={18} />
+            {t("share.title")}
+          </button>
+          {sharing && (
+            <ShareSheet
+              kind="listing"
+              id={listing.id}
+              title={listing.title}
+              onClose={() => setSharing(false)}
+            />
+          )}
         </div>
 
         <dl className="facts">

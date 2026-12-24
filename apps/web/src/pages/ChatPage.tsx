@@ -1,3 +1,4 @@
+import { SharedCard } from "../components/SharedCard";
 import { ExpressionSheet } from "../components/ExpressionSheet";
 import { MessageBar } from "../components/MessageBar";
 import { insertAtCursor } from "../lib/text";
@@ -221,6 +222,8 @@ export function ChatPage() {
                       >
                         <RetryImage src={m.url} alt={t("chat.photo")} loading="lazy" decoding="async" />
                       </button>
+                    ) : (m.kind === "post" || m.kind === "listing") && m.id ? (
+                      <SharedCard key={m.url} kind={m.kind} id={m.id} />
                     ) : (
                       <VoiceNote key={m.url} id={m.url} url={m.url} ms={m.ms} peaks={m.peaks} mine={mine} />
                     ),

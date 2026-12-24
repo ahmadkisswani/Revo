@@ -25,7 +25,8 @@ interface MessageRow {
   created_at: string;
 }
 type StoredMedia = {
-  kind: "photo" | "voice" | "gif";
+  /** post / listing: a share; id is the post or listing id, nothing is stored in R2 (ADR 0040). */
+  kind: "photo" | "voice" | "gif" | "post" | "listing";
   id: string;
   ms?: number;
   w?: number;
@@ -35,6 +36,14 @@ type StoredMedia = {
 };
 
 const PAGE = 50;
+
+/** The chat list line: the text, or a marker the app shows as an icon and a word. */
+function previewOf(body: string, media: StoredMedia[]): string {
+  if (body) return body.slice(0, 80);
+  for (const kind of ["voice", "gif", "post", "listing"] as const)
+    if (media.some((m) => m.kind === kind)) return `[${kind}]`;
+  return "[photo]";
+}
 const pair = (x: string, y: string) => (x < y ? [x, y] : [y, x]);
 const other = (row: ChatRow, me: string) => (row.a_id === me ? row.b_id : row.a_id);
 const myRead = (row: ChatRow, me: string) => (row.a_id === me ? row.a_read_at : row.b_read_at);
@@ -144,12 +153,16 @@ const toMessage = (chatId: string, row: MessageRow): ChatMessage => ({
     // GIFs come from GIPHY by their checked id; photos and voice from our private storage.
     m.kind === "gif"
       ? { kind: "gif", url: gifUrl(m.id), width: m.w, height: m.h }
-      : {
-          kind: m.kind,
-          url: `/api/v1/chats/${chatId}/media/${m.id}`,
-          ...(m.ms ? { ms: m.ms } : {}),
-          ...(m.p ? { peaks: m.p } : {}),
-        },
+      : m.kind === "post"
+        ? { kind: "post", id: m.id, url: `/posts/${m.id}` }
+        : m.kind === "listing"
+          ? { kind: "listing", id: m.id, url: `/market/${m.id}` }
+          : {
+              kind: m.kind,
+              url: `/api/v1/chats/${chatId}/media/${m.id}`,
+              ...(m.ms ? { ms: m.ms } : {}),
+              ...(m.p ? { peaks: m.p } : {}),
+            },
   ),
   createdAt: row.created_at,
 });
@@ -214,13 +227,7 @@ export async function sendMessage(
   const now = new Date().toISOString();
   const messageId = newId();
   // A photo or voice note without text: a marker the app shows as an icon and a word.
-  const preview =
-    body.trim().slice(0, 80) ||
-    (media.some((m) => m.kind === "voice")
-      ? "[voice]"
-      : media.some((m) => m.kind === "gif")
-        ? "[gif]"
-        : "[photo]");
+  const preview = previewOf(body.trim(), media);
   const accepts = row.status === "request" && row.requested_by !== me;
   const column = row.a_id === me ? "a_read_at" : "b_read_at";
   await env.CHATS_DB.batch([
@@ -330,13 +337,7 @@ export async function unsendMessage(env: Env, me: string, chatId: string, messag
     .first<{ sender_id: string; body: string; media: string; created_at: string }>();
   if (before) {
     const media = JSON.parse(before.media) as StoredMedia[];
-    const preview =
-      before.body.slice(0, 80) ||
-      (media.some((m) => m.kind === "voice")
-        ? "[voice]"
-        : media.some((m) => m.kind === "gif")
-          ? "[gif]"
-          : "[photo]");
+    const preview = previewOf(before.body, media);
     await db
       .prepare("UPDATE chats SET last_at = ?, last_preview = ?, last_sender = ? WHERE id = ?")
       .bind(before.created_at, preview, before.sender_id, chatId)
@@ -347,6 +348,35 @@ export async function unsendMessage(env: Env, me: string, chatId: string, messag
       .bind(chatId)
       .run();
   }
-  const files = (JSON.parse(message.media) as StoredMedia[]).filter((m) => m.kind !== "gif").map((m) => m.id);
+  const files = (JSON.parse(message.media) as StoredMedia[])
+    .filter((m) => m.kind === "photo" || m.kind === "voice")
+    .map((m) => m.id);
   return { to: other(row, me), files };
+}
+
+/**
+ * Share a post or listing (ADR 0040): to each person, in the chat with them (opened as a request if
+ * they don't follow you, like any first message). Someone blocked, or a closed chat, is skipped
+ * and reported back, never an error for the whole share.
+ */
+export async function shareTo(
+  env: Env,
+  me: string,
+  kind: "post" | "listing",
+  id: string,
+  to: string[],
+  note: string,
+): Promise<{ sent: { to: string; chatId: string; requested: boolean }[]; failed: string[] }> {
+  const sent: { to: string; chatId: string; requested: boolean }[] = [];
+  const failed: string[] = [];
+  for (const person of [...new Set(to)]) {
+    try {
+      const chat = await openChat(env, me, person);
+      const result = await sendMessage(env, me, chat.id, note, [{ kind, id }]);
+      sent.push({ to: person, chatId: chat.id, requested: result.requested });
+    } catch {
+      failed.push(person);
+    }
+  }
+  return { sent, failed };
 }
