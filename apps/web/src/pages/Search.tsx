@@ -1,5 +1,6 @@
 import { normalizeTag } from "@revo/contracts";
 import { TrendingTags } from "../components/TrendingTags";
+import { Explore } from "../components/Explore";
 import { PeopleSuggestions } from "../components/PeopleSuggestions";
 import { SEARCH_MAX_CHARS, SEARCH_MIN_CHARS, type PersonResult, type SearchTab } from "@revo/contracts";
 import { useEffect, useState, type ReactNode } from "react";
@@ -76,20 +77,22 @@ export function Search() {
         </label>
       </header>
       <section className="page__body">
-        <div className="chips" role="tablist" aria-label={t("search.label")}>
-          {TABS.map((item) => (
-            <button
-              key={item.tab}
-              type="button"
-              role="tab"
-              aria-selected={tab === item.tab}
-              className="chip"
-              onClick={() => choose(item.tab)}
-            >
-              {t(item.label)}
-            </button>
-          ))}
-        </div>
+        {query && (
+          <div className="chips" role="tablist" aria-label={t("search.label")}>
+            {TABS.map((item) => (
+              <button
+                key={item.tab}
+                type="button"
+                role="tab"
+                aria-selected={tab === item.tab}
+                className="chip"
+                onClick={() => choose(item.tab)}
+              >
+                {t(item.label)}
+              </button>
+            ))}
+          </div>
+        )}
 
         {!ready && <p className="field__hint">{t("search.hint")}</p>}
         {!query && <TrendingTags />}
@@ -100,6 +103,7 @@ export function Search() {
           </Link>
         )}
         {!query && <PeopleSuggestions />}
+        {!query && <Explore />}
         {ready && results.isPending && <div className="skeleton post post--skeleton" aria-busy="true" />}
         {results.isError && <p className="notice">{t("error.generic")}</p>}
         {ready && nothing && (
