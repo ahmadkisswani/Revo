@@ -178,6 +178,9 @@ test("a seller lists a part, a buyer messages them, and the seller replies", asy
   await seller.getByLabel("Phone number").fill("+962 79 000 0000");
   await seller.getByText("I also answer on WhatsApp").click();
   await seller.getByRole("button", { name: "Publish" }).click();
+  // Selling asks for the birth year once (ADR 0039); after Save the listing is published by itself.
+  await seller.getByLabel("Birth year").selectOption("1990");
+  await seller.getByRole("button", { name: "Save and continue" }).click();
   await expect(seller.getByRole("heading", { name: title })).toBeVisible();
   await expect(seller.getByText("This is your listing.")).toBeVisible();
 

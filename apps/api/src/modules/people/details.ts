@@ -113,3 +113,21 @@ export async function updateDetails(
     .run();
   return getDetails(env, me, request);
 }
+
+/** The birth year someone gave, if any. */
+export async function birthYearOf(env: Env, accountId: string): Promise<number | null> {
+  const row = await env.PEOPLE_DB.prepare("SELECT birth_year FROM private_details WHERE account_id = ?")
+    .bind(accountId)
+    .first<{ birth_year: number | null }>();
+  return row?.birth_year ?? null;
+}
+
+/** Selling and messaging new people need a birth year; asks for it if missing (ADR 0039). */
+export async function requireBirthYear(env: Env, accountId: string): Promise<number> {
+  const year = await birthYearOf(env, accountId);
+  if (!year) throw ApiError.detailsNeeded({ birthYear: "details.birthYearNeeded" });
+  return year;
+}
+
+/** Under 18 this year (by birth year only, so it errs on the young side). */
+export const isMinor = (birthYear: number) => new Date().getUTCFullYear() - birthYear < 18;

@@ -1,3 +1,4 @@
+import { birthYearOf, isMinor, requireBirthYear } from "../people/details";
 import { gifUrl } from "../../lib/gifs";
 import type { ChatMedia, ChatMessage, ChatSummary, ChatThread } from "@revo/contracts";
 import type { Env } from "../../env";
@@ -105,6 +106,16 @@ export async function openChat(env: Env, me: string, to: string): Promise<ChatSu
   )
     .bind(to, me)
     .first();
+  const existing = await env.CHATS_DB.prepare("SELECT 1 AS ok FROM chats WHERE a_id = ? AND b_id = ?")
+    .bind(a, b)
+    .first();
+  if (!existing && !followsMe) {
+    // A new chat request (ADR 0039): the sender gives a birth year, and an adult can't start one
+    // with someone under 18; if the young person follows them, that was their choice.
+    const mine = await requireBirthYear(env, me);
+    const theirs = await birthYearOf(env, to);
+    if (!isMinor(mine) && theirs && isMinor(theirs)) throw ApiError.validation({ to: "chat.minor" });
+  }
   const now = new Date().toISOString();
   await env.CHATS_DB.prepare(
     `INSERT INTO chats (id, a_id, b_id, status, requested_by, created_at, last_at) VALUES (?, ?, ?, ?, ?, ?, ?)

@@ -808,4 +808,12 @@ export const ar: Record<MessageKey, string> = {
   "error.share.note": "اجعل الملاحظة أقل من ٥٠٠ حرف.",
   "details.googlePhoto": "تستخدم صورة حسابك في Google؟",
   "details.googlePhotoUse": "استخدمها",
+  "details.askTitle": "شيء واحد سريع",
+  "details.askText":
+    "البيع ومراسلة أشخاص جدد يحتاجان سنة ميلادك. نستخدم فئتك العمرية فقط، ولا يراها أحد غيرك.",
+  "details.chooseYear": "اختر السنة",
+  "details.askSave": "احفظ وتابع",
+  "details.askLater": "ليس الآن",
+  "details.birthYearNeeded": "أضف سنة ميلادك أولاً.",
+  "error.chat.minor": "للأمان، لا يمكنك بدء محادثة مع شخص دون ١٨ عاماً إلا إذا كان يتابعك.",
 };

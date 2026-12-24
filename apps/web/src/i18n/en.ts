@@ -820,6 +820,14 @@ export const en = {
   "error.share.note": "Keep the note under 500 letters.",
   "details.googlePhoto": "Use the photo from your Google account?",
   "details.googlePhotoUse": "Use it",
+  "details.askTitle": "One quick thing",
+  "details.askText":
+    "Selling and messaging new people need your birth year. Only your age range is used, and no one else sees it.",
+  "details.chooseYear": "Choose a year",
+  "details.askSave": "Save and continue",
+  "details.askLater": "Not now",
+  "details.birthYearNeeded": "Add your birth year first.",
+  "error.chat.minor": "For safety, you can't start a chat with someone under 18 unless they follow you.",
 } as const;
 
 export type MessageKey = keyof typeof en;

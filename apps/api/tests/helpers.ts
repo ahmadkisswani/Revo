@@ -13,7 +13,14 @@ export class Client {
    * New accounts must confirm their email before they can post. Most tests are about
    * something else, so by default the client types the code right after sign-up.
    */
-  constructor(private readonly confirmEmail = true) {}
+  constructor(
+    private readonly confirmEmail = true,
+    /**
+     * Selling and messaging new people need a birth year (ADR 0039). Test people are adults
+     * unless a test says otherwise (null = never given).
+     */
+    private readonly birthYear: number | null = 1990,
+  ) {}
 
   /** The Cookie header a browser would send. */
   get cookie() {
@@ -48,6 +55,16 @@ export class Client {
       const confirmed = await this.call("POST", "/auth/email/verify", { code: DEV_CODE });
       if (confirmed.status !== 200) throw new Error(`email confirmation failed: ${confirmed.status}`);
       result.body = confirmed.body;
+    }
+    if (
+      this.confirmEmail &&
+      this.birthYear &&
+      method === "POST" &&
+      path === "/auth/sign-up" &&
+      response.status === 201
+    ) {
+      const details = await this.call("PUT", "/people/me/details", { birthYear: this.birthYear });
+      if (details.status !== 200) throw new Error(`birth year failed: ${details.status}`);
     }
     return result;
   }

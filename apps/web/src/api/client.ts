@@ -1,3 +1,4 @@
+import { askBirthYear } from "../lib/askDetails";
 import { reportNetworkFailure, reportNetworkOk } from "../lib/network";
 import { CLIENT_HEADER, CLIENT_HEADER_VALUE, type ApiProblem } from "@revo/contracts";
 
@@ -26,7 +27,8 @@ export async function api<T>(
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
   path: string,
   body?: unknown,
-) {
+  retried = false,
+): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`/api/v1${path}`, {
@@ -49,6 +51,10 @@ export async function api<T>(
 
   if (response.status === 204) return undefined as T;
   const data = await response.json().catch(() => null);
+  // Selling or messaging someone new needs a birth year first (ADR 0039): ask, then send again.
+  if (response.status === 428 && !retried && (data as ApiProblem | null)?.fields?.birthYear) {
+    if (await askBirthYear()) return api<T>(method, path, body, true);
+  }
   if (!response.ok) {
     throw new ApiRequestError(
       data && typeof data === "object" && "code" in data
