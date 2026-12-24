@@ -879,6 +879,11 @@ export const en = {
   "settings.adminDashboard": "Admin dashboard",
   "suggest.discover": "Discover people",
   "suggest.hide": "Don't suggest {name}",
+  "qr.title": "Share profile",
+  "qr.scan": "Scan to follow on Revo",
+  "qr.codeFor": "QR code for {name}'s profile",
+  "qr.share": "Share",
+  "qr.download": "Download",
 } as const;
 
 export type MessageKey = keyof typeof en;
