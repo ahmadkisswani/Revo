@@ -1,3 +1,4 @@
+import { ProfileQr } from "../components/ProfileQr";
 import { PeopleSuggestions } from "../components/PeopleSuggestions";
 import { GooglePhotoOffer } from "../components/GooglePhotoOffer";
 import { CompleteProfile } from "../components/CompleteProfile";
@@ -23,25 +24,11 @@ export function Me() {
   const profile = useMyProfile();
   const avatar = useSetAvatar(user?.id);
   const [tab, setTab] = useState<Tab>("posts");
-  const [copied, setCopied] = useState(false);
+  const [sharing, setSharing] = useState(false);
 
   if (!user) return null;
   const p = profile.data;
   const name = p?.displayName ?? user.displayName;
-
-  async function share() {
-    const url = `${location.origin}/people/${user!.id}`;
-    try {
-      if (navigator.share) await navigator.share({ title: name, url });
-      else {
-        await navigator.clipboard.writeText(url);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
-      }
-    } catch {
-      // Closed the share sheet: nothing to do.
-    }
-  }
 
   return (
     <>
@@ -118,8 +105,12 @@ export function Me() {
             <Link to="/settings/profile" className="button button--soft button--small">
               {t("me.editShort")}
             </Link>
-            <button type="button" className="button button--soft button--small" onClick={share}>
-              {copied ? t("me.copied") : t("me.shareShort")}
+            <button
+              type="button"
+              className="button button--soft button--small"
+              onClick={() => setSharing(true)}
+            >
+              {t("me.shareShort")}
             </button>
           </div>
           <GooglePhotoOffer />
@@ -155,6 +146,12 @@ export function Me() {
           {tab === "market" && <PersonListings id={user.id} />}
         </section>
       </div>
+      {sharing && (
+        <ProfileQr
+          person={{ id: user.id, name, username: user.username, avatarUrl: p?.avatarUrl }}
+          onClose={() => setSharing(false)}
+        />
+      )}
     </>
   );
 }

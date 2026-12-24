@@ -863,4 +863,9 @@ export const ar: Record<MessageKey, string> = {
   "settings.adminDashboard": "لوحة الإدارة",
   "suggest.discover": "اكتشف أشخاصاً",
   "suggest.hide": "لا تقترح {name}",
+  "qr.title": "مشاركة الملف",
+  "qr.scan": "امسح للمتابعة على Revo",
+  "qr.codeFor": "رمز QR لملف {name}",
+  "qr.share": "مشاركة",
+  "qr.download": "تنزيل",
 };

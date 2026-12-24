@@ -780,3 +780,74 @@ body::before {
 .delete-account h2 {
   margin: 0;
 }
+
+/* Share profile with a QR code (ADR 0044): Revo orange, a white card, three round actions. */
+.qr {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-5);
+  padding: calc(56px + env(safe-area-inset-top)) var(--space-5) calc(24px + env(safe-area-inset-bottom));
+  background: linear-gradient(160deg, #ff6a2b, #d93c0b);
+  animation: msg-actions-in 0.16s ease-out;
+}
+.qr__close {
+  top: calc(12px + env(safe-area-inset-top));
+  background: rgb(0 0 0 / 0.18);
+}
+.qr__card {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: min(100%, 340px);
+  padding: var(--space-5);
+  border-radius: 28px;
+  background: #fff;
+  color: #111214;
+  box-shadow: 0 20px 50px rgb(0 0 0 / 0.25);
+}
+.qr__name {
+  margin-top: var(--space-2);
+  font-size: 1.25rem;
+  text-align: center;
+}
+.qr__handle,
+.qr__hint {
+  color: #6b6f76;
+  font-size: 14px;
+}
+.qr__code {
+  width: 100%;
+  max-width: 260px;
+  margin-top: var(--space-2);
+}
+.qr__actions {
+  display: flex;
+  gap: var(--space-5);
+}
+.qr__action {
+  all: unset;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.qr__action:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 4px;
+  border-radius: 12px;
+}
+.qr__icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.2);
+}
