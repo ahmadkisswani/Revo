@@ -32,6 +32,8 @@ const FAKE_GIFS: Record<string, { id: string; rating: string; title: string; ima
     images: { fixed_width: { width: "200", height: "200" } },
   },
 };
+/** Words the fake moderation model flags once a test armed them, with each flag's score. */
+const ARMED = new Map<string, Record<string, number>>();
 function startFakeGiphy(): Promise<void> {
   giphy = createServer((req, res) => {
     const url = new URL(req.url ?? "/", "http://x");
@@ -60,7 +62,31 @@ function startFakeGiphy(): Promise<void> {
           harassment: text.includes("TESTHARASS"),
           violence: text.includes("TESTVIOLENT"),
         };
-        send(200, { results: [{ flagged: Object.values(categories).some(Boolean), categories }] });
+        const category_scores: Record<string, number> = Object.fromEntries(
+          Object.entries(categories).map(([flag, on]) => [flag, on ? 0.9 : 0.01]),
+        );
+        // Words a test armed (ADR 0067): clean when posted, flagged when reported later.
+        for (const [word, flags] of ARMED)
+          if (text.includes(word))
+            for (const [flag, score] of Object.entries(flags)) {
+              categories[flag] = score >= 0.5;
+              category_scores[flag] = score;
+            }
+        send(200, {
+          results: [{ flagged: Object.values(categories).some(Boolean), categories, category_scores }],
+        });
+      });
+      return;
+    }
+    // Tests arm a word (ADR 0067): from now on the fake model flags it, as if it had been down
+    // when the thing was posted. Each test uses its own word, so tests don't touch each other.
+    if (url.pathname === "/fake/moderation/arm" && req.method === "POST") {
+      let raw = "";
+      req.on("data", (chunk) => (raw += chunk));
+      req.on("end", () => {
+        const { word, flags } = JSON.parse(raw) as { word: string; flags: Record<string, number> };
+        ARMED.set(word, flags);
+        send(200, {});
       });
       return;
     }

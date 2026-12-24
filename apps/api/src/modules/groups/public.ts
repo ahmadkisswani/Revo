@@ -11,6 +11,7 @@ import {
   liveGroupForReport,
   softDeleteGroupRow,
 } from "./repository";
+import { restoreGroupRow } from "./repository";
 import { personalGroupRows } from "./repository";
 import { leaveGroup } from "./service";
 
@@ -42,4 +43,9 @@ export function adminRemoveGroup(env: Env, id: string): Promise<void> {
 /** The groups someone owns and their memberships, for "download my data" (ADR 0057). */
 export function personalGroupsData(env: Env, me: string) {
   return personalGroupRows(env, me);
+}
+
+/** Brings back a group the AI took down by mistake (ADR 0067). */
+export function adminRestoreGroup(env: Env, id: string): Promise<void> {
+  return restoreGroupRow(env, id);
 }

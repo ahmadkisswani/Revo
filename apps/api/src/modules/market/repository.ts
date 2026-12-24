@@ -477,3 +477,20 @@ export async function personalMarketRows(env: Env, me: string) {
   ]);
   return { listings: listings!.results, marketMessages: marketMessages!.results };
 }
+
+/**
+ * Opens again a listing the AI closed by mistake (ADR 0067). Not when the seller has since put
+ * the same car on sale again (only one open listing per car).
+ */
+export async function reopenListingRow(env: Env, id: string, at: string, event: RevoEvent) {
+  const db = env.MARKET_DB;
+  await db.batch([
+    db
+      .prepare(
+        `UPDATE listings SET status = 'active', closed_at = NULL, updated_at = ? WHERE id = ? AND status = 'closed'
+           AND (car_id IS NULL OR NOT EXISTS (SELECT 1 FROM listings o WHERE o.car_id = listings.car_id AND o.status = 'active'))`,
+      )
+      .bind(at, id),
+    outboxInsert(db, event),
+  ]);
+}

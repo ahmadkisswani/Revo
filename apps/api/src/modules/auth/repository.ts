@@ -472,3 +472,10 @@ export async function personalAccountRows(env: Env, me: string) {
     sessions: sessions!.results,
   };
 }
+
+/** When each account was made, with its email (the AI's report rules, ADR 0067). */
+export const accountAgeRowsByIds = (env: Env, ids: string[]) =>
+  env.AUTH_DB.prepare("SELECT id, email, created_at FROM accounts WHERE id IN (SELECT value FROM json_each(?))")
+    .bind(JSON.stringify(ids))
+    .all<{ id: string; email: string; created_at: string }>()
+    .then((r) => r.results);

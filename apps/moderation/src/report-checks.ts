@@ -1,125 +1,155 @@
-import type { ModerationCategory } from "@revo/contracts";
 import type { CheckEnv } from "./check";
-import { openAiFlags, openAiVerdict } from "./openai";
-import { recordStrike } from "./standing";
+import { openAiReview } from "./openai";
+import {
+  applyReportRows,
+  BANNED_UNTIL,
+  historyRow,
+  openTargets,
+  reportCaseRow,
+} from "./repository";
+import { decideReport, RULE_WINDOW_DAYS, type ReportDecision } from "./rules";
 import { hasBadWords } from "./words";
 
 /**
- * The AI reads reported things (ADR 0046). It takes something down only when it is sure:
- * - anything Revo always blocks (hate, sexual, child abuse, graphic violence, bad words), or
- * - the model flags exactly what people reported it for (e.g. harassment reported as harassment).
- * Everything else stays open for an admin, with the model's note. It judges the content, never
- * the number of reports, so a crowd reporting a clean post can't get it removed.
+ * The AI decides every report (ADR 0067; it replaces the admin queue of ADR 0031/0046).
+ * For each reported thing: the model reads it, rules.ts decides from what it found and the
+ * owner's history, the API takes the content down if needed, then applyReport writes the
+ * strike, the warning or suspension and the decision together. Nothing is written before the
+ * API confirms, so a failure anywhere just means the thing is decided again on the next run.
  */
-const REASON_FLAGS: Record<string, string[]> = {
-  harassment: ["harassment", "harassment/threatening"],
-  hate: ["hate", "hate/threatening"],
-  sexual: ["sexual", "sexual/minors"],
-  violence: ["violence", "violence/graphic"],
-};
 
-/** Kinds the app can take down by itself; a reported person always goes to an admin. */
-const REMOVABLE = new Set(["post", "comment", "listing", "group", "message"]);
+const DAY_MS = 86_400_000;
+/** The reason that names the decision, most serious first. */
+const REASON_ORDER = ["hate", "harassment", "sexual", "violence", "scam", "spam", "other"];
 
-export interface RemoveDecision {
+export interface ReportPlan extends ReportDecision {
   kind: string;
   targetId: string;
   parentId: string | null;
   ownerId: string;
+  reason: string;
   snippet: string;
-  /** The strike the owner gets: serious ones count as serious, the rest as a normal strike. */
-  category: ModerationCategory;
   flags: string[];
+  scores: Record<string, number>;
+  reporters: number;
+  reportedAt: string;
 }
 
-type Verdict =
-  { verdict: "removed" | "strike"; category: ModerationCategory } | { verdict: "flagged" | "clean" };
+/** What the API knows about an owner and the moderation database doesn't. */
+export interface OwnerFacts {
+  ageDays: number | null;
+  protected: boolean;
+}
 
-export function decide(kind: string, reasons: string[], flags: string[]): Verdict {
-  const serious = openAiVerdict({
-    flagged: flags.length > 0,
-    categories: Object.fromEntries(flags.map((f) => [f, true])),
-  });
-  const matched = reasons.some((reason) => (REASON_FLAGS[reason] ?? []).some((flag) => flags.includes(flag)));
-  if (REMOVABLE.has(kind) && (serious || matched))
-    return { verdict: "removed", category: serious ?? "words" };
-  // A reported person with a serious profile: a strike (the account's history decides the
-  // warning, suspension or ban). An admin still clears the profile itself.
-  if (kind === "person" && serious) return { verdict: "strike", category: serious };
-  return { verdict: flags.length > 0 ? "flagged" : "clean" };
+/** Reported things waiting for a decision, most reported first. */
+export async function reportsToDecide(env: CheckEnv, limit: number) {
+  const rows = await openTargets(env, limit);
+  return rows.map((r) => ({ kind: r.kind, targetId: r.target_id, ownerId: r.owner_id }));
 }
 
 /**
- * Checks up to `limit` open reported things not yet checked (or reported again since).
- * Writes the verdict, and returns what should be taken down; the API does that and then
- * gives the strike. If the model can't answer now, the thing waits for the next run.
+ * Decides one reported thing; writes nothing. Null when there is nothing open any more, or the
+ * model can't answer now (it waits for the next run).
  */
-export async function checkReports(env: CheckEnv, limit: number): Promise<RemoveDecision[]> {
-  const { results } = await env.MODERATION_DB.prepare(
-    `SELECT r.kind, r.target_id, MAX(r.parent_id) AS parent_id, MAX(r.owner_id) AS owner_id,
-            MAX(r.snippet) AS snippet, GROUP_CONCAT(DISTINCT r.reason) AS reasons
-       FROM reports r LEFT JOIN report_checks c ON c.kind = r.kind AND c.target_id = r.target_id
-      WHERE r.status = 'open'
-      GROUP BY r.kind, r.target_id
-     HAVING MAX(c.checked_at) IS NULL OR MAX(r.created_at) > MAX(c.checked_at)
-      ORDER BY COUNT(*) DESC, MIN(r.created_at) LIMIT ?`,
-  )
-    .bind(limit)
-    .all<{
-      kind: string;
-      target_id: string;
-      parent_id: string | null;
-      owner_id: string;
-      snippet: string;
-      reasons: string;
-    }>();
-
-  const remove: RemoveDecision[] = [];
-  for (const row of results) {
-    const text = row.snippet.trim();
-    let flags: string[] | undefined;
-    if (!text || text === "[media]")
-      flags = []; // photos were already checked when sent
-    else if (hasBadWords(text)) flags = ["words"];
-    else flags = await openAiFlags(env, text.slice(0, 2000));
-    if (flags === undefined) continue; // the model is down or has no key: try next run
-
-    const result =
-      flags.includes("words") && REMOVABLE.has(row.kind)
-        ? ({ verdict: "removed", category: "words" } as const)
-        : decide(row.kind, row.reasons.split(","), flags);
-    // A removal is written when the API confirms it; until then it would be retried.
-    if (result.verdict === "removed") {
-      remove.push({
-        kind: row.kind,
-        targetId: row.target_id,
-        parentId: row.parent_id,
-        ownerId: row.owner_id,
-        snippet: text,
-        category: result.category,
-        flags,
-      });
-    }
-    if (result.verdict === "strike") {
-      await recordStrike(env, row.owner_id, result.category, `[reported profile] ${text}`);
-    }
-    await saveCheck(env, row.kind, row.target_id, result.verdict === "clean" ? "clean" : "flagged", flags);
-  }
-  return remove;
-}
-
-export async function saveCheck(
+export async function planReport(
   env: CheckEnv,
   kind: string,
   targetId: string,
-  verdict: string,
-  flags: string[],
-) {
-  await env.MODERATION_DB.prepare(
-    `INSERT INTO report_checks (kind, target_id, verdict, flags, checked_at) VALUES (?, ?, ?, ?, ?)
-     ON CONFLICT (kind, target_id) DO UPDATE SET verdict = excluded.verdict, flags = excluded.flags,
-       checked_at = excluded.checked_at`,
-  )
-    .bind(kind, targetId, verdict, JSON.stringify(flags), new Date().toISOString())
-    .run();
+  owner: OwnerFacts,
+): Promise<ReportPlan | null> {
+  const row = await reportCaseRow(env, kind, targetId);
+  if (!row) return null;
+  const text = row.snippet.trim();
+  let flags: string[] = [];
+  let scores: Record<string, number> = {};
+  let badWords = false;
+  // Photos and voice were checked when sent; media-only things have no text to read.
+  if (text && text !== "[media]") {
+    badWords = hasBadWords(text);
+    if (!badWords) {
+      const review = await openAiReview(env, text.slice(0, 2000));
+      if (!review) return null;
+      ({ flags, scores } = review);
+    }
+  }
+  const now = Date.now();
+  const history = await historyRow(env, row.owner_id, new Date(now - RULE_WINDOW_DAYS * DAY_MS).toISOString());
+  const reasons = row.reasons.split(",");
+  const decision = decideReport(
+    { kind, reasons, reporters: row.reporters, flags, scores, badWords },
+    {
+      now,
+      strikes30: history.strikes30,
+      suspensions: history.suspensions,
+      lastSuspensionEnd: history.last_until,
+      spamItems30: history.spam_items,
+      accountAgeDays: owner.ageDays,
+      protected: owner.protected,
+    },
+  );
+  return {
+    ...decision,
+    kind,
+    targetId,
+    parentId: row.parent_id,
+    ownerId: row.owner_id,
+    reason: REASON_ORDER.find((r) => reasons.includes(r)) ?? reasons[0] ?? "other",
+    snippet: text,
+    flags: badWords ? ["words"] : flags,
+    scores,
+    reporters: row.reporters,
+    reportedAt: row.first_at,
+  };
+}
+
+/**
+ * Writes a decision after the API did its part (took the content down, when the plan says so).
+ * Safe to run twice: the second time finds no open reports and writes nothing.
+ */
+export async function applyReport(env: CheckEnv, plan: ReportPlan): Promise<{ applied: boolean }> {
+  const until =
+    plan.account === "ban"
+      ? BANNED_UNTIL
+      : plan.account === "suspension"
+        ? new Date(Date.now() + (plan.days ?? 7) * DAY_MS).toISOString()
+        : null;
+  const prefix =
+    plan.kind === "person"
+      ? "[reported profile]"
+      : plan.category === "spam" || plan.category === "scam"
+        ? "[reported spam]"
+        : "[reported]";
+  const acted = plan.account !== "none";
+  const applied = await applyReportRows(
+    env,
+    {
+      source: "report",
+      kind: plan.kind,
+      targetId: plan.targetId,
+      parentId: plan.parentId,
+      ownerId: plan.ownerId,
+      reason: plan.reason,
+      category: plan.category,
+      outcome: plan.outcome,
+      content: plan.content === "remove" ? "removed" : "kept",
+      account: plan.account,
+      until,
+      rule: plan.rule,
+      why: plan.why,
+      flags: plan.flags,
+      scores: plan.scores,
+      reporters: plan.reporters,
+      reportedAt: plan.reportedAt,
+      by: "ai",
+      strike: acted ? { excerpt: `${prefix} ${plan.snippet}` } : null,
+      action:
+        plan.account === "warning"
+          ? "warning"
+          : plan.account === "suspension" || plan.account === "ban"
+            ? "suspension"
+            : null,
+    },
+    plan.content === "remove" || acted ? "removed" : "dismissed",
+  );
+  return { applied };
 }

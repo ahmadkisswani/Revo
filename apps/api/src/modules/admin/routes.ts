@@ -5,7 +5,7 @@ import { sharedCache } from "../../lib/edge-cache";
 import { callerOf, requireCaller } from "../../middleware/session";
 import { parseBody } from "../../lib/validation";
 import { checkReported } from "../reports/service";
-import { decideAppeal, decideReport, overview, reviewQueue, suspendAccount } from "./service";
+import { decideAppeal, decideReport, decisionLog, overview, suspendAccount, undoDecision } from "./service";
 import { addAdmin, listAdmins, removeAdmin } from "./roles";
 import { requireAdmin, requireSuper } from "../../middleware/admin";
 import { REPORT_KINDS } from "@revo/contracts";
@@ -52,22 +52,27 @@ export const adminRoutes = new Hono<AppEnv>()
       },
     ),
   )
-  // ---- Reports queue and appeals (ADR 0031)
+  // ---- The AI's decisions (ADR 0067): a read-only log for admins.
   .get("/reports", async (c) =>
-    c.json(await reviewQueue(c.env), 200, { "Cache-Control": "private, no-store" }),
+    c.json(await decisionLog(c.env, c.get("adminRole")!), 200, { "Cache-Control": "private, no-store" }),
   )
-  // Runs the AI check now (it also runs every few minutes on its own).
+  // Runs the AI now (it also runs every few minutes on its own).
   .post("/reports/check", async (c) => c.json(await checkReported(c.env)))
-  .post("/reports/decide", async (c) => {
+  // ---- Emergency only, super admin only (ADR 0067). Admins can't act on cases: the AI decides.
+  .post("/decisions/:id/undo", requireSuper, async (c) => {
+    await undoDecision(c.env, callerOf(c).accountId, c.req.param("id"));
+    return c.body(null, 204);
+  })
+  .post("/reports/decide", requireSuper, async (c) => {
     await decideReport(c.env, callerOf(c).accountId, await parseBody(c.req.raw, decideInput));
     return c.body(null, 204);
   })
-  .post("/suspend", async (c) => {
+  .post("/suspend", requireSuper, async (c) => {
     const { accountId, days } = await parseBody(c.req.raw, suspendInput);
     await suspendAccount(c.env, { id: callerOf(c).accountId, role: c.get("adminRole")! }, accountId, days);
     return c.body(null, 204);
   })
-  .post("/appeals/:id", async (c) => {
+  .post("/appeals/:id", requireSuper, async (c) => {
     const { accept } = await parseBody(c.req.raw, z.object({ accept: z.boolean() }));
     await decideAppeal(c.env, callerOf(c).accountId, c.req.param("id"), accept, (w) =>
       c.executionCtx.waitUntil(w),
