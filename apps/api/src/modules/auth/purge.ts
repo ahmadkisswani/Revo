@@ -6,7 +6,7 @@ import { leaveAllGroups } from "../groups/public";
 import { eraseAccountListings } from "../market/public";
 import { eraseAccountProfile, unfollowEveryone } from "../people/public";
 import { eraseAccountPosts, undoAccountActivity } from "../posts/public";
-import { reindex } from "../search/indexer";
+import { removeAccountFromSearch } from "../search/indexer";
 import { deleteAccountRows, dueAccountIds } from "./repository";
 
 /**
@@ -21,8 +21,11 @@ import { deleteAccountRows, dueAccountIds } from "./repository";
  */
 const PER_RUN = 5;
 
-/** Accounts whose wait is over (or one forced in development), deleted for good. */
-export async function purgeDueAccounts(env: Env, force?: string): Promise<string[]> {
+/**
+ * Accounts whose wait is over (or one forced in development), deleted for good. With a
+ * `deadline` (the cron's), no new account is started after it; the rest wait for the next night.
+ */
+export async function purgeDueAccounts(env: Env, force?: string, deadline?: number): Promise<string[]> {
   const due = await dueAccountIds(
     env,
     new Date().toISOString(),
@@ -31,6 +34,7 @@ export async function purgeDueAccounts(env: Env, force?: string): Promise<string
   );
   const done: string[] = [];
   for (const id of due) {
+    if (deadline !== undefined && Date.now() >= deadline) break;
     try {
       await purgeAccount(env, id);
       done.push(id);
@@ -67,13 +71,7 @@ export async function purgeAccount(env: Env, me: string): Promise<void> {
   if (avatar) await quietly(photos.delete(avatar));
 
   // Search: everything of theirs drops out.
-  await quietly(
-    Promise.all([
-      reindex(env, "person", me),
-      ...posts.postIds.map((id) => reindex(env, "post", id)),
-      ...listings.listingIds.map((id) => reindex(env, "listing", id)),
-    ]),
-  );
+  await removeAccountFromSearch(env, me, posts.postIds, listings.listingIds);
 
   // Last: the account itself, so a stopped run is picked up again next night.
   await deleteAccountRows(env, me);
