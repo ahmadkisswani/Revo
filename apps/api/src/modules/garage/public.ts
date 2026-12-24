@@ -4,7 +4,7 @@
  */
 import type { Car } from "@revo/contracts";
 import type { Env } from "../../env";
-import { sameCarOwnerRows } from "./repository";
+import { carPhotoIdsOfOwner, deleteCarsOfOwner, sameCarOwnerRows } from "./repository";
 import { personalCarRows } from "./repository";
 import { toCar } from "./service";
 import { carRowsByIds, makesOfOwner, newestCarsOfMakes } from "./repository";
@@ -60,6 +60,15 @@ export async function sameCarOwners(env: Env, me: string, ids: string[]): Promis
   if (others.length === 0) return new Map();
   const rows = await sameCarOwnerRows(env, me, others);
   return new Map(rows.map((row) => [row.owner_id, row.title.trim()]));
+}
+
+// ---------------------------------------------------------------- account removal (ADR 0056)
+
+/** Deletes every car of a leaving account; returns the car photos to delete from storage. */
+export async function eraseAccountCars(env: Env, me: string): Promise<string[]> {
+  const photoIds = await carPhotoIdsOfOwner(env, me);
+  await deleteCarsOfOwner(env, me);
+  return photoIds;
 }
 
 /** Someone's own cars for "download my data" (ADR 0057). */

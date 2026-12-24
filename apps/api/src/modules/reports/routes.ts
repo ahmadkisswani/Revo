@@ -2,11 +2,10 @@ import { reportInput } from "@revo/contracts";
 import { Hono } from "hono";
 import * as z from "zod/mini";
 import type { AppEnv } from "../../env";
-import { ApiError } from "../../lib/errors";
 import { parseBody } from "../../lib/validation";
 import { rateLimit } from "../../middleware/rate-limit";
 import { callerOf, requireCaller } from "../../middleware/session";
-import { report } from "./service";
+import { appeal, assertCanAppeal, myAppeal, report } from "./service";
 
 const appealInput = z.object({
   text: z.string().check(z.trim(), z.minLength(10, "appeal.short"), z.maxLength(1000, "appeal.long")),
@@ -19,12 +18,12 @@ export const reportRoutes = new Hono<AppEnv>()
     return c.body(null, 204);
   })
   .get("/appeals/mine", requireCaller, async (c) =>
-    c.json({ appeal: await c.env.MODERATION.myAppeal(callerOf(c).accountId) }),
+    c.json({ appeal: await myAppeal(c.env, callerOf(c).accountId) }),
   )
   .post("/appeals", requireCaller, rateLimit("WRITE_LIMITER", "appeal"), async (c) => {
     const me = callerOf(c).accountId;
-    if (!(await c.env.MODERATION.suspendedUntil(me))) throw ApiError.conflict("appeal.notSuspended");
+    await assertCanAppeal(c.env, me);
     const { text } = await parseBody(c.req.raw, appealInput);
-    if ((await c.env.MODERATION.appeal(me, text)) === "open") throw ApiError.conflict("appeal.open");
+    await appeal(c.env, me, text);
     return c.body(null, 204);
   });

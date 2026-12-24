@@ -136,6 +136,20 @@ export async function sameCarOwnerRows(env: Env, me: string, others: string[]) {
   return results;
 }
 
+// ---------------------------------------------------------------- account removal (ADR 0056)
+
+/** Photo ids of every car of `owner`, removed cars too. */
+export const carPhotoIdsOfOwner = (env: Env, owner: string) =>
+  env.GARAGE_DB.prepare("SELECT photo_id FROM cars WHERE owner_id = ? AND photo_id IS NOT NULL")
+    .bind(owner)
+    .all<{ photo_id: string }>()
+    .then((r) => r.results.map((row) => row.photo_id));
+
+/** Deletes every car row of `owner`. */
+export async function deleteCarsOfOwner(env: Env, owner: string): Promise<void> {
+  await env.GARAGE_DB.prepare("DELETE FROM cars WHERE owner_id = ?").bind(owner).run();
+}
+
 // ---------------------------------------------------------------- data export (ADR 0057)
 
 /** Someone's own cars, as stored ("download my data"). */

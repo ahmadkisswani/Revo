@@ -5,18 +5,9 @@ import { hashPassword, newId, randomToken, sha256Hex, verifyPassword } from "../
 import { ApiError } from "../../lib/errors";
 import { nowIso } from "../../lib/time";
 import { SESSION_TTL_MS } from "../../middleware/session";
-import { outboxInsert } from "../../lib/outbox";
+import * as repo from "./repository";
 
-interface AccountRow {
-  id: string;
-  email: string;
-  username: string;
-  display_name: string;
-  email_verified: number;
-  password_hash: string;
-}
-
-type AccountSummary = Pick<AccountRow, "id" | "email" | "username" | "display_name" | "email_verified">;
+type AccountSummary = repo.AccountSummary;
 
 const WRONG_LOGIN = "Email or password is wrong";
 
@@ -51,10 +42,7 @@ export function toSessionUser(row: AccountSummary, suspendedUntil: string | null
 }
 
 export async function signUp(env: Env, input: SignUpInput) {
-  const existing = await env.AUTH_DB.prepare("SELECT 1 FROM accounts WHERE email = ?")
-    .bind(input.email)
-    .first();
-  if (existing) {
+  if (await repo.emailTaken(env, input.email)) {
     throw ApiError.conflict("An account with this email already exists", {
       email: "email.taken",
     });
@@ -83,7 +71,7 @@ export const NO_PASSWORD = "!none";
 export async function createAccount(
   env: Env,
   input: { email: string; displayName: string; passwordHash: string; emailVerified: boolean },
-  extra: (accountId: string) => D1PreparedStatement[] = () => [],
+  google?: { subject: string; createdAt: string; photo: string | null },
 ) {
   const createdAt = nowIso();
   for (let attempt = 0; attempt < 5; attempt++) {
@@ -102,22 +90,13 @@ export async function createAccount(
       data: { accountId: account.id, username: account.username, displayName: account.display_name },
     };
     try {
-      // D1 runs a batch as one transaction: the account and its event are saved together or not at all.
-      await env.AUTH_DB.batch([
-        env.AUTH_DB.prepare(
-          "INSERT INTO accounts (id, email, username, display_name, password_hash, email_verified, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-        ).bind(
-          account.id,
-          account.email,
-          account.username,
-          account.display_name,
-          input.passwordHash,
-          account.email_verified,
-          createdAt,
-        ),
-        outboxInsert(env.AUTH_DB, event),
-        ...extra(account.id),
-      ]);
+      // One transaction: the account and its event (and a Google identity) are saved together or not at all.
+      await repo.insertAccount(
+        env,
+        { ...account, password_hash: input.passwordHash, created_at: createdAt },
+        event,
+        google && { ...google, email: account.email },
+      );
       return { account, eventId: event.id };
     } catch (error) {
       const message = String(error);
@@ -133,55 +112,29 @@ export async function createAccount(
   throw new Error("Could not allocate a username");
 }
 
-const SUMMARY = "id, email, username, display_name, email_verified";
-
 export async function findAccount(env: Env, accountId: string) {
-  return env.AUTH_DB.prepare(`SELECT ${SUMMARY} FROM accounts WHERE id = ?`)
-    .bind(accountId)
-    .first<AccountSummary>();
+  return repo.accountSummaryById(env, accountId);
 }
 
 export async function findAccountByEmail(env: Env, email: string) {
-  return env.AUTH_DB.prepare(`SELECT ${SUMMARY} FROM accounts WHERE email = ?`)
-    .bind(email)
-    .first<AccountSummary>();
+  return repo.accountSummaryByEmail(env, email);
 }
 
 /**
  * A right reset code proves the person owns the email, so: new password, email confirmed,
  * every old session signed out, and the code used up, all in one transaction.
  */
-export async function resetPassword(
-  env: Env,
-  accountId: string,
-  password: string,
-  extra: D1PreparedStatement[],
-) {
-  await env.AUTH_DB.batch([
-    env.AUTH_DB.prepare("UPDATE accounts SET password_hash = ?, email_verified = 1 WHERE id = ?").bind(
-      await hashPassword(password, pepperOf(env)),
-      accountId,
-    ),
-    env.AUTH_DB.prepare(
-      "UPDATE sessions SET revoked_at = ? WHERE account_id = ? AND revoked_at IS NULL",
-    ).bind(nowIso(), accountId),
-    ...extra,
-  ]);
+export async function resetPassword(env: Env, accountId: string, password: string) {
+  await repo.savePasswordReset(env, accountId, await hashPassword(password, pepperOf(env)), nowIso());
 }
 
-export async function markEmailVerified(env: Env, accountId: string, extra: D1PreparedStatement[]) {
-  await env.AUTH_DB.batch([
-    env.AUTH_DB.prepare("UPDATE accounts SET email_verified = 1 WHERE id = ?").bind(accountId),
-    ...extra,
-  ]);
+/** Email confirmed and the code used up, in one transaction. */
+export async function markEmailVerified(env: Env, accountId: string) {
+  await repo.saveEmailVerified(env, accountId);
 }
 
 export async function signIn(env: Env, input: SignInInput) {
-  const row = await env.AUTH_DB.prepare(
-    "SELECT id, email, username, display_name, email_verified, password_hash FROM accounts WHERE email = ?",
-  )
-    .bind(input.email)
-    .first<AccountRow>();
+  const row = await repo.accountWithPasswordByEmail(env, input.email);
 
   const pepper = pepperOf(env);
   if (!row || row.password_hash === NO_PASSWORD) {
@@ -200,26 +153,19 @@ export async function signIn(env: Env, input: SignInInput) {
 export async function createSession(env: Env, accountId: string, userAgent: string | undefined) {
   const token = randomToken();
   const now = nowIso();
-  await env.AUTH_DB.prepare(
-    "INSERT INTO sessions (id, account_id, token_hash, created_at, last_seen_at, expires_at, user_agent) VALUES (?, ?, ?, ?, ?, ?, ?)",
-  )
-    .bind(
-      newId(),
-      accountId,
-      await sha256Hex(token),
-      now,
-      now,
-      new Date(Date.now() + SESSION_TTL_MS).toISOString(),
-      userAgent?.slice(0, 200) ?? null,
-    )
-    .run();
+  await repo.insertSession(env, {
+    id: newId(),
+    accountId,
+    tokenHash: await sha256Hex(token),
+    now,
+    expiresAt: new Date(Date.now() + SESSION_TTL_MS).toISOString(),
+    userAgent: userAgent?.slice(0, 200) ?? null,
+  });
   return token;
 }
 
 export async function revokeSession(env: Env, sessionId: string) {
-  await env.AUTH_DB.prepare("UPDATE sessions SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL")
-    .bind(nowIso(), sessionId)
-    .run();
+  await repo.revokeSessionRow(env, sessionId, nowIso());
 }
 
 // Well-formed but matches no password; only used to spend the same time on unknown emails.

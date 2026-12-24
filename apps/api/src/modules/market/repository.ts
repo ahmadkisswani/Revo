@@ -403,6 +403,59 @@ export const savedActiveListingRows = (env: Env, me: string) =>
     .all<ListingRow>()
     .then((r) => r.results);
 
+// ---------------------------------------------------------------- account removal and reports (ADR 0056)
+
+/** Photo ids of every listing by `seller`. */
+export const listingPhotoIdsOfSeller = (env: Env, seller: string) =>
+  env.MARKET_DB.prepare(
+    "SELECT lp.photo_id FROM listing_photos lp JOIN listings l ON l.id = lp.listing_id WHERE l.seller_id = ?",
+  )
+    .bind(seller)
+    .all<{ photo_id: string }>()
+    .then((r) => r.results.map((row) => row.photo_id));
+
+/** Ids of every listing by `seller`. */
+export const listingIdsOfSeller = (env: Env, seller: string) =>
+  env.MARKET_DB.prepare("SELECT id FROM listings WHERE seller_id = ?")
+    .bind(seller)
+    .all<{ id: string }>()
+    .then((r) => r.results.map((row) => row.id));
+
+/**
+ * Erases a seller's rows in one batch: listing photos gone; listings kept closed (buyers'
+ * conversations point at them) without description or phone; saves gone; their name blanked in
+ * conversations.
+ */
+export async function eraseSellerRows(env: Env, me: string, now: string): Promise<void> {
+  const db = env.MARKET_DB;
+  await db.batch([
+    db
+      .prepare("DELETE FROM listing_photos WHERE listing_id IN (SELECT id FROM listings WHERE seller_id = ?)")
+      .bind(me),
+    db
+      .prepare(
+        "UPDATE listings SET status = 'closed', closed_at = COALESCE(closed_at, ?1), description = NULL, phone = NULL, whatsapp = 0, seller_name = '' WHERE seller_id = ?2",
+      )
+      .bind(now, me),
+    db.prepare("DELETE FROM saved_listings WHERE account_id = ?").bind(me),
+    db.prepare("UPDATE conversations SET buyer_name = '' WHERE buyer_id = ?").bind(me),
+    db.prepare("UPDATE conversations SET seller_name = '' WHERE seller_id = ?").bind(me),
+  ]);
+}
+
+/** Hides (a time) or shows (null) every listing by `seller`; returns their ids. */
+export const setSellerListingsHiddenRows = (env: Env, seller: string, at: string | null) =>
+  env.MARKET_DB.prepare("UPDATE listings SET hidden_at = ? WHERE seller_id = ? RETURNING id")
+    .bind(at, seller)
+    .all<{ id: string }>()
+    .then((r) => r.results.map((row) => row.id));
+
+/** A listing's seller and title (any status). */
+export const listingForReport = (env: Env, id: string) =>
+  env.MARKET_DB.prepare("SELECT seller_id, title FROM listings WHERE id = ?")
+    .bind(id)
+    .first<{ seller_id: string; title: string }>();
+
 // ---------------------------------------------------------------- admin dashboard and data export (ADR 0057)
 
 /** Listings or messages made per day since that day (the admin dashboard). */

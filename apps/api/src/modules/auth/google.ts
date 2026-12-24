@@ -9,6 +9,7 @@ import {
 import type { Env } from "../../env";
 import { ApiError } from "../../lib/errors";
 import { nowIso } from "../../lib/time";
+import * as repo from "./repository";
 import { NO_PASSWORD, createAccount } from "./service";
 import { checkPhoto } from "../../lib/photos";
 
@@ -80,13 +81,7 @@ export async function verifyFirebaseToken(env: Env, idToken: string) {
   };
 }
 
-type AccountSummary = {
-  id: string;
-  email: string;
-  username: string;
-  display_name: string;
-  email_verified: number;
-};
+type AccountSummary = repo.AccountSummary;
 
 /**
  * Who a Google sign-in belongs to:
@@ -103,25 +98,15 @@ export async function signInWithGoogle(
 ): Promise<{ account: AccountSummary; eventId?: string }> {
   const google = await verifyFirebaseToken(env, idToken);
 
-  const linked = await env.AUTH_DB.prepare(
-    `SELECT a.id, a.email, a.username, a.display_name, a.email_verified FROM identities i JOIN accounts a ON a.id = i.account_id
-      WHERE i.provider = 'google' AND i.subject = ?`,
-  )
-    .bind(google.subject)
-    .first<AccountSummary>();
+  const linked = await repo.accountOfGoogleSubject(env, google.subject);
   if (linked) {
     // Keep the photo address fresh: Google changes it when the person changes their photo.
-    await env.AUTH_DB.prepare("UPDATE identities SET photo_url = ? WHERE provider = 'google' AND subject = ?")
-      .bind(google.photo, google.subject)
-      .run();
+    await repo.saveGooglePhotoUrl(env, google.subject, google.photo);
     return { account: linked };
   }
 
   const now = nowIso();
-  const existing = await env.AUTH_DB.prepare("SELECT id FROM accounts WHERE email = ?")
-    .bind(google.email)
-    .first<{ id: string }>();
-  if (existing) {
+  if (await repo.emailTaken(env, google.email)) {
     throw ApiError.conflict("An account with this email already exists", { google: "google.accountExists" });
   }
 
@@ -129,49 +114,34 @@ export async function signInWithGoogle(
   return createAccount(
     env,
     { email: google.email, displayName, passwordHash: NO_PASSWORD, emailVerified: true },
-    (accountId) => [
-      env.AUTH_DB.prepare(
-        "INSERT INTO identities (provider, subject, account_id, email, created_at, photo_url) VALUES ('google', ?, ?, ?, ?, ?)",
-      ).bind(google.subject, accountId, google.email, now, google.photo),
-    ],
+    { subject: google.subject, createdAt: now, photo: google.photo },
   );
 }
 
 /** Me → Connect Google: the signed-in person adds Google as another way into their account. */
 export async function linkGoogle(env: Env, accountId: string, idToken: string): Promise<{ email: string }> {
   const google = await verifyFirebaseToken(env, idToken);
-  const owner = await env.AUTH_DB.prepare(
-    "SELECT account_id FROM identities WHERE provider = 'google' AND subject = ?",
-  )
-    .bind(google.subject)
-    .first<{ account_id: string }>();
-  if (owner && owner.account_id !== accountId) {
+  const owner = await repo.ownerOfGoogleSubject(env, google.subject);
+  if (owner && owner !== accountId) {
     throw ApiError.conflict("This Google account belongs to another Revo account", {
       google: "google.linkedElsewhere",
     });
   }
   const now = nowIso();
-  await env.AUTH_DB.batch([
-    env.AUTH_DB.prepare(
-      `INSERT INTO identities (provider, subject, account_id, email, created_at, photo_url) VALUES ('google', ?, ?, ?, ?, ?)
-       ON CONFLICT (provider, subject) DO UPDATE SET photo_url = excluded.photo_url`,
-    ).bind(google.subject, accountId, google.email, now, google.photo),
-    // Google has proved this email, so when it is the account's own email Revo now knows it too.
-    env.AUTH_DB.prepare("UPDATE accounts SET email_verified = 1 WHERE id = ? AND email = ?").bind(
-      accountId,
-      google.email,
-    ),
-  ]);
+  // Google has proved this email, so when it is the account's own email Revo now knows it too.
+  await repo.saveGoogleLink(env, {
+    accountId,
+    subject: google.subject,
+    email: google.email,
+    now,
+    photo: google.photo,
+  });
   return { email: google.email };
 }
 
 /** The Google account connected to this Revo account, if any. */
 export async function googleIdentity(env: Env, accountId: string): Promise<{ email: string } | null> {
-  return env.AUTH_DB.prepare(
-    "SELECT email FROM identities WHERE provider = 'google' AND account_id = ? ORDER BY created_at LIMIT 1",
-  )
-    .bind(accountId)
-    .first<{ email: string }>();
+  return repo.firstGoogleIdentity(env, accountId);
 }
 
 // ---------------------------------------------------------------- Google photo (ADR 0039)
@@ -198,12 +168,8 @@ function safeGooglePhoto(env: Env, raw: string | undefined): string | null {
 
 /** The Google photo address saved at the last Google sign-in, if any. */
 export async function googlePhotoUrl(env: Env, accountId: string): Promise<string | null> {
-  const row = await env.AUTH_DB.prepare(
-    "SELECT photo_url FROM identities WHERE provider = 'google' AND account_id = ? AND photo_url IS NOT NULL ORDER BY created_at LIMIT 1",
-  )
-    .bind(accountId)
-    .first<{ photo_url: string }>();
-  return row ? safeGooglePhoto(env, row.photo_url) : null;
+  const saved = await repo.savedGooglePhotoUrl(env, accountId);
+  return saved ? safeGooglePhoto(env, saved) : null;
 }
 
 /** Downloads the Google photo (redirects are not followed: a redirect counts as no photo) and checks it is a real, small image. */

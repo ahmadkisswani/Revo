@@ -20,11 +20,13 @@ Business logic lives only in the backend. Each module has the same layers:
 - **`repository.ts` — SQL.** Every query of the module, as small functions named by intent. No rules.
 - **Web app — renders.** Pages and components draw what the API sends and keep UI state only. `apps/web/src/api/` is the only code that talks to the server (`api()` for JSON, `upload()` for files). If a screen needs a number or a decision, the API returns it as a field: `mine`, `canEdit`, `canDelete`, `isMe`, a group member's `actions`, and the Inbox already merged and counted (`GET /api/v1/inbox`, ADR 0054). The web never compares the signed-in id with an owner id.
 
-Modules with all their SQL in `repository.ts`: admin, chats, garage, groups, market, people, posts (ADR 0052, 0053). Admin reads only its `admins` table; dashboard counts and the "download my data" parts come from each module's public functions. In `lib/`, SQL is in `*-repository.ts` (outbox, analytics); `lib/retention.ts` keeps its nightly list of deletes in one place on purpose (ADR 0057).
+Modules with all their SQL in `repository.ts`: admin, auth, chats, garage, groups, market, people, posts (ADR 0052, 0053, 0056, 0057). Reports owns no database and has no SQL. Admin reads only its `admins` table; dashboard counts and the "download my data" parts come from each module's public functions. In `lib/`, SQL is in `*-repository.ts` (outbox, analytics); `lib/retention.ts` keeps its nightly list of deletes in one place on purpose (ADR 0057).
 
-**A module reads only its own database (ADR 0053).** When it needs something of another module, it calls that module's public function (`posts/public.ts`, `chats/public.ts`, `garage/public.ts`, or an exported service function such as `people/service.ts` `displayNames`), never its tables.
+**A module reads only its own database (ADR 0053).** When it needs something of another module, it calls that module's public function (`posts/public.ts`, `chats/public.ts`, `garage/public.ts`, `market/public.ts`, `groups/public.ts`, `people/public.ts`, `auth/public.ts`, or an exported service function such as `people/service.ts` `displayNames`), never its tables.
 
 `apps/api/tests/layers.test.ts` fails if a `routes.ts` runs SQL, if a module that has moved keeps SQL outside its `repository.ts`, or if posts, chats or groups touch another module's database.
+
+Removing an account (ADR 0043, 0056) goes through each module: `auth/purge.ts` calls `undoAccountActivity`, `eraseAccountPosts`, `eraseAccountListings`, `eraseAccountCars`, `eraseAccountProfile`, `leaveAllGroups` and so on, in a fixed order, with the account rows last.
 
 ## Request path
 

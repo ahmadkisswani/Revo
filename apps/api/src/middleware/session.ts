@@ -5,6 +5,7 @@ import { SESSION_COOKIE, readCookie, serializeSessionCookie } from "../lib/cooki
 import { sha256Hex } from "../lib/crypto";
 import { ApiError } from "../lib/errors";
 import { DAY_MS, nowIso } from "../lib/time";
+import { sessionByTokenHash, slideSession } from "../modules/auth/public";
 
 export const SESSION_TTL_MS = 30 * DAY_MS;
 /** However often it is used, a session ends this long after sign-in; then you sign in again. */
@@ -13,18 +14,6 @@ export const SESSION_MAX_MS = 90 * DAY_MS;
 /** The new end of a session used now: 30 days ahead, but never past 90 days from sign-in. */
 export function slidExpiry(createdAt: number, now: number): number {
   return Math.min(now + SESSION_TTL_MS, createdAt + SESSION_MAX_MS);
-}
-
-interface SessionRow {
-  session_id: string;
-  created_at: string;
-  last_seen_at: string;
-  expires_at: string;
-  account_id: string;
-  username: string;
-  display_name: string;
-  email: string;
-  email_verified: number;
 }
 
 export function isSecure(url: string): boolean {
@@ -45,14 +34,7 @@ export const loadCaller: MiddlewareHandler<AppEnv> = async (c, next) => {
     bearer ??
     (c.req.header("authorization") ? undefined : readCookie(c.req.header("cookie"), SESSION_COOKIE));
   if (token) {
-    const row = await c.env.AUTH_DB.prepare(
-      `SELECT s.id AS session_id, s.created_at, s.last_seen_at, s.expires_at,
-              a.id AS account_id, a.username, a.display_name, a.email, a.email_verified
-         FROM sessions s JOIN accounts a ON a.id = s.account_id
-        WHERE s.token_hash = ? AND s.revoked_at IS NULL`,
-    )
-      .bind(await sha256Hex(token))
-      .first<SessionRow>();
+    const row = await sessionByTokenHash(c.env, await sha256Hex(token));
 
     const now = Date.now();
     if (row && Date.parse(row.expires_at) > now) {
@@ -78,11 +60,7 @@ export const loadCaller: MiddlewareHandler<AppEnv> = async (c, next) => {
       if (firstToday || now - Date.parse(row.last_seen_at) > DAY_MS) {
         const end = slidExpiry(Date.parse(row.created_at), now);
         const expiresAt = new Date(end).toISOString();
-        c.executionCtx.waitUntil(
-          c.env.AUTH_DB.prepare("UPDATE sessions SET last_seen_at = ?, expires_at = ? WHERE id = ?")
-            .bind(nowIso(), expiresAt, row.session_id)
-            .run(),
-        );
+        c.executionCtx.waitUntil(slideSession(c.env, row.session_id, nowIso(), expiresAt));
         if (via === "cookie")
           c.header(
             "Set-Cookie",

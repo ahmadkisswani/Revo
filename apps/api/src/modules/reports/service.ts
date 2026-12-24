@@ -3,10 +3,16 @@ import type { Env } from "../../env";
 import { isSuperAdmin } from "../admin/roles";
 import { ApiError } from "../../lib/errors";
 import { photoStore } from "../../lib/photos";
-import { canReadGroup } from "../groups/service";
-import { deleteComment, deletePost } from "../posts/service";
+import { accountEmail } from "../auth/public";
+import { adminReplaceMessage, messageForReportOf } from "../chats/public";
 import { chatFor } from "../chats/service";
+import { adminRemoveGroup, groupForReport } from "../groups/public";
+import { canReadGroup } from "../groups/service";
+import { listingForReportOf } from "../market/public";
 import { adminCloseListing } from "../market/service";
+import { profileForReportOf } from "../people/public";
+import { commentForReport, postForReport } from "../posts/public";
+import { deleteComment, deletePost } from "../posts/service";
 
 /** Marks a chat message an admin took down (the thread shows "Message removed"). */
 export const REMOVED_MESSAGE = "[removed]";
@@ -27,62 +33,41 @@ async function findTarget(env: Env, me: string, input: ReportInput): Promise<Tar
   const missing = () => ApiError.notFound("Nothing to report");
   switch (input.kind) {
     case "post": {
-      const row = await env.POSTS_DB.prepare(
-        "SELECT author_id, body, group_id FROM posts WHERE id = ? AND deleted_at IS NULL",
-      )
-        .bind(id)
-        .first<{ author_id: string; body: string; group_id: string | null }>();
-      if (!row || (row.group_id && !(await canReadGroup(env, me, row.group_id)))) throw missing();
-      return { ownerId: row.author_id, snippet: row.body, parentId: null };
+      const row = await postForReport(env, id);
+      if (!row || (row.groupId && !(await canReadGroup(env, me, row.groupId)))) throw missing();
+      return { ownerId: row.authorId, snippet: row.body, parentId: null };
     }
     case "comment": {
       if (!parent) throw missing();
-      const row = await env.POSTS_DB.prepare(
-        `SELECT c.author_id, c.body, p.group_id FROM comments c JOIN posts p ON p.id = c.post_id
-          WHERE c.id = ? AND c.post_id = ? AND c.deleted_at IS NULL AND p.deleted_at IS NULL`,
-      )
-        .bind(id, parent)
-        .first<{ author_id: string; body: string; group_id: string | null }>();
-      if (!row || (row.group_id && !(await canReadGroup(env, me, row.group_id)))) throw missing();
-      return { ownerId: row.author_id, snippet: row.body, parentId: parent };
+      const row = await commentForReport(env, id, parent);
+      if (!row || (row.groupId && !(await canReadGroup(env, me, row.groupId)))) throw missing();
+      return { ownerId: row.authorId, snippet: row.body, parentId: parent };
     }
     case "listing": {
-      const row = await env.MARKET_DB.prepare("SELECT seller_id, title FROM listings WHERE id = ?")
-        .bind(id)
-        .first<{ seller_id: string; title: string }>();
+      const row = await listingForReportOf(env, id);
       if (!row) throw missing();
-      return { ownerId: row.seller_id, snippet: row.title, parentId: null };
+      return { ownerId: row.sellerId, snippet: row.title, parentId: null };
     }
     case "person": {
-      const row = await env.PEOPLE_DB.prepare("SELECT display_name, username, bio FROM profiles WHERE id = ?")
-        .bind(id)
-        .first<{ display_name: string; username: string; bio: string | null }>();
+      const row = await profileForReportOf(env, id);
       if (!row) throw missing();
       return {
         ownerId: id,
-        snippet: `${row.display_name} @${row.username} ${row.bio ?? ""}`.trim(),
+        snippet: `${row.displayName} @${row.username} ${row.bio ?? ""}`.trim(),
         parentId: null,
       };
     }
     case "group": {
-      const row = await env.GROUPS_DB.prepare(
-        "SELECT owner_id, name, about FROM groups WHERE id = ? AND deleted_at IS NULL",
-      )
-        .bind(id)
-        .first<{ owner_id: string; name: string; about: string }>();
+      const row = await groupForReport(env, id);
       if (!row) throw missing();
-      return { ownerId: row.owner_id, snippet: `${row.name} ${row.about}`.trim(), parentId: null };
+      return { ownerId: row.ownerId, snippet: `${row.name} ${row.about}`.trim(), parentId: null };
     }
     case "message": {
       if (!parent) throw missing();
       await chatFor(env, me, parent); // 404 unless the reporter is in this chat
-      const row = await env.CHATS_DB.prepare(
-        "SELECT sender_id, body FROM chat_messages WHERE id = ? AND chat_id = ?",
-      )
-        .bind(id, parent)
-        .first<{ sender_id: string; body: string }>();
+      const row = await messageForReportOf(env, id, parent);
       if (!row) throw missing();
-      return { ownerId: row.sender_id, snippet: row.body || "[media]", parentId: parent };
+      return { ownerId: row.senderId, snippet: row.body || "[media]", parentId: parent };
     }
   }
 }
@@ -112,15 +97,11 @@ export async function removeReported(
       await adminCloseListing(env, targetId);
       break;
     case "group":
-      await env.GROUPS_DB.prepare("UPDATE groups SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL")
-        .bind(new Date().toISOString(), targetId)
-        .run();
+      await adminRemoveGroup(env, targetId);
       break;
     case "message":
       // Media stays in private storage for evidence; it is no longer listed in the thread.
-      await env.CHATS_DB.prepare("UPDATE chat_messages SET body = ?, media = '[]' WHERE id = ?")
-        .bind(REMOVED_MESSAGE, targetId)
-        .run();
+      await adminReplaceMessage(env, targetId, REMOVED_MESSAGE);
       break;
     case "person":
       throw ApiError.conflict("Suspend the person instead");
@@ -150,10 +131,8 @@ export async function checkReported(env: Env): Promise<{ removed: number }> {
   for (const d of decisions) {
     try {
       // The super admin's content is never taken down by the AI (ADR 0048); it stays flagged.
-      const owner = await env.AUTH_DB.prepare("SELECT email FROM accounts WHERE id = ?")
-        .bind(d.ownerId)
-        .first<{ email: string }>();
-      if (owner && isSuperAdmin(env, { id: d.ownerId, email: owner.email })) continue;
+      const email = await accountEmail(env, d.ownerId);
+      if (email !== null && isSuperAdmin(env, { id: d.ownerId, email })) continue;
       await removeReported(env, AI_MODERATOR, d.kind, d.targetId, d.parentId);
       await env.MODERATION.aiRemoved({
         kind: d.kind,
@@ -176,4 +155,19 @@ export async function checkReported(env: Env): Promise<{ removed: number }> {
     }
   }
   return { removed };
+}
+
+/** Only a suspended person may appeal (ADR 0031); checked before the text is read. */
+export async function assertCanAppeal(env: Env, me: string): Promise<void> {
+  if (!(await env.MODERATION.suspendedUntil(me))) throw ApiError.conflict("appeal.notSuspended");
+}
+
+/** Sends the appeal; one open appeal at a time. */
+export async function appeal(env: Env, me: string, text: string): Promise<void> {
+  if ((await env.MODERATION.appeal(me, text)) === "open") throw ApiError.conflict("appeal.open");
+}
+
+/** The person's latest appeal, if any. */
+export function myAppeal(env: Env, me: string) {
+  return env.MODERATION.myAppeal(me);
 }
