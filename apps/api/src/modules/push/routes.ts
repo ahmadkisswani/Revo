@@ -1,17 +1,12 @@
 import { pushPrefsInput, pushSubscriptionInput } from "@revo/contracts";
 import { Hono } from "hono";
-import type { AppEnv, Env } from "../../env";
+import type { AppEnv } from "../../env";
 import { ApiError } from "../../lib/errors";
 import { parseBody } from "../../lib/validation";
 import { callerOf, requireCaller } from "../../middleware/session";
 
-/** A person's display name, for "Lina sent you a message". */
-export async function displayName(env: Env, id: string): Promise<string> {
-  const row = await env.PEOPLE_DB.prepare("SELECT display_name FROM profiles WHERE id = ?")
-    .bind(id)
-    .first<{ display_name: string }>();
-  return row?.display_name ?? "";
-}
+/** A person's display name, for "Lina sent you a message" (kept here for older imports). */
+export { displayNameOf as displayName } from "../people/service";
 
 /** /api/v1/push — phone notifications (ADR 0032). */
 export const pushRoutes = new Hono<AppEnv>()

@@ -1,15 +1,5 @@
 import { requireBirthYear } from "../people/details";
-import { ApiError } from "../../lib/errors";
-import { blockedBetween, blockedSet } from "../people/service";
-import { sharedCache } from "../../lib/edge-cache";
-import {
-  listingInput,
-  messageInput,
-  PART_TYPES,
-  type ListingInput,
-  type PartType,
-  updateListingInput,
-} from "@revo/contracts";
+import { listingInput, messageInput, PART_TYPES, type PartType, updateListingInput } from "@revo/contracts";
 import { Hono } from "hono";
 import type { AppEnv } from "../../env";
 import { relaySoon } from "../../lib/outbox";
@@ -22,10 +12,11 @@ import { callerOf, requireCaller } from "../../middleware/session";
 import {
   addListingPhoto,
   activeListingsBy,
-  browseListings,
+  browseListingsFor,
   closeListing,
   createListing,
-  getListing,
+  listingFor,
+  listingTexts,
   listConversations,
   messageSeller,
   myListings,
@@ -54,22 +45,8 @@ export const marketRoutes = new Hono<AppEnv>()
       make: c.req.query("make")?.trim().toLowerCase() || undefined,
       cursor: c.req.query("cursor") || undefined,
     } as const;
-    // The market list is the same for everyone, so busy pages are kept for 30 seconds.
-    // `v` is the app's own "I just changed a listing" marker: it skips copies made before that.
-    const key = `market/v1/browse?${new URLSearchParams(
-      Object.entries({ ...filters, v: c.req.query("v") }).filter(
-        (entry): entry is [string, string] => !!entry[1],
-      ),
-    )}`;
     const wait = (work: Promise<unknown>) => c.executionCtx.waitUntil(work);
-    // The cached page is the same for everyone; people blocked either way are taken out per person.
-    const [page, blocked] = await Promise.all([
-      sharedCache(c.env, key, 30, () => browseListings(c.env, filters), wait),
-      blockedSet(c.env, callerOf(c).accountId),
-    ]);
-    return c.json(
-      blocked.size ? { ...page, items: page.items.filter((item) => !blocked.has(item.seller.id)) } : page,
-    );
+    return c.json(await browseListingsFor(c.env, callerOf(c).accountId, filters, c.req.query("v"), wait));
   })
   .post("/listings", rateLimit("WRITE_LIMITER", "listing"), async (c) => {
     const input = await parseBody(c.req.raw, listingInput);
@@ -92,13 +69,9 @@ export const marketRoutes = new Hono<AppEnv>()
   .delete("/listings/:id/save", rateLimit("WRITE_LIMITER", "save"), async (c) =>
     c.json(await setListingSaved(c.env, callerOf(c).accountId, c.req.param("id"), false)),
   )
-  .get("/listings/:id", async (c) => {
-    const listing = await getListing(c.env, c.req.param("id"));
-    // Blocked either way: the listing looks like it doesn't exist.
-    if (await blockedBetween(c.env, callerOf(c).accountId, listing.seller.id))
-      throw ApiError.notFound("No such listing");
-    return c.json(listing);
-  })
+  .get("/listings/:id", async (c) =>
+    c.json(await listingFor(c.env, callerOf(c).accountId, c.req.param("id"))),
+  )
   .patch("/listings/:id", rateLimit("WRITE_LIMITER", "listing"), async (c) => {
     const input = await parseBody(c.req.raw, updateListingInput);
     await screen(c, input.description);
@@ -156,10 +129,3 @@ export const marketRoutes = new Hono<AppEnv>()
     );
     return c.json(message, 201);
   });
-
-/** Every text of a new listing that others will read. */
-function listingTexts(input: ListingInput): (string | undefined)[] {
-  return input.category === "part"
-    ? [input.title, input.description, input.fitsMake, input.fitsModel]
-    : [input.description];
-}

@@ -1,14 +1,6 @@
-import {
-  CLIENT_HEADER,
-  CLIENT_HEADER_VALUE,
-  type ApiProblem,
-  type Group,
-  type GroupInput,
-  type GroupMember,
-  type PostPage,
-} from "@revo/contracts";
+import { type Group, type GroupInput, type GroupMember, type PostPage } from "@revo/contracts";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, ApiRequestError } from "./client";
+import { api, upload } from "./client";
 
 const G = ["groups"] as const;
 
@@ -84,25 +76,7 @@ export function useGroupPhoto() {
   return useMutation({
     mutationFn: async ({ groupId, photo }: { groupId: string; photo: Blob | null }) => {
       if (!photo) return api<Group>("DELETE", `/groups/${groupId}/photo`);
-      let response: Response;
-      try {
-        response = await fetch(`/api/v1/groups/${groupId}/photo`, {
-          method: "PUT",
-          credentials: "same-origin",
-          headers: { [CLIENT_HEADER]: CLIENT_HEADER_VALUE, "Content-Type": photo.type || "image/jpeg" },
-          body: photo,
-        });
-      } catch {
-        throw new ApiRequestError({
-          type: "about:blank",
-          title: "No connection",
-          status: 0,
-          code: "internal",
-        });
-      }
-      const data = await response.json().catch(() => null);
-      if (!response.ok) throw new ApiRequestError(data as ApiProblem);
-      return data as Group;
+      return upload<Group>("PUT", `/groups/${groupId}/photo`, photo);
     },
     onSuccess: refresh,
   });
