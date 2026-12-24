@@ -1223,4 +1223,15 @@ export interface AlertSectionPage {
   nextCursor: string | null;
   /** The time zone the days were counted in. */
   timeZone: string;
+  /**
+   * True when the person has any unread alert, also one no row shows (an alert that came late with
+   * an old time can be older than the newest 1,000, ADR 0061). The app marks all read
+   * (POST /api/v1/alerts/read) when this is true, so the badge never stays stuck.
+   */
+  hasUnread: boolean;
+  /**
+   * True on the last page when the person has older alerts than the list shows (it shows the
+   * newest 1,000, ADR 0058). False on other pages.
+   */
+  moreHistory: boolean;
 }

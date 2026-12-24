@@ -143,7 +143,13 @@ describe("alerts", () => {
         zone ? { "X-Revo-TZ": zone } : {},
       );
       expect(res.status).toBe(200);
-      expect(res.body).toEqual({ sections: [], nextCursor: null, timeZone: "UTC" });
+      expect(res.body).toEqual({
+        sections: [],
+        nextCursor: null,
+        timeZone: "UTC",
+        hasUnread: false,
+        moreHistory: false,
+      });
     }
   });
 });

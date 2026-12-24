@@ -106,9 +106,12 @@ describe("layers", () => {
   });
 
   it("keeps SQL of the alerts Worker in its repository.ts only (ADR 0058)", () => {
+    // Every .ts file under apps/alerts/src, in sub-folders too, so a new folder cannot hide SQL.
     const ALERTS = join(__dirname, "../../alerts/src");
-    const offenders = readdirSync(ALERTS)
-      .filter((f) => f.endsWith(".ts") && f !== "repository.ts")
+    const files = readdirSync(ALERTS, { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".ts"));
+    expect(files).toContain("push.ts");
+    const offenders = files
+      .filter((f) => f !== "repository.ts")
       .filter((f) => /\.prepare\(|\.batch\(/.test(read(ALERTS, f)));
     expect(offenders).toEqual([]);
   });

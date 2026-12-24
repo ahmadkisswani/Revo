@@ -40,6 +40,8 @@ const PAGE_1: AlertSectionPage = {
   ],
   nextCursor: "next",
   timeZone: "Asia/Amman",
+  hasUnread: true,
+  moreHistory: false,
 };
 const PAGE_2: AlertSectionPage = {
   sections: [
@@ -58,11 +60,58 @@ const PAGE_2: AlertSectionPage = {
   ],
   nextCursor: null,
   timeZone: "Asia/Amman",
+  hasUnread: true,
+  moreHistory: false,
 };
 
 afterEach(() => vi.unstubAllGlobals());
 
+function show(page: AlertSectionPage) {
+  const asked: string[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      asked.push(url);
+      if (url.startsWith("/api/v1/alerts/sections"))
+        return new Response(JSON.stringify(page), { status: 200 });
+      return new Response(null, { status: 204 });
+    }),
+  );
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <I18nProvider>
+        <MemoryRouter>
+          <Alerts />
+        </MemoryRouter>
+      </I18nProvider>
+    </QueryClientProvider>,
+  );
+  return asked;
+}
+
+const READ_ONLY: AlertSectionPage = {
+  sections: [{ key: "today", groups: [group({ key: "comment:c1:0", kind: "comment", snippet: "Old one" })] }],
+  nextCursor: null,
+  timeZone: "UTC",
+  hasUnread: false,
+  moreHistory: false,
+};
+
 describe("Alerts page", () => {
+  it("marks all read when the server says there is an unread alert, even one no row shows", async () => {
+    // ADR 0061: a late alert with an old time can be outside the list, but the badge counts it.
+    const asked = show({ ...READ_ONLY, hasUnread: true });
+    await screen.findByText("“Old one”");
+    await waitFor(() => expect(asked).toContain("/api/v1/alerts/read"));
+  });
+
+  it("does not mark read when the server says nothing is unread", async () => {
+    const asked = show(READ_ONLY);
+    await screen.findByText("“Old one”");
+    await new Promise((r) => setTimeout(r, 50));
+    expect(asked).not.toContain("/api/v1/alerts/read");
+  });
+
   it("draws the server's sections and rows as they are, and joins a section split by pages", async () => {
     const asked: { url: string; zone: string | null }[] = [];
     vi.stubGlobal(
