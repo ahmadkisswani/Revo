@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { AdminOverview } from "@revo/contracts";
 import { Client, eventually, uniqueEmail } from "./helpers";
 
 async function signUp(email: string) {
@@ -61,5 +62,34 @@ describe("admin dashboard", () => {
     expect(Array.isArray(body.health)).toBe(true);
     const sizes = (res.body as { databases: { name: string; bytes: number }[] }).databases;
     expect(sizes.map((d) => d.name)).toEqual(["auth", "people", "garage", "market", "posts", "analytics"]);
+  });
+
+  it("sends the worked-out numbers so apps only draw them (ADR 0052)", async () => {
+    const email = `admin+${Date.now()}@test.revo`.replace(/\+\d+/, "");
+    let admin = await signUp(email);
+    if ((await admin.call("GET", "/auth/session")).status !== 200) {
+      admin = new Client();
+      await admin.call("POST", "/auth/sign-in", { email, password: "correct-horse-battery" });
+    }
+    const body = (await admin.call("GET", "/admin/overview")).body as AdminOverview;
+    const a = body.analysis;
+    for (const s of [a.signUps, a.active, a.posts, a.likes, a.comments, a.listings, a.messages]) {
+      expect(s.days).toHaveLength(30);
+      expect(s.total).toBe(s.days.reduce((t, d) => t + d.n, 0));
+      expect(s.dailyAverage).toBe(Math.round(s.total / 30));
+    }
+    // The sign-ups chart adds up to what the raw series says for the same 30 days.
+    expect(a.signUps.total).toBe(body.users.signUps.reduce((t, d) => t + d.n, 0));
+    expect(a.countries.rows.map((r) => r.name)).toEqual(body.countries.map((r) => r.name));
+    expect(a.countries.top.length).toBeLessThanOrEqual(6);
+    for (const row of a.countries.rows) expect(row.share).toBeLessThanOrEqual(100);
+    expect(a.stickiness).toBe(
+      body.users.month > 0 ? Math.round((body.users.today / body.users.month) * 100) : 0,
+    );
+    expect(a.health.requests).toBe(body.health.reduce((t, h) => t + h.requests, 0));
+    expect(a.health.errors).toBe(body.health.reduce((t, h) => t + h.errors, 0));
+    expect(a.storage.biggestBytes).toBe(Math.max(0, ...body.databases.map((d) => d.bytes)));
+    expect(a.storage.nearFull).toBe(a.storage.biggestBytes > 8e9);
+    expect(Object.keys(a.ratios).sort()).toEqual(["commentsPerPost", "likesPerPost", "postsPerActive"]);
   });
 });

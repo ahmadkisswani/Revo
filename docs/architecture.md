@@ -10,6 +10,18 @@ Rules that keep modules independent, so any one can later move into its own Work
 2. A module tells others what happened by publishing an event; it never calls their code directly.
 3. Shared shapes live in `packages/contracts`; nothing else is shared.
 
+## Layers (ADR 0052)
+
+Business logic lives only in the backend. Each module has the same layers:
+
+- **`routes.ts` — API layer.** Parse and validate input with the shared zod schema, pick the guard, call one service function, return JSON. No rules, no SQL.
+- **`apps/api/src/middleware/` — in between.** Only things every feature needs: the caller's session, the admin guard (`middleware/admin.ts`), rate limits, the client header. No feature logic.
+- **`service.ts` (and the module's other files) — rules.** Who may do what, limits, ranking, calculations, events. Calls the repository; never writes SQL.
+- **`repository.ts` — SQL.** Every query of the module, as small functions named by intent. No rules.
+- **Web app — renders.** Pages and components draw what the API sends and keep UI state only. `apps/web/src/api/` is the only code that talks to the server (`api()` for JSON, `upload()` for files). If a screen needs a number or a decision, the API returns it as a field.
+
+`apps/api/tests/layers.test.ts` fails if a `routes.ts` runs SQL, or if a module that has moved keeps SQL outside its `repository.ts`.
+
 ## Request path
 
 1. The browser calls `/api/v1/...` on the same origin. Static assets are served without running the Worker; `/api/*` runs it first.

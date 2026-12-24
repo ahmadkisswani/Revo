@@ -1,30 +1,13 @@
-import type {
-  DetailsResponse,
-  Gender,
-  PrivateDetails,
-  SuggestedDetails,
-  UpdateDetailsInput,
-} from "@revo/contracts";
+import type { DetailsResponse, PrivateDetails, SuggestedDetails, UpdateDetailsInput } from "@revo/contracts";
 import type { Env } from "../../env";
 import { ApiError } from "../../lib/errors";
 import { nowIso } from "../../lib/time";
+import { birthYearRow, detailsRow, upsertDetails, type DetailsRow } from "./repository";
 
 /**
  * "About you" (ADR 0039). Private: only GET/PUT /people/me/details ever return these, to their
  * owner. Nothing here is copied into profiles, posts or search.
  */
-type Row = {
-  country: string | null;
-  city: string | null;
-  birth_year: number | null;
-  gender: Gender | null;
-  language: string | null;
-  time_zone: string | null;
-  suggestions: number;
-  partners: number;
-  prompt_dismissed: number;
-};
-
 const EMPTY: PrivateDetails = {
   country: null,
   city: null,
@@ -37,7 +20,7 @@ const EMPTY: PrivateDetails = {
   promptDismissed: false,
 };
 
-function toDetails(row: Row | null): PrivateDetails {
+function toDetails(row: DetailsRow | null): PrivateDetails {
   if (!row) return EMPTY;
   return {
     country: row.country,
@@ -73,10 +56,7 @@ export function suggestedDetails(request: Request): SuggestedDetails {
 }
 
 export async function getDetails(env: Env, me: string, request: Request): Promise<DetailsResponse> {
-  const row = await env.PEOPLE_DB.prepare("SELECT * FROM private_details WHERE account_id = ?")
-    .bind(me)
-    .first<Row>();
-  return { details: toDetails(row), suggested: suggestedDetails(request) };
+  return { details: toDetails(await detailsRow(env, me)), suggested: suggestedDetails(request) };
 }
 
 /** Saves only the items sent; null clears one. */
@@ -88,8 +68,8 @@ export async function updateDetails(
 ): Promise<DetailsResponse> {
   if (input.timeZone && !validTimeZone(input.timeZone))
     throw ApiError.validation({ timeZone: "details.timeZone" });
-  const columns: [string, string | number | null][] = [];
-  const set = (column: string, value: string | number | boolean | null | undefined) => {
+  const columns: [keyof DetailsRow, string | number | null][] = [];
+  const set = (column: keyof DetailsRow, value: string | number | boolean | null | undefined) => {
     if (value === undefined) return;
     columns.push([column, typeof value === "boolean" ? (value ? 1 : 0) : value === "" ? null : value]);
   };
@@ -102,24 +82,13 @@ export async function updateDetails(
   set("suggestions", input.suggestions);
   set("partners", input.partners);
   set("prompt_dismissed", input.promptDismissed);
-  const now = nowIso();
-  const names = columns.map(([name]) => name);
-  await env.PEOPLE_DB.prepare(
-    `INSERT INTO private_details (account_id, ${[...names, "updated_at"].join(", ")})
-     VALUES (?, ${[...names, "updated_at"].map(() => "?").join(", ")})
-     ON CONFLICT (account_id) DO UPDATE SET ${[...names, "updated_at"].map((n) => `${n} = excluded.${n}`).join(", ")}`,
-  )
-    .bind(me, ...columns.map(([, value]) => value), now)
-    .run();
+  await upsertDetails(env, me, columns, nowIso());
   return getDetails(env, me, request);
 }
 
 /** The birth year someone gave, if any. */
 export async function birthYearOf(env: Env, accountId: string): Promise<number | null> {
-  const row = await env.PEOPLE_DB.prepare("SELECT birth_year FROM private_details WHERE account_id = ?")
-    .bind(accountId)
-    .first<{ birth_year: number | null }>();
-  return row?.birth_year ?? null;
+  return birthYearRow(env, accountId);
 }
 
 /** Selling and messaging new people need a birth year; asks for it if missing (ADR 0039). */

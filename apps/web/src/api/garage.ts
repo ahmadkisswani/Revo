@@ -1,7 +1,6 @@
 import type { Car, CarInput, UpdateCarInput, VinDetails } from "@revo/contracts";
-import { CLIENT_HEADER, CLIENT_HEADER_VALUE, type ApiProblem } from "@revo/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ApiRequestError, api } from "./client";
+import { api, upload } from "./client";
 
 export const MY_CARS_KEY = ["garage", "me"] as const;
 const carKey = (id: string) => ["garage", "car", id] as const;
@@ -51,20 +50,7 @@ export function useRemoveCar() {
 
 /** The body is the image itself; the app resizes it and removes location data first. */
 export async function uploadCarPhoto(carId: string, photo: Blob): Promise<Car> {
-  let response: Response;
-  try {
-    response = await fetch(`/api/v1/garage/cars/${carId}/photo`, {
-      method: "PUT",
-      credentials: "same-origin",
-      headers: { [CLIENT_HEADER]: CLIENT_HEADER_VALUE, "Content-Type": photo.type || "image/jpeg" },
-      body: photo,
-    });
-  } catch {
-    throw new ApiRequestError({ type: "about:blank", title: "No connection", status: 0, code: "internal" });
-  }
-  const data = await response.json().catch(() => null);
-  if (!response.ok) throw new ApiRequestError(data as ApiProblem);
-  return data as Car;
+  return upload<Car>("PUT", `/garage/cars/${carId}/photo`, photo);
 }
 
 export function lookUpVin(vin: string) {

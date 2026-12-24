@@ -69,6 +69,8 @@ flowchart TB
 - **A module per area** (auth, people, garage, market, posts, alerts; posts, feed and alerts come next), each with **its own D1 database**. Modules never read each other's tables; they talk through **events on a Queue**.
 - **No lost events:** an account and its `user.registered` event are written in one D1 transaction (outbox). A relay sends it right away, and a cron job retries anything that failed. Consumers record each event id, so a repeated message changes nothing.
 
+- **Layers inside each module** (ADR 0052): `routes.ts` is the API layer only (parse, guard, call, respond); `middleware/` holds only cross-cutting checks; `service.ts` holds the rules; `repository.ts` holds all SQL. The web app only renders: every rule and number comes from the API, and `apps/web/src/api/` is its only server access. See "Layers" in [docs/architecture.md](docs/architecture.md#layers-adr-0052).
+
 More in [docs/architecture.md](docs/architecture.md) and the decision records in [docs/adr](docs/adr).
 
 ## Security

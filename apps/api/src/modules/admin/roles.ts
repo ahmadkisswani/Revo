@@ -2,6 +2,8 @@ import type { AdminRole } from "@revo/contracts";
 import type { Env } from "../../env";
 import { ApiError } from "../../lib/errors";
 import { sendMail } from "../../lib/mail";
+import { nowIso } from "../../lib/time";
+import { accountByEmail, accountEmail, adminRows, deleteAdmin, insertAdmin, isAdminRow } from "./repository";
 
 /**
  * Two levels (ADR 0048):
@@ -20,18 +22,13 @@ export function isSuperAdmin(env: Pick<Env, "ADMIN_IDS">, account: { id: string;
 
 export async function adminRole(env: Env, account: { id: string; email: string }): Promise<AdminRole | null> {
   if (isSuperAdmin(env, account)) return "super";
-  const row = await env.AUTH_DB.prepare("SELECT 1 AS x FROM admins WHERE account_id = ?")
-    .bind(account.id)
-    .first();
-  return row ? "admin" : null;
+  return (await isAdminRow(env, account.id)) ? "admin" : null;
 }
 
 /** Super admin, or an admin, by account id only (for checks on who is being acted on). */
 async function roleOfId(env: Env, id: string): Promise<AdminRole | null> {
-  const row = await env.AUTH_DB.prepare("SELECT email FROM accounts WHERE id = ?")
-    .bind(id)
-    .first<{ email: string }>();
-  return row ? adminRole(env, { id, email: row.email }) : null;
+  const email = await accountEmail(env, id);
+  return email === null ? null : adminRole(env, { id, email });
 }
 
 /** Only the super admin may act on another admin; nobody acts on a super admin. */
@@ -50,28 +47,20 @@ export interface AdminEntry {
 }
 
 export async function listAdmins(env: Env): Promise<AdminEntry[]> {
-  const { results } = await env.AUTH_DB.prepare(
-    `SELECT a.id, a.email, a.display_name, d.created_at FROM admins d JOIN accounts a ON a.id = d.account_id
-      ORDER BY d.created_at`,
-  ).all<{ id: string; email: string; display_name: string; created_at: string }>();
-  return results.map((r) => ({ id: r.id, email: r.email, name: r.display_name, addedAt: r.created_at }));
+  return (await adminRows(env)).map((r) => ({
+    id: r.id,
+    email: r.email,
+    name: r.display_name,
+    addedAt: r.created_at,
+  }));
 }
 
 /** Makes the account with this email an admin and tells them (push and email). */
 export async function addAdmin(env: Env, by: string, email: string, notify: (id: string) => Promise<void>) {
-  const account = await env.AUTH_DB.prepare(
-    "SELECT id, email, display_name FROM accounts WHERE email = ? COLLATE NOCASE",
-  )
-    .bind(email.trim())
-    .first<{ id: string; email: string; display_name: string }>();
+  const account = await accountByEmail(env, email.trim());
   if (!account) throw ApiError.notFound("admin.noAccount");
   if (isSuperAdmin(env, account)) throw ApiError.conflict("admin.already");
-  const added = await env.AUTH_DB.prepare(
-    "INSERT INTO admins (account_id, added_by, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
-  )
-    .bind(account.id, by, new Date().toISOString())
-    .run();
-  if (!added.meta.changes) throw ApiError.conflict("admin.already");
+  if (!(await insertAdmin(env, account.id, by, nowIso()))) throw ApiError.conflict("admin.already");
   await Promise.allSettled([
     notify(account.id),
     sendMail(env, {
@@ -85,8 +74,7 @@ export async function addAdmin(env: Env, by: string, email: string, notify: (id:
 }
 
 export async function removeAdmin(env: Env, id: string) {
-  const removed = await env.AUTH_DB.prepare("DELETE FROM admins WHERE account_id = ?").bind(id).run();
-  if (!removed.meta.changes) throw ApiError.notFound();
+  if (!(await deleteAdmin(env, id))) throw ApiError.notFound();
 }
 
 const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
