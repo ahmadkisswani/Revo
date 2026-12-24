@@ -1,0 +1,63 @@
+/**
+ * The 5-minute cron runs its jobs one after another, never all at the same moment: many
+ * queries reaching one D1 database together made it fail with "D1 DB is overloaded" (P1-3,
+ * ADR 0064). A job that fails is logged by name and the next job still runs.
+ */
+
+export interface CronJob {
+  name: string;
+  /** `deadline` is the time (ms) by which the run should end, so a long job can stop early. */
+  run: (deadline: number) => Promise<unknown>;
+}
+
+export interface CronOptions {
+  /** How long one run may take; jobs not started by then wait for the next run. */
+  budgetMs: number;
+  /** Wait before the one retry after "D1 DB is overloaded". */
+  retryDelayMs?: number;
+  now?: () => number;
+}
+
+export interface CronResult {
+  name: string;
+  status: "ok" | "failed" | "skipped";
+  ms: number;
+}
+
+/** A run ends well before the next one starts (every 5 minutes). */
+export const CRON_BUDGET_MS = 4 * 60_000;
+
+const isOverloaded = (error: unknown) => /D1 DB is overloaded/i.test(String(error));
+
+export async function runInTurn(jobs: CronJob[], options: CronOptions): Promise<CronResult[]> {
+  const now = options.now ?? Date.now;
+  const deadline = now() + options.budgetMs;
+  const results: CronResult[] = [];
+  for (const job of jobs) {
+    const started = now();
+    if (started >= deadline) {
+      results.push({ name: job.name, status: "skipped", ms: 0 });
+      console.warn(
+        JSON.stringify({ level: "warn", message: "cron job skipped: no time left", job: job.name }),
+      );
+      continue;
+    }
+    try {
+      try {
+        await job.run(deadline);
+      } catch (error) {
+        // D1 was busy for a moment: one more try after a short wait, if time is left.
+        if (!isOverloaded(error) || now() >= deadline) throw error;
+        await new Promise((resolve) => setTimeout(resolve, options.retryDelayMs ?? 2_000));
+        await job.run(deadline);
+      }
+      results.push({ name: job.name, status: "ok", ms: now() - started });
+    } catch (error) {
+      results.push({ name: job.name, status: "failed", ms: now() - started });
+      console.error(
+        JSON.stringify({ level: "error", message: "cron job failed", job: job.name, error: String(error) }),
+      );
+    }
+  }
+  return results;
+}
