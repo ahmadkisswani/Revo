@@ -637,7 +637,7 @@
 .update-bar {
   position: fixed;
   inset-inline: 12px;
-  bottom: calc(76px + env(safe-area-inset-bottom));
+  bottom: calc(var(--tabbar-space) + 10px);
   z-index: 60;
   display: flex;
   align-items: center;
@@ -672,4 +672,65 @@ body::before {
   height: env(safe-area-inset-top);
   background: var(--paper);
   pointer-events: none;
+}
+
+/* Floating tab bar on phones (like Instagram): a rounded glass pill above the content, icons
+   only (names stay for screen readers), the current tab in its own pill. Hidden inside a
+   conversation. Everything pinned to the bottom sits above it via --tabbar-space. */
+.shell {
+  --tabbar-space: calc(84px + env(safe-area-inset-bottom));
+}
+.shell--no-tabs {
+  --tabbar-space: env(safe-area-inset-bottom);
+}
+@media (max-width: 839px) {
+  .shell__main {
+    padding-bottom: var(--tabbar-space);
+  }
+  .shell .tabbar {
+    position: fixed;
+    left: 50%;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    z-index: 40;
+    width: min(calc(100% - 24px), 440px);
+    padding: 6px;
+    transform: translateX(-50%);
+    border: 1px solid rgb(255 255 255 / 0.08);
+    border-radius: 999px;
+    background: rgb(22 23 27 / 0.8);
+    backdrop-filter: blur(18px) saturate(1.6);
+    -webkit-backdrop-filter: blur(18px) saturate(1.6);
+    box-shadow: 0 10px 30px rgb(0 0 0 / 0.45);
+  }
+  .shell--no-tabs .tabbar {
+    display: none;
+  }
+  .shell .tabbar__link {
+    justify-content: center;
+    min-height: 52px;
+    padding: 0;
+    border-radius: 999px;
+    transition: background-color 0.15s ease;
+  }
+  .shell .tabbar__link[aria-current="page"] {
+    background: rgb(255 255 255 / 0.1);
+    color: var(--signal);
+  }
+  .shell .tabbar__link:focus-visible {
+    outline: 2px solid var(--signal);
+    outline-offset: -2px;
+  }
+  .tabbar__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+@media (min-width: 840px) {
+  .shell {
+    --tabbar-space: 0px;
+  }
 }

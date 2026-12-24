@@ -257,15 +257,25 @@ export function ChatPage() {
                   <MessageActions
                     anchor={acting.at}
                     preview={
-                      text ? (
-                        <p className="msg__bubble" dir="auto">
-                          {text}
-                        </p>
-                      ) : message.media[0] && message.media[0].kind !== "voice" ? (
-                        <img className="msg__media" src={message.media[0].url} alt="" />
-                      ) : (
-                        <span className="msg__bubble msg__bubble--voice">{t("voice.note")}</span>
-                      )
+                      // The same thing as in the chat: a shared card, the photo, a voice note or the text.
+                      <>
+                        {message.media.slice(0, 1).map((m) =>
+                          (m.kind === "post" || m.kind === "listing") && m.id ? (
+                            <SharedCard key={m.url} kind={m.kind} id={m.id} />
+                          ) : m.kind === "photo" || m.kind === "gif" ? (
+                            <RetryImage key={m.url} className="msg__media" src={m.url} alt="" />
+                          ) : (
+                            <span key={m.url} className="msg__bubble msg__bubble--voice">
+                              {t("voice.note")}
+                            </span>
+                          ),
+                        )}
+                        {text && (
+                          <p className="msg__bubble" dir="auto">
+                            {text}
+                          </p>
+                        )}
+                      </>
                     }
                     mine={mine}
                     text={text}
