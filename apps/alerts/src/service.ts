@@ -183,6 +183,11 @@ const GROUP_MAX = 50;
 const ACTORS = 3;
 /** "This week" = the 6 days before today. */
 const WEEK_DAYS = 6;
+/**
+ * The sections show a person's newest 1,000 alerts at most (ADR 0058), so a page costs the same for
+ * someone with 10 alerts and someone with a million. Older ones stay in the flat list.
+ */
+export const SECTIONS_LOOK_BACK = 1000;
 
 /** The UTC offset of a zone at an instant, in ms (local = utc + offset). */
 function offsetAt(ms: number, timeZone: string): number {
@@ -305,6 +310,7 @@ export async function listAlertSections(
     after: after && { section: after.section, latestAt: after.latestAt, key: after.key },
     limit: pageSize + 1,
     members: ACTORS,
+    lookBack: SECTIONS_LOOK_BACK,
   });
 
   // Rows come ordered by group; cut them into groups, then into sections.

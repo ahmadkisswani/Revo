@@ -1,4 +1,4 @@
-import type { AlertKind } from "@revo/contracts";
+import type { AlertKind, PushKind } from "@revo/contracts";
 import { newId, nowIso } from "@revo/server-kit";
 
 /** All SQL of the alerts service (layers rule, ADR 0052). No rules here: the service decides. */
@@ -101,6 +101,10 @@ export interface GroupedRow extends AlertRow {
  * A group = one section + one fold key + one block of `groupMax` alerts, newest first. Groups are
  * ordered by section, then their newest alert, then key — the cursor is a place in that order, so a
  * group is never split or repeated.
+ *
+ * Only the newest `lookBack` alerts (both tables together, up to `asOf`) are read (ADR 0058). Each
+ * table is read through its (recipient, time) index in that index's order, so the read stops there
+ * however many alerts a person has. `asOf` is fixed for all pages, so every page sees the same set.
  */
 export async function groupedPage(
   db: D1Database,
@@ -115,16 +119,23 @@ export async function groupedPage(
     after: { section: number; latestAt: string; key: string } | null;
     limit: number;
     members: number;
+    lookBack: number;
   },
 ): Promise<GroupedRow[]> {
   const { results } = await db
     .prepare(
       `WITH a AS (
-         SELECT ${COLUMNS}, NULL AS group_id, NULL AS group_name
-           FROM alerts WHERE recipient_id = ?1 AND created_at <= ?2
-         UNION ALL
-         SELECT id, kind, actor_id, actor_name, NULL, NULL, created_at, read_at, group_id, group_name
-           FROM group_alerts WHERE recipient_id = ?1 AND created_at <= ?2
+         SELECT * FROM (
+           SELECT * FROM (
+             SELECT ${COLUMNS}, NULL AS group_id, NULL AS group_name
+               FROM alerts WHERE recipient_id = ?1 AND created_at <= ?2
+               ORDER BY created_at DESC, id DESC LIMIT ?13)
+           UNION ALL
+           SELECT * FROM (
+             SELECT id, kind, actor_id, actor_name, NULL, NULL, created_at, read_at, group_id, group_name
+               FROM group_alerts WHERE recipient_id = ?1 AND created_at <= ?2
+               ORDER BY created_at DESC, id DESC LIMIT ?13)
+         ) ORDER BY created_at DESC, id DESC LIMIT ?13
        ),
        s AS (
          SELECT a.*,
@@ -175,6 +186,7 @@ export async function groupedPage(
       q.after?.key ?? "",
       q.limit,
       q.members,
+      q.lookBack,
     )
     .all<GroupedRow>();
   return results;
@@ -233,4 +245,122 @@ export async function insertGroupAlerts(
     ),
   );
   return people.map((_, i) => (written[i]?.meta.changes ?? 0) > 0);
+}
+
+// ---------------------------------------------------------------- phone notifications (ADR 0032)
+
+/** Saves a device for a person (a device that moves to another account belongs to the new one), keeping only their newest `keep`. */
+export async function saveSubscription(
+  db: D1Database,
+  me: string,
+  endpoint: string,
+  at: string,
+  keep: number,
+): Promise<void> {
+  await db.batch([
+    db
+      .prepare(
+        "INSERT INTO push_subscriptions (endpoint, account_id, created_at) VALUES (?, ?, ?) ON CONFLICT (endpoint) DO UPDATE SET account_id = excluded.account_id, created_at = excluded.created_at",
+      )
+      .bind(endpoint, me, at),
+    db
+      .prepare(
+        `DELETE FROM push_subscriptions WHERE account_id = ?1 AND endpoint NOT IN
+           (SELECT endpoint FROM push_subscriptions WHERE account_id = ?1 ORDER BY created_at DESC LIMIT ?2)`,
+      )
+      .bind(me, keep),
+  ]);
+}
+
+export async function deleteSubscription(db: D1Database, me: string, endpoint: string): Promise<void> {
+  await db
+    .prepare("DELETE FROM push_subscriptions WHERE endpoint = ? AND account_id = ?")
+    .bind(endpoint, me)
+    .run();
+}
+
+/** A device the push service says is gone, whoever it belonged to. */
+export async function deleteEndpoint(db: D1Database, endpoint: string): Promise<void> {
+  await db.prepare("DELETE FROM push_subscriptions WHERE endpoint = ?").bind(endpoint).run();
+}
+
+export async function subscriptionEndpoints(db: D1Database, me: string): Promise<string[]> {
+  const { results } = await db
+    .prepare("SELECT endpoint FROM push_subscriptions WHERE account_id = ?")
+    .bind(me)
+    .all<{ endpoint: string }>();
+  return results.map((row) => row.endpoint);
+}
+
+/** The saved settings as JSON text, or null when the person never changed them. */
+export async function prefsJson(db: D1Database, me: string): Promise<string | null> {
+  const row = await db
+    .prepare("SELECT prefs FROM push_settings WHERE account_id = ?")
+    .bind(me)
+    .first<{ prefs: string }>();
+  return row?.prefs ?? null;
+}
+
+export async function savePrefsJson(db: D1Database, me: string, prefs: string, at: string): Promise<void> {
+  await db
+    .prepare(
+      "INSERT INTO push_settings (account_id, prefs, updated_at) VALUES (?, ?, ?) ON CONFLICT (account_id) DO UPDATE SET prefs = excluded.prefs, updated_at = excluded.updated_at",
+    )
+    .bind(me, prefs, at)
+    .run();
+}
+
+export interface LatestNotice {
+  kind: PushKind;
+  actor: string;
+  url: string;
+  extra: string;
+}
+
+/** The newest notice of each kind, one row per person and kind. */
+export async function saveLatest(
+  db: D1Database,
+  people: string[],
+  notice: LatestNotice,
+  at: string,
+): Promise<void> {
+  await db.batch(
+    people.map((id) =>
+      db
+        .prepare(
+          `INSERT INTO push_latest (account_id, kind, actor, url, extra, created_at) VALUES (?, ?, ?, ?, ?, ?)
+           ON CONFLICT (account_id, kind) DO UPDATE SET actor = excluded.actor, url = excluded.url, extra = excluded.extra, created_at = excluded.created_at`,
+        )
+        .bind(id, notice.kind, notice.actor, notice.url, notice.extra, at),
+    ),
+  );
+}
+
+/** Takes the push slot of a person and kind if nothing was pushed since `since`. True = taken. */
+export async function claimPushSlot(
+  db: D1Database,
+  me: string,
+  kind: PushKind,
+  at: string,
+  since: string,
+): Promise<boolean> {
+  const claimed = await db
+    .prepare(
+      "UPDATE push_latest SET pushed_at = ? WHERE account_id = ? AND kind = ? AND (pushed_at IS NULL OR pushed_at <= ?)",
+    )
+    .bind(at, me, kind, since)
+    .run();
+  return claimed.meta.changes > 0;
+}
+
+export async function newestNotice(
+  db: D1Database,
+  me: string,
+): Promise<(LatestNotice & { created_at: string }) | null> {
+  return db
+    .prepare(
+      "SELECT kind, actor, url, extra, created_at FROM push_latest WHERE account_id = ? ORDER BY created_at DESC LIMIT 1",
+    )
+    .bind(me)
+    .first<LatestNotice & { created_at: string }>();
 }

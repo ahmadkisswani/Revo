@@ -105,6 +105,14 @@ describe("layers", () => {
     ).toEqual([]);
   });
 
+  it("keeps SQL of the alerts Worker in its repository.ts only (ADR 0058)", () => {
+    const ALERTS = join(__dirname, "../../alerts/src");
+    const offenders = readdirSync(ALERTS)
+      .filter((f) => f.endsWith(".ts") && f !== "repository.ts")
+      .filter((f) => /\.prepare\(|\.batch\(/.test(read(ALERTS, f)));
+    expect(offenders).toEqual([]);
+  });
+
   // ADR 0056 (split-auth): auth and reports follow the layers rule. These checks start once that
   // work is in (auth/actions.ts is part of it), so ADR 0056 and 0057 pass in any merge order.
   it.runIf(exists(MODULES, "auth", "actions.ts"))(
