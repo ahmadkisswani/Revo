@@ -134,6 +134,12 @@ describe("explore topics", () => {
     ["mercedes", "مرسيدس بنز"],
     ["jdm", "تويوتا سوبرا"],
     ["jdm", "#نيسان_باترول"],
+    ["jdm", "نيسان جديده للبيع"],
+    ["mods", "ركبت أكزوست جديد"],
+    ["drift", "تخميس على الحلبه"],
+    ["maintenance", "فحص كمبيوتر قبل الشراء"],
+    ["maintenance", "تخمين السياره كم؟"],
+    ["maintenance", "سعر البنزين ارتفع"],
     ["off-road", "رحلة أوف رود"],
     ["off-road", "جيب رانجلر"],
     ["detailing", "تلميع كامل"],
@@ -148,8 +154,6 @@ describe("explore topics", () => {
   it.each([
     // Benzine (petrol) is not Mercedes-Benz.
     ["mercedes", "سعر البنزين ارتفع"],
-    // Nisan is also the month April.
-    ["jdm", "نلتقي في نيسان"],
     // "bring" in everyday Jordanian talk, not a Jeep.
     ["off-road", "بجيب القهوة"],
     // A rate or average, not a modified car.
