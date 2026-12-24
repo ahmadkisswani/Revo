@@ -2,7 +2,7 @@ import { UpdateBar } from "../components/UpdateBar";
 import { BirthYearPrompt } from "../components/BirthYearPrompt";
 import { useChatUnread } from "../api/chats";
 import { Suspense } from "react";
-import { NavLink, Outlet } from "react-router";
+import { NavLink, Outlet, useLocation } from "react-router";
 import { useUnreadAlerts } from "../api/alerts";
 import { useLiveUpdates } from "../api/live";
 import { useUnreadCount } from "../api/market";
@@ -26,6 +26,9 @@ const TABS: { to: string; label: MessageKey; icon: IconName }[] = [
  */
 export function AppShell() {
   const { t } = useI18n();
+  const { pathname } = useLocation();
+  // Inside a conversation the message box gets the whole bottom, like other chat apps.
+  const inConversation = /^\/(chats|inbox)\/[^/]+$/.test(pathname);
   useLiveUpdates();
   const unreadMessages = useUnreadCount();
   const unreadChats = useChatUnread();
@@ -37,7 +40,7 @@ export function AppShell() {
     "/alerts": unreadAlerts.data,
   };
   return (
-    <div className="app-frame shell">
+    <div className={`app-frame shell${inConversation ? " shell--no-tabs" : ""}`}>
       <main className="page shell__main">
         <SuspendedBanner />
         <Suspense fallback={<div className="page__body" aria-busy="true" />}>
@@ -59,7 +62,7 @@ export function AppShell() {
                 <span className="tabbar__badge">{Math.min(badges[tab.to]!, 99)}</span>
               )}
             </span>
-            {t(tab.label)}
+            <span className="tabbar__label">{t(tab.label)}</span>
           </NavLink>
         ))}
       </nav>

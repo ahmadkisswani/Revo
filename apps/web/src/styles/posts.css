@@ -155,7 +155,7 @@ a.post__action:hover {
 }
 .comment-form {
   position: sticky;
-  bottom: calc(60px + env(safe-area-inset-bottom));
+  bottom: var(--tabbar-space);
   padding-block: var(--space-3);
   background: var(--paper);
 }
@@ -383,7 +383,7 @@ a.avatar {
 .install-hint {
   position: fixed;
   inset-inline: var(--space-3);
-  bottom: calc(72px + env(safe-area-inset-bottom));
+  bottom: calc(var(--tabbar-space) + 10px);
   z-index: 20;
   display: flex;
   gap: var(--space-3);
@@ -1979,7 +1979,7 @@ img.msg__media--gif {
   all: unset;
   position: fixed;
   inset-inline-end: 16px;
-  bottom: calc(150px + env(safe-area-inset-bottom));
+  bottom: calc(var(--tabbar-space) + 90px);
   z-index: 30;
   display: grid;
   place-items: center;
@@ -2018,6 +2018,7 @@ img.msg__media--gif {
 }
 .msg-actions__preview {
   position: fixed;
+  gap: 4px;
   display: flex;
   flex-direction: column;
   align-items: flex-end;

@@ -548,7 +548,7 @@
 }
 .composer {
   position: sticky;
-  bottom: calc(60px + env(safe-area-inset-bottom));
+  bottom: var(--tabbar-space);
   padding: var(--space-3) var(--space-4);
   border-top: 1px solid var(--line);
   background: var(--paper);
@@ -697,9 +697,10 @@
   }
 }
 
-/* Chats: the conversation fills the screen, so the typing box sits at the bottom above the tabs. */
+/* Chats: the conversation fills the screen, so the typing box sits at the very bottom (the tab
+   bar hides inside a conversation). */
 .thread {
-  min-height: calc(100dvh - 60px - env(safe-area-inset-bottom));
+  min-height: calc(100dvh - var(--tabbar-space));
 }
 .thread__who.chat__who {
   flex-direction: row;
