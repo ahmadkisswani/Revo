@@ -32,7 +32,8 @@ export function fakeD1() {
       return sqlite.prepare(this.sql);
     }
     exec() {
-      if (isRead(this.sql)) return { results: this.raw().all(...this.values), success: true, meta: { changes: 0 } };
+      if (isRead(this.sql))
+        return { results: this.raw().all(...this.values), success: true, meta: { changes: 0 } };
       const out = this.raw().run(...this.values);
       return { results: [], success: true, meta: { changes: Number(out.changes) } };
     }

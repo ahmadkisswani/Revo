@@ -157,9 +157,7 @@ export async function openAiReview(
   env: OpenAiEnv,
   text: string,
 ): Promise<{ flags: string[]; scores: Record<string, number> } | undefined> {
-  const result = (await askRaw(env, [{ type: "text", text }])) as
-    | (OpenAiResult & { category_scores?: Record<string, number> })
-    | undefined;
+  const result = await askRaw(env, [{ type: "text", text }]);
   if (!result) return undefined;
   const flags = Object.entries(result.categories ?? {})
     .filter(([, on]) => on)

@@ -195,7 +195,9 @@ export async function answerAppeals(env: Env, limit: number, deadline?: number, 
   const answers = await env.MODERATION.answerAppeals(limit, deadline, accountId);
   for (const answer of answers) {
     for (const r of answer.restore)
-      await restoreReported(env, r.kind, r.targetId).catch((error) => logError("Restore failed", error, r.kind));
+      await restoreReported(env, r.kind, r.targetId).catch((error) =>
+        logError("Restore failed", error, r.kind),
+      );
     await env.ALERTS.notify([answer.accountId], {
       kind: "appeal",
       url: "/home",

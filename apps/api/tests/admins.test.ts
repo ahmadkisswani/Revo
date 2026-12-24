@@ -55,10 +55,10 @@ describe("admins (ADR 0048)", () => {
     expect((await helper.client.call("POST", "/admin/suspend", { accountId: boss.id, days: 3 })).status).toBe(
       403,
     );
-    // A normal person can still be suspended by an admin.
+    // Nor a normal person: the AI decides, admins can't act on cases (ADR 0067).
     expect(
       (await helper.client.call("POST", "/admin/suspend", { accountId: other.id, days: 3 })).status,
-    ).toBe(204);
+    ).toBe(403);
 
     // The super admin can't be added as an admin or removed.
     expect((await boss.client.call("POST", "/admin/admins", { email: "admin@test.revo" })).status).toBe(409);

@@ -58,19 +58,19 @@ const emergency = (input: {
   why: string;
   by: string;
 }): DecisionInsert => ({
-    source: "admin",
-    parentId: null,
-    reason: "admin",
-    category: null,
-    content: null,
-    account: null,
-    until: null,
-    flags: [],
-    scores: {},
-    reporters: 0,
-    reportedAt: null,
-    ...input,
-  });
+  source: "admin",
+  parentId: null,
+  reason: "admin",
+  category: null,
+  content: null,
+  account: null,
+  until: null,
+  flags: [],
+  scores: {},
+  reporters: 0,
+  reportedAt: null,
+  ...input,
+});
 
 /** Closes every open report about one thing, and writes it in the log. */
 export async function closeReports(

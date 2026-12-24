@@ -94,7 +94,10 @@ describe("the AI's decision table (ADR 0067)", () => {
 
   it("child sexual content: an immediate ban", () => {
     expect(
-      decideReport(facts({ reasons: ["spam"], flags: ["sexual/minors"], scores: { "sexual/minors": 0.8 } }), clean),
+      decideReport(
+        facts({ reasons: ["spam"], flags: ["sexual/minors"], scores: { "sexual/minors": 0.8 } }),
+        clean,
+      ),
     ).toMatchObject({ rule: "R1-child", category: "child", account: "ban", outcome: "banned" });
   });
 
@@ -125,7 +128,10 @@ describe("the AI's decision table (ADR 0067)", () => {
 
   it("someone saying they are struggling is never punished", () => {
     expect(
-      decideReport(facts({ reasons: ["other"], flags: ["self-harm/intent"], scores: { "self-harm/intent": 0.9 } }), clean),
+      decideReport(
+        facts({ reasons: ["other"], flags: ["self-harm/intent"], scores: { "self-harm/intent": 0.9 } }),
+        clean,
+      ),
     ).toMatchObject({ rule: "R9-care", content: "keep", account: "none", outcome: "no_action" });
   });
 
@@ -159,7 +165,9 @@ describe("the AI's decision table (ADR 0067)", () => {
       account: "strike",
     });
     // Fewer than 3 different people: waits for more.
-    expect(decideReport(facts({ reasons: ["spam"], reporters: 2 }), { ...clean, accountAgeDays: 2 })).toMatchObject({
+    expect(
+      decideReport(facts({ reasons: ["spam"], reporters: 2 }), { ...clean, accountAgeDays: 2 }),
+    ).toMatchObject({
       outcome: "no_action",
     });
     // An old account: needs the pattern (3+ of its things each reported by 2+ people).

@@ -913,29 +913,6 @@ export const reportInput = z.object({
 });
 export type ReportInput = z.infer<typeof reportInput>;
 
-export interface ReportGroup {
-  kind: (typeof REPORT_KINDS)[number];
-  targetId: string;
-  parentId: string | null;
-  ownerId: string;
-  snippet: string;
-  count: number;
-  reasons: string[];
-  firstAt: string;
-  notes: string;
-  /** What the AI check said (ADR 0046); null until it has looked. */
-  ai: { verdict: "flagged" | "clean"; flags: string[] } | null;
-}
-
-export interface AppealItem {
-  id: string;
-  accountId: string;
-  text: string;
-  createdAt: string;
-  suspendedUntil: string | null;
-  strikes: number;
-}
-
 /** Phone notifications (ADR 0032). */
 export const PUSH_KINDS = [
   "like",
@@ -1256,7 +1233,16 @@ export interface AiDecision {
   reason: string;
   /** What was found (words, harassment, threat, hate, sexual, child, violence, self-harm, spam, scam). */
   category: string | null;
-  outcome: "removed" | "strike" | "warned" | "suspended" | "banned" | "no_action" | "accepted" | "rejected" | "undone";
+  outcome:
+    | "removed"
+    | "strike"
+    | "warned"
+    | "suspended"
+    | "banned"
+    | "no_action"
+    | "accepted"
+    | "rejected"
+    | "undone";
   content: "removed" | "kept" | "restored" | null;
   account: "none" | "strike" | "warning" | "suspension" | "ban" | "lifted" | null;
   until: string | null;

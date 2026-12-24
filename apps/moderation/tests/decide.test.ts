@@ -15,7 +15,11 @@ beforeEach(() => {
   d1 = fakeD1();
   model = fakeModel();
   vi.stubGlobal("fetch", model.fetcher);
-  env = { MODERATION_DB: d1.db, OPENAI_API_KEY: "test-key", OPENAI_MODERATION_URL: "http://fake/v1/moderations" };
+  env = {
+    MODERATION_DB: d1.db,
+    OPENAI_API_KEY: "test-key",
+    OPENAI_MODERATION_URL: "http://fake/v1/moderations",
+  };
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -27,7 +31,15 @@ async function report(
   reporter = `r${++n}`,
   kind: "post" | "listing" = "post",
 ) {
-  await addReport(env, { reporterId: reporter, kind, targetId, parentId: null, ownerId: "owner", snippet: body, reason });
+  await addReport(env, {
+    reporterId: reporter,
+    kind,
+    targetId,
+    parentId: null,
+    ownerId: "owner",
+    snippet: body,
+    reason,
+  });
 }
 
 /** One AI run on one thing, the way the API does it: plan, (take down), apply. */
@@ -83,7 +95,9 @@ describe("the AI decides reports (ADR 0067)", () => {
     model.flag("BULLY", { harassment: 0.9 });
     const ended = new Date(Date.now() - 10 * 86_400_000).toISOString();
     d1.sqlite
-      .prepare("INSERT INTO actions (id, account_id, kind, until, created_at) VALUES ('a0', 'owner', 'suspension', ?, ?)")
+      .prepare(
+        "INSERT INTO actions (id, account_id, kind, until, created_at) VALUES ('a0', 'owner', 'suspension', ?, ?)",
+      )
       .run(ended, ended);
     await report("p1", "BULLY");
     expect(await decide("p1")).toMatchObject({ rule: "R5-after-suspension", account: "ban" });
@@ -93,7 +107,11 @@ describe("the AI decides reports (ADR 0067)", () => {
   it("threats and hate suspend at once; child abuse bans at once", async () => {
     model.flag("THREAT", { "harassment/threatening": 0.92 });
     await report("p1", "I will THREAT you", "other");
-    expect(await decide("p1")).toMatchObject({ rule: "R2-severe", category: "threat", account: "suspension" });
+    expect(await decide("p1")).toMatchObject({
+      rule: "R2-severe",
+      category: "threat",
+      account: "suspension",
+    });
     model.flag("MINOR", { "sexual/minors": 0.9 });
     await report("p2", "MINOR", "spam");
     expect(await decide("p2")).toMatchObject({ rule: "R1-child", account: "ban" });
@@ -183,7 +201,10 @@ describe("the AI answers appeals (ADR 0067)", () => {
     await suspendedFor("WORDY");
     await addAppeal(env, "owner", "Please look again at my account");
     expect(await answerAppeals(env, 10)).toMatchObject([{ accepted: false }]);
-    expect((await decisionLog(env)).decisions[0]).toMatchObject({ outcome: "rejected", rule: "A3-confirmed" });
+    expect((await decisionLog(env)).decisions[0]).toMatchObject({
+      outcome: "rejected",
+      rule: "A3-confirmed",
+    });
     expect(suspendedUntil()).not.toBeNull();
 
     model.flag("WORDY", { hate: 0.1 });

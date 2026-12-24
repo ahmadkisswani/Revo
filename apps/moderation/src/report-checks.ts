@@ -1,12 +1,6 @@
 import type { CheckEnv } from "./check";
 import { openAiReview } from "./openai";
-import {
-  applyReportRows,
-  BANNED_UNTIL,
-  historyRow,
-  openTargets,
-  reportCaseRow,
-} from "./repository";
+import { applyReportRows, BANNED_UNTIL, historyRow, openTargets, reportCaseRow } from "./repository";
 import { decideReport, RULE_WINDOW_DAYS, type ReportDecision } from "./rules";
 import { hasBadWords } from "./words";
 
@@ -73,7 +67,11 @@ export async function planReport(
     }
   }
   const now = Date.now();
-  const history = await historyRow(env, row.owner_id, new Date(now - RULE_WINDOW_DAYS * DAY_MS).toISOString());
+  const history = await historyRow(
+    env,
+    row.owner_id,
+    new Date(now - RULE_WINDOW_DAYS * DAY_MS).toISOString(),
+  );
   const reasons = row.reasons.split(",");
   const decision = decideReport(
     { kind, reasons, reporters: row.reporters, flags, scores, badWords },

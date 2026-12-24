@@ -1325,10 +1325,6 @@ button.topbar__back {
   font-size: 0.85rem;
   opacity: 0.8;
 }
-.queue__snippet {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
 .suspended-banner p {
   margin: 0 0 8px;
 }
@@ -3013,4 +3009,88 @@ aside .suggest {
 .inbox .group-search {
   min-height: 44px;
   padding-block: 0;
+}
+
+/* The AI's decisions, a read-only log (ADR 0067). */
+.decisions__lead {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  line-height: 1.45;
+}
+.decisions__lead svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--signal-ink);
+}
+.decision__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  opacity: 1;
+}
+.decision__time {
+  margin-inline-start: auto;
+  color: var(--muted);
+}
+.decision__outcome {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-soft);
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.decision__outcome--removed,
+.decision__outcome--strike,
+.decision__outcome--warned {
+  color: var(--signal-ink);
+}
+.decision__outcome--suspended,
+.decision__outcome--banned {
+  color: var(--danger);
+}
+.decision__outcome--accepted,
+.decision__outcome--undone {
+  color: var(--focus);
+}
+.decision__rule {
+  margin: 0;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.decision__scores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.decision__scores span {
+  padding: 1px 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.decision--undone .decision__rule {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+.decision__undo {
+  justify-self: start;
+  min-height: 44px;
+}
+.decisions__emergency {
+  border: 1px dashed var(--danger);
+}
+.decisions__emergency h2 {
+  color: var(--danger);
+}
+.decisions__emergency label {
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
 }

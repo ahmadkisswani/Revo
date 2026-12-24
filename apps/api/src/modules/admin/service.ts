@@ -60,10 +60,7 @@ export async function overview(env: Env): Promise<AdminOverview> {
 /** The AI's decisions with the names of the people involved (ADR 0067): a read-only log. */
 export async function decisionLog(env: Env, role: AdminRole): Promise<AiDecisionLog> {
   const log = await env.MODERATION.decisionLog(100);
-  const names = await displayNames(
-    env,
-    log.decisions.map((d) => d.ownerId).filter(Boolean),
-  );
+  const names = await displayNames(env, log.decisions.map((d) => d.ownerId).filter(Boolean));
   const canUndo = role === "super";
   return {
     decisions: log.decisions.map((d) => ({

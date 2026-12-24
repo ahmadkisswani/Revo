@@ -1,4 +1,4 @@
-import type { AppealItem, ReportGroup, ReportInput } from "@revo/contracts";
+import type { AiDecisionLog, ReportInput } from "@revo/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
 
@@ -7,46 +7,22 @@ export function useReport() {
   return useMutation({ mutationFn: (input: ReportInput) => api<void>("POST", "/reports", input) });
 }
 
-export interface ReportQueue {
-  reports: (ReportGroup & { ownerName: string })[];
-  appeals: (AppealItem & { name: string })[];
-}
-
-export function useReportQueue() {
+/** Admin: the AI's decisions, a read-only log (ADR 0067). */
+export function useDecisionLog() {
   return useQuery({
     queryKey: ["admin", "reports"],
-    queryFn: () => api<ReportQueue>("GET", "/admin/reports"),
+    queryFn: () => api<AiDecisionLog>("GET", "/admin/reports"),
   });
 }
 
-function useAdminAction<I>(path: (input: I) => string, body: (input: I) => unknown) {
+/** Super admin only, emergency: reverses one AI decision. */
+export function useUndoDecision() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: I) => api<void>("POST", path(input), body(input)),
+    mutationFn: (id: string) => api<void>("POST", `/admin/decisions/${encodeURIComponent(id)}/undo`),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin", "reports"] }),
   });
 }
-
-export const useDecideReport = () =>
-  useAdminAction(
-    () => "/admin/reports/decide",
-    (r: {
-      kind: ReportGroup["kind"];
-      targetId: string;
-      parentId: string | null;
-      action: "remove" | "dismiss";
-    }) => r,
-  );
-export const useSuspend = () =>
-  useAdminAction(
-    () => "/admin/suspend",
-    (s: { accountId: string; days: number }) => s,
-  );
-export const useDecideAppeal = () =>
-  useAdminAction(
-    (a: { id: string; accept: boolean }) => `/admin/appeals/${encodeURIComponent(a.id)}`,
-    (a) => ({ accept: a.accept }),
-  );
 
 export function useMyAppeal(enabled: boolean) {
   return useQuery({
@@ -64,11 +40,12 @@ export function useAppeal() {
   });
 }
 
-/** Admin: runs the AI check on open reports now (ADR 0046); it also runs every 5 minutes. */
+/** Admin: runs the AI on what waits now (ADR 0067); it also runs every 5 minutes. */
 export function useCheckReportsNow() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: () => api<{ removed: number }>("POST", "/admin/reports/check"),
+    mutationFn: () =>
+      api<{ removed: number; decided: number; appeals: number }>("POST", "/admin/reports/check"),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin", "reports"] }),
   });
 }

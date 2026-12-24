@@ -29,7 +29,18 @@ export async function insertReport(
     `INSERT INTO reports (id, reporter_id, kind, target_id, parent_id, owner_id, reason, note, snippet, created_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (reporter_id, kind, target_id) DO NOTHING`,
   )
-    .bind(newId(), r.reporterId, r.kind, r.targetId, r.parentId, r.ownerId, r.reason, r.note, r.snippet, nowIso())
+    .bind(
+      newId(),
+      r.reporterId,
+      r.kind,
+      r.targetId,
+      r.parentId,
+      r.ownerId,
+      r.reason,
+      r.note,
+      r.snippet,
+      nowIso(),
+    )
     .run();
 }
 
@@ -76,7 +87,9 @@ export interface HistoryRow {
 export async function historyRow(env: Env, accountId: string, since: string): Promise<HistoryRow> {
   const db = env.MODERATION_DB;
   const [strikes, suspensions, spam] = await db.batch([
-    db.prepare("SELECT COUNT(*) AS n FROM strikes WHERE account_id = ? AND created_at > ?").bind(accountId, since),
+    db
+      .prepare("SELECT COUNT(*) AS n FROM strikes WHERE account_id = ? AND created_at > ?")
+      .bind(accountId, since),
     db
       .prepare(
         "SELECT COUNT(*) AS n, MAX(until) AS last_until FROM actions WHERE account_id = ? AND kind = 'suspension'",
@@ -294,12 +307,8 @@ export async function applyUndoRows(env: Env, original: DecisionRow, undo: Decis
   const db = env.MODERATION_DB;
   const notYet = "NOT EXISTS (SELECT 1 FROM decisions WHERE undoes = ?)";
   const results = await db.batch([
-    db
-      .prepare(`DELETE FROM strikes WHERE id = ? AND ${notYet}`)
-      .bind(original.strike_id ?? "", original.id),
-    db
-      .prepare(`DELETE FROM actions WHERE id = ? AND ${notYet}`)
-      .bind(original.action_id ?? "", original.id),
+    db.prepare(`DELETE FROM strikes WHERE id = ? AND ${notYet}`).bind(original.strike_id ?? "", original.id),
+    db.prepare(`DELETE FROM actions WHERE id = ? AND ${notYet}`).bind(original.action_id ?? "", original.id),
     decisionStatement(env, { ...undo, undoes: original.id }, notYet, [original.id]),
   ]);
   return (results[2]!.meta.changes ?? 0) > 0;
@@ -309,7 +318,9 @@ export async function applyUndoRows(env: Env, original: DecisionRow, undo: Decis
 export async function waitingCounts(env: Env): Promise<{ reports: number; appeals: number }> {
   const db = env.MODERATION_DB;
   const [reports, appeals] = await db.batch([
-    db.prepare("SELECT COUNT(*) AS n FROM (SELECT 1 FROM reports WHERE status = 'open' GROUP BY kind, target_id)"),
+    db.prepare(
+      "SELECT COUNT(*) AS n FROM (SELECT 1 FROM reports WHERE status = 'open' GROUP BY kind, target_id)",
+    ),
     db.prepare("SELECT COUNT(*) AS n FROM appeals WHERE status = 'open'"),
   ]);
   return {
@@ -357,7 +368,9 @@ export function openAppealOf(env: Env, accountId: string) {
 }
 
 export async function insertAppeal(env: Env, accountId: string, text: string) {
-  await env.MODERATION_DB.prepare("INSERT INTO appeals (id, account_id, text, created_at) VALUES (?, ?, ?, ?)")
+  await env.MODERATION_DB.prepare(
+    "INSERT INTO appeals (id, account_id, text, created_at) VALUES (?, ?, ?, ?)",
+  )
     .bind(newId(), accountId, text, nowIso())
     .run();
 }
@@ -447,7 +460,9 @@ export async function answerAppealRows(
   statements.push(decisionStatement(env, decision, open, [appealId]));
   statements.push(
     db
-      .prepare("UPDATE appeals SET status = ?, decided_at = ?, decided_by = ? WHERE id = ? AND status = 'open'")
+      .prepare(
+        "UPDATE appeals SET status = ?, decided_at = ?, decided_by = ? WHERE id = ? AND status = 'open'",
+      )
       .bind(accept ? "accepted" : "rejected", nowIso(), decision.by, appealId),
   );
   const results = await db.batch(statements);
@@ -456,11 +471,15 @@ export async function answerAppealRows(
 
 /** The super admin's emergency answer: lifts every running suspension when accepted. */
 export async function decideAppealRow(env: Env, id: string, accept: boolean, by: string) {
-  const row = await env.MODERATION_DB.prepare("SELECT account_id FROM appeals WHERE id = ? AND status = 'open'")
+  const row = await env.MODERATION_DB.prepare(
+    "SELECT account_id FROM appeals WHERE id = ? AND status = 'open'",
+  )
     .bind(id)
     .first<{ account_id: string }>();
   if (!row) return null;
-  await env.MODERATION_DB.prepare("UPDATE appeals SET status = ?, decided_at = ?, decided_by = ? WHERE id = ?")
+  await env.MODERATION_DB.prepare(
+    "UPDATE appeals SET status = ?, decided_at = ?, decided_by = ? WHERE id = ?",
+  )
     .bind(accept ? "accepted" : "rejected", nowIso(), by, id)
     .run();
   if (accept) await endSuspensionRows(env, row.account_id);
