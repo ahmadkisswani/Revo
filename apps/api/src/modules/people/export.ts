@@ -1,4 +1,11 @@
 import type { Env } from "../../env";
+import { personalAnalyticsData } from "../../lib/analytics";
+import { personalAccountData } from "../auth/public";
+import { personalChatsData } from "../chats/public";
+import { personalGarageData } from "../garage/public";
+import { personalGroupsData } from "../groups/public";
+import { personalMarketData } from "../market/public";
+import { personalPostsData } from "../posts/public";
 import { personalDataRows } from "./repository";
 
 /**
@@ -12,8 +19,23 @@ type Row = Record<string, unknown>;
 const clean = (rows: Row[]) =>
   rows.map((row) => Object.fromEntries(Object.entries(row).filter(([key]) => !SECRET.test(key))));
 
+/** Each module gives its own part (ADR 0057); people only reads its own database. */
+async function gather(env: Env, me: string) {
+  const [auth, people, garage, posts, market, chats, groups, analytics] = await Promise.all([
+    personalAccountData(env, me),
+    personalDataRows(env, me),
+    personalGarageData(env, me),
+    personalPostsData(env, me),
+    personalMarketData(env, me),
+    personalChatsData(env, me),
+    personalGroupsData(env, me),
+    personalAnalyticsData(env, me),
+  ]);
+  return { ...auth, ...people, ...garage, ...posts, ...market, ...chats, ...groups, ...analytics };
+}
+
 export async function exportMyData(env: Env, me: string) {
-  const rows = await personalDataRows(env, me);
+  const rows = await gather(env, me);
   const {
     account,
     signInMethods,

@@ -135,3 +135,12 @@ export async function sameCarOwnerRows(env: Env, me: string, others: string[]) {
     .all<{ owner_id: string; title: string }>();
   return results;
 }
+
+// ---------------------------------------------------------------- data export (ADR 0057)
+
+/** Someone's own cars, as stored ("download my data"). */
+export const personalCarRows = (env: Env, me: string) =>
+  env.GARAGE_DB.prepare("SELECT * FROM cars WHERE owner_id = ?")
+    .bind(me)
+    .all<Record<string, unknown>>()
+    .then((r) => r.results);
