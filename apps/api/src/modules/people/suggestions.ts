@@ -31,7 +31,7 @@ async function candidates(env: Env, me: string): Promise<Pick[]> {
       .then((r) => r.results),
     db
       .prepare(
-        "SELECT id FROM profiles WHERE id != ? ORDER BY followers_count DESC, created_at DESC LIMIT 30",
+        "SELECT id FROM profiles WHERE id != ? AND hidden_at IS NULL ORDER BY followers_count DESC, created_at DESC LIMIT 30",
       )
       .bind(me)
       .all<{ id: string }>()

@@ -1,3 +1,4 @@
+import { WelcomeBack } from "../components/WelcomeBack";
 import { UpdateBar } from "../components/UpdateBar";
 import { BirthYearPrompt } from "../components/BirthYearPrompt";
 import { useChatUnread } from "../api/chats";
@@ -49,6 +50,7 @@ export function AppShell() {
         <InstallHint />
         <BirthYearPrompt />
         <UpdateBar />
+        <WelcomeBack />
       </main>
       <nav className="tabbar" aria-label={t("tabs.main")}>
         <span className="tabbar__brand wordmark" aria-hidden="true">

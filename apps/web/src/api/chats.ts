@@ -1,3 +1,4 @@
+import { useI18n } from "../i18n";
 import type { ChatMessage, ChatSummary, ChatThread, ShareInput, ShareResult } from "@revo/contracts";
 import { CLIENT_HEADER, CLIENT_HEADER_VALUE, type ApiProblem } from "@revo/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -7,11 +8,22 @@ import { useSafetyNet } from "./live";
 const CHATS = ["chats"] as const;
 
 /** Your chats, or the requests waiting for your answer (ADR 0029). */
+/** Someone whose account was deleted (or waits to be) comes back with no name (ADR 0043). */
+function useNamed() {
+  const { t } = useI18n();
+  return (chat: ChatSummary): ChatSummary =>
+    chat.with.name
+      ? chat
+      : { ...chat, with: { ...chat.with, name: t("chat.deletedAccount"), avatarUrl: null } };
+}
+
 export function useChats(box: "inbox" | "requests") {
   const every = useSafetyNet(60_000);
+  const named = useNamed();
   return useQuery({
     queryKey: [...CHATS, "list", box],
     queryFn: () => api<{ chats: ChatSummary[] }>("GET", `/chats?box=${box}`).then((r) => r.chats),
+    select: (chats) => chats.map(named),
     refetchInterval: every,
   });
 }
@@ -27,9 +39,11 @@ export function useChatUnread() {
 
 export function useChat(id: string) {
   const every = useSafetyNet(20_000);
+  const named = useNamed();
   return useQuery({
     queryKey: [...CHATS, "thread", id],
     queryFn: () => api<ChatThread>("GET", `/chats/${id}`),
+    select: (thread) => ({ ...thread, chat: named(thread.chat) }),
     refetchInterval: every,
   });
 }

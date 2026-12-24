@@ -143,7 +143,9 @@ function decodeCursor(cursor: string | undefined): { createdAt: string; id: stri
 }
 
 async function findListingRow(env: Env, id: string): Promise<ListingRow> {
-  const row = await env.MARKET_DB.prepare(`SELECT ${LISTING_COLUMNS} FROM listings WHERE id = ?`)
+  const row = await env.MARKET_DB.prepare(
+    `SELECT ${LISTING_COLUMNS} FROM listings WHERE id = ? AND hidden_at IS NULL`,
+  )
     .bind(id)
     .first<ListingRow>();
   if (!row) throw ApiError.notFound("No such listing");
@@ -236,7 +238,7 @@ export async function browseListings(
     cursor?: string;
   },
 ): Promise<ListingPage> {
-  const where = ["status = 'active'"];
+  const where = ["status = 'active'", "hidden_at IS NULL"];
   const params: (string | number)[] = [];
   if (filters.kind) {
     where.push("kind = ?");
@@ -299,7 +301,7 @@ export async function getListing(env: Env, id: string): Promise<Listing> {
 /** What a person has on the market now (their profile page). */
 export async function activeListingsBy(env: Env, sellerId: string): Promise<Listing[]> {
   const { results } = await env.MARKET_DB.prepare(
-    `SELECT ${LISTING_COLUMNS} FROM listings WHERE seller_id = ? AND status = 'active' ORDER BY created_at DESC LIMIT 50`,
+    `SELECT ${LISTING_COLUMNS} FROM listings WHERE seller_id = ? AND status = 'active' AND hidden_at IS NULL ORDER BY created_at DESC LIMIT 50`,
   )
     .bind(sellerId)
     .all<ListingRow>();
@@ -571,7 +573,7 @@ export async function removeListingPhoto(
 export async function listingsByIds(env: Env, ids: string[]): Promise<Listing[]> {
   if (ids.length === 0) return [];
   const { results } = await env.MARKET_DB.prepare(
-    `SELECT ${LISTING_COLUMNS} FROM listings WHERE status = 'active' AND id IN (${ids.map(() => "?").join(",")})`,
+    `SELECT ${LISTING_COLUMNS} FROM listings WHERE status = 'active' AND hidden_at IS NULL AND id IN (${ids.map(() => "?").join(",")})`,
   )
     .bind(...ids)
     .all<ListingRow>();
@@ -600,7 +602,7 @@ const toSearchDoc = (row: SearchRow): SearchDoc => ({
 /** What search keeps for one listing, or null once it is closed. */
 export async function listingSearchDoc(env: Env, id: string): Promise<SearchDoc | null> {
   const row = await env.MARKET_DB.prepare(
-    `SELECT ${SEARCH_COLUMNS} FROM listings WHERE id = ? AND status = 'active'`,
+    `SELECT ${SEARCH_COLUMNS} FROM listings WHERE id = ? AND status = 'active' AND hidden_at IS NULL`,
   )
     .bind(id)
     .first<SearchRow>();
@@ -609,7 +611,7 @@ export async function listingSearchDoc(env: Env, id: string): Promise<SearchDoc 
 
 export async function listingSearchDocs(env: Env, after: string | null, limit: number) {
   const { results } = await env.MARKET_DB.prepare(
-    `SELECT ${SEARCH_COLUMNS} FROM listings WHERE status = 'active' AND (?1 IS NULL OR created_at || '|' || id > ?1)
+    `SELECT ${SEARCH_COLUMNS} FROM listings WHERE status = 'active' AND hidden_at IS NULL AND (?1 IS NULL OR created_at || '|' || id > ?1)
       ORDER BY created_at, id LIMIT ?2`,
   )
     .bind(after, limit)

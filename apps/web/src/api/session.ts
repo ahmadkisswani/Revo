@@ -41,7 +41,7 @@ export function useSignIn() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: SignInInput) => api<SessionUser>("POST", "/auth/sign-in", input),
-    onSuccess: (user) => (queryClient.setQueryData(SESSION_KEY, user), rememberAccount()),
+    onSuccess: (user) => (queryClient.setQueryData(SESSION_KEY, user), rememberAccount(user)),
   });
 }
 
@@ -92,9 +92,14 @@ export function useResetPassword() {
  * leads with "Sign in" instead of "Create your account".
  */
 const HAD_ACCOUNT = "revo.hadAccount";
-export function rememberAccount() {
+/** Signing in cancelled a deletion (ADR 0043): Home says "welcome back" once. */
+export const WELCOME_BACK = "revo.welcomeBack";
+
+export function rememberAccount(user?: object) {
   try {
     localStorage.setItem(HAD_ACCOUNT, "1");
+    if (user && "deletionCancelled" in user && user.deletionCancelled)
+      sessionStorage.setItem(WELCOME_BACK, "1");
   } catch {
     // storage unavailable: the landing page just shows the usual order
   }

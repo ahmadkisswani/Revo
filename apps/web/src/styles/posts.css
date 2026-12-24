@@ -723,6 +723,10 @@ button.topbar__back {
   font-size: 22px;
   opacity: 0.6;
 }
+/* Flips only work on boxes, not inline text: make the arrow a box so it points left in Arabic. */
+.row-link__chevron {
+  display: inline-block;
+}
 :root[dir="rtl"] .row-link__chevron {
   scale: -1 1;
 }

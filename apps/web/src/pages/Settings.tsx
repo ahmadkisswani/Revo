@@ -1,3 +1,4 @@
+import { DeleteAccount } from "../components/DeleteAccount";
 import { GooglePhotoOffer } from "../components/GooglePhotoOffer";
 import { AboutYou } from "../components/AboutYou";
 import { NotificationsPanel } from "../components/NotificationsPanel";
@@ -17,7 +18,15 @@ import { LANGUAGES, useI18n } from "../i18n";
 import type { MessageKey } from "../i18n/en";
 
 type Part =
-  "profile" | "about" | "security" | "notifications" | "language" | "interests" | "blocked" | "data";
+  | "profile"
+  | "about"
+  | "security"
+  | "notifications"
+  | "language"
+  | "interests"
+  | "blocked"
+  | "data"
+  | "delete";
 type Group = "account" | "use" | "visibility" | "data";
 /** Grouped like other big apps: your account, how you use Revo, who can see your content. */
 const PARTS: { id: Part; icon: IconName; label: MessageKey; group: Group }[] = [
@@ -29,6 +38,7 @@ const PARTS: { id: Part; icon: IconName; label: MessageKey; group: Group }[] = [
   { id: "interests", icon: "heart", label: "interests.title", group: "use" },
   { id: "blocked", icon: "block", label: "blocked.title", group: "visibility" },
   { id: "data", icon: "download", label: "data.title", group: "data" },
+  { id: "delete", icon: "trash", label: "deleteAccount.title", group: "data" },
 ];
 
 /**
@@ -63,6 +73,7 @@ export function Settings() {
           {current === "interests" && <Interests />}
           {current === "blocked" && <BlockedPeople />}
           {current === "data" && <DownloadData />}
+          {current === "delete" && <DeleteAccount />}
           {!current && <p className="field__hint settings__pick">{t("settings.pick")}</p>}
         </section>
       </div>
@@ -97,6 +108,7 @@ function SettingsList({ current }: { current: Part | null }) {
     interests: "",
     blocked: blocked.data ? String(blocked.data.length) : "",
     data: "",
+    delete: "",
   };
   // Search: by the row's name, in the current language.
   const q = query.trim().toLocaleLowerCase(language);
@@ -158,6 +170,24 @@ function SettingsList({ current }: { current: Part | null }) {
           </section>
         );
       })}
+
+      {/* Admins reach the dashboard from here too, not only from the Me page. */}
+      {user?.isAdmin && matches(t("admin.title")) && (
+        <section>
+          <h2 className="settings__group">{t("settings.groupAdmin")}</h2>
+          <ul className="rows">
+            <li>
+              <Link to="/admin" className="row-link">
+                <Icon name="settings" size={22} />
+                <span className="row-link__label">{t("admin.title")}</span>
+                <span className="row-link__chevron" aria-hidden="true">
+                  ›
+                </span>
+              </Link>
+            </li>
+          </ul>
+        </section>
+      )}
 
       {matches(signOutLabel) && (
         <ul className="rows settings__out">

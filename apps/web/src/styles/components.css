@@ -740,8 +740,13 @@ body::before {
   margin-bottom: var(--space-3);
   min-width: 0;
 }
-.settings__out {
+/* Room between groups, so cards of different groups never touch. */
+.settings__list > section + section,
+.settings__list > .rows.settings__out {
   margin-top: var(--space-5);
+}
+.settings__list .settings__group {
+  margin-bottom: var(--space-2);
 }
 .blocked-row {
   display: flex;
@@ -763,4 +768,15 @@ body::before {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Delete my account (ADR 0043). */
+.delete-account__list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-inline-start: 1.2em;
+}
+.delete-account h2 {
+  margin: 0;
 }

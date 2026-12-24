@@ -67,7 +67,7 @@ function useSignedIn() {
   return (user: SessionUser) => {
     queryClient.clear();
     queryClient.setQueryData(SESSION_KEY, user);
-    rememberAccount();
+    rememberAccount(user);
   };
 }
 
