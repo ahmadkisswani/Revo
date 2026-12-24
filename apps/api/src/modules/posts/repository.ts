@@ -889,3 +889,98 @@ export async function livePostsFor(
     .all<{ id: string; group_id: string | null }>();
   return results;
 }
+
+// ---------------------------------------------------------------- account removal and reports (ADR 0056)
+
+/** Posts `me` liked (to undo each like through the service, so counts stay right). */
+export const likedPostIdsOf = (env: Env, me: string) =>
+  env.POSTS_DB.prepare("SELECT post_id FROM likes WHERE account_id = ?")
+    .bind(me)
+    .all<{ post_id: string }>()
+    .then((r) => r.results.map((row) => row.post_id));
+
+/** Comments `me` liked, with their post. */
+export const likedCommentsOf = (env: Env, me: string) =>
+  env.POSTS_DB.prepare(
+    "SELECT c.post_id, cl.comment_id FROM comment_likes cl JOIN comments c ON c.id = cl.comment_id WHERE cl.account_id = ?",
+  )
+    .bind(me)
+    .all<{ post_id: string; comment_id: string }>()
+    .then((r) => r.results);
+
+/** Comments by `author` that are not deleted yet; only top-level ones when `topLevelOnly`. */
+export const liveCommentsOf = (env: Env, author: string, topLevelOnly: boolean) =>
+  env.POSTS_DB.prepare(
+    `SELECT post_id, id FROM comments WHERE author_id = ? AND deleted_at IS NULL${topLevelOnly ? " AND parent_id IS NULL" : ""}`,
+  )
+    .bind(author)
+    .all<{ post_id: string; id: string }>()
+    .then((r) => r.results);
+
+/** Photo ids of every post by `author`. */
+export const postPhotoIdsOfAuthor = (env: Env, author: string) =>
+  env.POSTS_DB.prepare(
+    "SELECT pp.photo_id FROM post_photos pp JOIN posts p ON p.id = pp.post_id WHERE p.author_id = ?",
+  )
+    .bind(author)
+    .all<{ photo_id: string }>()
+    .then((r) => r.results.map((row) => row.photo_id));
+
+/** Ids of every post by `author`, deleted ones too. */
+export const postIdsOfAuthor = (env: Env, author: string) =>
+  env.POSTS_DB.prepare("SELECT id FROM posts WHERE author_id = ?")
+    .bind(author)
+    .all<{ id: string }>()
+    .then((r) => r.results.map((row) => row.id));
+
+/**
+ * Erases an account's rows in one batch: photos and tags of their posts, the words of their posts
+ * and comments (kept as empty tombstones), and their likes, views, saves, follows and blocks.
+ */
+export async function eraseAuthorRows(env: Env, me: string, now: string): Promise<void> {
+  const db = env.POSTS_DB;
+  await db.batch([
+    db
+      .prepare("DELETE FROM post_photos WHERE post_id IN (SELECT id FROM posts WHERE author_id = ?)")
+      .bind(me),
+    db.prepare("DELETE FROM post_tags WHERE author_id = ?").bind(me),
+    db
+      .prepare(
+        "UPDATE posts SET body = NULL, car_title = NULL, topic = NULL, author_name = '', deleted_at = COALESCE(deleted_at, ?) WHERE author_id = ?",
+      )
+      .bind(now, me),
+    db
+      .prepare(
+        "UPDATE comments SET body = '', gif = NULL, author_name = '', deleted_at = COALESCE(deleted_at, ?) WHERE author_id = ?",
+      )
+      .bind(now, me),
+    db.prepare("DELETE FROM likes WHERE account_id = ?").bind(me),
+    db.prepare("DELETE FROM comment_likes WHERE account_id = ?").bind(me),
+    db.prepare("DELETE FROM post_views WHERE account_id = ?").bind(me),
+    db.prepare("DELETE FROM saved_posts WHERE account_id = ?").bind(me),
+    db.prepare("DELETE FROM followings WHERE follower_id = ?1 OR followee_id = ?1").bind(me),
+    db.prepare("DELETE FROM blocks WHERE blocker_id = ?1 OR blocked_id = ?1").bind(me),
+  ]);
+}
+
+/** Hides (a time) or shows (null) every post by `author`; returns their ids. */
+export const setAuthorPostsHiddenRows = (env: Env, author: string, at: string | null) =>
+  env.POSTS_DB.prepare("UPDATE posts SET hidden_at = ? WHERE author_id = ? RETURNING id")
+    .bind(at, author)
+    .all<{ id: string }>()
+    .then((r) => r.results.map((row) => row.id));
+
+/** A live post: its author, words and group. */
+export const livePostForReport = (env: Env, id: string) =>
+  env.POSTS_DB.prepare("SELECT author_id, body, group_id FROM posts WHERE id = ? AND deleted_at IS NULL")
+    .bind(id)
+    .first<{ author_id: string; body: string; group_id: string | null }>();
+
+/** A live comment on a live post: its author, words and the post's group. */
+export const liveCommentForReport = (env: Env, id: string, postId: string) =>
+  env.POSTS_DB.prepare(
+    `SELECT c.author_id, c.body, p.group_id FROM comments c JOIN posts p ON p.id = c.post_id
+      WHERE c.id = ? AND c.post_id = ? AND c.deleted_at IS NULL AND p.deleted_at IS NULL`,
+  )
+    .bind(id, postId)
+    .first<{ author_id: string; body: string; group_id: string | null }>();

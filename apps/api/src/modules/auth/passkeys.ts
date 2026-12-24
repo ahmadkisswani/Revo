@@ -13,6 +13,7 @@ import type { Caller, Env } from "../../env";
 import { newId } from "../../lib/crypto";
 import { ApiError } from "../../lib/errors";
 import { nowIso } from "../../lib/time";
+import * as repo from "./repository";
 import { findAccount } from "./service";
 
 export const CHALLENGE_TTL_MS = 5 * 60_000;
@@ -24,17 +25,7 @@ export interface RelyingParty {
   origins: string[];
 }
 
-interface PasskeyRow {
-  id: string;
-  account_id: string;
-  public_key: string;
-  counter: number;
-  transports: string | null;
-  device_name: string;
-  backed_up: number;
-  created_at: string;
-  last_used_at: string | null;
-}
+type PasskeyRow = repo.PasskeyRow;
 
 const failed = (code = "passkey.failed") => ApiError.validation({ passkey: code });
 
@@ -69,15 +60,15 @@ async function saveChallenge(
 ) {
   const id = newId();
   const now = Date.now();
-  await env.AUTH_DB.batch([
-    // Old, unused challenges are swept on the way.
-    env.AUTH_DB.prepare("DELETE FROM passkey_challenges WHERE expires_at < ?").bind(
-      new Date(now).toISOString(),
-    ),
-    env.AUTH_DB.prepare(
-      "INSERT INTO passkey_challenges (id, challenge, purpose, account_id, expires_at) VALUES (?, ?, ?, ?, ?)",
-    ).bind(id, challenge, purpose, accountId ?? null, new Date(now + CHALLENGE_TTL_MS).toISOString()),
-  ]);
+  // Old, unused challenges are swept on the way.
+  await repo.insertChallenge(env, {
+    id,
+    challenge,
+    purpose,
+    accountId: accountId ?? null,
+    now: new Date(now).toISOString(),
+    expiresAt: new Date(now + CHALLENGE_TTL_MS).toISOString(),
+  });
   return id;
 }
 
@@ -89,29 +80,18 @@ async function useChallenge(
   accountId?: string,
 ) {
   if (!id) throw failed("passkey.expired");
-  const row = await env.AUTH_DB.prepare(
-    "DELETE FROM passkey_challenges WHERE id = ? RETURNING challenge, purpose, account_id, expires_at",
-  )
-    .bind(id)
-    .first<{ challenge: string; purpose: string; account_id: string | null; expires_at: string }>();
+  const row = await repo.takeChallengeRow(env, id);
   if (!row || row.purpose !== purpose || row.expires_at < nowIso()) throw failed("passkey.expired");
   if (purpose === "register" && row.account_id !== accountId) throw failed("passkey.expired");
   return row.challenge;
 }
 
 export async function listPasskeys(env: Env, accountId: string): Promise<Passkey[]> {
-  const { results } = await env.AUTH_DB.prepare(
-    "SELECT * FROM passkeys WHERE account_id = ? ORDER BY created_at DESC",
-  )
-    .bind(accountId)
-    .all<PasskeyRow>();
-  return results.map(toPasskey);
+  return (await repo.passkeyRowsOf(env, accountId)).map(toPasskey);
 }
 
 export async function registrationOptions(env: Env, rp: RelyingParty, caller: Caller) {
-  const existing = await env.AUTH_DB.prepare("SELECT id, transports FROM passkeys WHERE account_id = ?")
-    .bind(caller.accountId)
-    .all<{ id: string; transports: string | null }>();
+  const existing = await repo.passkeyIdsOf(env, caller.accountId);
   const options = await generateRegistrationOptions({
     rpName: RP_NAME,
     rpID: rp.rpID,
@@ -122,7 +102,7 @@ export async function registrationOptions(env: Env, rp: RelyingParty, caller: Ca
     // Discoverable, so people can sign in without typing their email; the device must
     // check that it is really them (Face ID, fingerprint, PIN).
     authenticatorSelection: { residentKey: "required", userVerification: "required" },
-    excludeCredentials: existing.results.map((row) => ({
+    excludeCredentials: existing.map((row) => ({
       id: row.id,
       transports: row.transports ? (JSON.parse(row.transports) as AuthenticatorTransportFuture[]) : undefined,
     })),
@@ -167,21 +147,7 @@ export async function register(
     last_used_at: null,
   };
   try {
-    await env.AUTH_DB.prepare(
-      `INSERT INTO passkeys (id, account_id, public_key, counter, transports, device_name, backed_up, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    )
-      .bind(
-        row.id,
-        row.account_id,
-        row.public_key,
-        row.counter,
-        row.transports,
-        row.device_name,
-        row.backed_up,
-        row.created_at,
-      )
-      .run();
+    await repo.insertPasskey(env, row);
   } catch {
     // The same authenticator again.
     throw ApiError.conflict("This passkey is already saved", { passkey: "passkey.failed" });
@@ -205,9 +171,7 @@ export async function signInWithPasskey(
   response: AuthenticationResponseJSON,
 ) {
   const expectedChallenge = await useChallenge(env, challengeId, "sign-in");
-  const row = await env.AUTH_DB.prepare("SELECT * FROM passkeys WHERE id = ?")
-    .bind(response.id)
-    .first<PasskeyRow>();
+  const row = await repo.passkeyById(env, response.id);
   if (!row) throw failed("passkey.unknown");
 
   let verification;
@@ -233,18 +197,13 @@ export async function signInWithPasskey(
   }
   if (!verification.verified) throw failed();
 
-  await env.AUTH_DB.prepare("UPDATE passkeys SET counter = ?, last_used_at = ? WHERE id = ?")
-    .bind(verification.authenticationInfo.newCounter, nowIso(), row.id)
-    .run();
+  await repo.savePasskeyUse(env, row.id, verification.authenticationInfo.newCounter, nowIso());
   const account = await findAccount(env, row.account_id);
   if (!account) throw failed("passkey.unknown");
   return account;
 }
 
 export async function removePasskey(env: Env, accountId: string, id: string) {
-  const result = await env.AUTH_DB.prepare("DELETE FROM passkeys WHERE id = ? AND account_id = ?")
-    .bind(id, accountId)
-    .run();
   // Someone else's passkey looks the same as one that does not exist.
-  if (result.meta.changes === 0) throw ApiError.notFound("No such passkey");
+  if (!(await repo.deletePasskeyRow(env, id, accountId))) throw ApiError.notFound("No such passkey");
 }

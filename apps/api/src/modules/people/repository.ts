@@ -527,3 +527,44 @@ export const followExists = async (env: Env, follower: string, followee: string)
   (await env.PEOPLE_DB.prepare("SELECT 1 AS ok FROM follows WHERE follower_id = ? AND followee_id = ?")
     .bind(follower, followee)
     .first()) !== null;
+
+// ---------------------------------------------------------------- account removal and reports (ADR 0056)
+
+/** People `me` follows. */
+export const followeeIdsOf = (env: Env, me: string) =>
+  env.PEOPLE_DB.prepare("SELECT followee_id FROM follows WHERE follower_id = ?")
+    .bind(me)
+    .all<{ followee_id: string }>()
+    .then((r) => r.results.map((row) => row.followee_id));
+
+/**
+ * Erases a person's rows in one batch: their followers' "following" counts go down by one, then
+ * follows, blocks, private details, notes, suggestion hides and the profile are deleted.
+ */
+export async function erasePersonRows(env: Env, me: string): Promise<void> {
+  const db = env.PEOPLE_DB;
+  await db.batch([
+    db
+      .prepare(
+        "UPDATE profiles SET following_count = MAX(0, following_count - 1) WHERE id IN (SELECT follower_id FROM follows WHERE followee_id = ?)",
+      )
+      .bind(me),
+    db.prepare("DELETE FROM follows WHERE follower_id = ?1 OR followee_id = ?1").bind(me),
+    db.prepare("DELETE FROM blocks WHERE blocker_id = ?1 OR blocked_id = ?1").bind(me),
+    db.prepare("DELETE FROM private_details WHERE account_id = ?").bind(me),
+    db.prepare("DELETE FROM notes WHERE account_id = ?").bind(me),
+    db.prepare("DELETE FROM suggestion_hides WHERE account_id = ?1 OR person_id = ?1").bind(me),
+    db.prepare("DELETE FROM profiles WHERE id = ?").bind(me),
+  ]);
+}
+
+/** Hides (a time) or shows (null) a profile. */
+export async function setProfileHiddenRow(env: Env, id: string, at: string | null): Promise<void> {
+  await env.PEOPLE_DB.prepare("UPDATE profiles SET hidden_at = ? WHERE id = ?").bind(at, id).run();
+}
+
+/** A profile's name, username and bio (hidden ones too). */
+export const profileForReport = (env: Env, id: string) =>
+  env.PEOPLE_DB.prepare("SELECT display_name, username, bio FROM profiles WHERE id = ?")
+    .bind(id)
+    .first<{ display_name: string; username: string; bio: string | null }>();

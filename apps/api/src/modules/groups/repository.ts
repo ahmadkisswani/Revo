@@ -351,3 +351,68 @@ export async function moderatedGroupIdsOf(env: Env, me: string, groupIds: string
     .all<{ group_id: string }>();
   return results.map((row) => row.group_id);
 }
+
+// ---------------------------------------------------------------- account removal and reports (ADR 0056)
+
+/** Groups where `me` has a row with the owner role (`owner`), or any other role. */
+export const groupIdsOfMember = (env: Env, me: string, owner: boolean) =>
+  env.GROUPS_DB.prepare(
+    `SELECT group_id FROM group_members WHERE account_id = ? AND role ${owner ? "=" : "!="} 'owner'`,
+  )
+    .bind(me)
+    .all<{ group_id: string }>()
+    .then((r) => r.results.map((row) => row.group_id));
+
+/** The longest-standing active moderator, else the longest-standing active member, other than `me`. */
+export const heirOfGroup = (env: Env, groupId: string, me: string) =>
+  env.GROUPS_DB.prepare(
+    `SELECT account_id FROM group_members
+      WHERE group_id = ? AND account_id != ? AND status = 'active'
+      ORDER BY CASE role WHEN 'moderator' THEN 0 ELSE 1 END, joined_at LIMIT 1`,
+  )
+    .bind(groupId, me)
+    .first<{ account_id: string }>()
+    .then((row) => row?.account_id ?? null);
+
+/**
+ * The owner leaves for good, in one batch: the heir becomes owner (one member less), or with no
+ * heir the group is deleted; the owner's member row goes.
+ */
+export async function handOverGroupRows(
+  env: Env,
+  groupId: string,
+  me: string,
+  heir: string | null,
+  now: string,
+): Promise<void> {
+  const db = env.GROUPS_DB;
+  await db.batch([
+    ...(heir
+      ? [
+          db
+            .prepare("UPDATE group_members SET role = 'owner' WHERE group_id = ? AND account_id = ?")
+            .bind(groupId, heir),
+          db.prepare("UPDATE groups SET owner_id = ? WHERE id = ?").bind(heir, groupId),
+          db.prepare("UPDATE groups SET member_count = MAX(0, member_count - 1) WHERE id = ?").bind(groupId),
+        ]
+      : [
+          db
+            .prepare("UPDATE groups SET deleted_at = COALESCE(deleted_at, ?) WHERE id = ?")
+            .bind(now, groupId),
+        ]),
+    db.prepare("DELETE FROM group_members WHERE group_id = ? AND account_id = ?").bind(groupId, me),
+  ]);
+}
+
+/** A live group's owner, name and about text. */
+export const liveGroupForReport = (env: Env, id: string) =>
+  env.GROUPS_DB.prepare("SELECT owner_id, name, about FROM groups WHERE id = ? AND deleted_at IS NULL")
+    .bind(id)
+    .first<{ owner_id: string; name: string; about: string }>();
+
+/** Deletes a live group (an admin took it down). */
+export async function softDeleteGroupRow(env: Env, id: string, now: string): Promise<void> {
+  await env.GROUPS_DB.prepare("UPDATE groups SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL")
+    .bind(now, id)
+    .run();
+}

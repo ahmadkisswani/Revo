@@ -56,3 +56,8 @@ export const requestMetrics: MiddlewareHandler<AppEnv> = async (c, next) => {
       .catch(() => undefined),
   );
 };
+
+/** A leaving account's active days are deleted for good (ADR 0043, 0056). */
+export async function forgetActiveDays(env: Env, accountId: string): Promise<void> {
+  await env.ANALYTICS_DB.prepare("DELETE FROM active_days WHERE account_id = ?").bind(accountId).run();
+}

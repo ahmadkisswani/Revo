@@ -1,10 +1,8 @@
-import { adminRole } from "../admin/roles";
 import { SESSION_MODE_HEADER, SESSION_TOKEN_HEADER } from "@revo/contracts";
 import {
   forgotPasswordInput,
   googleSignInInput,
   resetPasswordInput,
-  type SessionUser,
   signInInput,
   signUpInput,
   verifyEmailInput,
@@ -22,7 +20,6 @@ import {
   serializeSessionCookie,
 } from "../../lib/cookies";
 import { allowedOrigins } from "../../middleware/security";
-import { ApiError } from "../../lib/errors";
 import { parseBody } from "../../lib/validation";
 import { rateLimit, rateLimitByEmail } from "../../middleware/rate-limit";
 import { SESSION_TTL_MS, callerOf, isSecure, requireCaller } from "../../middleware/session";
@@ -39,19 +36,20 @@ import {
   signInWithPasskey,
   type RelyingParty,
 } from "./passkeys";
-import { checkCode, deleteCodes, issueCode, languageOf } from "./email-codes";
-import { cancelDeletionIfPending, requestDeletion } from "./deletion";
 import {
-  createSession,
-  findAccount,
-  findAccountByEmail,
-  markEmailVerified,
-  resetPassword,
-  revokeSession,
-  signIn,
-  signUp,
-  toSessionUser,
-} from "./service";
+  confirmDeletion,
+  currentSessionUser,
+  openSession,
+  resetPasswordWithCode,
+  sendDeleteCode,
+  sendResetCode,
+  sendSignUpCode,
+  sendVerifyCode,
+  sessionUserFor,
+  signedInUser,
+  verifyEmail,
+} from "./actions";
+import { revokeSession, signIn, signUp } from "./service";
 
 /** The browser's WebAuthn answer, checked in detail by the WebAuthn library. */
 const credentialBody = z.object({
@@ -72,48 +70,28 @@ export const authRoutes = new Hono<AppEnv>()
     c.executionCtx.waitUntil(relayOutbox(c.env, "AUTH_DB", [eventId]).catch(() => undefined));
 
     // The confirmation code goes out in the background; "Send again" covers a failure.
-    if (!account.email_verified)
-      c.executionCtx.waitUntil(
-        issueCode(c.env, account, "verify", languageOf(c.req.header("accept-language"))).catch((error) =>
-          console.error("sign-up email failed", error),
-        ),
-      );
+    c.executionCtx.waitUntil(sendSignUpCode(c.env, account, c.req.header("accept-language")));
 
     await startSession(c, account.id);
-    return c.json(await sessionUser(c, account), 201);
+    return c.json(await sessionUserFor(c.env, account), 201);
   })
   // Sends a new confirmation code (at most once a minute and 5 times an hour).
   .post("/email/code", requireCaller, rateLimit("AUTH_LIMITER", "email-code"), async (c) => {
-    const caller = callerOf(c);
-    if (caller.emailVerified) return c.body(null, 204);
-    const sent = await issueCode(
-      c.env,
-      { id: caller.accountId, email: caller.email },
-      "verify",
-      languageOf(c.req.header("accept-language")),
-    );
-    if (!sent) throw ApiError.validation({ code: "code.wait" });
+    await sendVerifyCode(c.env, callerOf(c), c.req.header("accept-language"));
     return c.body(null, 204);
   })
   .post("/email/verify", requireCaller, rateLimit("AUTH_LIMITER", "email-verify"), async (c) => {
     const { code } = await parseBody(c.req.raw, verifyEmailInput);
-    const caller = callerOf(c);
-    if (!caller.emailVerified) {
-      await checkCode(c.env, caller.accountId, "verify", code);
-      await markEmailVerified(c.env, caller.accountId, [deleteCodes(c.env, caller.accountId)]);
-    }
-    const account = await findAccount(c.env, caller.accountId);
-    if (!account) throw ApiError.unauthenticated();
-    return c.json(await sessionUser(c, account));
+    const account = await verifyEmail(c.env, callerOf(c), code);
+    return c.json(await sessionUserFor(c.env, account));
   })
   // Always the same answer, so nobody can use this to find out which emails have accounts.
   .post("/password/forgot", rateLimit("AUTH_LIMITER", "password-forgot"), async (c) => {
     const { email } = await parseBody(c.req.raw, forgotPasswordInput);
-    const language = languageOf(c.req.header("accept-language"));
     c.executionCtx.waitUntil(
-      findAccountByEmail(c.env, email)
-        .then((account) => (account ? issueCode(c.env, account, "reset", language) : false))
-        .catch((error) => console.error("password reset email failed", error)),
+      sendResetCode(c.env, email, c.req.header("accept-language")).catch((error) =>
+        console.error("password reset email failed", error),
+      ),
     );
     return c.body(null, 204);
   })
@@ -123,13 +101,9 @@ export const authRoutes = new Hono<AppEnv>()
     rateLimitByEmail("AUTH_LIMITER", "password-reset-email"),
     async (c) => {
       const { email, code, password } = await parseBody(c.req.raw, resetPasswordInput);
-      const account = await findAccountByEmail(c.env, email);
-      // An unknown email gets the same answer as an account with no code.
-      if (!account) throw ApiError.validation({ code: "code.expired" });
-      await checkCode(c.env, account.id, "reset", code);
-      await resetPassword(c.env, account.id, password, [deleteCodes(c.env, account.id)]);
+      const account = await resetPasswordWithCode(c.env, email, code, password);
       await startSession(c, account.id);
-      return c.json(await sessionUser(c, { ...account, email_verified: 1 }));
+      return c.json(await sessionUserFor(c.env, account));
     },
   )
   .post(
@@ -140,10 +114,7 @@ export const authRoutes = new Hono<AppEnv>()
       const input = await parseBody(c.req.raw, signInInput);
       const account = await signIn(c.env, input);
       const cancelled = await startSession(c, account.id);
-      return c.json({
-        ...(await sessionUser(c, account)),
-        ...(cancelled ? { deletionCancelled: true } : {}),
-      });
+      return c.json(await signedInUser(c.env, account, cancelled));
     },
   )
   // Public settings the app needs: Google (hidden when not set up) and where photos load from.
@@ -157,10 +128,7 @@ export const authRoutes = new Hono<AppEnv>()
     const { account, eventId } = await signInWithGoogle(c.env, idToken);
     if (eventId) c.executionCtx.waitUntil(relayOutbox(c.env, "AUTH_DB", [eventId]).catch(() => undefined));
     const cancelled = await startSession(c, account.id);
-    return c.json(
-      { ...(await sessionUser(c, account)), ...(cancelled ? { deletionCancelled: true } : {}) },
-      eventId ? 201 : 200,
-    );
+    return c.json(await signedInUser(c.env, account, cancelled), eventId ? 201 : 200);
   })
   .post("/google/link", requireCaller, rateLimit("AUTH_LIMITER", "google"), async (c) => {
     const { idToken } = await parseBody(c.req.raw, googleSignInInput);
@@ -183,21 +151,16 @@ export const authRoutes = new Hono<AppEnv>()
       response as unknown as AuthenticationResponseJSON,
     );
     const cancelled = await startSession(c, account.id);
-    return c.json({ ...(await sessionUser(c, account)), ...(cancelled ? { deletionCancelled: true } : {}) });
+    return c.json(await signedInUser(c.env, account, cancelled));
   })
   // Delete my account (ADR 0043): an emailed code, then a 30-day wait.
   .post("/delete/code", requireCaller, rateLimit("AUTH_LIMITER", "delete-code"), async (c) => {
-    const account = await findAccount(c.env, callerOf(c).accountId);
-    if (!account) throw ApiError.unauthenticated();
-    const sent = await issueCode(c.env, account, "delete", languageOf(c.req.header("accept-language")));
-    if (!sent) throw ApiError.rateLimited();
+    await sendDeleteCode(c.env, callerOf(c).accountId, c.req.header("accept-language"));
     return c.json({ sent: true });
   })
   .post("/delete", requireCaller, rateLimit("AUTH_LIMITER", "delete"), async (c) => {
     const { code } = await parseBody(c.req.raw, verifyEmailInput);
-    const me = callerOf(c).accountId;
-    await checkCode(c.env, me, "delete", code);
-    const deleteAfter = await requestDeletion(c.env, me);
+    const deleteAfter = await confirmDeletion(c.env, callerOf(c).accountId, code);
     c.header("Set-Cookie", clearSessionCookie(isSecure(c.req.url)));
     return c.json({ deleteAfter });
   })
@@ -229,34 +192,11 @@ export const authRoutes = new Hono<AppEnv>()
     c.header("Set-Cookie", clearSessionCookie(isSecure(c.req.url)));
     return c.body(null, 204);
   })
-  .get("/session", requireCaller, async (c) => {
-    const caller = callerOf(c);
-    const user: SessionUser = {
-      id: caller.accountId,
-      email: caller.email,
-      username: caller.username,
-      displayName: caller.displayName,
-      emailVerified: caller.emailVerified,
-      suspendedUntil: await c.env.MODERATION.suspendedUntil(caller.accountId),
-    };
-    const role = await adminRole(c.env, { id: caller.accountId, email: caller.email });
-    user.isAdmin = role !== null;
-    user.adminRole = role;
-    return c.json(user);
-  });
+  .get("/session", requireCaller, async (c) => c.json(await currentSessionUser(c.env, callerOf(c))));
 
-/** The signed-in person as the app sees them, with any suspension (ADR 0016). */
-async function sessionUser(c: Context<AppEnv>, account: Parameters<typeof toSessionUser>[0]) {
-  return toSessionUser(account, await c.env.MODERATION.suspendedUntil(account.id));
-}
-
-/**
- * Password, passkey and Google sign-in all end here: one kind of Revo session. Signing in while
- * the account waits to be deleted cancels the deletion (ADR 0043); returns whether it did.
- */
+/** Opens the session and hands its token over (header or cookie); returns whether a deletion was cancelled. */
 async function startSession(c: Context<AppEnv>, accountId: string): Promise<boolean> {
-  const cancelled = await cancelDeletionIfPending(c.env, accountId);
-  const token = await createSession(c.env, accountId, c.req.header("user-agent"));
+  const { token, cancelled } = await openSession(c.env, accountId, c.req.header("user-agent"));
   // Phone apps ask for the token itself (ADR 0026); browsers get it as an HttpOnly cookie.
   if (c.req.header(SESSION_MODE_HEADER) === "token") {
     c.header(SESSION_TOKEN_HEADER, token);

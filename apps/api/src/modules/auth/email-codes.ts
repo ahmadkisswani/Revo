@@ -3,13 +3,11 @@ import { sha256Hex } from "../../lib/crypto";
 import { ApiError } from "../../lib/errors";
 import { sendMail } from "../../lib/mail";
 import { DAY_MS } from "../../lib/time";
+import { codeExists, countCodeAttempt, dropCode, upsertCode, type CodePurpose } from "./repository";
 import { pepperOf } from "./service";
 
 /** Confirm a new account's email, or reset a forgotten password. See ADR 0015. */
-export type CodePurpose = "verify" | "reset" | "delete";
-
-/** The delete code has its own table (the email_codes purpose list is fixed; ADR 0043). */
-const tableOf = (purpose: CodePurpose) => (purpose === "delete" ? "deletion_codes" : "email_codes");
+export type { CodePurpose };
 
 export const CODE_TTL_MS = 10 * 60_000;
 /** A new code can be asked for once a minute… */
@@ -59,41 +57,23 @@ export async function issueCode(
   const code = newCode(env);
   const nowText = new Date(now).toISOString();
   const hourAgo = new Date(now - HOUR_MS).toISOString();
-  const result = await env.AUTH_DB.prepare(
-    `INSERT INTO ${tableOf(purpose)} (account_id, purpose, code_hash, attempts, sent_count, window_start, created_at, expires_at)
-     VALUES (?1, ?2, ?3, 0, 1, ?4, ?4, ?5)
-     ON CONFLICT (account_id, purpose) DO UPDATE SET
-       code_hash = excluded.code_hash,
-       attempts = 0,
-       sent_count = CASE WHEN window_start > ?6 THEN sent_count + 1 ELSE 1 END,
-       window_start = CASE WHEN window_start > ?6 THEN window_start ELSE excluded.window_start END,
-       created_at = excluded.created_at,
-       expires_at = excluded.expires_at
-     WHERE created_at <= ?7
-       AND NOT (window_start > ?6 AND sent_count >= ?8)`,
-  )
-    .bind(
-      account.id,
-      purpose,
-      await codeHash(env, account.id, purpose, code),
-      nowText,
-      new Date(now + CODE_TTL_MS).toISOString(),
-      hourAgo,
-      new Date(now - RESEND_AFTER_MS).toISOString(),
-      MAX_SENDS_PER_HOUR,
-    )
-    .run();
-  if (result.meta.changes === 0) return false;
+  const saved = await upsertCode(env, {
+    accountId: account.id,
+    purpose,
+    codeHash: await codeHash(env, account.id, purpose, code),
+    now: nowText,
+    expiresAt: new Date(now + CODE_TTL_MS).toISOString(),
+    hourAgo,
+    resendBefore: new Date(now - RESEND_AFTER_MS).toISOString(),
+    maxSends: MAX_SENDS_PER_HOUR,
+  });
+  if (!saved) return false;
 
   try {
     await sendMail(env, { to: account.email, ...codeEmail(code, purpose, language) });
   } catch (error) {
     // Not sent: drop the code so the person can ask again at once instead of waiting.
-    await env.AUTH_DB.prepare(
-      `DELETE FROM ${tableOf(purpose)} WHERE account_id = ? AND purpose = ? AND created_at = ?`,
-    )
-      .bind(account.id, purpose, nowText)
-      .run();
+    await dropCode(env, account.id, purpose, nowText);
     throw error;
   }
   return true;
@@ -105,30 +85,15 @@ export async function issueCode(
  * change it allows, so the code and the change succeed or fail together.
  */
 export async function checkCode(env: Env, accountId: string, purpose: CodePurpose, code: string) {
-  const row = await env.AUTH_DB.prepare(
-    `UPDATE ${tableOf(purpose)} SET attempts = attempts + 1
-      WHERE account_id = ? AND purpose = ? AND attempts < ?
-      RETURNING code_hash, expires_at`,
-  )
-    .bind(accountId, purpose, MAX_ATTEMPTS)
-    .first<{ code_hash: string; expires_at: string }>();
-
+  const row = await countCodeAttempt(env, accountId, purpose, MAX_ATTEMPTS);
   if (!row) {
-    const used = await env.AUTH_DB.prepare(
-      `SELECT 1 FROM ${tableOf(purpose)} WHERE account_id = ? AND purpose = ?`,
-    )
-      .bind(accountId, purpose)
-      .first();
+    const used = await codeExists(env, accountId, purpose);
     throw ApiError.validation({ code: used ? "code.tooMany" : "code.expired" });
   }
   if (Date.parse(row.expires_at) <= Date.now()) throw ApiError.validation({ code: "code.expired" });
   if ((await codeHash(env, accountId, purpose, code)) !== row.code_hash) {
     throw ApiError.validation({ code: "code.wrong" });
   }
-}
-
-export function deleteCodes(env: Env, accountId: string): D1PreparedStatement {
-  return env.AUTH_DB.prepare("DELETE FROM email_codes WHERE account_id = ?").bind(accountId);
 }
 
 const COPY = {

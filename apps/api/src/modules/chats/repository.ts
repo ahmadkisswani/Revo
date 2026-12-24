@@ -207,3 +207,18 @@ export const openChatPartnerRows = (env: Env, me: string) =>
     .bind(me)
     .all<{ id: string }>()
     .then((r) => r.results.map((row) => row.id));
+
+// ---------------------------------------------------------------- reports (ADR 0056)
+
+/** A message of a chat: its sender and text. */
+export const messageForReport = (env: Env, id: string, chatId: string) =>
+  env.CHATS_DB.prepare("SELECT sender_id, body FROM chat_messages WHERE id = ? AND chat_id = ?")
+    .bind(id, chatId)
+    .first<{ sender_id: string; body: string }>();
+
+/** Replaces a message's text and drops its media from the thread. */
+export async function replaceMessageRow(env: Env, id: string, body: string): Promise<void> {
+  await env.CHATS_DB.prepare("UPDATE chat_messages SET body = ?, media = '[]' WHERE id = ?")
+    .bind(body, id)
+    .run();
+}
