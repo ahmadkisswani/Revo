@@ -818,6 +818,8 @@ export const en = {
   "error.share.to": "Choose at least one person.",
   "error.share.tooMany": "Choose up to 10 people.",
   "error.share.note": "Keep the note under 500 letters.",
+  "details.googlePhoto": "Use the photo from your Google account?",
+  "details.googlePhotoUse": "Use it",
 } as const;
 
 export type MessageKey = keyof typeof en;

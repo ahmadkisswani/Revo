@@ -37,6 +37,16 @@ function startFakeGiphy(): Promise<void> {
       res.writeHead(status, { "content-type": "application/json" });
       res.end(JSON.stringify(body));
     };
+    // Also stands in for Google's photo host (ADR 0039).
+    if (url.pathname.startsWith("/google-photo.png")) {
+      res.writeHead(200, { "content-type": "image/png" });
+      return res.end(
+        Buffer.from(
+          "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+          "base64",
+        ),
+      );
+    }
     if (url.searchParams.get("api_key") !== "test-giphy-key") return send(401, {});
     if (/^\/v1\/(gifs|stickers)\/(trending|search)$/.test(url.pathname)) {
       const data = Object.values(FAKE_GIFS);
@@ -133,6 +143,7 @@ export async function setup() {
       "ADMIN_IDS=admin@test.revo",
       "GIPHY_API_KEY=test-giphy-key",
       `GIPHY_API_BASE=http://127.0.0.1:${FAKE_GIPHY_PORT}`,
+      `GOOGLE_PHOTO_TEST_ORIGIN=http://127.0.0.1:${FAKE_GIPHY_PORT}`,
       `FIREBASE_TEST_JWKS=${JSON.stringify({ keys: [{ ...(await exportJWK(publicKey)), kid, alg: "RS256", use: "sig" }] })}`,
     ].join("\n"),
   );

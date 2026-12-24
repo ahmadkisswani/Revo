@@ -806,4 +806,6 @@ export const ar: Record<MessageKey, string> = {
   "error.share.to": "اختر شخصاً واحداً على الأقل.",
   "error.share.tooMany": "اختر حتى ١٠ أشخاص.",
   "error.share.note": "اجعل الملاحظة أقل من ٥٠٠ حرف.",
+  "details.googlePhoto": "تستخدم صورة حسابك في Google؟",
+  "details.googlePhotoUse": "استخدمها",
 };

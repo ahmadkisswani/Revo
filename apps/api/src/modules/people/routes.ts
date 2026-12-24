@@ -24,6 +24,7 @@ import {
   setFollow,
   updateProfile,
 } from "./service";
+import { downloadGooglePhoto, googlePhotoUrl } from "../auth/google";
 import { getDetails, updateDetails } from "./details";
 
 export const peopleRoutes = new Hono<AppEnv>()
@@ -47,6 +48,20 @@ export const peopleRoutes = new Hono<AppEnv>()
     // The city is the only free text; it goes through the same word checks as a bio.
     if (input.city) await screen(c, input.city);
     return c.json(await updateDetails(c.env, callerOf(c).accountId, input, c.req.raw));
+  })
+  // "Use your Google photo" (ADR 0039): offered, previewed, applied only when asked.
+  .get("/me/google-photo", async (c) =>
+    c.json({ available: !!(await googlePhotoUrl(c.env, callerOf(c).accountId)) }),
+  )
+  .get("/me/google-photo/image", async (c) => {
+    const photo = await downloadGooglePhoto(c.env, callerOf(c).accountId);
+    return c.body(photo.bytes, 200, { "Content-Type": photo.type, "Cache-Control": "private, max-age=300" });
+  })
+  .post("/me/avatar/google", rateLimit("WRITE_LIMITER", "avatar"), async (c) => {
+    const me = callerOf(c).accountId;
+    const photo = await downloadGooglePhoto(c.env, me);
+    await screenPhotos(c, [photo]);
+    return c.json(await setAvatar(c.env, photoStore(c.env), me, photo));
   })
   .put("/me/avatar", rateLimit("WRITE_LIMITER", "avatar"), async (c) => {
     const photo = await readPhoto(c.req.raw);
