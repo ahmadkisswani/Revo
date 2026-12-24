@@ -7,13 +7,22 @@ import type { PostCreated } from "../../events";
 import type { SharedRef } from "@revo/contracts";
 import type { Caller, Env } from "../../env";
 import { newId } from "../../lib/crypto";
-import { outboxInsert } from "../../lib/outbox";
 import { nowIso } from "../../lib/time";
 import { canReadGroup } from "../groups/service";
 import { getListing } from "../market/service";
-import { insertSharedPost, livePostsFor } from "./shared-repository";
+import { hasSharedInto, livePostsFor, saveSharedPost, sharesSince } from "./repository";
 
 type Kind = "post" | "listing";
+
+/** Whether this person already has a live share of this thing in this group. */
+export function alreadySharedInto(env: Env, me: string, sharedId: string, groupId: string) {
+  return hasSharedInto(env, me, sharedId, groupId);
+}
+
+/** How many shared posts this person made since a time (for the share limit). */
+export function sharedPostsSince(env: Env, me: string, since: string) {
+  return sharesSince(env, me, since);
+}
 
 /** Saves a group post that carries a shared post or listing; the caller checked the rules first. */
 export async function createSharedPost(
@@ -23,7 +32,6 @@ export async function createSharedPost(
   shared: { kind: Kind; id: string },
   note: string,
 ): Promise<{ postId: string; eventId: string }> {
-  const db = env.POSTS_DB;
   const now = nowIso();
   const postId = newId();
   // The same event as any group post, so nothing new reaches members (no new notifications).
@@ -34,8 +42,9 @@ export async function createSharedPost(
     occurredAt: now,
     data: { postId, authorId: caller.accountId, kind: "post", carId: null, photoCount: 0 },
   };
-  await db.batch([
-    insertSharedPost(db, {
+  await saveSharedPost(
+    env,
+    {
       id: postId,
       authorId: caller.accountId,
       authorName: caller.displayName,
@@ -44,9 +53,9 @@ export async function createSharedPost(
       sharedKind: shared.kind,
       sharedId: shared.id,
       at: now,
-    }),
-    outboxInsert(db, event),
-  ]);
+    },
+    event,
+  );
   return { postId, eventId: event.id };
 }
 

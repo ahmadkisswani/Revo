@@ -15,6 +15,7 @@ import { searchChanged } from "../search/events";
 import { photoCdnUrl, variantBucket, type PhotoStore, type PhotoType } from "../../lib/photos";
 import { sharedCache } from "../../lib/edge-cache";
 import { nowIso } from "../../lib/time";
+import { postsCountOf } from "../posts/public";
 import {
   avatarPhotoIdOf,
   avatarRows,
@@ -22,10 +23,10 @@ import {
   blockedEitherWayIds,
   blockExistsBetween,
   displayNameRows,
+  followExists,
   followRows,
   insertRegisteredProfile,
   peopleByPrefix,
-  postsCountOf,
   profileRowById,
   profileRowByUsername,
   profileRowsByIds,
@@ -37,6 +38,7 @@ import {
   saveProfileChange,
   searchRowById,
   searchRowsAfter,
+  shownNameRows,
   type ProfileRow,
   type SearchRow,
 } from "./repository";
@@ -348,4 +350,22 @@ export async function listBlocked(env: Env, me: string): Promise<PersonSummary[]
     username: row.username,
     displayName: row.display_name,
   }));
+}
+
+// ---------------------------------------------------------------- asked by other modules (ADR 0053)
+
+/** Whether someone has a profile that isn't hidden. */
+export function personShown(env: Env, id: string): Promise<boolean> {
+  return profileShown(env, id);
+}
+
+/** Display names of shown (not hidden) profiles, by id. */
+export async function shownDisplayNames(env: Env, ids: string[]): Promise<Map<string, string>> {
+  if (ids.length === 0) return new Map();
+  return new Map((await shownNameRows(env, ids)).map((r) => [r.id, r.display_name]));
+}
+
+/** Whether `follower` follows `followee`. */
+export function isFollowing(env: Env, follower: string, followee: string): Promise<boolean> {
+  return followExists(env, follower, followee);
 }
