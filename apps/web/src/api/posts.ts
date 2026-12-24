@@ -334,3 +334,31 @@ export function useTagPosts(tag: string) {
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   });
 }
+
+/** Save (bookmark) or unsave a post; private. The card shows it at once. */
+export function useToggleSave() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (post: Pick<Post, "id" | "savedByMe">) =>
+      api<{ savedByMe: boolean }>(post.savedByMe ? "DELETE" : "PUT", `/posts/${post.id}/save`),
+    onMutate: (post) =>
+      patchPost(queryClient, post.id, (current) => ({ ...current, savedByMe: !post.savedByMe })),
+    onError: (_error, post) =>
+      patchPost(queryClient, post.id, (current) => ({ ...current, savedByMe: post.savedByMe })),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["posts", "saved"] }),
+  });
+}
+
+/** My saved posts, newest first. */
+export function useSavedPosts() {
+  return useInfiniteQuery({
+    queryKey: ["posts", "saved"],
+    initialPageParam: "",
+    queryFn: ({ pageParam }) =>
+      api<PostPage>(
+        "GET",
+        `/posts/saved?${pageLimit(pageParam)}${pageParam ? `&cursor=${encodeURIComponent(pageParam)}` : ""}`,
+      ),
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
+  });
+}

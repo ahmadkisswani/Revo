@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useCloseListing } from "../api/market";
+import { useCloseListing, useSavedListings, useToggleSaveListing } from "../api/market";
 import { useSession } from "../api/session";
 import { PeekMenu, usePeek, type PeekAction } from "./PeekMenu";
 import { ReportSheet } from "./ReportSheet";
@@ -48,8 +48,18 @@ export function ListingCard({ listing, inPreview = false }: { listing: Listing; 
   const photos = listing.photoUrls.length;
   const mine = me?.id === listing.seller.id;
   const page = `/market/${listing.id}`;
+  const saved = useSavedListings().data?.some((l) => l.id === listing.id) ?? false;
+  const toggleSave = useToggleSaveListing();
   const actions: PeekAction[] = [
     { label: t("share.title"), onSelect: () => setSharing(true) },
+    ...(mine
+      ? []
+      : [
+          {
+            label: t(saved ? "saved.unsave" : "saved.save"),
+            onSelect: () => toggleSave.mutate({ listing, saved }),
+          },
+        ]),
     ...(mine
       ? [
           { label: t("peek.editListing"), onSelect: () => navigate(page) },

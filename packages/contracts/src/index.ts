@@ -589,6 +589,8 @@ export interface Post {
   likeCount: number;
   commentCount: number;
   likedByMe: boolean;
+  /** Bookmarked by me (private to me). */
+  savedByMe: boolean;
   createdAt: string;
   editedAt: string | null;
 }

@@ -34,6 +34,8 @@ import {
   reply,
   unreadCount,
   updateListing,
+  savedListings,
+  setListingSaved,
 } from "./service";
 
 export const marketRoutes = new Hono<AppEnv>()
@@ -81,6 +83,14 @@ export const marketRoutes = new Hono<AppEnv>()
   .get("/listings/mine", async (c) => c.json(await myListings(c.env, callerOf(c).accountId)))
   .get("/people/:accountId/listings", async (c) =>
     c.json(await activeListingsBy(c.env, c.req.param("accountId"))),
+  )
+  // Saved listings (bookmarks), private to me.
+  .get("/saved", async (c) => c.json({ listings: await savedListings(c.env, callerOf(c).accountId) }))
+  .put("/listings/:id/save", rateLimit("WRITE_LIMITER", "save"), async (c) =>
+    c.json(await setListingSaved(c.env, callerOf(c).accountId, c.req.param("id"), true)),
+  )
+  .delete("/listings/:id/save", rateLimit("WRITE_LIMITER", "save"), async (c) =>
+    c.json(await setListingSaved(c.env, callerOf(c).accountId, c.req.param("id"), false)),
   )
   .get("/listings/:id", async (c) => {
     const listing = await getListing(c.env, c.req.param("id"));

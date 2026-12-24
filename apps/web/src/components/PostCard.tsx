@@ -7,7 +7,7 @@ import { PostText } from "./PostText";
 import { useViewTime } from "../lib/useViewTime";
 import type { Post } from "@revo/contracts";
 import { Link } from "react-router";
-import { useDeletePost, useToggleLike } from "../api/posts";
+import { useDeletePost, useToggleLike, useToggleSave } from "../api/posts";
 import { useI18n } from "../i18n";
 import { timeAgo } from "../lib/time";
 import { Gallery } from "./Gallery";
@@ -31,6 +31,7 @@ export function PostCard({
   const { t, language } = useI18n();
   const seen = useViewTime<HTMLElement>(post.id, trackViews);
   const like = useToggleLike();
+  const save = useToggleSave();
   const [sharing, setSharing] = useState(false);
   const [reporting, setReporting] = useState(false);
   const { data: me } = useSession();
@@ -152,6 +153,15 @@ export function PostCard({
           onClick={() => setSharing(true)}
         >
           <Icon name="send" size={22} />
+        </button>
+        <button
+          type="button"
+          className={`post__action post__action--save${post.savedByMe ? " is-saved" : ""}`}
+          aria-label={t(post.savedByMe ? "saved.unsave" : "saved.save")}
+          aria-pressed={post.savedByMe}
+          onClick={() => save.mutate(post)}
+        >
+          <Icon name="bookmark" size={22} />
         </button>
         {sharing && (
           <ShareSheet

@@ -868,4 +868,12 @@ export const ar: Record<MessageKey, string> = {
   "qr.codeFor": "رمز QR لملف {name}",
   "qr.share": "مشاركة",
   "qr.download": "تنزيل",
+  "saved.title": "المحفوظات",
+  "saved.save": "حفظ",
+  "saved.unsave": "إلغاء الحفظ",
+  "saved.posts": "المنشورات",
+  "saved.market": "السوق",
+  "saved.private": "أنت فقط ترى ما تحفظه.",
+  "saved.nonePosts": "اضغط على علامة الحفظ في أي منشور ليبقى هنا.",
+  "saved.noneMarket": "احفظ إعلانًا لتجده هنا لاحقًا.",
 };
