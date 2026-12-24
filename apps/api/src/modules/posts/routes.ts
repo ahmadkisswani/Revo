@@ -9,7 +9,9 @@ import {
   updateCommentInput,
   updatePostInput,
   normalizeTag,
+  exploreQuery,
 } from "@revo/contracts";
+import { explorePage, exploreTopics } from "./explore";
 import { forYou } from "./foryou";
 import { Hono, type Context } from "hono";
 import type { AppEnv } from "../../env";
@@ -130,6 +132,13 @@ export const postsRoutes = new Hono<AppEnv>()
         Number(c.req.query("limit")) || undefined,
       ),
     );
+  })
+  // Explore (ADR 0050): popular photo posts by topic. Before /:id, so "explore" isn't a post id.
+  .get("/explore/topics", (c) => c.json({ topics: exploreTopics() }))
+  .get("/explore", async (c) => {
+    const given = Object.fromEntries(Object.entries(c.req.query()).filter(([, value]) => value !== ""));
+    const query = parseValue(given, exploreQuery);
+    return c.json(await explorePage(c.env, callerOf(c).accountId, query));
   })
   // Saved posts (bookmarks), private to me. Before /:id, so "saved" isn't read as a post id.
   .get("/saved", async (c) =>

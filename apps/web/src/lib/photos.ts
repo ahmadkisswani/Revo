@@ -73,6 +73,8 @@ export const SIZES = {
   gallery: "(min-width: 840px) 640px, 100vw",
   /** Cards in a grid: 2 columns on phones, 3 then 4 on wider screens. */
   card: "(min-width: 1180px) 260px, (min-width: 720px) 33vw, 50vw",
+  /** Explore's square grid: 3 columns on phones, 4 in the wider column. */
+  explore: "(min-width: 840px) 200px, (min-width: 720px) 25vw, 34vw",
   /** Small squares (photo picker, owner's thumbnails). */
   thumb: "96px",
 } as const;
