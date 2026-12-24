@@ -29,12 +29,12 @@ text. The page rule (CSP) allowed WebSockets to any host (`connect-src wss:`).
 
 ## Results
 
-| | before | after |
-| --- | --- | --- |
-| main file | 512 kB (157 kB gzip) | 50 kB (15 kB gzip) |
-| libraries file | in the main file | 322 kB (100 kB gzip) |
-| JavaScript at start, English | 512 kB (151 KiB gzip) | 462 kB (143 KiB gzip) |
-| Arabic words | in the main file | own file 53 kB (15 kB gzip), Arabic users only |
+|                              | before                | after                                          |
+| ---------------------------- | --------------------- | ---------------------------------------------- |
+| main file                    | 512 kB (157 kB gzip)  | 50 kB (15 kB gzip)                             |
+| libraries file               | in the main file      | 322 kB (100 kB gzip)                           |
+| JavaScript at start, English | 512 kB (151 KiB gzip) | 462 kB (143 KiB gzip)                          |
+| Arabic words                 | in the main file      | own file 53 kB (15 kB gzip), Arabic users only |
 
 ## Consequences
 
