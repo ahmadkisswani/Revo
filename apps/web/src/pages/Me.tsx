@@ -1,3 +1,4 @@
+import { GooglePhotoOffer } from "../components/GooglePhotoOffer";
 import { CompleteProfile } from "../components/CompleteProfile";
 import { useState } from "react";
 import { Link } from "react-router";
@@ -125,6 +126,7 @@ export function Me() {
               {copied ? t("me.copied") : t("me.shareShort")}
             </button>
           </div>
+          <GooglePhotoOffer />
           <CompleteProfile />
         </aside>
 

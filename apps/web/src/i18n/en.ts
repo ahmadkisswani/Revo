@@ -796,6 +796,8 @@ export const en = {
   "error.details.gender": "Choose one of the options.",
   "error.details.language": "Choose a language.",
   "error.details.timeZone": "That time zone isn't valid.",
+  "details.googlePhoto": "Use the photo from your Google account?",
+  "details.googlePhotoUse": "Use it",
 } as const;
 
 export type MessageKey = keyof typeof en;

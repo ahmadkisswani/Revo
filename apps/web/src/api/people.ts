@@ -156,3 +156,24 @@ export function useSaveDetails() {
     onSuccess: (data) => queryClient.setQueryData(DETAILS_KEY, data),
   });
 }
+
+/** "Use your Google photo" (ADR 0039): is there one to offer, and apply it when asked. */
+export function useGooglePhoto(enabled: boolean) {
+  return useQuery({
+    queryKey: ["people", "google-photo"],
+    queryFn: () => api<{ available: boolean }>("GET", "/people/me/google-photo"),
+    enabled,
+    staleTime: 10 * 60_000,
+  });
+}
+
+export function useUseGooglePhoto(myId: string | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<Profile>("POST", "/people/me/avatar/google"),
+    onSuccess: (profile) => {
+      queryClient.setQueryData(MY_PROFILE_KEY, profile);
+      if (myId) bumpAvatar(myId);
+    },
+  });
+}

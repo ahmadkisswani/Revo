@@ -784,4 +784,6 @@ export const ar: Record<MessageKey, string> = {
   "error.details.gender": "اختر أحد الخيارات.",
   "error.details.language": "اختر لغة.",
   "error.details.timeZone": "المنطقة الزمنية غير صحيحة.",
+  "details.googlePhoto": "تستخدم صورة حسابك في Google؟",
+  "details.googlePhotoUse": "استخدمها",
 };
