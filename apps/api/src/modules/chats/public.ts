@@ -4,6 +4,7 @@
  */
 import type { Env } from "../../env";
 import { messageForReport, openChatPartnerRows, replaceMessageRow } from "./repository";
+import { personalChatRows } from "./repository";
 
 /** The other person of each open chat of `me`, newest first (the notes row shows them). */
 export function openChatPartnerIds(env: Env, me: string): Promise<string[]> {
@@ -21,4 +22,9 @@ export async function messageForReportOf(env: Env, id: string, chatId: string) {
 /** An admin takes a message down: its text becomes `body` and its media leaves the thread (kept in storage for evidence). */
 export function adminReplaceMessage(env: Env, id: string, body: string): Promise<void> {
   return replaceMessageRow(env, id, body);
+}
+
+/** The chat messages someone sent, for "download my data" (ADR 0057). */
+export async function personalChatsData(env: Env, me: string) {
+  return { chatMessages: await personalChatRows(env, me) };
 }

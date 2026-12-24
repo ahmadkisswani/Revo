@@ -11,6 +11,7 @@ import {
   liveGroupForReport,
   softDeleteGroupRow,
 } from "./repository";
+import { personalGroupRows } from "./repository";
 import { leaveGroup } from "./service";
 
 /**
@@ -36,4 +37,9 @@ export async function groupForReport(env: Env, id: string) {
 /** An admin takes a reported group down (ADR 0031). */
 export function adminRemoveGroup(env: Env, id: string): Promise<void> {
   return softDeleteGroupRow(env, id, nowIso());
+}
+
+/** The groups someone owns and their memberships, for "download my data" (ADR 0057). */
+export function personalGroupsData(env: Env, me: string) {
+  return personalGroupRows(env, me);
 }

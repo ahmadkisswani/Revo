@@ -222,3 +222,12 @@ export async function replaceMessageRow(env: Env, id: string, body: string): Pro
     .bind(body, id)
     .run();
 }
+
+// ---------------------------------------------------------------- data export (ADR 0057)
+
+/** The messages someone sent, as stored ("download my data"). */
+export const personalChatRows = (env: Env, me: string) =>
+  env.CHATS_DB.prepare("SELECT chat_id, body, created_at FROM chat_messages WHERE sender_id = ?")
+    .bind(me)
+    .all<Record<string, unknown>>()
+    .then((r) => r.results);

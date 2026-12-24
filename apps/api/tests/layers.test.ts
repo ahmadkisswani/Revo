@@ -7,6 +7,21 @@ import { describe, expect, it } from "vitest";
  * module's repository.ts. This test fails when a routes file runs a query itself.
  */
 const MODULES = join(__dirname, "../src/modules");
+const LIB = join(__dirname, "../src/lib");
+const read = (...parts: string[]) => readFileSync(join(...parts), "utf8");
+const exists = (...parts: string[]) => {
+  try {
+    readFileSync(join(...parts));
+    return true;
+  } catch {
+    return false;
+  }
+};
+/** Databases a file names as `env.X_DB`. */
+const databasesIn = (text: string) => text.match(/env\.[A-Z]+_DB\b/g) ?? [];
+/** Tables a piece of SQL names after FROM, JOIN, INTO or UPDATE. */
+const tablesIn = (text: string) =>
+  [...text.matchAll(/\b(?:FROM|JOIN|INTO|UPDATE)\s+([a-z_]+)\b/g)].map((m) => m[1]);
 
 describe("layers", () => {
   const modules = readdirSync(MODULES, { withFileTypes: true }).filter((d) => d.isDirectory());
@@ -50,4 +65,71 @@ describe("layers", () => {
     const people = readFileSync(join(MODULES, "people", "repository.ts"), "utf8");
     expect(people.match(/env\.(POSTS|CHATS)_DB\.prepare/g) ?? []).toEqual([]);
   });
+
+  it("lets admin read only its own table (ADR 0057)", () => {
+    // The `admins` table is the admin module's (ADR 0048); it lives in AUTH_DB. Counts and
+    // account names come from the other modules' public functions.
+    for (const f of readdirSync(join(MODULES, "admin")).filter((f) => f.endsWith(".ts"))) {
+      const text = read(MODULES, "admin", f);
+      expect(
+        databasesIn(text).filter((db) => db !== "env.AUTH_DB"),
+        `admin/${f}`,
+      ).toEqual([]);
+      expect(
+        tablesIn(text).filter((t) => t !== "admins"),
+        `admin/${f}`,
+      ).toEqual([]);
+    }
+  });
+
+  it("lets people read only its own database, the data export too (ADR 0057)", () => {
+    for (const f of readdirSync(join(MODULES, "people")).filter((f) => f.endsWith(".ts"))) {
+      expect(
+        databasesIn(read(MODULES, "people", f)).filter((db) => db !== "env.PEOPLE_DB"),
+        `people/${f}`,
+      ).toEqual([]);
+    }
+  });
+
+  it("keeps SQL of lib/ in its *-repository.ts files (ADR 0057)", () => {
+    // retention.ts is the one exception: its nightly plan is a list of DELETE statements, one
+    // place to see everything Revo removes (ADR 0028, 0057). database-size.ts asks each database
+    // for its size and reads no table.
+    const allowed = new Set(["retention.ts", "database-size.ts"]);
+    const offenders = readdirSync(LIB)
+      .filter((f) => f.endsWith(".ts") && !f.endsWith("-repository.ts") && !allowed.has(f))
+      .filter((f) => /\.prepare\(|\.batch\(/.test(read(LIB, f)));
+    expect(offenders).toEqual([]);
+    expect(
+      databasesIn(read(LIB, "analytics-repository.ts")).filter((db) => db !== "env.ANALYTICS_DB"),
+    ).toEqual([]);
+  });
+
+  // ADR 0056 (split-auth): auth and reports follow the layers rule. These checks start once that
+  // work is in (auth/actions.ts is part of it), so ADR 0056 and 0057 pass in any merge order.
+  it.runIf(exists(MODULES, "auth", "actions.ts"))(
+    "keeps auth SQL in auth/repository.ts, and reports with no SQL and no database",
+    () => {
+      for (const name of ["auth", "reports"]) {
+        const files = readdirSync(join(MODULES, name)).filter(
+          (f) => f.endsWith(".ts") && f !== "repository.ts",
+        );
+        const offenders = files.filter((f) => /\.prepare\(|\.batch\(/.test(read(MODULES, name, f)));
+        expect(offenders, name).toEqual([]);
+      }
+      // auth uses only its own database; reports owns none and asks other modules' public functions.
+      const own: Record<string, string[]> = { auth: ["env.AUTH_DB"], reports: [] };
+      for (const [name, mine] of Object.entries(own)) {
+        for (const f of readdirSync(join(MODULES, name)).filter((f) => f.endsWith(".ts"))) {
+          expect(
+            databasesIn(read(MODULES, name, f)).filter((db) => !mine.includes(db)),
+            `${name}/${f}`,
+          ).toEqual([]);
+        }
+      }
+      // The session middleware asks auth/public.ts instead of reading the auth database.
+      const session = read(__dirname, "../src/middleware/session.ts");
+      expect(/\.prepare\(|\.batch\(|env\.[A-Z]+_DB\b/.test(session)).toBe(false);
+    },
+  );
 });

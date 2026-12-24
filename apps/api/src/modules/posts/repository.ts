@@ -984,3 +984,24 @@ export const liveCommentForReport = (env: Env, id: string, postId: string) =>
   )
     .bind(id, postId)
     .first<{ author_id: string; body: string; group_id: string | null }>();
+
+// ---------------------------------------------------------------- admin dashboard and data export (ADR 0057)
+
+/** Posts, likes or comments made per day since that day (the admin dashboard). */
+export const createdPerDayRows = (env: Env, table: "posts" | "likes" | "comments", since: string) =>
+  env.POSTS_DB.prepare(
+    `SELECT substr(created_at, 1, 10) AS day, COUNT(*) AS n FROM ${table} WHERE created_at >= ? GROUP BY day ORDER BY day`,
+  )
+    .bind(since)
+    .all<{ day: string; n: number }>()
+    .then((r) => r.results);
+
+/** Someone's own posts, comments and likes, as stored ("download my data"). */
+export async function personalPostRows(env: Env, me: string) {
+  const [posts, comments, likes] = await env.POSTS_DB.batch<Record<string, unknown>>([
+    env.POSTS_DB.prepare("SELECT * FROM posts WHERE author_id = ? AND deleted_at IS NULL").bind(me),
+    env.POSTS_DB.prepare("SELECT * FROM comments WHERE author_id = ?").bind(me),
+    env.POSTS_DB.prepare("SELECT post_id, created_at FROM likes WHERE account_id = ?").bind(me),
+  ]);
+  return { posts: posts!.results, comments: comments!.results, likes: likes!.results };
+}

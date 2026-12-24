@@ -1,5 +1,6 @@
 import type { Env } from "../env";
 import type { RevoEvent } from "../events";
+import { claimOutboxRows, markOutboxFailed, markOutboxSent } from "./outbox-repository";
 
 /** Modules that publish events; each has an `outbox` table in its own database. */
 export const OUTBOX_DATABASES = ["AUTH_DB", "GARAGE_DB", "POSTS_DB", "PEOPLE_DB", "MARKET_DB"] as const;
@@ -12,13 +13,6 @@ export const CLAIM_MS = 60_000;
 /** After this many failed tries an event is parked: kept, but no longer retried automatically. */
 export const MAX_ATTEMPTS = 10;
 
-interface ClaimedRow {
-  id: string;
-  type: string;
-  payload: string;
-  attempts: number;
-}
-
 /** What a relay run did, for logs and tests. */
 export interface RelayResult {
   sent: number;
@@ -26,39 +20,7 @@ export interface RelayResult {
   parked: number;
 }
 
-/** The statement that records an event in the same D1 batch (transaction) as the change itself. */
-export function outboxInsert(db: D1Database, event: RevoEvent): D1PreparedStatement {
-  return db
-    .prepare("INSERT INTO outbox (id, type, payload, created_at) VALUES (?, ?, ?, ?)")
-    .bind(event.id, event.type, JSON.stringify(event), event.occurredAt);
-}
-
-/**
- * Claims pending events with one atomic statement: rows already claimed by another relay (lease not
- * expired) are skipped, so two relays running at once get different events.
- */
-async function claim(db: D1Database, now: Date, onlyIds?: string[]): Promise<ClaimedRow[]> {
-  const only = onlyIds?.length ? `AND id IN (${onlyIds.map(() => "?").join(",")})` : "";
-  const { results } = await db
-    .prepare(
-      `UPDATE outbox
-          SET claimed_until = ?, last_attempt_at = ?, attempts = attempts + 1
-        WHERE id IN (
-          SELECT id FROM outbox
-           WHERE status = 'pending' AND (claimed_until IS NULL OR claimed_until < ?) ${only}
-           ORDER BY created_at
-           LIMIT ${RELAY_BATCH})
-        RETURNING id, type, payload, attempts`,
-    )
-    .bind(
-      new Date(now.getTime() + CLAIM_MS).toISOString(),
-      now.toISOString(),
-      now.toISOString(),
-      ...(onlyIds ?? []),
-    )
-    .all<ClaimedRow>();
-  return results;
-}
+export { outboxInsert } from "./outbox-repository";
 
 /**
  * Sends one module's pending events to the queue.
@@ -73,18 +35,11 @@ export async function relayOutbox(
 ): Promise<RelayResult> {
   const db = env[database];
   const now = new Date();
-  const rows = await claim(db, now, onlyIds);
+  const rows = await claimOutboxRows(db, now, new Date(now.getTime() + CLAIM_MS), RELAY_BATCH, onlyIds);
   const result: RelayResult = { sent: 0, failed: 0, parked: 0 };
   if (rows.length === 0) return result;
 
-  const markSent = (ids: string[]) =>
-    db
-      .prepare(
-        `UPDATE outbox SET status = 'sent', sent_at = ?, claimed_until = NULL, last_error = NULL
-          WHERE id IN (${ids.map(() => "?").join(",")})`,
-      )
-      .bind(new Date().toISOString(), ...ids)
-      .run();
+  const markSent = (ids: string[]) => markOutboxSent(db, ids, new Date().toISOString());
 
   // Usual case: the whole batch goes in one call.
   try {
@@ -102,13 +57,7 @@ export async function relayOutbox(
       result.sent++;
     } catch (error) {
       const parked = row.attempts >= MAX_ATTEMPTS;
-      await db
-        .prepare(
-          `UPDATE outbox SET claimed_until = NULL, last_error = ?, status = CASE WHEN ? THEN 'parked' ELSE status END
-            WHERE id = ?`,
-        )
-        .bind(String(error).slice(0, 500), parked ? 1 : 0, row.id)
-        .run();
+      await markOutboxFailed(db, row.id, String(error).slice(0, 500), parked);
       if (parked) result.parked++;
       else result.failed++;
       console.error(

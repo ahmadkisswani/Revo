@@ -5,6 +5,7 @@
 import type { Car } from "@revo/contracts";
 import type { Env } from "../../env";
 import { carPhotoIdsOfOwner, deleteCarsOfOwner, sameCarOwnerRows } from "./repository";
+import { personalCarRows } from "./repository";
 import { toCar } from "./service";
 import { carRowsByIds, makesOfOwner, newestCarsOfMakes } from "./repository";
 
@@ -68,4 +69,9 @@ export async function eraseAccountCars(env: Env, me: string): Promise<string[]> 
   const photoIds = await carPhotoIdsOfOwner(env, me);
   await deleteCarsOfOwner(env, me);
   return photoIds;
+}
+
+/** Someone's own cars for "download my data" (ADR 0057). */
+export async function personalGarageData(env: Env, me: string) {
+  return { cars: await personalCarRows(env, me) };
 }

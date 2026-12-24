@@ -149,3 +149,12 @@ export const carPhotoIdsOfOwner = (env: Env, owner: string) =>
 export async function deleteCarsOfOwner(env: Env, owner: string): Promise<void> {
   await env.GARAGE_DB.prepare("DELETE FROM cars WHERE owner_id = ?").bind(owner).run();
 }
+
+// ---------------------------------------------------------------- data export (ADR 0057)
+
+/** Someone's own cars, as stored ("download my data"). */
+export const personalCarRows = (env: Env, me: string) =>
+  env.GARAGE_DB.prepare("SELECT * FROM cars WHERE owner_id = ?")
+    .bind(me)
+    .all<Record<string, unknown>>()
+    .then((r) => r.results);

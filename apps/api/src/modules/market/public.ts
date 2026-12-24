@@ -10,6 +10,7 @@ import {
   listingPhotoIdsOfSeller,
   setSellerListingsHiddenRows,
 } from "./repository";
+import { createdPerDayRows, personalMarketRows } from "./repository";
 
 /**
  * Erases a leaving account's listings for good: kept closed (buyers' conversations point at
@@ -32,4 +33,18 @@ export function setAccountListingsHidden(env: Env, accountId: string, at: string
 export async function listingForReportOf(env: Env, id: string) {
   const row = await listingForReport(env, id);
   return row && { sellerId: row.seller_id, title: row.title };
+}
+
+/** Listings or market messages made per day since that day (YYYY-MM-DD), for the admin dashboard. */
+export function marketPerDay(
+  env: Env,
+  what: "listings" | "messages",
+  since: string,
+): Promise<{ day: string; n: number }[]> {
+  return createdPerDayRows(env, what, since);
+}
+
+/** Someone's own listings and the market messages they sent, for "download my data" (ADR 0057). */
+export function personalMarketData(env: Env, me: string) {
+  return personalMarketRows(env, me);
 }

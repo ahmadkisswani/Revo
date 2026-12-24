@@ -50,4 +50,52 @@ describe("download my data", () => {
     expect(data.account.id).toBe(a.id);
     expect((await new Client().call("GET", "/people/me/export")).status).toBe(401);
   });
+
+  it("keeps the same sections in the same order, each module giving its own part (ADR 0057)", async () => {
+    const a = await person("Export Shape");
+    const data = JSON.parse(
+      await (await fetch(`${BASE}/people/me/export`, { headers: { Cookie: a.client.cookie } })).text(),
+    );
+    expect(Object.keys(data)).toEqual([
+      "about",
+      "exportedAt",
+      "account",
+      "signInMethods",
+      "passkeys",
+      "sessions",
+      "profile",
+      "aboutYou",
+      "following",
+      "followers",
+      "blocked",
+      "cars",
+      "posts",
+      "comments",
+      "likes",
+      "listings",
+      "marketMessages",
+      "chatMessages",
+      "groupsOwned",
+      "groupMemberships",
+      "activeDays",
+    ]);
+    expect(Object.keys(data.account)).toEqual([
+      "id",
+      "email",
+      "username",
+      "display_name",
+      "email_verified",
+      "created_at",
+    ]);
+    expect(data.sessions.length).toBeGreaterThan(0);
+    expect(Object.keys(data.sessions[0])).toEqual([
+      "created_at",
+      "last_seen_at",
+      "expires_at",
+      "revoked_at",
+      "user_agent",
+    ]);
+    expect(data.profile.id).toBe(a.id);
+    expect(data.activeDays.length).toBeGreaterThan(0);
+  });
 });
