@@ -1,3 +1,4 @@
+import { purgeDueAccounts } from "../auth/purge";
 import type { AdminOverview } from "@revo/contracts";
 import { Hono, type MiddlewareHandler } from "hono";
 import type { AppEnv, Env } from "../../env";
@@ -115,6 +116,13 @@ async function overview(env: Env): Promise<AdminOverview> {
 /** /api/v1/admin — the admin dashboard (ADR 0025). */
 export const adminRoutes = new Hono<AppEnv>()
   .use(requireCaller, requireAdmin)
+  // Runs the deletions that are due now (the nightly job does the same; ADR 0043). In local
+  // development only, `force` deletes one account that asked to be deleted without waiting.
+  .post("/purge-accounts", async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as { force?: unknown };
+    const force = typeof body.force === "string" ? body.force : undefined;
+    return c.json({ deleted: await purgeDueAccounts(c.env, force) });
+  })
   .get("/overview", async (c) =>
     c.json(
       await sharedCache(

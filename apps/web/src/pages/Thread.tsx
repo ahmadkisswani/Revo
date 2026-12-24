@@ -43,7 +43,7 @@ export function Thread() {
         </Link>
         {conversation && (
           <div className="thread__who">
-            <strong dir="auto">{conversation.with.name}</strong>
+            <strong dir="auto">{conversation.with.name || t("chat.deletedAccount")}</strong>
             <Link to={`/market/${conversation.listingId}`} dir="auto">
               {conversation.listingTitle}
             </Link>

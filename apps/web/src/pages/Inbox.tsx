@@ -34,12 +34,12 @@ export function Inbox() {
       ...(conversations.data ?? []).map((conversation) => ({
         type: "market" as const,
         at: conversation.lastMessage.at,
-        name: `${conversation.with.name} ${conversation.listingTitle}`,
+        name: `${conversation.with.name || t("chat.deletedAccount")} ${conversation.listingTitle}`,
         conversation,
       })),
     ];
     return all.sort((a, b) => b.at.localeCompare(a.at));
-  }, [chats.data, conversations.data]);
+  }, [chats.data, conversations.data, t]);
 
   const q = query.trim().toLowerCase();
   const shown = q ? items.filter((item) => item.name.toLowerCase().includes(q)) : items;
@@ -96,7 +96,7 @@ export function Inbox() {
         <Avatar id={c.with.id} name={c.with.name} url={c.with.avatarUrl ?? null} />
         <span className="conversation__text">
           <span className="conversation__top">
-            <strong dir="auto">{c.with.name}</strong>
+            <strong dir="auto">{c.with.name || t("chat.deletedAccount")}</strong>
             <span className="conversation__time">{listTime(c.lastMessage.at, language)}</span>
           </span>
           <span className="conversation__listing" dir="auto">
