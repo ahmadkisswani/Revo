@@ -131,3 +131,30 @@ describe("reports and appeals", () => {
     });
   });
 });
+
+describe("reporting a post with no text", () => {
+  const PNG = Uint8Array.from(
+    atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="),
+    (char) => char.charCodeAt(0),
+  );
+
+  it("works for a photo-only post (its text is empty)", async () => {
+    const owner = await person("Photo Only");
+    const reporter = await person("Reporter Two");
+    const form = new FormData();
+    form.set("photos", new Blob([PNG], { type: "image/png" }), "car.png");
+    const res = await fetch(`${BASE}/posts`, {
+      method: "POST",
+      headers: { Cookie: owner.client.cookie, [CLIENT_HEADER]: CLIENT_HEADER_VALUE },
+      body: form,
+    });
+    expect(res.status).toBe(201);
+    const { id } = (await res.json()) as { id: string };
+    const report = await reporter.client.call("POST", "/reports", {
+      kind: "post",
+      targetId: id,
+      reason: "sexual",
+    });
+    expect(report.status).toBe(204);
+  });
+});

@@ -27,7 +27,7 @@ export async function addReport(
       input.ownerId,
       input.reason,
       (input.note ?? "").slice(0, 500),
-      input.snippet.slice(0, 300),
+      (input.snippet ?? "").slice(0, 300),
       now(),
     )
     .run();
