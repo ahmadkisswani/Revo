@@ -673,7 +673,7 @@ export const en = {
   "alerts.section.week": "This week",
   "alerts.section.earlier": "Earlier",
   "inbox.unread": "Unread",
-  "inbox.search": "Search people and listings",
+  "inbox.search": "Search your chats",
   "inbox.noMatch": "No chats match.",
   "inbox.requestsOne": "1 person wants to message you",
   "inbox.requestsMany": "{n} people want to message you",
@@ -936,6 +936,15 @@ export const en = {
     "Admins can open the dashboard and reports, and suspend people who break the rules. They can't manage admins, and nobody can suspend or remove the super admin.",
   "admins.removeAsk": "Remove {name} as admin?",
   "admins.removeHint": "They keep their account; they just lose the admin pages.",
+  "notes.title": "Your note",
+  "notes.add": "Add a note",
+  "notes.yours": "Your note",
+  "notes.hint": "Share a short line for 24 hours with people who follow you and people you chat with.",
+  "notes.placeholder": "At the Dead Sea road tonight 🏁",
+  "notes.share": "Share",
+  "notes.remove": "Remove note",
+  "error.note.empty": "Write something first.",
+  "error.note.long": "Keep it to 60 characters.",
 } as const;
 
 export type MessageKey = keyof typeof en;

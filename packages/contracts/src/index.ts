@@ -965,3 +965,18 @@ export interface ShareResult {
   /** Blocked, closed chats or people who no longer exist; the app marks them. */
   failed: string[];
 }
+
+// ---------------------------------------------------------------- car notes (ADR 0049)
+
+/** A short line someone shares for 24 hours, shown at the top of the Inbox. */
+export const MAX_NOTE_LENGTH = 60;
+export const noteInput = z.object({
+  text: z.string().check(z.trim(), z.minLength(1, "note.empty"), z.maxLength(MAX_NOTE_LENGTH, "note.long")),
+});
+export interface Note {
+  author: { id: string; name: string; avatarUrl: string | null };
+  text: string;
+  createdAt: string;
+  expiresAt: string;
+  mine: boolean;
+}
