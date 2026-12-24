@@ -152,3 +152,157 @@ describe("the people you blocked (Settings)", () => {
     ).toEqual([b.id]);
   });
 });
+
+describe("a block hides the person everywhere, both ways (ADR 0063)", () => {
+  type Person = Awaited<ReturnType<typeof person>> & { username: string; car: string; listing: string };
+  const ids = (list: { id: string }[]) => list.map((p) => p.id);
+
+  async function seller(name: string): Promise<Person> {
+    const p = await person(name);
+    const me = await p.client.call("GET", "/people/me");
+    await p.client.call("PUT", "/people/me/details", { birthYear: 1990 });
+    const car = await p.client.call("POST", "/garage/cars", { make: "Nissan", model: "Silvia", year: 1999 });
+    expect(car.status).toBe(201);
+    const listing = await p.client.call("POST", "/market/listings", {
+      kind: "sale",
+      category: "part",
+      title: "Exhaust for drifting",
+      partType: "engine",
+      condition: "used",
+      price: 250,
+      currency: "JOD",
+      city: "Amman",
+    });
+    expect(listing.status).toBe(201);
+    return { ...p, username: me.body.username as string, car: car.body.id, listing: listing.body.id };
+  }
+
+  /** What `viewer` can see of `other`, in every place that shows a person. */
+  async function seen(viewer: Person, other: Person, friendId: string, tag: string) {
+    const c = viewer.client;
+    const [byName, mention, search, theirFollowers, theirFollowing, garage, car, listings] =
+      await Promise.all([
+        c.call("GET", `/people/${other.username}`),
+        c.call("GET", `/people/search?q=${encodeURIComponent(tag)}`),
+        c.call("GET", `/search?q=${encodeURIComponent(tag)}&tab=people`),
+        c.call("GET", `/people/id/${friendId}/followers`),
+        c.call("GET", `/people/id/${friendId}/following`),
+        c.call("GET", `/garage/people/${other.id}`),
+        c.call("GET", `/garage/cars/${other.car}`),
+        c.call("GET", `/market/people/${other.id}/listings`),
+      ]);
+    const [followersOfOther, followingOfOther] = await Promise.all([
+      c.call("GET", `/people/id/${other.id}/followers`),
+      c.call("GET", `/people/id/${other.id}/following`),
+    ]);
+    return {
+      byName: byName.status,
+      byNameBody: byName.body,
+      inMention: ids(mention.body).includes(other.id),
+      inSearch: ids(search.body.people ?? []).includes(other.id),
+      inFriendsFollowers: ids(theirFollowers.body.items).includes(other.id),
+      inFriendsFollowing: ids(theirFollowing.body.items).includes(other.id),
+      followersOfOther: followersOfOther.body,
+      followingOfOther: followingOfOther.body,
+      garage: garage.body,
+      car: car.status,
+      listings: listings.body,
+    };
+  }
+
+  it("hides profile, search, follow lists, garage, cars and listings, and unblocking shows them again", async () => {
+    const tag = `bk${Math.random().toString(36).slice(2, 7)}`;
+    const [lina, troll, friend] = await Promise.all([
+      seller(`${tag} Lina`),
+      seller(`${tag} Troll`),
+      person("Common Friend"),
+    ]);
+    // The friend follows both, and both follow the friend.
+    for (const p of [lina, troll]) {
+      await friend.client.call("PUT", `/people/id/${p.id}/follow`);
+      await p.client.call("PUT", `/people/id/${friend.id}/follow`);
+    }
+    // Before the block, each sees the other everywhere (search fills a moment later).
+    await eventually(async () => {
+      const [a, b] = await Promise.all([
+        seen(lina, troll, friend.id, tag),
+        seen(troll, lina, friend.id, tag),
+      ]);
+      return a.inSearch && b.inSearch ? true : undefined;
+    });
+    for (const [viewer, other] of [
+      [lina, troll],
+      [troll, lina],
+    ] as const) {
+      expect(await seen(viewer, other, friend.id, tag)).toMatchObject({
+        byName: 200,
+        inMention: true,
+        inSearch: true,
+        inFriendsFollowers: true,
+        inFriendsFollowing: true,
+        followersOfOther: { items: [{ id: friend.id }] },
+        followingOfOther: { items: [{ id: friend.id }] },
+        garage: [{ id: other.car }],
+        car: 200,
+        listings: [{ id: other.listing }],
+      });
+    }
+
+    expect((await lina.client.call("PUT", `/people/id/${troll.id}/block`)).status).toBe(200);
+
+    // A blocked person looks exactly like someone who doesn't exist: a car page is 404, and the
+    // lists are empty, as they are for an id nobody has (a 404 there would tell them of the block).
+    const nobody = crypto.randomUUID();
+    const empty = { items: [], nextCursor: null };
+    for (const path of [`/garage/people/${nobody}`, `/market/people/${nobody}/listings`])
+      expect((await troll.client.call("GET", path)).body).toEqual([]);
+    expect((await troll.client.call("GET", `/people/id/${nobody}/followers`)).body).toEqual(empty);
+    const hidden = {
+      inMention: false,
+      inSearch: false,
+      inFriendsFollowers: false,
+      inFriendsFollowing: false,
+      followersOfOther: empty,
+      followingOfOther: empty,
+      garage: [],
+      car: 404,
+      listings: [],
+    };
+    // To the blocked person, the blocker doesn't exist.
+    expect(await seen(troll, lina, friend.id, tag)).toMatchObject({ ...hidden, byName: 404 });
+    // The blocker still finds the profile by username to unblock (like /people/id/:id), and nothing else.
+    const linaSees = await seen(lina, troll, friend.id, tag);
+    expect(linaSees).toMatchObject({ ...hidden, byName: 200 });
+    expect(linaSees.byNameBody).toMatchObject({ id: troll.id, blockedByMe: true, followedByMe: false });
+    // Other people still see both.
+    const friendSees = await seen(friend as Person, lina, friend.id, tag);
+    expect(friendSees).toMatchObject({
+      byName: 200,
+      garage: [{ id: lina.car }],
+      car: 200,
+      listings: [{ id: lina.listing }],
+    });
+
+    await lina.client.call("DELETE", `/people/id/${troll.id}/block`);
+    expect(await seen(troll, lina, friend.id, tag)).toMatchObject({
+      byName: 200,
+      inMention: true,
+      inSearch: true,
+      inFriendsFollowers: true,
+      garage: [{ id: lina.car }],
+      car: 200,
+      listings: [{ id: lina.listing }],
+    });
+  });
+});
+
+describe("follow lists with a bad cursor", () => {
+  it("start from the first page instead of failing", async () => {
+    const me = await person("Cursor Checker");
+    for (const direction of ["followers", "following"]) {
+      const res = await me.client.call("GET", `/people/id/${me.id}/${direction}?cursor=%25%25not-base64`);
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({ items: [], nextCursor: null });
+    }
+  });
+});

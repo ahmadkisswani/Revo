@@ -120,11 +120,11 @@ export async function shareTargets(
     if (id !== me && !blocked.has(id) && !found.has(id)) found.set(id, name);
   };
   if (words) {
-    for (const p of await searchPeople(env, words)) add(p.id, p.displayName);
+    for (const p of await searchPeople(env, me, words)) add(p.id, p.displayName);
   } else {
     const [chats, following] = await Promise.all([
       listChats(env, me, "inbox"),
-      listFollows(env, me, "following"),
+      listFollows(env, me, "following", me),
     ]);
     for (const c of chats) add(c.with.id, c.with.name);
     for (const p of following.items) add(p.id, p.displayName);
