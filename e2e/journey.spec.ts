@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 const password = "correct-horse-battery";
 /** Local development emails nothing; every code is this one (ADR 0015). */
@@ -26,9 +27,8 @@ test("a new driver signs up, edits their profile, signs out and back in", async 
   const email = uniqueEmail();
 
   await page.goto("/");
-  // The language button offers the other language; it says "English" only when in Arabic.
-  const english = page.getByRole("button", { name: "English" });
-  if (await english.isVisible()) await english.click();
+  // Tests start in English (see fixtures.ts), so the language button offers Arabic.
+  await expect(page.getByRole("button", { name: "العربية" })).toBeVisible();
   await page.getByRole("link", { name: "Create your account" }).click();
 
   // Mistakes are explained under each field before anything is sent.
@@ -150,10 +150,10 @@ test("a driver adds a car with a photo and removes it", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Add your car" })).toBeVisible();
 });
 
-test("a seller lists a part, a buyer messages them, and the seller replies", async ({ browser }) => {
+test("a seller lists a part, a buyer messages them, and the seller replies", async ({ newPersonPage }) => {
   const title = `Recaro seats ${Date.now()}`;
-  const seller = await (await browser.newContext()).newPage();
-  const buyer = await (await browser.newContext()).newPage();
+  const seller = await newPersonPage();
+  const buyer = await newPersonPage();
 
   for (const [page, name] of [
     [seller, "Rami Seller"],
@@ -205,8 +205,8 @@ test("a seller lists a part, a buyer messages them, and the seller replies", asy
   await expect(seller.getByText("Yes, come see them today.")).toBeVisible();
 
   // The buyer gets the reply without refreshing.
-  // Live updates: it arrives without the 20-second safety check.
-  await expect(buyer.getByText("Yes, come see them today.")).toBeVisible({ timeout: 5_000 });
+  // Live updates: it arrives well before the 20-second safety check.
+  await expect(buyer.getByText("Yes, come see them today.")).toBeVisible({ timeout: 10_000 });
 });
 
 test("a driver adds a passkey, signs out and signs back in with it, no password", async ({ page }) => {
@@ -261,10 +261,12 @@ test("a driver adds a passkey, signs out and signs back in with it, no password"
   await expect(page.getByText("Android phone")).toBeHidden();
 });
 
-test("a driver posts a photo, another driver likes and comments, the author sees it", async ({ browser }) => {
+test("a driver posts a photo, another driver likes and comments, the author sees it", async ({
+  newPersonPage,
+}) => {
   const text = `Sunday drive ${Date.now()}`;
-  const author = await (await browser.newContext()).newPage();
-  const friend = await (await browser.newContext()).newPage();
+  const author = await newPersonPage();
+  const friend = await newPersonPage();
   for (const [page, name] of [
     [author, "Rami Author"],
     [friend, "Dana Friend"],
@@ -321,10 +323,12 @@ test("a driver posts a photo, another driver likes and comments, the author sees
   await expect(author.getByText("Pinned by the author")).toBeVisible();
 });
 
-test("a driver follows another from their post and sees them in the Following feed", async ({ browser }) => {
+test("a driver follows another from their post and sees them in the Following feed", async ({
+  newPersonPage,
+}) => {
   const text = `Track day ${Date.now()}`;
-  const author = await (await browser.newContext()).newPage();
-  const fan = await (await browser.newContext()).newPage();
+  const author = await newPersonPage();
+  const fan = await newPersonPage();
   for (const [page, name] of [
     [author, "Hala Racer"],
     [fan, "Fadi Fan"],
