@@ -1,6 +1,6 @@
 # 0059. Explore: grid first, discovery, better topic words
 
-Status: accepted (changes parts of 0050)
+Status: accepted (changes parts of 0050). How topics are matched was changed by ADR 0060.
 
 ## Context
 
@@ -36,8 +36,9 @@ Arabic spellings were missing.
 
 ### Topic words (server, `posts/explore-topics.ts`)
 
-- Text (body + car title) is **folded** before matching, the same way for posts (in SQL, nested
-  `replace`) and for topic words: marks like `# _ - . , ، ؟` become spaces; `أ إ آ` → `ا`, `ة` → `ه`,
+- Text (body + car title) is **folded** before matching, the same way for posts and for topic
+  words (first in SQL with nested `replace`; since ADR 0060 in the service, once, when a post is
+  saved): marks like `# _ - . , ، ؟` become spaces; `أ إ آ` → `ا`, `ة` → `ه`,
   `ى` → `ي`; tatweel is removed. So one word covers "حلبة/حلبه", "أوف رود/اوف رود", "#بي_ام".
 - Three lists per topic:
   - `tags`: exact hashtags (indexed, fast).
@@ -45,28 +46,29 @@ Arabic spellings were missing.
     "كلاسيك" finds "كلاسيكية").
   - `wholeWords`: short or common words that must stand alone ("بنز", "بي ام", "amg", "gtr",
     "track", "stance", "exhaust"), so "بنزين", "عربي امس", "distance" and "exhausted" don't match.
-- Some words are **tags only** because as plain words they mean something else in Jordan and the
-  Gulf: "نيسان" is also the month April (car posts still match by model: "باترول", "سكايلاين",
-  "جي تي ار"…), "جيب" is a pocket and inside "بجيب" ("I'll bring"; "جيب رانجلر" still matches), and
-  "معدل" means a rate ("معدل استهلاك"), so it was removed.
+- "نيسان" is a **whole word** (Ahmad's review). It is also the month April, so a post about April
+  may sometimes show under JDM; missing every Nissan post would be worse.
+- "جيب" is **tags only**: as a plain word it is a pocket and is inside "بجيب" ("I'll bring";
+  "جيب رانجلر" still matches). "معدل" means a rate ("معدل استهلاك"), so it was removed.
 - Added common Jordanian/Gulf words and spellings: تعديل/تعديلات, درفت/دريفت, حلبة, كلاسيك/كلاسيكية,
   بي ام/بي إم دبليو/بيمر, مرسيدس/مارسيدس, تويوتا, لاند كروزر, أوف رود/اوفرود, رانجلر, تلميع/سيراميك/نانو,
   تجمع سيارات/لقاء سيارات/ملتقى سيارات, توربو/تيربو, اكزوز, and more.
 
 ### Code layers
 
-SQL in `posts/repository.ts` (`exploreRows` takes the boost, LIKE patterns and folds); the rule,
-weights, fallback and topic lists in the service (`explore.ts`, `explore-topics.ts`); routes are
-unchanged. No API shape change and no database change (the `followings` copy already exists).
+SQL in `posts/repository.ts` (`exploreRows` takes the boost and the topic); the rule, weights,
+fallback and topic lists in the service (`explore.ts`, `explore-topics.ts`); routes are
+unchanged. No API shape change. This ADR made no database change; ADR 0060 adds two columns.
 
 ## Consequences
 
 - Tests: `apps/api/tests/explore-rank.test.ts` runs the real SQL on Node's SQLite with a fixed
-  time (own posts, the 1.25 boost, the 30-day fallback and paging, Arabic matches and five words
-  that must not match); `explore.test.ts` checks own posts and Arabic over HTTP;
+  time (own posts, the 1.25 boost, the 30-day fallback and paging, Arabic matches and words that
+  must not match: بنزين is not Mercedes, petrol is no topic, بجيب is not a Jeep, معدل is not mods,
+  عربي امس is not BMW); `explore.test.ts` checks own posts and Arabic over HTTP;
   `apps/web/src/components/Explore.test.tsx` checks where the rows go.
-- Folding runs on each post's text only when a topic is chosen, inside the time window. Fine at
-  our size; a topics table filled when a post is made can come later if needed.
+- Folding ran on each post's text for every topic word, so topic chips were about 100× slower than
+  "All" (16–38 s on 50,000 posts). ADR 0060 fixes this: topics are worked out when a post is saved.
 - A small app may take two queries for the first page (14 days, then 30). Later pages take one.
 
 ## Update after Ahmad's review (native speaker)

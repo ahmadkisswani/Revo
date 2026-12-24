@@ -20,6 +20,7 @@ import { searchChanged } from "../search/events";
 import type { PhotoStore, PhotoType } from "../../lib/photos";
 import { nowIso } from "../../lib/time";
 import { carsByIds } from "../garage/public";
+import { topicsOf } from "./explore";
 import {
   clearAnswer,
   commentRow,
@@ -318,6 +319,7 @@ export async function createPost(
         groupId: input.groupId ?? null,
         question: !!input.question,
         topic: input.question ? input.topic?.trim() || car?.title.split(" ")[1] || null : null,
+        topics: topicsOf(input.body ?? null, car?.title ?? null),
       },
       photoIds,
       input.groupId ? [] : extractTags(input.body),
@@ -337,7 +339,7 @@ export async function updatePost(env: Env, me: string, id: string, body: string)
   const now = nowIso();
   await savePostEdit(
     env,
-    { id, body: body || null, at: now },
+    { id, body: body || null, topics: topicsOf(body || null, row.car_title), at: now },
     // Keeps the post's first time, so editing doesn't push old posts up the trending list.
     { tags: row.group_id ? [] : extractTags(body), authorId: row.author_id, at: row.created_at },
     searchChanged("post", id),
@@ -633,6 +635,7 @@ export async function applyCarAdded(env: Env, event: CarAdded): Promise<string |
         carId,
         carTitle: `${year} ${make} ${model}`,
         createdAt: event.occurredAt,
+        topics: topicsOf(null, `${year} ${make} ${model}`),
       },
       now,
       created,

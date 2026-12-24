@@ -31,11 +31,11 @@ export interface ExploreQueryArgs {
   /** The score is multiplied by this when the viewer doesn't follow the author. */
   notFollowedBoost: number;
   /**
-   * Only posts with one of these tags, or whose text matches one of these LIKE patterns. The
-   * text is body + " " + car title with each (from, to) fold replaced in order, and a space added
-   * at both ends.
+   * Only posts in this topic: its id is in posts.topic_ids (saved when the post is made or edited,
+   * ADR 0060), or the post has one of these tags (so posts with no topics saved yet still match by
+   * their tags). No text is matched here, so the query stays fast and binds few values.
    */
-  topic?: { tags: string[]; patterns: string[]; folds: [string, string][] };
+  topic?: { id: string; tags: string[] };
   /** Keyset: rows strictly after this (score, id), in score DESC, id DESC order. */
   after?: { score: number; id: string };
   limit: number;
@@ -59,12 +59,9 @@ export async function exploreRows(env: Env, args: ExploreQueryArgs): Promise<Exp
   ];
   const params: (string | number)[] = [args.since, args.asOf, args.viewer, args.viewer, args.viewer];
   if (args.topic) {
-    let text = "(COALESCE(p.body, '') || ' ' || COALESCE(p.car_title, ''))";
-    for (let i = 0; i < args.topic.folds.length; i++) text = `replace(${text}, ?, ?)`;
-    const foldParams = args.topic.folds.flat();
     where.push(`(p.id IN (SELECT post_id FROM post_tags WHERE tag IN (SELECT value FROM json_each(?)))
-      OR EXISTS (SELECT 1 FROM json_each(?) w WHERE ' ' || ${text} || ' ' LIKE w.value))`);
-    params.push(JSON.stringify(args.topic.tags), JSON.stringify(args.topic.patterns), ...foldParams);
+      OR p.topic_ids LIKE ?)`);
+    params.push(JSON.stringify(args.topic.tags), `% ${args.topic.id} %`);
   }
   const { base, like, comment, ageOffsetHours } = args.weights;
   const after = args.after ? "WHERE r.score < ? OR (r.score = ? AND r.id < ?)" : "";
@@ -100,6 +97,47 @@ export async function exploreRows(env: Env, args: ExploreQueryArgs): Promise<Exp
     )
     .all<ExploreRow>();
   return results;
+}
+
+/**
+ * Live posts with no topics saved (newest first), then ones with topics from rules older than
+ * `version`. Two index searches on idx_posts_topics_todo, so when nothing waits it reads nothing.
+ */
+export async function postsWithOldTopics(env: Env, version: number, limit: number) {
+  const { results } = await env.POSTS_DB.prepare(
+    `SELECT * FROM (SELECT id, body, car_title FROM posts
+                     WHERE deleted_at IS NULL AND topics_version IS NULL
+                     ORDER BY created_at DESC LIMIT ?1)
+     UNION ALL
+     SELECT * FROM (SELECT id, body, car_title FROM posts
+                     WHERE deleted_at IS NULL AND topics_version < ?2
+                     ORDER BY topics_version, created_at DESC LIMIT ?1)
+     LIMIT ?1`,
+  )
+    .bind(limit, version)
+    .all<{ id: string; body: string | null; car_title: string | null }>();
+  return results;
+}
+
+/**
+ * Saves topics in one batch. A row that already has topics from these rules or newer ones (an
+ * edit saved meanwhile) is left alone.
+ */
+export async function saveTopics(
+  env: Env,
+  rows: { id: string; topicIds: string; version: number }[],
+): Promise<void> {
+  const db = env.POSTS_DB;
+  await db.batch(
+    rows.map((row) =>
+      db
+        .prepare(
+          `UPDATE posts SET topic_ids = ?, topics_version = ?
+            WHERE id = ? AND (topics_version IS NULL OR topics_version < ?)`,
+        )
+        .bind(row.topicIds, row.version, row.id, row.version),
+    ),
+  );
 }
 
 // ---------------------------------------------------------------- posts
@@ -334,6 +372,8 @@ export async function insertPost(
     groupId: string | null;
     question: boolean;
     topic: string | null;
+    /** Its Explore topics (ADR 0060). */
+    topics: { topicIds: string; version: number };
   },
   photoIds: string[],
   tags: string[],
@@ -343,8 +383,8 @@ export async function insertPost(
   await db.batch([
     db
       .prepare(
-        `INSERT INTO posts (id, kind, author_id, author_name, body, car_id, car_title, created_at, updated_at, group_id, question, topic)
-         VALUES (?, 'post', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO posts (id, kind, author_id, author_name, body, car_id, car_title, created_at, updated_at, group_id, question, topic, topic_ids, topics_version)
+         VALUES (?, 'post', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         post.id,
@@ -358,6 +398,8 @@ export async function insertPost(
         post.groupId,
         post.question ? 1 : 0,
         post.topic,
+        post.topics.topicIds,
+        post.topics.version,
       ),
     ...photoIds.map((photoId, position) =>
       db
@@ -379,15 +421,17 @@ export const photoCountOf = (env: Env, postId: string) =>
 /** Saves a new text and its tags (replacing the old ones), with its event, in one batch. */
 export async function savePostEdit(
   env: Env,
-  edit: { id: string; body: string | null; at: string },
+  edit: { id: string; body: string | null; topics: { topicIds: string; version: number }; at: string },
   tags: { tags: string[]; authorId: string; at: string },
   event: RevoEvent,
 ): Promise<void> {
   const db = env.POSTS_DB;
   await db.batch([
     db
-      .prepare("UPDATE posts SET body = ?, edited_at = ?, updated_at = ? WHERE id = ?")
-      .bind(edit.body, edit.at, edit.at, edit.id),
+      .prepare(
+        "UPDATE posts SET body = ?, topic_ids = ?, topics_version = ?, edited_at = ?, updated_at = ? WHERE id = ?",
+      )
+      .bind(edit.body, edit.topics.topicIds, edit.topics.version, edit.at, edit.at, edit.id),
     db.prepare("DELETE FROM post_tags WHERE post_id = ?").bind(edit.id),
     ...tagRows(db, edit.id, tags.authorId, tags.tags, tags.at),
     outboxInsert(db, event),
@@ -615,6 +659,7 @@ export async function insertCarAddedPost(
     carId: string;
     carTitle: string;
     createdAt: string;
+    topics: { topicIds: string; version: number };
   },
   at: string,
   event: PostCreated,
@@ -625,8 +670,8 @@ export async function insertCarAddedPost(
     db
       .prepare(
         `INSERT INTO posts (id, kind, author_id, author_name, body, car_id, car_title, source_event_id,
-                            created_at, updated_at)
-         VALUES (?, 'car_added', ?, ?, NULL, ?, ?, ?, ?, ?)`,
+                            created_at, updated_at, topic_ids, topics_version)
+         VALUES (?, 'car_added', ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         post.id,
@@ -637,6 +682,8 @@ export async function insertCarAddedPost(
         sourceEventId,
         post.createdAt,
         at,
+        post.topics.topicIds,
+        post.topics.version,
       ),
     outboxInsert(db, event),
   ]);
@@ -846,6 +893,7 @@ export async function saveSharedPost(
     sharedKind: "post" | "listing";
     sharedId: string;
     at: string;
+    topics: { topicIds: string; version: number };
   },
   event: PostCreated,
 ): Promise<void> {
@@ -853,8 +901,8 @@ export async function saveSharedPost(
   await db.batch([
     db
       .prepare(
-        `INSERT INTO posts (id, kind, author_id, author_name, body, created_at, updated_at, group_id, question, shared_kind, shared_id)
-         VALUES (?, 'post', ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
+        `INSERT INTO posts (id, kind, author_id, author_name, body, created_at, updated_at, group_id, question, shared_kind, shared_id, topic_ids, topics_version)
+         VALUES (?, 'post', ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)`,
       )
       .bind(
         row.id,
@@ -866,6 +914,8 @@ export async function saveSharedPost(
         row.groupId,
         row.sharedKind,
         row.sharedId,
+        row.topics.topicIds,
+        row.topics.version,
       ),
     outboxInsert(db, event),
   ]);
@@ -969,7 +1019,7 @@ export async function eraseAuthorRows(env: Env, me: string, now: string): Promis
     db.prepare("DELETE FROM post_tags WHERE author_id = ?").bind(me),
     db
       .prepare(
-        "UPDATE posts SET body = NULL, car_title = NULL, topic = NULL, author_name = '', deleted_at = COALESCE(deleted_at, ?) WHERE author_id = ?",
+        "UPDATE posts SET body = NULL, car_title = NULL, topic = NULL, topic_ids = NULL, author_name = '', deleted_at = COALESCE(deleted_at, ?) WHERE author_id = ?",
       )
       .bind(now, me),
     db
@@ -993,13 +1043,13 @@ export const setAuthorPostsHiddenRows = (env: Env, author: string, at: string | 
     .all<{ id: string }>()
     .then((r) => r.results.map((row) => row.id));
 
-/** A live post: its author, words and group. */
+/** A live post: its author, words (null for a photo-only post) and group. */
 export const livePostForReport = (env: Env, id: string) =>
   env.POSTS_DB.prepare("SELECT author_id, body, group_id FROM posts WHERE id = ? AND deleted_at IS NULL")
     .bind(id)
-    .first<{ author_id: string; body: string; group_id: string | null }>();
+    .first<{ author_id: string; body: string | null; group_id: string | null }>();
 
-/** A live comment on a live post: its author, words and the post's group. */
+/** A live comment on a live post: its author, words (never null: comments.body is NOT NULL) and the post's group. */
 export const liveCommentForReport = (env: Env, id: string, postId: string) =>
   env.POSTS_DB.prepare(
     `SELECT c.author_id, c.body, p.group_id FROM comments c JOIN posts p ON p.id = c.post_id

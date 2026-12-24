@@ -10,6 +10,7 @@ import { newId } from "../../lib/crypto";
 import { nowIso } from "../../lib/time";
 import { canReadGroup } from "../groups/service";
 import { getListing } from "../market/service";
+import { topicsOf } from "./explore";
 import { hasSharedInto, livePostsFor, saveSharedPost, sharesSince } from "./repository";
 
 type Kind = "post" | "listing";
@@ -53,6 +54,7 @@ export async function createSharedPost(
       sharedKind: shared.kind,
       sharedId: shared.id,
       at: now,
+      topics: topicsOf(note || null, null),
     },
     event,
   );

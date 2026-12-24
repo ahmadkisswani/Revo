@@ -1,20 +1,35 @@
 import type { ExploreTopic } from "@revo/contracts";
 
 /**
- * Explore's topic chips (ADR 0050, words reviewed in ADR 0059). A topic matches a post when:
- * - the post has one of its `tags` (post_tags, stored lowercase without #, exact), or
+ * Explore's topic chips (ADR 0050, words reviewed in ADR 0059, made fast in ADR 0060). A topic
+ * matches a post when:
+ * - the post has one of its `tags` (stored lowercase without #, exact), or
  * - its text (body and car title, after `normalizeText`) contains one of its `words` anywhere, or
  * - its text has one of its `wholeWords` standing alone (spaces or marks on both sides).
+ *   An Arabic whole word also matches with "ال" (the) and with و / ب / ل joined to the front:
+ *   فحص matches الفحص, وفحص, بالفحص, للفحص (see WHOLE_WORD_PREFIXES).
  *
  * `words` are long, clear words that are safe inside other words ("تعديل" in "تعديلات").
  * `wholeWords` are short or common ones that would match too much inside other words:
- * "بنز" is inside "بنزين" (petrol), "بي ام" is inside "عربي امس". Some words are tags only,
- * because as plain words they mean something else: "نيسان" is also the month April, "جيب" is a
- * pocket and inside "بجيب" (I'll bring).
+ * "بنز" is inside "بنزين" (petrol), "بي ام" is inside "عربي امس". "نيسان" is a whole word: it is
+ * also the month April, but people use it for the car too (Ahmad). "جيب" is tags only: as a plain
+ * word it is a pocket and is inside "بجيب" (I'll bring).
+ *
+ * Choices the owner made, knowing they catch some posts that are not about the topic:
+ * Maintenance has "service" as a whole word and "تخمين" (also "a guess") anywhere; Electric has
+ * "كهربا" / "كهرباء", which also catch electricity-bill or power-cut posts. Plain "بنزين" (petrol)
+ * is in no topic: almost every car runs on it.
+ *
+ * A post's topics are worked out once, when it is made or edited, and saved with it
+ * (posts.topic_ids, ADR 0060), so Explore never matches words in SQL.
  *
  * Words here are already in matching form (`normalizeText`); a test checks that. Change this list
- * to change the chips everywhere: the web and phone apps draw whatever the API returns.
+ * to change the chips everywhere: the web and phone apps draw whatever the API returns. When you
+ * change a word, a fold or a prefix, raise TOPICS_VERSION: the cron then works out the topics of
+ * saved posts again (a test reminds you).
  */
+export const TOPICS_VERSION = 1;
+
 export interface TopicRule extends ExploreTopic {
   tags: string[];
   words: string[];
@@ -22,9 +37,12 @@ export interface TopicRule extends ExploreTopic {
 }
 
 /**
- * How text is folded before matching, applied in this order the same way to post text (in SQL)
- * and to topic words: marks become spaces, Arabic letter forms that people swap become one form,
- * and Arabic stretching (tatweel) goes away. English case doesn't matter (SQLite LIKE ignores it).
+ * How text is folded before matching, applied in this order the same way to post text (when it is
+ * saved) and to topic words: marks become spaces, Arabic letter forms that people swap become one
+ * form (Persian-keyboard ی / ک too), and Arabic stretching (tatweel) goes away. English case
+ * doesn't matter (normalizeText lowercases; SQLite LIKE also ignores it).
+ *
+ * If you change these, raise TOPICS_VERSION.
  */
 export const TEXT_FOLDS: [from: string, to: string][] = [
   ...[
@@ -56,15 +74,32 @@ export const TEXT_FOLDS: [from: string, to: string][] = [
   ["آ", "ا"],
   ["ة", "ه"],
   ["ى", "ي"],
+  ["ی", "ي"],
+  ["ک", "ك"],
   ["\u0640", ""],
 ];
 
+/** Arabic short vowel marks (tashkeel, U+064B–U+0652) go away; emoji become a space. */
+const SHORT_VOWELS = /[\u064B-\u0652]/g;
+const EMOJI = /\p{Extended_Pictographic}/gu;
+
 /** A text in matching form (see TEXT_FOLDS). */
 export function normalizeText(text: string): string {
-  let folded = text.toLowerCase();
+  let folded = text.toLowerCase().replace(SHORT_VOWELS, "").replace(EMOJI, " ");
   for (const [from, to] of TEXT_FOLDS) folded = folded.split(from).join(to);
   return folded;
 }
+
+/**
+ * Letters joined to the front of an Arabic whole word that still mean the same word: "the", and
+ * "and" / "with, by" / "for, to" with or without "the". لل is ل + ال.
+ */
+export const WHOLE_WORD_PREFIXES = {
+  /** Joined to a word without ال. */
+  bare: ["", "و", "ب", "ل"],
+  /** Joined to the word's bare form to give it ال (a word written with ال also gets these). */
+  withThe: ["ال", "وال", "بال", "لل"],
+};
 
 export const ALL_TOPIC = "all";
 
@@ -290,6 +325,7 @@ export const EXPLORE_TOPICS: TopicRule[] = [
       "شحن السياره",
     ],
     // Plain بنزين (petrol) is left out: almost every car runs on it, it would match too much.
+    // كهربا also catches electricity-bill and power-cut posts: accepted (ADR 0060).
     wholeWords: ["ev", "كهربا", "كهرباء", "byd"],
   },
   {
