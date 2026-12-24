@@ -1,7 +1,8 @@
+import { deleteNote, listNotes, setNote } from "./notes";
 import { hideSuggestion, suggestions } from "./suggestions";
 import { sharedCache } from "../../lib/edge-cache";
 import { photoCdnUrl, variantBucket } from "../../lib/photos";
-import { updateDetailsInput, updateProfileInput } from "@revo/contracts";
+import { noteInput, updateDetailsInput, updateProfileInput } from "@revo/contracts";
 import { Hono, type Context } from "hono";
 import type { AppEnv, Env } from "../../env";
 import { ApiError } from "../../lib/errors";
@@ -55,6 +56,17 @@ export const peopleRoutes = new Hono<AppEnv>()
     });
   })
   // "About you" (ADR 0039): private, only ever to their owner.
+  // Car notes (ADR 0049): one short line for 24 hours. Before /:id routes.
+  .get("/notes", async (c) => c.json({ notes: await listNotes(c.env, callerOf(c).accountId) }))
+  .put("/me/note", rateLimit("WRITE_LIMITER", "note"), async (c) => {
+    const { text } = await parseBody(c.req.raw, noteInput);
+    await screen(c, text);
+    return c.json(await setNote(c.env, callerOf(c).accountId, text));
+  })
+  .delete("/me/note", async (c) => {
+    await deleteNote(c.env, callerOf(c).accountId);
+    return c.body(null, 204);
+  })
   .get("/me/details", async (c) => c.json(await getDetails(c.env, callerOf(c).accountId, c.req.raw)))
   .put("/me/details", rateLimit("WRITE_LIMITER", "profile"), async (c) => {
     const input = await parseBody(c.req.raw, updateDetailsInput);

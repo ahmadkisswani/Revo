@@ -5,6 +5,7 @@ import { useChats } from "../api/chats";
 import { useConversations } from "../api/market";
 import { Avatar } from "../components/Avatar";
 import { Icon } from "../components/Icon";
+import { NotesRow } from "../components/NotesRow";
 import { useI18n } from "../i18n";
 import { listTime } from "../lib/time";
 
@@ -28,7 +29,8 @@ export function Inbox() {
       ...(chats.data ?? []).map((chat) => ({
         type: "chat" as const,
         at: chat.lastAt,
-        name: chat.with.name,
+        // Search finds the name and the last message.
+        name: `${chat.with.name} ${chat.preview.startsWith("[") ? "" : chat.preview}`,
         chat,
       })),
       ...(conversations.data ?? []).map((conversation) => ({
@@ -145,6 +147,7 @@ export function Inbox() {
         </h1>
       </header>
       <section className="page__body">
+        <NotesRow />
         {requestList.length > 0 && (
           <button type="button" className="requests-row" onClick={() => setShowRequests(true)}>
             <span className={`faces faces--${Math.min(requestList.length, 2)}`}>
@@ -167,7 +170,7 @@ export function Inbox() {
           </button>
         )}
 
-        {items.length >= 6 && (
+        {items.length > 0 && (
           <label className="group-search inbox-search">
             <Icon name="search" size={20} />
             <input

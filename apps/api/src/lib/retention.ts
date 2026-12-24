@@ -49,6 +49,12 @@ export function retentionPlan(now: number): Cleanup[] {
       cutoff: before(now, 1),
     },
     {
+      db: "PEOPLE_DB",
+      what: "expired car notes",
+      sql: upTo("notes", "expires_at < ?1"),
+      cutoff: before(now, 0),
+    },
+    {
       db: "POSTS_DB",
       what: "seen-post marks (90 days)",
       sql: upTo("post_views", "seen_at < ?1"),

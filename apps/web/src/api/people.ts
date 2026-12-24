@@ -8,7 +8,7 @@ import type {
   UpdateDetailsInput,
 } from "@revo/contracts";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CLIENT_HEADER, CLIENT_HEADER_VALUE, type ApiProblem } from "@revo/contracts";
+import { CLIENT_HEADER, CLIENT_HEADER_VALUE, type ApiProblem, type Note } from "@revo/contracts";
 import { bumpAvatar } from "../components/Avatar";
 import { ApiRequestError, api } from "./client";
 import { SESSION_KEY } from "./session";
@@ -186,5 +186,30 @@ export function useUseGooglePhoto(myId: string | undefined) {
       queryClient.setQueryData(MY_PROFILE_KEY, profile);
       if (myId) bumpAvatar(myId);
     },
+  });
+}
+
+const NOTES_KEY = ["people", "notes"] as const;
+
+/** Car notes I can see (ADR 0049): mine first. Kept fresh every few minutes. */
+export function useNotes() {
+  return useQuery({
+    queryKey: NOTES_KEY,
+    queryFn: () => api<{ notes: Note[] }>("GET", "/people/notes").then((r) => r.notes),
+    staleTime: 60_000,
+    refetchInterval: 5 * 60_000,
+  });
+}
+
+/** Share a note for 24 hours (text) or take it down (null). */
+export function useSetNote() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (text: string | null): Promise<Note | null> => {
+      if (text !== null) return api<Note>("PUT", "/people/me/note", { text });
+      await api<void>("DELETE", "/people/me/note");
+      return null;
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: NOTES_KEY }),
   });
 }

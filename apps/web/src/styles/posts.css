@@ -546,7 +546,7 @@ button.topbar__back {
 .sheet {
   position: fixed;
   inset: 0;
-  z-index: 40;
+  z-index: 100; /* above the floating tab bar (40) */
   display: grid;
   align-items: end;
 }
@@ -2785,4 +2785,76 @@ aside .suggest {
   font-size: 13px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Car notes row at the top of the Inbox (ADR 0049). */
+.notes {
+  display: flex;
+  gap: var(--space-3);
+  margin: 0 calc(-1 * var(--space-5));
+  padding: 34px var(--space-5) var(--space-2);
+  overflow-x: auto;
+  list-style: none;
+  scrollbar-width: none;
+}
+.notes::-webkit-scrollbar {
+  display: none;
+}
+.notes__item {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  inline-size: 76px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+.notes__item .avatar {
+  inline-size: 64px;
+  block-size: 64px;
+}
+.notes__bubble {
+  position: absolute;
+  inset-block-start: -30px;
+  inset-inline: 0;
+  z-index: 1;
+  display: -webkit-box;
+  max-inline-size: 76px;
+  margin-inline: auto;
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper-high);
+  font-size: 12px;
+  line-height: 1.25;
+  text-align: center;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+}
+.notes__bubble--add {
+  color: var(--muted);
+}
+.notes__name {
+  max-inline-size: 76px;
+  overflow: hidden;
+  color: var(--ink-soft);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.notes__left {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: end;
+}
+.notes__left--low {
+  color: var(--danger);
 }

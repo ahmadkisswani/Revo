@@ -14,7 +14,7 @@ describe("nightly clean-up", () => {
     const plan = retentionPlan(now);
     for (const step of plan) {
       expect(step.sql).toMatch(
-        /^DELETE FROM (outbox|processed_events|sessions|email_codes|post_views|api_hourly|active_days) /,
+        /^DELETE FROM (outbox|processed_events|notes|sessions|email_codes|post_views|api_hourly|active_days) /,
       );
       expect(step.sql).toContain(`LIMIT ${BATCH}`);
     }
