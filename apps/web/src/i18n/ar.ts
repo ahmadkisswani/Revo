@@ -808,4 +808,11 @@ export const ar: Record<MessageKey, string> = {
   "error.share.note": "اجعل الملاحظة أقل من ٥٠٠ حرف.",
   "details.googlePhoto": "تستخدم صورة حسابك في Google؟",
   "details.googlePhotoUse": "استخدمها",
+  "peek.actions": "إجراءات",
+  "peek.copyText": "نسخ النص",
+  "peek.tapToDelete": "اضغط مرة أخرى للحذف",
+  "peek.editListing": "تعديل الإعلان",
+  "peek.closeListing": "إغلاق الإعلان",
+  "peek.tapToClose": "اضغط مرة أخرى للإغلاق",
+  "peek.messageSeller": "راسل البائع",
 };
