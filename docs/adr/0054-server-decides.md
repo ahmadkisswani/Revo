@@ -44,7 +44,8 @@ chats, market and people modules and puts the answer together. `/chats`, `/chats
 - **Uploads.** Post and chat forms now go through the shared `upload()` in `api/client.ts` (it
   takes a `FormData`; the chat keeps its 60-second limit through a new optional `timeoutMs`).
   Multipart stays: photos and a voice note go in one request with the text, which is what the API
-  expects. No raw `fetch` is left outside `api/client.ts`.
+  expects. (Three small `fetch` calls stay on purpose: the app version check, the network health
+  ping, and the For you view beacon with `keepalive`, which must survive the page closing.)
 
 ## Search of the web app (December 2026)
 
