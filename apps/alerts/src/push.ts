@@ -5,6 +5,7 @@ import {
   type PushLatest,
   type PushPrefs,
 } from "@revo/contracts";
+import * as repo from "./repository";
 import { isPushEndpoint, publicKeyOf, vapidAuthorization } from "./vapid";
 
 export interface PushEnv {
@@ -33,43 +34,22 @@ export function pushKey(env: PushEnv): string | null {
 
 export async function subscribe(env: PushEnv, me: string, endpoint: string): Promise<boolean> {
   if (!isPushEndpoint(endpoint)) return false;
-  const db = env.ALERTS_DB;
-  await db.batch([
-    // A device that moves to another account belongs to the new one.
-    db
-      .prepare(
-        "INSERT INTO push_subscriptions (endpoint, account_id, created_at) VALUES (?, ?, ?) ON CONFLICT (endpoint) DO UPDATE SET account_id = excluded.account_id, created_at = excluded.created_at",
-      )
-      .bind(endpoint, me, now()),
-    db
-      .prepare(
-        `DELETE FROM push_subscriptions WHERE account_id = ?1 AND endpoint NOT IN
-           (SELECT endpoint FROM push_subscriptions WHERE account_id = ?1 ORDER BY created_at DESC LIMIT ${MAX_DEVICES})`,
-      )
-      .bind(me),
-  ]);
+  // A device that moves to another account belongs to the new one; keep the newest few.
+  await repo.saveSubscription(env.ALERTS_DB, me, endpoint, now(), MAX_DEVICES);
   return true;
 }
 
 export async function unsubscribe(env: PushEnv, me: string, endpoint: string): Promise<void> {
-  await env.ALERTS_DB.prepare("DELETE FROM push_subscriptions WHERE endpoint = ? AND account_id = ?")
-    .bind(endpoint, me)
-    .run();
+  await repo.deleteSubscription(env.ALERTS_DB, me, endpoint);
 }
 
 export async function getPrefs(env: PushEnv, me: string): Promise<PushPrefs> {
-  const row = await env.ALERTS_DB.prepare("SELECT prefs FROM push_settings WHERE account_id = ?")
-    .bind(me)
-    .first<{ prefs: string }>();
-  return { ...DEFAULT_PUSH_PREFS, ...(row ? (JSON.parse(row.prefs) as Partial<PushPrefs>) : {}) };
+  const saved = await repo.prefsJson(env.ALERTS_DB, me);
+  return { ...DEFAULT_PUSH_PREFS, ...(saved ? (JSON.parse(saved) as Partial<PushPrefs>) : {}) };
 }
 
 export async function savePrefs(env: PushEnv, me: string, prefs: PushPrefs): Promise<void> {
-  await env.ALERTS_DB.prepare(
-    "INSERT INTO push_settings (account_id, prefs, updated_at) VALUES (?, ?, ?) ON CONFLICT (account_id) DO UPDATE SET prefs = excluded.prefs, updated_at = excluded.updated_at",
-  )
-    .bind(me, JSON.stringify(prefs), now())
-    .run();
+  await repo.savePrefsJson(env.ALERTS_DB, me, JSON.stringify(prefs), now());
 }
 
 /** Night-time quiet hours in the person's own time zone. */
@@ -91,24 +71,16 @@ export interface Notice {
 export async function notify(env: PushEnv, ids: string[], notice: Notice): Promise<void> {
   const people = [...new Set(ids)];
   if (people.length === 0) return;
-  const db = env.ALERTS_DB;
-  const at = now();
-  await db.batch(
-    people.map((id) =>
-      db
-        .prepare(
-          `INSERT INTO push_latest (account_id, kind, actor, url, extra, created_at) VALUES (?, ?, ?, ?, ?, ?)
-           ON CONFLICT (account_id, kind) DO UPDATE SET actor = excluded.actor, url = excluded.url, extra = excluded.extra, created_at = excluded.created_at`,
-        )
-        .bind(
-          id,
-          notice.kind,
-          (notice.actor ?? "").slice(0, 80),
-          notice.url,
-          (notice.extra ?? "").slice(0, 80),
-          at,
-        ),
-    ),
+  await repo.saveLatest(
+    env.ALERTS_DB,
+    people,
+    {
+      kind: notice.kind,
+      actor: (notice.actor ?? "").slice(0, 80),
+      url: notice.url,
+      extra: (notice.extra ?? "").slice(0, 80),
+    },
+    now(),
   );
   if (!env.VAPID_PRIVATE_JWK) return;
   await Promise.allSettled(people.map((id) => pushTo(env, id, notice.kind)));
@@ -118,22 +90,12 @@ async function pushTo(env: PushEnv, id: string, kind: PushKind): Promise<void> {
   const group = PUSH_GROUP[kind];
   const prefs = await getPrefs(env, id);
   if (group !== "account" && (!prefs[group] || isQuiet(prefs))) return;
-  const db = env.ALERTS_DB;
   // Claim the slot: only one push per group in the spacing window.
   const since = new Date(Date.now() - (SPACING[group] ?? 0) * 1000).toISOString();
-  const claimed = await db
-    .prepare(
-      "UPDATE push_latest SET pushed_at = ? WHERE account_id = ? AND kind = ? AND (pushed_at IS NULL OR pushed_at <= ?)",
-    )
-    .bind(now(), id, kind, since)
-    .run();
-  if (claimed.meta.changes === 0) return;
-  const { results } = await db
-    .prepare("SELECT endpoint FROM push_subscriptions WHERE account_id = ?")
-    .bind(id)
-    .all<{ endpoint: string }>();
+  if (!(await repo.claimPushSlot(env.ALERTS_DB, id, kind, now(), since))) return;
+  const endpoints = await repo.subscriptionEndpoints(env.ALERTS_DB, id);
   await Promise.allSettled(
-    results.map((row) => send(env, row.endpoint, kind === "message" ? "high" : "normal")),
+    endpoints.map((endpoint) => send(env, endpoint, kind === "message" ? "high" : "normal")),
   );
 }
 
@@ -155,7 +117,7 @@ async function send(env: PushEnv, endpoint: string, urgency: "high" | "normal"):
   });
   // Gone: the person turned notifications off or removed the app.
   if (res.status === 404 || res.status === 410) {
-    await env.ALERTS_DB.prepare("DELETE FROM push_subscriptions WHERE endpoint = ?").bind(endpoint).run();
+    await repo.deleteEndpoint(env.ALERTS_DB, endpoint);
   } else if (!res.ok) {
     console.warn(
       JSON.stringify({ msg: "push failed", status: res.status, host: new URL(endpoint).hostname }),
@@ -164,11 +126,7 @@ async function send(env: PushEnv, endpoint: string, urgency: "high" | "normal"):
 }
 
 export async function latest(env: PushEnv, me: string): Promise<PushLatest | null> {
-  const row = await env.ALERTS_DB.prepare(
-    "SELECT kind, actor, url, extra, created_at FROM push_latest WHERE account_id = ? ORDER BY created_at DESC LIMIT 1",
-  )
-    .bind(me)
-    .first<{ kind: PushKind; actor: string; url: string; extra: string; created_at: string }>();
+  const row = await repo.newestNotice(env.ALERTS_DB, me);
   return row
     ? { kind: row.kind, actor: row.actor, url: row.url, extra: row.extra, at: row.created_at }
     : null;

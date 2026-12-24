@@ -3,7 +3,13 @@ import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 import type { AlertGroup, AlertSectionPage } from "@revo/contracts";
 import type { Env } from "../../alerts/src/index";
-import { listAlerts, listAlertSections, startOfDay, unreadCount } from "../../alerts/src/service";
+import {
+  listAlerts,
+  listAlertSections,
+  SECTIONS_LOOK_BACK,
+  startOfDay,
+  unreadCount,
+} from "../../alerts/src/service";
 
 /**
  * The alerts service's grouping and day sections (ADR 0055), run for real over Node's SQLite with
@@ -14,9 +20,14 @@ const MIGRATIONS = new URL("../../alerts/migrations/", import.meta.url).pathname
 function fakeEnv() {
   const sqlite = new DatabaseSync(":memory:");
   for (const file of readdirSync(MIGRATIONS).sort()) sqlite.exec(readFileSync(MIGRATIONS + file, "utf8"));
+  /** Every query read with all(), so a test can ask SQLite how it runs it. */
+  const reads: { sql: string; args: unknown[] }[] = [];
   const statement = (sql: string, args: unknown[] = []) => ({
     bind: (...values: unknown[]) => statement(sql, values),
-    all: async () => ({ results: sqlite.prepare(sql).all(...(args as never[])) }),
+    all: async () => {
+      reads.push({ sql, args });
+      return { results: sqlite.prepare(sql).all(...(args as never[])) };
+    },
     first: async () => sqlite.prepare(sql).get(...(args as never[])) ?? null,
     run: async () => ({ meta: { changes: Number(sqlite.prepare(sql).run(...(args as never[])).changes) } }),
   });
@@ -24,7 +35,7 @@ function fakeEnv() {
     prepare: (sql: string) => statement(sql),
     batch: async (list: ReturnType<typeof statement>[]) => Promise.all(list.map((s) => s.run())),
   };
-  return { env: { ALERTS_DB: db } as unknown as Env, sqlite };
+  return { env: { ALERTS_DB: db } as unknown as Env, sqlite, reads };
 }
 
 const ME = "me-1";
@@ -247,6 +258,56 @@ describe("alert sections and groups (server side, ADR 0055)", () => {
     }
     const pages = await everyPage(env, 3);
     expect(pages.map((p) => p.sections.map((s) => s.key))).toEqual([["today"], ["week"]]);
+  });
+
+  it("looks only at the newest alerts, however many a person has (ADR 0058)", async () => {
+    const { env, sqlite } = fakeEnv();
+    // More follows than the window, one a minute, all read and in "earlier".
+    const total = SECTIONS_LOOK_BACK + 120;
+    const start = Date.parse("2026-11-01T00:00:00.000Z");
+    sqlite.exec("BEGIN");
+    for (let i = 0; i < total; i += 1)
+      add(sqlite, { kind: "follow", actor: `f${i}`, at: new Date(start + i * 60_000).toISOString() });
+    sqlite.exec("COMMIT");
+
+    const groups = (await everyPage(env, 30)).flatMap(groupsOf);
+    // The newest SECTIONS_LOOK_BACK follows, 50 to a row; the oldest ones are left out.
+    expect(groups.map((g) => g.count)).toEqual(Array(SECTIONS_LOOK_BACK / 50).fill(50));
+    expect(groups[0]!.actors[0]!.id).toBe(`f${total - 1}`);
+    const last = groups.at(-1)!;
+    expect(last.actors[0]!.id).toBe(`f${total - SECTIONS_LOOK_BACK + 49}`);
+    expect(new Set(groups.map((g) => g.key)).size).toBe(groups.length);
+  });
+
+  it("reads alerts through the recipient index and stops after the window (ADR 0058)", async () => {
+    const { env, sqlite, reads } = fakeEnv();
+    add(sqlite, { kind: "like", actor: "p1", post: "post-1", at: "2026-12-24T08:00:00.000Z" });
+    await listAlertSections(env, ME, { timeZone: "UTC", now: NOW });
+    const { sql, args } = reads.at(-1)!;
+    const plan = sqlite.prepare(`EXPLAIN QUERY PLAN ${sql}`).all(...(args as never[])) as {
+      id: number;
+      parent: number;
+      detail: string;
+    }[];
+    const details = plan.map((p) => p.detail);
+    // Both tables are searched by their (recipient, time) index, never scanned whole...
+    expect(details).toContain(
+      "SEARCH alerts USING INDEX idx_alerts_recipient (recipient_id=? AND created_at<?)",
+    );
+    expect(details).toContain(
+      "SEARCH group_alerts USING INDEX idx_group_alerts_recipient (recipient_id=? AND created_at<?)",
+    );
+    expect(details.filter((d) => /^SCAN (alerts|group_alerts)\b/.test(d))).toEqual([]);
+    // ...each in its own subquery read row by row in the index's order (no sort before it), so its
+    // LIMIT (the look-back window) stops the read.
+    expect(args).toContain(SECTIONS_LOOK_BACK);
+    for (const table of ["alerts", "group_alerts"]) {
+      const search = plan.find((p) => p.detail.startsWith(`SEARCH ${table} `))!;
+      const parent = plan.find((p) => p.id === search.parent)!;
+      expect(parent.detail, table).toMatch(/^CO-ROUTINE \(subquery-\d+\)$/);
+      const siblings = plan.filter((p) => p.parent === search.parent).map((p) => p.detail);
+      expect(siblings, table).toEqual([search.detail]);
+    }
   });
 
   it("starts again from the top when the cursor is not one of ours", async () => {
