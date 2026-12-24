@@ -60,7 +60,7 @@ const toProfile = (row: ProfileRow, followedByMe = false, blockedByMe = false): 
 /** Someone's profile by username, as `me` sees it: the same rules as by id (blocks too). */
 export async function findByUsername(env: Env, username: string, me: string): Promise<Profile> {
   const row = await profileRowByUsername(env, username.toLowerCase());
-  if (!row) throw ApiError.notFound("No one with that username");
+  if (!row) throw ApiError.notFound("No such person");
   return profileFor(env, row.id, me);
 }
 

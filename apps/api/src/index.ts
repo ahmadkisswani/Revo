@@ -8,6 +8,7 @@ import { handlePeopleEvent } from "./modules/people/consumer";
 import { signal } from "./modules/live/hub";
 import { handleBlockEvent, handleFollowEvent, handlePostsEvent } from "./modules/posts/consumer";
 import { backfillSearch, reindex } from "./modules/search/indexer";
+import { refillPostTopics } from "./modules/posts/explore";
 
 /** The alerts service saves the alerts; whoever got one is told at once over the live connection. */
 async function alert(env: Env, event: Parameters<Env["ALERTS"]["apply"]>[0]): Promise<void> {
@@ -96,6 +97,11 @@ export default {
       { name: "outbox relay", run: () => relayAllOutboxes(env) },
       // The AI reads new reports and takes down what it is sure about (ADR 0046).
       { name: "AI report check", run: () => checkReported(env) },
+      // Gives older posts their Explore topics, a few at a time (ADR 0060).
+      {
+        name: "post topics refill",
+        run: (deadline: number) => refillPostTopics(env, Math.max(0, deadline - Date.now())),
+      },
       // Keeps the databases small: removes data nobody needs any more (ADR 0028).
       ...(nightly ? [{ name: "retention", run: () => runRetention(env) }] : []),
       // Accounts whose 30-day wait is over are deleted for good (ADR 0043).
