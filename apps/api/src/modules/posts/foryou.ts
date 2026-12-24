@@ -25,7 +25,8 @@ function popularIds(env: Env, wait: Wait): Promise<string[]> {
 /**
  * The ranked post ids for someone's For you (ADR 0023): posts close to their taste, popular
  * posts of the last two weeks, posts about their garage's makes, and the newest posts. Never
- * their own, never blocked people's, never deleted ones.
+ * their own, never blocked people's, never deleted ones or those of accounts waiting
+ * for deletion.
  */
 async function buildList(env: Env, me: string, wait: Wait): Promise<string[]> {
   // Group posts stay out (ADR 0030), except the newest from groups you're in (added below).

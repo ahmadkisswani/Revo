@@ -664,14 +664,23 @@ export const searchRow = (env: Env, id: string) =>
     .bind(id)
     .first<SearchRow>();
 
-/** Public live posts after a `createdAt|id` cursor, oldest first. */
+/**
+ * Public live posts after a `createdAt|id` cursor, oldest first. The cursor is compared as a row
+ * value `(created_at, id) > (?, ?)`, so SQLite starts at it in idx_posts_feed instead of reading
+ * every older post on each page.
+ */
 export async function searchRowsAfter(env: Env, after: string | null, limit: number): Promise<SearchRow[]> {
+  const split = after === null ? -1 : after.indexOf("|");
+  const cursor =
+    after === null
+      ? null
+      : [after.slice(0, split < 0 ? after.length : split), split < 0 ? "" : after.slice(split + 1)];
   const { results } = await env.POSTS_DB.prepare(
     `SELECT id, body, car_title, like_count, created_at FROM posts
-      WHERE deleted_at IS NULL AND hidden_at IS NULL AND group_id IS NULL AND (?1 IS NULL OR created_at || '|' || id > ?1)
-      ORDER BY created_at, id LIMIT ?2`,
+      WHERE deleted_at IS NULL AND hidden_at IS NULL AND group_id IS NULL${cursor ? " AND (created_at, id) > (?, ?)" : ""}
+      ORDER BY created_at, id LIMIT ?`,
   )
-    .bind(after, limit)
+    .bind(...(cursor ?? []), limit)
     .all<SearchRow>();
   return results;
 }
@@ -705,12 +714,12 @@ export async function saveViews(env: Env, me: string, views: { postId: string; m
 export const deleteViews = (env: Env, me: string) =>
   env.POSTS_DB.prepare("DELETE FROM post_views WHERE account_id = ?").bind(me).run();
 
-/** Which of these posts `me` has seen. */
+/** Which of these posts `me` has seen. The ids go in as one JSON value (D1 binds at most 100). */
 export async function seenPostIds(env: Env, me: string, ids: string[]): Promise<string[]> {
   const { results } = await env.POSTS_DB.prepare(
-    `SELECT post_id FROM post_views WHERE account_id = ? AND post_id IN (${placeholders(ids.length)})`,
+    "SELECT post_id FROM post_views WHERE account_id = ? AND post_id IN (SELECT value FROM json_each(?))",
   )
-    .bind(me, ...ids)
+    .bind(me, JSON.stringify(ids))
     .all<{ post_id: string }>();
   return results.map((row) => row.post_id);
 }
@@ -753,7 +762,8 @@ export async function popularPostIds(env: Env, since: string): Promise<string[]>
   const { results } = await env.POSTS_DB.prepare(
     `SELECT id FROM (
      SELECT id, like_count, comment_count, created_at FROM posts
-      WHERE deleted_at IS NULL AND group_id IS NULL AND created_at > ? ORDER BY created_at DESC LIMIT 1000)
+      WHERE deleted_at IS NULL AND hidden_at IS NULL AND group_id IS NULL AND created_at > ?
+      ORDER BY created_at DESC LIMIT 1000)
     ORDER BY like_count * 2 + comment_count * 3 DESC, created_at DESC LIMIT 60`,
   )
     .bind(since)
@@ -762,7 +772,9 @@ export async function popularPostIds(env: Env, since: string): Promise<string[]>
 }
 
 /**
- * For you candidates in one batch, never `me`'s own posts or blocked people's: public posts with
+ * For you candidates in one batch, never `me`'s own posts, blocked people's or those of accounts
+ * waiting for deletion (hidden_at, ADR 0043). Id lists go in as one JSON value each, because D1
+ * binds at most 100 values per query. Public posts with
  * these ids; public posts about these makes among the newest 500 (20); the newest public posts
  * (30); the newest posts of these groups (20).
  */
@@ -773,13 +785,12 @@ export async function forYouCandidateRows(
 ) {
   const db = env.POSTS_DB;
   const { picked, makes, groups } = args;
-  const visible = `deleted_at IS NULL AND group_id IS NULL AND author_id != ? AND ${NOT_BLOCKED}`;
+  const live = `deleted_at IS NULL AND hidden_at IS NULL AND author_id != ? AND ${NOT_BLOCKED}`;
+  const visible = `${live} AND group_id IS NULL`;
   const [byId, garage, newest, group] = await db.batch<ForYouRow>([
     db
-      .prepare(
-        `SELECT ${FOR_YOU_ROW} FROM posts WHERE ${visible} AND id IN (${picked.length ? placeholders(picked.length) : "NULL"})`,
-      )
-      .bind(me, me, me, ...picked),
+      .prepare(`SELECT ${FOR_YOU_ROW} FROM posts WHERE ${visible} AND id IN (SELECT value FROM json_each(?))`)
+      .bind(me, me, me, JSON.stringify(picked)),
     db
       .prepare(
         `SELECT ${FOR_YOU_ROW} FROM (SELECT * FROM posts ORDER BY created_at DESC LIMIT 500)
@@ -792,10 +803,10 @@ export async function forYouCandidateRows(
       .bind(me, me, me),
     db
       .prepare(
-        `SELECT ${FOR_YOU_ROW} FROM posts WHERE deleted_at IS NULL AND author_id != ? AND ${NOT_BLOCKED}
-          AND group_id IN (${groups.length ? placeholders(groups.length) : "NULL"}) ORDER BY created_at DESC LIMIT 20`,
+        `SELECT ${FOR_YOU_ROW} FROM posts WHERE ${live}
+          AND group_id IN (SELECT value FROM json_each(?)) ORDER BY created_at DESC LIMIT 20`,
       )
-      .bind(me, me, me, ...groups),
+      .bind(me, me, me, JSON.stringify(groups)),
   ]);
   return {
     byId: byId?.results ?? [],
@@ -805,7 +816,10 @@ export async function forYouCandidateRows(
   };
 }
 
-/** Not-deleted posts by id that `me` isn't blocked from: public ones, or in one of these groups. */
+/**
+ * Live posts by id that `me` isn't blocked from and whose author isn't waiting for deletion:
+ * public ones, or in one of these groups. Both lists go in as JSON (D1 binds at most 100).
+ */
 export async function forYouPageRows(
   env: Env,
   me: string,
@@ -813,10 +827,11 @@ export async function forYouPageRows(
   groupIds: string[],
 ): Promise<PostRow[]> {
   const { results } = await env.POSTS_DB.prepare(
-    `SELECT ${POST_COLUMNS} FROM posts WHERE deleted_at IS NULL AND ${NOT_BLOCKED} AND id IN (${placeholders(ids.length)})
+    `SELECT ${POST_COLUMNS} FROM posts WHERE deleted_at IS NULL AND hidden_at IS NULL AND ${NOT_BLOCKED}
+      AND id IN (SELECT value FROM json_each(?))
       AND (group_id IS NULL OR group_id IN (SELECT value FROM json_each(?)))`,
   )
-    .bind(me, me, ...ids, JSON.stringify(groupIds))
+    .bind(me, me, JSON.stringify(ids), JSON.stringify(groupIds))
     .all<PostRow>();
   return results;
 }
