@@ -71,13 +71,13 @@ const STILL_SETTING_UP = "Your profile is still being set up. Try again in a mom
 export async function myProfile(env: Env, me: string): Promise<Profile> {
   const profile = await findById(env, me);
   if (!profile) throw ApiError.notFound(STILL_SETTING_UP);
-  return { ...profile, postsCount: await postsCountOf(env, profile.id) };
+  return { ...profile, postsCount: await postsCountOf(env, profile.id), isMe: true };
 }
 
 /** Someone's profile as I see it, with their post count. */
 export async function profilePage(env: Env, id: string, me: string): Promise<Profile> {
   const profile = await profileFor(env, id, me);
-  return { ...profile, postsCount: await postsCountOf(env, profile.id) };
+  return { ...profile, postsCount: await postsCountOf(env, profile.id), isMe: profile.id === me };
 }
 
 /** One person's display name ("" if there is no profile), hidden profiles too. */

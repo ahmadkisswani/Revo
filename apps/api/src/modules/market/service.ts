@@ -68,7 +68,7 @@ async function galleries(env: Env, listingIds: string[]): Promise<Map<string, st
  * Turns rows into listings: car listings are joined with the car as it is now (an active car
  * listing whose car was removed is hidden), and every listing gets its gallery in one query.
  */
-async function toListings(env: Env, rows: ListingRow[]): Promise<Listing[]> {
+async function toListings(env: Env, rows: ListingRow[], me: string | null): Promise<Listing[]> {
   const carIds = rows.flatMap((row) => (row.car_id ? [row.car_id] : []));
   const [cars, photos] = await Promise.all([
     carsByIds(env, carIds),
@@ -107,6 +107,7 @@ async function toListings(env: Env, rows: ListingRow[]): Promise<Listing[]> {
             : null,
         photoUrls: photos.get(row.id) ?? [],
         createdAt: row.created_at,
+        mine: row.seller_id === me,
       },
     ];
   });
@@ -193,7 +194,7 @@ export async function createListing(env: Env, caller: Caller, input: ListingInpu
     }
     throw error;
   }
-  return (await toListings(env, [row]))[0]!;
+  return (await toListings(env, [row], caller.accountId))[0]!;
 }
 
 export async function browseListings(
@@ -229,24 +230,25 @@ export async function browseListings(
   const page = results.slice(0, PAGE_SIZE);
   const last = page.at(-1);
   return {
-    items: await toListings(env, page),
+    items: await toListings(env, page, null),
     nextCursor: results.length > PAGE_SIZE && last ? encodeCursor(last) : null,
   };
 }
 
-export async function getListing(env: Env, id: string): Promise<Listing> {
-  const [listing] = await toListings(env, [await findListingRow(env, id)]);
+/** One listing; `me` (the person asking) sets `mine`. */
+export async function getListing(env: Env, id: string, me: string | null = null): Promise<Listing> {
+  const [listing] = await toListings(env, [await findListingRow(env, id)], me);
   if (!listing) throw ApiError.notFound("No such listing");
   return listing;
 }
 
 /** What a person has on the market now (their profile page). */
-export async function activeListingsBy(env: Env, sellerId: string): Promise<Listing[]> {
-  return toListings(env, await activeListingRowsOfSeller(env, sellerId));
+export async function activeListingsBy(env: Env, sellerId: string, me: string): Promise<Listing[]> {
+  return toListings(env, await activeListingRowsOfSeller(env, sellerId), me);
 }
 
 export async function myListings(env: Env, sellerId: string): Promise<Listing[]> {
-  return toListings(env, await listingRowsOfSeller(env, sellerId));
+  return toListings(env, await listingRowsOfSeller(env, sellerId), sellerId);
 }
 
 export async function updateListing(env: Env, sellerId: string, id: string, input: UpdateListingInput) {
@@ -266,7 +268,7 @@ export async function updateListing(env: Env, sellerId: string, id: string, inpu
     },
     searchChanged("listing", id),
   );
-  return getListing(env, id);
+  return getListing(env, id, sellerId);
 }
 
 export async function closeListing(env: Env, sellerId: string, id: string) {
@@ -402,7 +404,7 @@ export async function addListingPhoto(
   const photoId = await photos.put(photo.bytes, photo.type);
   // The count check above keeps the gallery at 8.
   await appendListingPhoto(env, listingId, photoId, nowIso());
-  return getListing(env, listingId);
+  return getListing(env, listingId, sellerId);
 }
 
 export async function removeListingPhoto(
@@ -415,19 +417,20 @@ export async function removeListingPhoto(
   await findOwnListing(env, listingId, sellerId);
   if (!(await deleteListingPhoto(env, listingId, photoId))) throw ApiError.notFound("No such photo");
   await photos.delete(photoId);
-  return getListing(env, listingId);
+  return getListing(env, listingId, sellerId);
 }
 
 // ---------------------------------------------------------------- search (ADR 0017)
 
 /** Active listings by id for search results, in the given order. */
-export async function listingsByIds(env: Env, ids: string[]): Promise<Listing[]> {
+export async function listingsByIds(env: Env, ids: string[], me: string | null = null): Promise<Listing[]> {
   if (ids.length === 0) return [];
   const results = await activeListingRowsByIds(env, ids);
   const byId = new Map(results.map((row) => [row.id, row]));
   return toListings(
     env,
     ids.flatMap((id) => byId.get(id) ?? []),
+    me,
   );
 }
 
@@ -466,7 +469,7 @@ export async function setListingSaved(env: Env, me: string, id: string, saved: b
 /** My saved listings that are still for sale, newest saved first. */
 export async function savedListings(env: Env, me: string): Promise<Listing[]> {
   const results = await savedActiveListingRows(env, me);
-  return toListings(env, results);
+  return toListings(env, results, me);
 }
 
 // ---------------------------------------------------------------- what each person sees
@@ -493,12 +496,16 @@ export async function browseListingsFor(
     sharedCache(env, key, 30, () => browseListings(env, filters), wait),
     blockedSet(env, me),
   ]);
-  return blocked.size ? { ...page, items: page.items.filter((item) => !blocked.has(item.seller.id)) } : page;
+  // The cached copy is the same for everyone; "mine" is set here for this person (ADR 0054).
+  const items = page.items
+    .filter((item) => !blocked.has(item.seller.id))
+    .map((item) => ({ ...item, mine: item.seller.id === me }));
+  return { ...page, items };
 }
 
 /** One listing as I see it: blocked either way, it looks like it doesn't exist. */
 export async function listingFor(env: Env, me: string, id: string): Promise<Listing> {
-  const listing = await getListing(env, id);
+  const listing = await getListing(env, id, me);
   if (await blockedBetween(env, me, listing.seller.id)) throw ApiError.notFound("No such listing");
   return listing;
 }

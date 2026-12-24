@@ -139,6 +139,8 @@ export interface Profile {
   avatarUrl: string | null;
   /** Their posts (not in groups): on profile pages only. */
   postsCount?: number;
+  /** This is the person asking (GET /people/me and /people/id/:id; ADR 0054). */
+  isMe?: boolean;
 }
 
 /** A person in a followers or following list. */
@@ -333,6 +335,8 @@ export interface Car {
   /** Path to the photo, served by the API, or null. */
   photoUrl: string | null;
   createdAt: string;
+  /** The person asking owns this car (set by the garage endpoints; ADR 0054). */
+  mine?: boolean;
 }
 
 /** What a VIN tells us; every field may be missing for older or non-US cars. */
@@ -473,6 +477,8 @@ export interface Listing {
   /** Gallery in order; the first one is the cover. */
   photoUrls: string[];
   createdAt: string;
+  /** The person asking is the seller: they edit and close it; others save, message and report (ADR 0054). */
+  mine: boolean;
 }
 
 export interface ListingPage {
@@ -599,6 +605,12 @@ export interface Post {
   editedAt: string | null;
   /** A shared post or listing shown as a card (ADR 0051); available is false when the reader can't see it. */
   shared?: SharedRef | null;
+  /** The person asking wrote it (ADR 0054). */
+  mine: boolean;
+  /** Only the author may edit. */
+  canEdit: boolean;
+  /** The author, or a moderator of the group it's in, may delete it. */
+  canDelete: boolean;
 }
 
 export interface PostPage {
@@ -778,6 +790,10 @@ export interface ChatMessage {
   /** Who reacted with what (one each). */
   reactions?: { emoji: string; accountId: string }[];
   createdAt: string;
+  /** Sent by the person asking (ADR 0054). */
+  mine?: boolean;
+  /** The person asking's own reaction, or null (in a chat's messages; ADR 0054). */
+  myReaction?: string | null;
 }
 
 export interface ChatSummary {
@@ -819,7 +835,17 @@ export interface Group {
   memberCount: number;
   createdAt: string;
   /** You in this group, or null if you're not in it. */
-  me: { role: GroupRole; status: GroupStatus; mutedUntil: string | null } | null;
+  /**
+   * muted: muted right now; canModerate: an active owner or moderator, who edits the group and
+   * sees requests and bans (ADR 0054).
+   */
+  me: {
+    role: GroupRole;
+    status: GroupStatus;
+    mutedUntil: string | null;
+    muted?: boolean;
+    canModerate?: boolean;
+  } | null;
   /** Whether you can see its posts (public, or you're a member). */
   canRead: boolean;
 }
@@ -831,7 +857,27 @@ export interface GroupMember {
   role: GroupRole;
   status: GroupStatus;
   mutedUntil: string | null;
+  /** Muted right now (ADR 0054). */
+  muted?: boolean;
+  /** What the person asking may do to this member, in menu order; empty: nothing (ADR 0054). */
+  actions?: GroupMemberAction[];
 }
+
+/** Things moderators (and the owner) do to someone in a group. */
+export type GroupModAction =
+  | "approve"
+  | "reject"
+  | "invite"
+  | "remove"
+  | "ban"
+  | "unban"
+  | "mute"
+  | "unmute"
+  | "moderator"
+  | "member"
+  | "owner";
+/** What can be done to someone already in the member lists (inviting is for people outside). */
+export type GroupMemberAction = Exclude<GroupModAction, "invite">;
 
 const groupText = (max: number) => z.optional(z.string().check(z.trim(), z.maxLength(max, "group.tooLong")));
 export const groupInput = z.object({
@@ -1104,3 +1150,19 @@ export const exploreQuery = z.object({
   ),
 });
 export type ExploreQuery = z.infer<typeof exploreQuery>;
+
+// ---------------------------------------------------------------- inbox (ADR 0054)
+
+/** One row of the Inbox: a private chat or a chat about a market listing. */
+export type InboxItem =
+  | { type: "chat"; at: string; unread: boolean; chat: ChatSummary }
+  | { type: "market"; at: string; unread: boolean; conversation: Conversation };
+
+/** GET /api/v1/inbox: both kinds already merged, newest first; requests wait apart. */
+export interface Inbox {
+  items: InboxItem[];
+  /** Rows with something new. */
+  unreadCount: number;
+  /** Chat requests waiting for an answer: how many, and the newest few (for the faces). */
+  requests: { count: number; preview: ChatSummary[] };
+}

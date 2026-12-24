@@ -5,7 +5,6 @@ import { useEffect, useState } from "react";
 import { useSimilarPosts } from "../api/search";
 import { Link, useNavigate, useParams } from "react-router";
 import { useDeletePost, usePost } from "../api/posts";
-import { useSession } from "../api/session";
 import { Comments } from "../components/Comments";
 import { PostCard } from "../components/PostCard";
 import { useI18n } from "../i18n";
@@ -14,7 +13,6 @@ export function PostPage() {
   const { t } = useI18n();
   const { id = "" } = useParams();
   const navigate = useNavigate();
-  const { data: user } = useSession();
   const post = usePost(id);
   // Opening a post says you're interested (For you).
   useEffect(() => recordView(id, 0, true), [id]);
@@ -29,7 +27,7 @@ export function PostPage() {
           {t("app.back")}
         </Link>
         <h1 className="topbar__title">{t("posts.post")}</h1>
-        {post.data && user && post.data.author.id !== user.id ? (
+        {post.data && !post.data.mine ? (
           <MoreMenu
             label={t("profile.more")}
             items={[{ label: t("report.report"), danger: true, onSelect: () => setReporting(true) }]}
@@ -43,7 +41,7 @@ export function PostPage() {
         {post.isError && <p className="notice">{t("posts.notFound")}</p>}
         {post.data && <PostCard post={post.data} linkToPost={false} />}
 
-        {post.data && post.data.author.id === user?.id && post.data.kind === "post" && (
+        {post.data?.canDelete && (
           <div className="row">
             {!confirming ? (
               <button

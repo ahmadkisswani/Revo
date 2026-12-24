@@ -70,7 +70,13 @@ export async function api<T>(
  * a form, with the app's client header. Errors come back as ApiRequestError, like `api`.
  * The one place the web app uploads (ADR 0052).
  */
-export async function upload<T>(method: "POST" | "PUT", path: string, body: Blob | FormData): Promise<T> {
+export async function upload<T>(
+  method: "POST" | "PUT",
+  path: string,
+  body: Blob | FormData,
+  /** Give up after this long (a voice note on a weak network); no limit by default. */
+  timeoutMs?: number,
+): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`/api/v1${path}`, {
@@ -82,6 +88,7 @@ export async function upload<T>(method: "POST" | "PUT", path: string, body: Blob
         ...(body instanceof Blob ? { "Content-Type": body.type || "image/jpeg" } : {}),
       },
       body,
+      ...(timeoutMs ? { signal: AbortSignal.timeout(timeoutMs) } : {}),
     });
   } catch {
     throw new ApiRequestError({ type: "about:blank", title: "No connection", status: 0, code: "internal" });

@@ -1,12 +1,11 @@
 import { WelcomeBack } from "../components/WelcomeBack";
 import { UpdateBar } from "../components/UpdateBar";
 import { BirthYearPrompt } from "../components/BirthYearPrompt";
-import { useChatUnread } from "../api/chats";
+import { useInboxBadge } from "../api/inbox";
 import { Suspense } from "react";
 import { NavLink, Outlet, useLocation } from "react-router";
 import { useUnreadAlerts } from "../api/alerts";
 import { useLiveUpdates } from "../api/live";
-import { useUnreadCount } from "../api/market";
 import { Icon, type IconName } from "../components/Icon";
 import { InstallHint } from "../components/InstallHint";
 import { SuspendedBanner } from "../components/SuspendedBanner";
@@ -33,13 +32,10 @@ export function AppShell() {
   // The admin dashboard uses the full desktop width for its columns.
   const wide = pathname.startsWith("/admin");
   useLiveUpdates();
-  const unreadMessages = useUnreadCount();
-  const unreadChats = useChatUnread();
+  const unreadInbox = useInboxBadge();
   const unreadAlerts = useUnreadAlerts();
   const badges: Record<string, number | undefined> = {
-    "/inbox":
-      (unreadMessages.data ?? 0) + (unreadChats.data?.count ?? 0) + (unreadChats.data?.requests ?? 0) ||
-      undefined,
+    "/inbox": unreadInbox.data || undefined,
     "/alerts": unreadAlerts.data,
   };
   return (

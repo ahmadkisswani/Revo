@@ -116,7 +116,7 @@ export function ChatPage() {
     if (isYesterday) return `${t("chat.yesterday")} ${clock}`;
     return `${day.format(at)} ${clock}`;
   };
-  const lastMine = [...items].reverse().find((m) => m.senderId === me?.id);
+  const lastMine = [...items].reverse().find((m) => m.mine);
   const seen = lastMine && chat.data?.otherReadAt && chat.data.otherReadAt >= lastMine.createdAt;
 
   return (
@@ -170,7 +170,7 @@ export function ChatPage() {
       )}
       <ol className="bubbles" aria-live="polite">
         {items.map((message, i) => {
-          const mine = message.senderId === me?.id;
+          const mine = !!message.mine;
           const prev = items[i - 1];
           const next = items[i + 1];
           // A new time line after an hour's gap (or the first message).
@@ -179,7 +179,7 @@ export function ChatPage() {
           const nextGap = !next || Date.parse(next.createdAt) - Date.parse(message.createdAt) > HOUR;
           const lastOfGroup = nextGap || next?.senderId !== message.senderId;
           const reactions = message.reactions ?? [];
-          const mineReaction = reactions.find((r) => r.accountId === me?.id)?.emoji ?? null;
+          const mineReaction = message.myReaction ?? null;
           const press = longPress((at) => setActing({ id: message.id, at }));
           const text = message.body === "[removed]" ? "" : message.body;
           return (

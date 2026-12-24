@@ -1,5 +1,4 @@
 import type { CommentPage, LikeState, Post, PostComment, PostPage, TrendingTag } from "@revo/contracts";
-import { CLIENT_HEADER, CLIENT_HEADER_VALUE, type ApiProblem } from "@revo/contracts";
 import {
   type InfiniteData,
   useInfiniteQuery,
@@ -8,7 +7,7 @@ import {
   useQueryClient,
   type QueryClient,
 } from "@tanstack/react-query";
-import { ApiRequestError, api } from "./client";
+import { api, upload } from "./client";
 
 const FEED_KEY = ["posts", "feed"] as const;
 
@@ -68,25 +67,7 @@ export function useCreatePost() {
       if (input.question) form.set("question", "1");
       if (input.question && input.topic?.trim()) form.set("topic", input.topic.trim());
       input.photos.forEach((photo, i) => form.append("photos", photo, `photo-${i}.webp`));
-      let response: Response;
-      try {
-        response = await fetch("/api/v1/posts", {
-          method: "POST",
-          credentials: "same-origin",
-          headers: { [CLIENT_HEADER]: CLIENT_HEADER_VALUE },
-          body: form,
-        });
-      } catch {
-        throw new ApiRequestError({
-          type: "about:blank",
-          title: "No connection",
-          status: 0,
-          code: "internal",
-        });
-      }
-      const data = await response.json().catch(() => null);
-      if (!response.ok) throw new ApiRequestError(data as ApiProblem);
-      return data as Post;
+      return upload<Post>("POST", "/posts", form);
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["posts"] }),
   });

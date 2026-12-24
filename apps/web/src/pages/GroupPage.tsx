@@ -1,6 +1,6 @@
 import { MoreMenu } from "../components/MoreMenu";
 import { ReportSheet } from "../components/ReportSheet";
-import type { GroupMember } from "@revo/contracts";
+import type { GroupMember, GroupMemberAction } from "@revo/contracts";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import {
@@ -11,60 +11,35 @@ import {
   useGroupPosts,
   useModerate,
 } from "../api/groups";
-import { useSession } from "../api/session";
 import { Avatar } from "../components/Avatar";
 import { GroupPhoto } from "../components/GroupPhoto";
 import { Icon } from "../components/Icon";
 import { LoadMore } from "../components/LoadMore";
 import { PostCard } from "../components/PostCard";
 import { useI18n } from "../i18n";
+import type { MessageKey } from "../i18n/en";
 
 type Tab = "posts" | "about" | "members";
 
-/** One member, with the actions you may take on them (moderators on members; the owner on everyone). */
-function MemberRow({
-  groupId,
-  member,
-  myRole,
-}: {
-  groupId: string;
-  member: GroupMember;
-  myRole: string | null;
-}) {
+/** Menu labels for what the server says you may do to a member (ADR 0054). */
+const ACTION_LABELS: Record<GroupMemberAction, MessageKey> = {
+  approve: "group.approve",
+  reject: "group.reject",
+  unban: "group.unban",
+  mute: "group.mute",
+  unmute: "group.unmute",
+  remove: "group.remove",
+  ban: "group.ban",
+  member: "group.makeMember",
+  moderator: "group.makeModerator",
+  owner: "group.makeOwner",
+};
+
+/** One member, with the actions the server says you may take on them. */
+function MemberRow({ groupId, member }: { groupId: string; member: GroupMember }) {
   const { t } = useI18n();
   const moderate = useModerate(groupId);
-  const { data: me } = useSession();
-  const canAct =
-    member.id !== me?.id &&
-    member.role !== "owner" &&
-    (myRole === "owner" || (myRole === "moderator" && member.role === "member"));
-  const actions: [string, string][] =
-    member.status === "pending" || member.status === "invited"
-      ? member.status === "pending"
-        ? [
-            ["approve", "group.approve"],
-            ["reject", "group.reject"],
-          ]
-        : []
-      : member.status === "banned"
-        ? [["unban", "group.unban"]]
-        : [
-            [
-              member.mutedUntil && member.mutedUntil > new Date().toISOString() ? "unmute" : "mute",
-              member.mutedUntil ? "group.unmute" : "group.mute",
-            ],
-            ["remove", "group.remove"],
-            ["ban", "group.ban"],
-            ...(myRole === "owner"
-              ? ([
-                  [
-                    member.role === "moderator" ? "member" : "moderator",
-                    member.role === "moderator" ? "group.makeMember" : "group.makeModerator",
-                  ],
-                  ["owner", "group.makeOwner"],
-                ] as [string, string][])
-              : []),
-          ];
+  const actions = member.actions ?? [];
   return (
     <li className="member-row">
       <Link to={`/people/${member.id}`} className="member-row__who">
@@ -74,7 +49,7 @@ function MemberRow({
           <span className="role-tag">{t(member.role === "owner" ? "group.owner" : "group.moderator")}</span>
         )}
       </Link>
-      {canAct && actions.length > 0 && (
+      {actions.length > 0 && (
         <select
           className="field__input member-row__act"
           aria-label={t("group.manage")}
@@ -88,9 +63,9 @@ function MemberRow({
           }}
         >
           <option value="">{t("group.manage")}</option>
-          {actions.map(([action, label]) => (
+          {actions.map((action) => (
             <option key={action} value={action}>
-              {t(label as never)}
+              {t(ACTION_LABELS[action])}
             </option>
           ))}
         </select>
@@ -108,7 +83,7 @@ export function GroupPage() {
   const g = group.data;
   const [tab, setTab] = useState<Tab>("posts");
   const action = useGroupAction(id);
-  const isMod = g?.me?.status === "active" && (g.me.role === "owner" || g.me.role === "moderator");
+  const isMod = !!g?.me?.canModerate;
   const photo = useGroupPhoto();
   const posts = useGroupPosts(id, !!g?.canRead && tab === "posts");
   const members = useGroupMembers(id, "active", !!g?.canRead && tab === "members");
@@ -205,9 +180,7 @@ export function GroupPage() {
                     </>
                   )}
                 </div>
-                {g.me?.mutedUntil && g.me.mutedUntil > new Date().toISOString() && (
-                  <p className="field__hint">{t("group.youMuted")}</p>
-                )}
+                {g.me?.muted && <p className="field__hint">{t("group.youMuted")}</p>}
               </div>
             </div>
 
@@ -270,14 +243,14 @@ export function GroupPage() {
                     <h2 className="section-title">{t("group.requests")}</h2>
                     <ul className="member-list">
                       {pending.data!.map((m) => (
-                        <MemberRow key={m.id} groupId={id} member={m} myRole={g.me!.role} />
+                        <MemberRow key={m.id} groupId={id} member={m} />
                       ))}
                     </ul>
                   </>
                 )}
                 <ul className="member-list">
                   {members.data?.map((m) => (
-                    <MemberRow key={m.id} groupId={id} member={m} myRole={active ? g.me!.role : null} />
+                    <MemberRow key={m.id} groupId={id} member={m} />
                   ))}
                 </ul>
                 {isMod && (banned.data?.length ?? 0) > 0 && (
@@ -285,7 +258,7 @@ export function GroupPage() {
                     <h2 className="section-title">{t("group.banned")}</h2>
                     <ul className="member-list">
                       {banned.data!.map((m) => (
-                        <MemberRow key={m.id} groupId={id} member={m} myRole={g.me!.role} />
+                        <MemberRow key={m.id} groupId={id} member={m} />
                       ))}
                     </ul>
                   </>

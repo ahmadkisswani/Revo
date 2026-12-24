@@ -1,4 +1,3 @@
-import { useSession } from "../api/session";
 import { SharedCard } from "./SharedCard";
 import { PeekMenu, usePeek, type PeekAction } from "./PeekMenu";
 import { ReportSheet } from "./ReportSheet";
@@ -35,10 +34,8 @@ export function PostCard({
   const save = useToggleSave();
   const [sharing, setSharing] = useState(false);
   const [reporting, setReporting] = useState(false);
-  const { data: me } = useSession();
   const remove = useDeletePost(post.id);
   const peek = usePeek();
-  const mine = me?.id === post.author.id;
   const link = `${location.origin}/posts/${post.id}`;
   const actions: PeekAction[] = [
     { label: t("share.title"), onSelect: () => setSharing(true) },
@@ -54,14 +51,18 @@ export function PostCard({
           },
         ]
       : []),
-    mine
-      ? {
-          label: t("posts.delete"),
-          danger: true,
-          confirm: t("peek.tapToDelete"),
-          onSelect: () => remove.mutate(),
-        }
-      : { label: t("report.report"), danger: true, onSelect: () => setReporting(true) },
+    // The server says what I may do (ADR 0054): a group moderator may delete and report.
+    ...(post.canDelete
+      ? [
+          {
+            label: t("posts.delete"),
+            danger: true,
+            confirm: t("peek.tapToDelete"),
+            onSelect: () => remove.mutate(),
+          },
+        ]
+      : []),
+    ...(post.mine ? [] : [{ label: t("report.report"), danger: true, onSelect: () => setReporting(true) }]),
   ];
   const photos = post.photoUrls.length > 0 ? post.photoUrls : post.car?.photoUrl ? [post.car.photoUrl] : [];
   const commentsLabel = `${t("posts.comments")}: ${post.commentCount}`;

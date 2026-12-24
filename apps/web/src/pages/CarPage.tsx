@@ -2,7 +2,6 @@ import { useState, type ChangeEvent } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { MY_CARS_KEY, uploadCarPhoto, useCar, useRemoveCar } from "../api/garage";
-import { useSession } from "../api/session";
 import { CarTitle } from "../components/CarCard";
 import { Icon } from "../components/Icon";
 import { useI18n } from "../i18n";
@@ -15,14 +14,13 @@ export function CarPage() {
   const [search] = useSearchParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { data: user } = useSession();
   const car = useCar(id);
   const remove = useRemoveCar();
   const [uploading, setUploading] = useState(false);
   const [photoFailed, setPhotoFailed] = useState(search.get("photo") === "failed");
   const [confirming, setConfirming] = useState(false);
 
-  const isMine = car.data && user && car.data.ownerId === user.id;
+  const isMine = !!car.data?.mine;
 
   async function onPhoto(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];

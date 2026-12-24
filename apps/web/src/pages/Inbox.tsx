@@ -1,54 +1,38 @@
-import type { ChatSummary, Conversation } from "@revo/contracts";
-import { useMemo, useState } from "react";
+import type { ChatSummary, Conversation, InboxItem } from "@revo/contracts";
+import { useState } from "react";
 import { Link } from "react-router";
 import { useChats } from "../api/chats";
-import { useConversations } from "../api/market";
+import { useInbox } from "../api/inbox";
 import { Avatar } from "../components/Avatar";
 import { Icon } from "../components/Icon";
 import { NotesRow } from "../components/NotesRow";
 import { useI18n } from "../i18n";
 import { listTime } from "../lib/time";
 
-/** One row in the list: a private chat or a chat about a market listing. */
-type Item =
-  | { type: "chat"; at: string; name: string; chat: ChatSummary }
-  | { type: "market"; at: string; name: string; conversation: Conversation };
-
-/** Inbox: chats and market chats in one list, newest first; requests wait in their own place. */
+/**
+ * Inbox: the server sends chats and market chats as one list, newest first, with the unread
+ * count and the waiting requests (ADR 0054). The page draws it; the search box only filters the
+ * rows already on screen by what the person typed.
+ */
 export function Inbox() {
   const { t, language } = useI18n();
-  const conversations = useConversations();
-  const chats = useChats("inbox");
-  const requests = useChats("requests");
+  const inbox = useInbox();
   const [showRequests, setShowRequests] = useState(false);
+  const requests = useChats("requests", showRequests);
   const [query, setQuery] = useState("");
+  const items = inbox.data?.items ?? [];
+  const waiting = inbox.data?.requests ?? { count: 0, preview: [] };
   const requestList = requests.data ?? [];
 
-  const items = useMemo<Item[]>(() => {
-    const all: Item[] = [
-      ...(chats.data ?? []).map((chat) => ({
-        type: "chat" as const,
-        at: chat.lastAt,
-        // Search finds the name and the last message.
-        name: `${chat.with.name} ${chat.preview.startsWith("[") ? "" : chat.preview}`,
-        chat,
-      })),
-      ...(conversations.data ?? []).map((conversation) => ({
-        type: "market" as const,
-        at: conversation.lastMessage.at,
-        name: `${conversation.with.name || t("chat.deletedAccount")} ${conversation.listingTitle}`,
-        conversation,
-      })),
-    ];
-    return all.sort((a, b) => b.at.localeCompare(a.at));
-  }, [chats.data, conversations.data, t]);
-
+  // What the search box looks in: the name, and the last message or the listing's title.
+  const searchText = (item: InboxItem) =>
+    item.type === "chat"
+      ? `${item.chat.with.name} ${item.chat.preview.startsWith("[") ? "" : item.chat.preview}`
+      : `${item.conversation.with.name || t("chat.deletedAccount")} ${item.conversation.listingTitle}`;
   const q = query.trim().toLowerCase();
-  const shown = q ? items.filter((item) => item.name.toLowerCase().includes(q)) : items;
-  const unread = items.filter((item) =>
-    item.type === "chat" ? item.chat.unread : item.conversation.unread,
-  ).length;
-  const loading = conversations.isPending || chats.isPending;
+  const shown = q ? items.filter((item) => searchText(item).toLowerCase().includes(q)) : items;
+  const unread = inbox.data?.unreadCount ?? 0;
+  const loading = inbox.isPending;
 
   const preview = (chat: ChatSummary) =>
     chat.preview === "[voice]" ? (
@@ -148,19 +132,19 @@ export function Inbox() {
       </header>
       <section className="page__body">
         <NotesRow />
-        {requestList.length > 0 && (
+        {waiting.count > 0 && (
           <button type="button" className="requests-row" onClick={() => setShowRequests(true)}>
-            <span className={`faces faces--${Math.min(requestList.length, 2)}`}>
-              {requestList.slice(0, 2).map((r) => (
+            <span className={`faces faces--${waiting.preview.length}`}>
+              {waiting.preview.map((r) => (
                 <Avatar key={r.id} id={r.with.id} name={r.with.name} url={r.with.avatarUrl} size="small" />
               ))}
             </span>
             <span className="conversation__text">
               <strong>{t("chat.requests")}</strong>
               <span className="conversation__last">
-                {t(requestList.length === 1 ? "inbox.requestsOne" : "inbox.requestsMany").replace(
+                {t(waiting.count === 1 ? "inbox.requestsOne" : "inbox.requestsMany").replace(
                   "{n}",
-                  String(requestList.length),
+                  String(waiting.count),
                 )}
               </span>
             </span>

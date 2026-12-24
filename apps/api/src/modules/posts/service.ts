@@ -1,5 +1,5 @@
 import { storedGif } from "../../lib/gifs";
-import { assertCanPost, canReadGroup, isGroupModerator } from "../groups/service";
+import { assertCanPost, canReadGroup, groupsIModerate, isGroupModerator } from "../groups/service";
 import { avatarUrls } from "../people/service";
 import { extractTags, MAX_POST_PHOTOS, type TrendingTag } from "@revo/contracts";
 import type {
@@ -168,6 +168,12 @@ export async function toPosts(env: Env, rows: PostRow[], me: string): Promise<Po
   }
   const liked = new Set(((likeResult?.results ?? []) as { post_id: string }[]).map((row) => row.post_id));
   const saved = new Set(((saveResult?.results ?? []) as { post_id: string }[]).map((row) => row.post_id));
+  // Group moderators may delete posts in their groups (ADR 0030), so the apps are told (ADR 0054).
+  const moderated = await groupsIModerate(
+    env,
+    me,
+    rows.flatMap((row) => (row.group_id ? [row.group_id] : [])),
+  );
 
   return withAvatars(
     env,
@@ -192,6 +198,10 @@ export async function toPosts(env: Env, rows: PostRow[], me: string): Promise<Po
       createdAt: row.created_at,
       editedAt: row.edited_at,
       ...(row.shared_id ? { shared: shared.get(row.id) ?? null } : {}),
+      // The same rules updatePost and deletePost check.
+      mine: row.author_id === me,
+      canEdit: row.author_id === me,
+      canDelete: row.author_id === me || (!!row.group_id && moderated.has(row.group_id)),
     })),
   );
 }

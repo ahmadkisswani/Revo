@@ -59,7 +59,7 @@ export const marketRoutes = new Hono<AppEnv>()
   })
   .get("/listings/mine", async (c) => c.json(await myListings(c.env, callerOf(c).accountId)))
   .get("/people/:accountId/listings", async (c) =>
-    c.json(await activeListingsBy(c.env, c.req.param("accountId"))),
+    c.json(await activeListingsBy(c.env, c.req.param("accountId"), callerOf(c).accountId)),
   )
   // Saved listings (bookmarks), private to me.
   .get("/saved", async (c) => c.json({ listings: await savedListings(c.env, callerOf(c).accountId) }))

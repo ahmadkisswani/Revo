@@ -60,7 +60,7 @@ export const searchRoutes = new Hono<AppEnv>().use(requireCaller).get("/", async
   const [posts, people, listings] = await Promise.all([
     postsByIds(c.env, pick.post, me),
     peopleByIds(c.env, pick.person),
-    listingsByIds(c.env, pick.listing),
+    listingsByIds(c.env, pick.listing, me),
   ]);
   return c.json({ posts, people, listings, nextCursor } satisfies SearchResults);
 });
