@@ -146,6 +146,24 @@ function SettingsList({ current }: { current: Part | null }) {
         />
       </label>
 
+      {/* Super admin: the dashboard, first in the list, only for admins. */}
+      {user?.isAdmin && matches(t("settings.adminDashboard")) && (
+        <section>
+          <h2 className="settings__group">{t("settings.groupAdmin")}</h2>
+          <ul className="rows">
+            <li>
+              <Link to="/admin" className="row-link">
+                <Icon name="settings" size={22} />
+                <span className="row-link__label">{t("settings.adminDashboard")}</span>
+                <span className="row-link__chevron" aria-hidden="true">
+                  ›
+                </span>
+              </Link>
+            </li>
+          </ul>
+        </section>
+      )}
+
       {GROUPS.map((group) => {
         const items = PARTS.filter((p) => p.group === group.id && matches(t(p.label)));
         const garage = group.id === "use" && matches(garageLabel);
@@ -170,24 +188,6 @@ function SettingsList({ current }: { current: Part | null }) {
           </section>
         );
       })}
-
-      {/* Admins reach the dashboard from here too, not only from the Me page. */}
-      {user?.isAdmin && matches(t("admin.title")) && (
-        <section>
-          <h2 className="settings__group">{t("settings.groupAdmin")}</h2>
-          <ul className="rows">
-            <li>
-              <Link to="/admin" className="row-link">
-                <Icon name="settings" size={22} />
-                <span className="row-link__label">{t("admin.title")}</span>
-                <span className="row-link__chevron" aria-hidden="true">
-                  ›
-                </span>
-              </Link>
-            </li>
-          </ul>
-        </section>
-      )}
 
       {matches(signOutLabel) && (
         <ul className="rows settings__out">

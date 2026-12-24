@@ -875,7 +875,8 @@ export const en = {
   "deleteAccount.ok": "OK",
   "deleteAccount.welcomeBack": "Welcome back! Your account won't be deleted.",
   "chat.deletedAccount": "Deleted account",
-  "settings.groupAdmin": "Admin",
+  "settings.groupAdmin": "Super admin",
+  "settings.adminDashboard": "Admin dashboard",
 } as const;
 
 export type MessageKey = keyof typeof en;
