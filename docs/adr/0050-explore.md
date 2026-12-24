@@ -1,6 +1,6 @@
 # 0050. Explore
 
-Status: accepted
+Status: accepted (order, own posts and topic words changed by ADR 0059)
 
 ## Context
 

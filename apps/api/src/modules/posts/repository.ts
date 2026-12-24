@@ -28,8 +28,14 @@ export interface ExploreQueryArgs {
   asOf: string;
   /** Score = (base + likes × likeWeight + comments × commentWeight) / (age in hours + ageOffsetHours). */
   weights: { base: number; like: number; comment: number; ageOffsetHours: number };
-  /** Only posts with one of these tags or containing one of these words (body or car title). */
-  topic?: { tags: string[]; words: string[] };
+  /** The score is multiplied by this when the viewer doesn't follow the author. */
+  notFollowedBoost: number;
+  /**
+   * Only posts with one of these tags, or whose text matches one of these LIKE patterns. The
+   * text is body + " " + car title with each (from, to) fold replaced in order, and a space added
+   * at both ends.
+   */
+  topic?: { tags: string[]; patterns: string[]; folds: [string, string][] };
   /** Keyset: rows strictly after this (score, id), in score DESC, id DESC order. */
   after?: { score: number; id: string };
   limit: number;
@@ -47,15 +53,18 @@ export async function exploreRows(env: Env, args: ExploreQueryArgs): Promise<Exp
     "p.group_id IS NULL",
     "p.created_at >= ?",
     "p.created_at <= ?",
+    "p.author_id <> ?",
     "EXISTS (SELECT 1 FROM post_photos ph WHERE ph.post_id = p.id)",
     NOT_BLOCKED_P,
   ];
-  const params: (string | number)[] = [args.since, args.asOf, args.viewer, args.viewer];
+  const params: (string | number)[] = [args.since, args.asOf, args.viewer, args.viewer, args.viewer];
   if (args.topic) {
+    let text = "(COALESCE(p.body, '') || ' ' || COALESCE(p.car_title, ''))";
+    for (let i = 0; i < args.topic.folds.length; i++) text = `replace(${text}, ?, ?)`;
+    const foldParams = args.topic.folds.flat();
     where.push(`(p.id IN (SELECT post_id FROM post_tags WHERE tag IN (SELECT value FROM json_each(?)))
-      OR EXISTS (SELECT 1 FROM json_each(?) w
-                  WHERE p.body LIKE '%' || w.value || '%' OR p.car_title LIKE '%' || w.value || '%'))`);
-    params.push(JSON.stringify(args.topic.tags), JSON.stringify(args.topic.words));
+      OR EXISTS (SELECT 1 FROM json_each(?) w WHERE ' ' || ${text} || ' ' LIKE w.value))`);
+    params.push(JSON.stringify(args.topic.tags), JSON.stringify(args.topic.patterns), ...foldParams);
   }
   const { base, like, comment, ageOffsetHours } = args.weights;
   const after = args.after ? "WHERE r.score < ? OR (r.score = ? AND r.id < ?)" : "";
@@ -64,7 +73,10 @@ export async function exploreRows(env: Env, args: ExploreQueryArgs): Promise<Exp
     `WITH ranked AS (
        SELECT p.id, p.like_count,
               (? + p.like_count * ? + p.comment_count * ?) * 1.0
-                / ((julianday(?) - julianday(p.created_at)) * 24.0 + ?) AS score
+                / ((julianday(?) - julianday(p.created_at)) * 24.0 + ?)
+                * (CASE WHEN p.author_id IN (SELECT followee_id FROM followings
+                                              WHERE follower_id = ? AND following = 1)
+                        THEN 1.0 ELSE ? END) AS score
          FROM posts p
         WHERE ${where.join(" AND ")})
      SELECT r.id, r.like_count, r.score,
@@ -74,7 +86,18 @@ export async function exploreRows(env: Env, args: ExploreQueryArgs): Promise<Exp
       ORDER BY r.score DESC, r.id DESC
       LIMIT ?`,
   )
-    .bind(base, like, comment, args.asOf, ageOffsetHours, ...params, ...afterParams, args.limit)
+    .bind(
+      base,
+      like,
+      comment,
+      args.asOf,
+      ageOffsetHours,
+      args.viewer,
+      args.notFollowedBoost,
+      ...params,
+      ...afterParams,
+      args.limit,
+    )
     .all<ExploreRow>();
   return results;
 }

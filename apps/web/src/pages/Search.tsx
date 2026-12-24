@@ -94,16 +94,22 @@ export function Search() {
           </div>
         )}
 
-        {!ready && <p className="field__hint">{t("search.hint")}</p>}
-        {!query && <TrendingTags />}
+        {query && !ready && <p className="field__hint">{t("search.hint")}</p>}
+        {/* Before typing: Explore first, like other apps; tags and people sit between its rows. */}
+        {!query && (
+          <Explore
+            breaks={[
+              { key: "trending", after: 12, node: <TrendingTags /> },
+              { key: "people", after: 24, node: <PeopleSuggestions /> },
+            ]}
+          />
+        )}
         {tagSearch && (
           <Link to={`/tags/${encodeURIComponent(tagSearch)}`} className="trending__tag trending__tag--wide">
             <strong dir="auto">#{tagSearch}</strong>
             <small>{t("tags.see")}</small>
           </Link>
         )}
-        {!query && <PeopleSuggestions />}
-        {!query && <Explore />}
         {ready && results.isPending && <div className="skeleton post post--skeleton" aria-busy="true" />}
         {results.isError && <p className="notice">{t("error.generic")}</p>}
         {ready && nothing && (
