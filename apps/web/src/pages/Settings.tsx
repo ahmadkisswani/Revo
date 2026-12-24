@@ -163,7 +163,9 @@ function SettingsList({ current }: { current: Part | null }) {
       {/* Super admin: the dashboard, first in the list, only for admins. */}
       {user?.isAdmin && matches(t("settings.adminDashboard")) && (
         <section>
-          <h2 className="settings__group">{t("settings.groupAdmin")}</h2>
+          <h2 className="settings__group">
+            {t(user.adminRole === "super" ? "settings.groupAdmin" : "settings.groupAdminLimited")}
+          </h2>
           <ul className="rows">
             <li>
               <Link to="/admin" className="row-link">
@@ -174,6 +176,17 @@ function SettingsList({ current }: { current: Part | null }) {
                 </span>
               </Link>
             </li>
+            {user.adminRole === "super" && (
+              <li>
+                <Link to="/admin/admins" className="row-link">
+                  <Icon name="shield" size={22} />
+                  <span className="row-link__label">{t("admins.title")}</span>
+                  <span className="row-link__chevron" aria-hidden="true">
+                    ›
+                  </span>
+                </Link>
+              </li>
+            )}
           </ul>
         </section>
       )}

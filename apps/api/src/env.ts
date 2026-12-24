@@ -88,6 +88,8 @@ export interface Caller {
 export interface AppVariables {
   requestId: string;
   caller: Caller | null;
+  /** Set by the admin guard (ADR 0048). */
+  adminRole?: import("@revo/contracts").AdminRole;
 }
 
 export type AppEnv = { Bindings: Env; Variables: AppVariables };
