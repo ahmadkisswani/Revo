@@ -242,8 +242,12 @@ export async function getListing(env: Env, id: string, me: string | null = null)
   return listing;
 }
 
-/** What a person has on the market now (their profile page). */
+/**
+ * What a person has on the market now (their profile page). With a block between `me` and the
+ * seller (either way) there is nothing, as for someone who doesn't exist (ADR 0063).
+ */
 export async function activeListingsBy(env: Env, sellerId: string, me: string): Promise<Listing[]> {
+  if (me !== sellerId && (await blockedBetween(env, me, sellerId))) return [];
   return toListings(env, await activeListingRowsOfSeller(env, sellerId), me);
 }
 

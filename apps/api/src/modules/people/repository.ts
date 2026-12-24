@@ -235,13 +235,25 @@ export interface FollowRow {
   other: string;
 }
 
-/** One page of followers or following, newest first, after the (created_at, id) cursor. */
+/**
+ * SQL that is true when `person` and `viewer` have no block between them, either way. `viewer`
+ * is a numbered parameter (like "?9"), so it can be bound once and used many times.
+ */
+const noBlockWith = (person: string, viewer: string) =>
+  `NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id = ${viewer} AND b.blocked_id = ${person})
+                                          OR (b.blocker_id = ${person} AND b.blocked_id = ${viewer}))`;
+
+/**
+ * One page of followers or following, newest first, after the (created_at, id) cursor. People
+ * with a block between them and `viewer` are left out in the query, so pages stay full.
+ */
 export function followRows(
   env: Env,
   id: string,
   direction: "followers" | "following",
   after: [string, string] | null,
   limit: number,
+  viewer: string,
 ) {
   const [mine, theirs] =
     direction === "followers"
@@ -250,32 +262,36 @@ export function followRows(
   return env.PEOPLE_DB.prepare(
     `SELECT p.id, p.username, p.display_name, f.created_at, f.${theirs} AS other
        FROM follows f JOIN profiles p ON p.id = f.${theirs}
-      WHERE f.${mine} = ? ${after ? `AND (f.created_at < ? OR (f.created_at = ? AND f.${theirs} < ?))` : ""}
+      WHERE f.${mine} = ?1 AND ${noBlockWith("p.id", "?2")}
+        ${after ? `AND (f.created_at < ?4 OR (f.created_at = ?4 AND f.${theirs} < ?5))` : ""}
       ORDER BY f.created_at DESC, f.${theirs} DESC
-      LIMIT ?`,
+      LIMIT ?3`,
   )
-    .bind(id, ...(after ? [after[0], after[0], after[1]] : []), limit)
+    .bind(id, viewer, limit, ...(after ? [after[0], after[1]] : []))
     .all<FollowRow>()
     .then((r) => r.results);
 }
 
 /**
- * Up to 8 shown people whose username or name starts with the prefix, most followed first.
- * Prefix as a range ("ab" ≤ x < "ab\uffff") so both lookups use an index.
+ * Up to 8 shown people whose username or name starts with the prefix, most followed first,
+ * without anyone who has a block with `viewer`. Prefix as a range ("ab" ≤ x < "ab\uffff") so
+ * both lookups use an index.
  */
-export const peopleByPrefix = (env: Env, prefix: string) =>
+export const peopleByPrefix = (env: Env, prefix: string, viewer: string) =>
   env.PEOPLE_DB.prepare(
     `SELECT id, username, display_name, followers_count FROM (
        SELECT id, username, display_name, followers_count FROM profiles
-        WHERE username >= ?1 AND username < ?2 AND hidden_at IS NULL ORDER BY followers_count DESC LIMIT 8)
+        WHERE username >= ?1 AND username < ?2 AND hidden_at IS NULL AND ${noBlockWith("id", "?3")}
+        ORDER BY followers_count DESC LIMIT 8)
      UNION
      SELECT id, username, display_name, followers_count FROM (
        SELECT id, username, display_name, followers_count FROM profiles
         WHERE display_name >= ?1 COLLATE NOCASE AND display_name < ?2 COLLATE NOCASE AND hidden_at IS NULL
+          AND ${noBlockWith("id", "?3")}
         ORDER BY followers_count DESC LIMIT 8)
      ORDER BY followers_count DESC LIMIT 8`,
   )
-    .bind(prefix, `${prefix}\uffff`)
+    .bind(prefix, `${prefix}\uffff`, viewer)
     .all<{ id: string; username: string; display_name: string }>()
     .then((r) => r.results);
 
@@ -541,3 +557,13 @@ export const profileForReport = (env: Env, id: string) =>
   env.PEOPLE_DB.prepare("SELECT display_name, username, bio FROM profiles WHERE id = ?")
     .bind(id)
     .first<{ display_name: string; username: string; bio: string | null }>();
+
+/** Shown profiles by id, in no order, without anyone who has a block with `viewer`. */
+export const profileRowsByIdsFor = (env: Env, ids: string[], viewer: string) =>
+  env.PEOPLE_DB.prepare(
+    `SELECT ${PROFILE_COLUMNS} FROM profiles
+      WHERE hidden_at IS NULL AND id IN (SELECT value FROM json_each(?1)) AND ${noBlockWith("id", "?2")}`,
+  )
+    .bind(JSON.stringify(ids), viewer)
+    .all<ProfileRow>()
+    .then((r) => r.results);

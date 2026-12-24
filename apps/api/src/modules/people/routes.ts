@@ -98,19 +98,27 @@ export const peopleRoutes = new Hono<AppEnv>()
     const wait = (work: Promise<unknown>) => c.executionCtx.waitUntil(work);
     return c.json({ people: await suggestions(c.env, callerOf(c).accountId, wait, limit) });
   })
-  .get("/search", async (c) => c.json(await searchPeople(c.env, (c.req.query("q") ?? "").slice(0, 40))))
+  .get("/search", async (c) =>
+    c.json(await searchPeople(c.env, callerOf(c).accountId, (c.req.query("q") ?? "").slice(0, 40))),
+  )
   .get("/id/:id", async (c) => c.json(await profilePage(c.env, c.req.param("id"), callerOf(c).accountId)))
   .get("/id/:id/followers", async (c) =>
-    c.json(await listFollows(c.env, c.req.param("id"), "followers", c.req.query("cursor") || undefined)),
+    c.json(
+      await listFollows(c.env, c.req.param("id"), "followers", callerOf(c).accountId, c.req.query("cursor")),
+    ),
   )
   .get("/id/:id/following", async (c) =>
-    c.json(await listFollows(c.env, c.req.param("id"), "following", c.req.query("cursor") || undefined)),
+    c.json(
+      await listFollows(c.env, c.req.param("id"), "following", callerOf(c).accountId, c.req.query("cursor")),
+    ),
   )
   .put("/id/:id/follow", rateLimit("WRITE_LIMITER", "follow"), async (c) => follow(c, true))
   .delete("/id/:id/follow", rateLimit("WRITE_LIMITER", "follow"), async (c) => follow(c, false))
   .put("/id/:id/block", rateLimit("WRITE_LIMITER", "block"), async (c) => block(c, true))
   .delete("/id/:id/block", rateLimit("WRITE_LIMITER", "block"), async (c) => block(c, false))
-  .get("/:username", async (c) => c.json(await findByUsername(c.env, c.req.param("username"))));
+  .get("/:username", async (c) =>
+    c.json(await findByUsername(c.env, c.req.param("username"), callerOf(c).accountId)),
+  );
 
 async function block(c: Context<AppEnv>, blocking: boolean) {
   const eventIds = await setBlock(c.env, callerOf(c).accountId, c.req.param("id")!, blocking);

@@ -30,6 +30,7 @@ import {
   profileRowById,
   profileRowByUsername,
   profileRowsByIds,
+  profileRowsByIdsFor,
   profileShown,
   profileViewRows,
   saveAvatarPhotoId,
@@ -56,10 +57,11 @@ const toProfile = (row: ProfileRow, followedByMe = false, blockedByMe = false): 
   avatarUrl: row.avatar_photo_id ? `/api/v1/photos/${row.avatar_photo_id}` : null,
 });
 
-export async function findByUsername(env: Env, username: string): Promise<Profile> {
+/** Someone's profile by username, as `me` sees it: the same rules as by id (blocks too). */
+export async function findByUsername(env: Env, username: string, me: string): Promise<Profile> {
   const row = await profileRowByUsername(env, username.toLowerCase());
   if (!row) throw ApiError.notFound("No one with that username");
-  return toProfile(row);
+  return profileFor(env, row.id, me);
 }
 
 export async function findById(env: Env, id: string): Promise<Profile | null> {
@@ -199,16 +201,21 @@ export async function setFollow(
   return { state: { followersCount: count, followedByMe: following }, eventId: event.id };
 }
 
-/** Followers (who follows them) or following (whom they follow), newest first, 30 a page. */
+/**
+ * Followers (who follows them) or following (whom they follow), as `me` sees them, newest
+ * first, 30 a page. With a block between `me` and the person, the list is empty, as it is for
+ * someone who doesn't exist; people with a block with `me` are left out. A bad cursor starts over.
+ */
 export async function listFollows(
   env: Env,
   id: string,
   direction: "followers" | "following",
+  me: string,
   cursor?: string,
 ): Promise<PeoplePage> {
   const PAGE = 30;
-  const after = cursor ? (atob(cursor).split("|") as [string, string]) : null;
-  const results = await followRows(env, id, direction, after, PAGE + 1);
+  if (id !== me && (await blockedBetween(env, me, id))) return { items: [], nextCursor: null };
+  const results = await followRows(env, id, direction, followCursor(cursor), PAGE + 1, me);
   const rows = results.slice(0, PAGE);
   const last = rows.at(-1);
   return {
@@ -221,11 +228,25 @@ export async function listFollows(
   };
 }
 
-/** Suggestions while typing an @mention: names or usernames starting with the text. */
-export async function searchPeople(env: Env, query: string): Promise<PersonSummary[]> {
+/** A follow-list cursor ("created_at|id" in base64), or null when there is none or it is bad. */
+function followCursor(cursor: string | undefined): [string, string] | null {
+  if (!cursor) return null;
+  try {
+    const [at, id] = atob(cursor).split("|");
+    return at && id ? [at, id] : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Suggestions while typing an @mention: names or usernames starting with the text. People with a
+ * block with `me` (either way) never show.
+ */
+export async function searchPeople(env: Env, me: string, query: string): Promise<PersonSummary[]> {
   const prefix = query.trim().replace(/^@/, "").toLowerCase();
   if (!prefix) return [];
-  const results = await peopleByPrefix(env, prefix);
+  const results = await peopleByPrefix(env, prefix, me);
   return results.map((row) => ({ id: row.id, username: row.username, displayName: row.display_name }));
 }
 
@@ -302,10 +323,13 @@ export async function avatarUrls(env: Env, ids: string[]): Promise<Map<string, s
 
 // ---------------------------------------------------------------- search (ADR 0017)
 
-/** People by id for search results, in the given order. */
-export async function peopleByIds(env: Env, ids: string[]): Promise<PersonResult[]> {
+/**
+ * People by id, in the given order. With `viewer` (search results), people with a block with
+ * the viewer, either way, are left out.
+ */
+export async function peopleByIds(env: Env, ids: string[], viewer?: string): Promise<PersonResult[]> {
   if (ids.length === 0) return [];
-  const results = await profileRowsByIds(env, ids);
+  const results = viewer ? await profileRowsByIdsFor(env, ids, viewer) : await profileRowsByIds(env, ids);
   const byId = new Map(results.map((row) => [row.id, row]));
   return ids.flatMap((id) => {
     const row = byId.get(id);

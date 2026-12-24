@@ -20,4 +20,4 @@ Accepted.
 ## Consequences
 
 - Hiding in feeds is one indexed subquery per page.
-- Search results for people are not filtered yet; their posts are.
+- Search results for people are not filtered yet; their posts are. (Done in ADR 0063.)

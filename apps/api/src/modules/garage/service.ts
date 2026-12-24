@@ -4,6 +4,7 @@ import type { CarAdded } from "../../events";
 import { newId } from "../../lib/crypto";
 import { ApiError } from "../../lib/errors";
 import { nowIso } from "../../lib/time";
+import { blockedBetween } from "../people/service";
 import type { PhotoStore, PhotoType } from "../../lib/photos";
 import {
   carCountOfOwner,
@@ -29,7 +30,12 @@ export const toCar = (row: CarRow, me?: string): Car => ({
   ...(me !== undefined ? { mine: row.owner_id === me } : {}),
 });
 
+/**
+ * Someone's cars as `me` sees them. With a block between the two (either way) the garage is
+ * empty, as it is for someone who doesn't exist (ADR 0063).
+ */
 export async function listCars(env: Env, ownerId: string, me: string = ownerId): Promise<Car[]> {
+  if (me !== ownerId && (await blockedBetween(env, me, ownerId))) return [];
   return (await carRowsOfOwner(env, ownerId)).map((row) => toCar(row, me));
 }
 
@@ -39,8 +45,12 @@ async function findRow(env: Env, carId: string): Promise<CarRow> {
   return row;
 }
 
+/** One car as `me` sees it; with a block between `me` and the owner it doesn't exist (404). */
 export async function getCar(env: Env, carId: string, me?: string): Promise<Car> {
-  return toCar(await findRow(env, carId), me);
+  const row = await findRow(env, carId);
+  if (me && me !== row.owner_id && (await blockedBetween(env, me, row.owner_id)))
+    throw ApiError.notFound("No such car");
+  return toCar(row, me);
 }
 
 /** Only the owner may change a car; others get 404, so car ids cannot be probed. */
