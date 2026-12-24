@@ -35,13 +35,14 @@ async function findTarget(env: Env, me: string, input: ReportInput): Promise<Tar
     case "post": {
       const row = await postForReport(env, id);
       if (!row || (row.groupId && !(await canReadGroup(env, me, row.groupId)))) throw missing();
-      return { ownerId: row.authorId, snippet: row.body, parentId: null };
+      // A photo-only post has no text (null): the report still works, marked as media.
+      return { ownerId: row.authorId, snippet: row.body || "[media]", parentId: null };
     }
     case "comment": {
       if (!parent) throw missing();
       const row = await commentForReport(env, id, parent);
       if (!row || (row.groupId && !(await canReadGroup(env, me, row.groupId)))) throw missing();
-      return { ownerId: row.authorId, snippet: row.body, parentId: parent };
+      return { ownerId: row.authorId, snippet: row.body || "[media]", parentId: parent };
     }
     case "listing": {
       const row = await listingForReportOf(env, id);
