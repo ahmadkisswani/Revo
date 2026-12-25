@@ -21,11 +21,12 @@ vi.mock("../src/lib/photos", () => ({ photoStore: () => ({ delete: async () => u
 vi.mock("../src/modules/auth/repository", () => ({
   deleteAccountRows: vi.fn(async (_env: unknown, _id: string) => undefined),
   dueAccountIds: vi.fn(async () => ["a1", "a2", "a3"]),
+  recordPurgeFailure: vi.fn(async (_env: unknown, _id: string) => undefined),
 }));
 
 const { AccountPurgeFailed, purgeAccount, purgeDueAccounts, purgeNow } =
   await import("../src/modules/auth/purge");
-const { deleteAccountRows } = await import("../src/modules/auth/repository");
+const { deleteAccountRows, recordPurgeFailure } = await import("../src/modules/auth/repository");
 
 function fakeSearch() {
   const calls: string[] = [];
@@ -49,7 +50,11 @@ function fakeSearch() {
   return { env: { SEARCH, APP_ENV: "test" } as unknown as Env, calls, most: () => most };
 }
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  // clearAllMocks keeps implementations; reset the one tests change, so order does not matter.
+  vi.mocked(deleteAccountRows).mockImplementation(async () => undefined);
+});
 
 describe("account purge and search", () => {
   it("removes the person's things from search in a few calls, one at a time", async () => {
@@ -116,6 +121,8 @@ describe("account purge and search", () => {
     expect((error as Error).message).toBe("1 of 3 accounts could not be deleted; tried again next run");
     // No account ids (or emails) in the message that goes to the cron's Past Events.
     expect((error as Error).message).not.toMatch(/a2/);
+    // The failed account goes to the back of the queue, so it never blocks the others.
+    expect(vi.mocked(recordPurgeFailure).mock.calls.map((c) => c[1])).toEqual(["a2"]);
   });
 
   it("gives the admin route what was deleted and how many failed, without throwing", async () => {
@@ -125,6 +132,7 @@ describe("account purge and search", () => {
       if (id === "a3") throw new Error("D1 busy");
     });
     expect(await purgeNow(fakeSearch().env)).toEqual({ deleted: ["a1", "a2"], failed: 1 });
+    // The next run, after the problem is gone.
     vi.mocked(deleteAccountRows).mockImplementation(async () => undefined);
     expect(await purgeNow(fakeSearch().env)).toEqual({ deleted: ["a1", "a2", "a3"], failed: 0 });
   });

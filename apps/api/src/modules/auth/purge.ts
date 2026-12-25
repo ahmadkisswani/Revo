@@ -7,7 +7,7 @@ import { eraseAccountListings } from "../market/public";
 import { eraseAccountProfile, unfollowEveryone } from "../people/public";
 import { eraseAccountPosts, undoAccountActivity } from "../posts/public";
 import { removeAccountFromSearch } from "../search/indexer";
-import { deleteAccountRows, dueAccountIds } from "./repository";
+import { deleteAccountRows, dueAccountIds, recordPurgeFailure } from "./repository";
 
 /**
  * Deleting an account for good, after its 30-day wait (ADR 0043). Run by every cron run of hour
@@ -62,6 +62,8 @@ export async function purgeDueAccounts(env: Env, force?: string, deadline?: numb
       console.error(
         JSON.stringify({ msg: "account purge failed, retried next run", id, error: String(error) }),
       );
+      // To the back of the queue, so an account that always fails never blocks the others.
+      await recordPurgeFailure(env, id).catch(() => undefined);
     }
   }
   if (failed) throw new AccountPurgeFailed(done, failed, tried);

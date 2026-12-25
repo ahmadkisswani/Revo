@@ -61,10 +61,10 @@ going back to parallel `waitUntil` calls now fails a test.
 
 **Nightly jobs come early.** Order on a normal run: outbox relay, AI report check, post topics
 refill, search backfill. On the nightly run (02:00 UTC) retention and account purge come right
-after the outbox relay. Account purge also runs on every other run of hour 02 (see below). Before, they came after the AI check (up to about 160 s) and the refill
-(which took all the time left), so a slow night could skip them for a whole day. The refill now
-gets at most 60 s (`TOPICS_REFILL_MAX_MS`). We chose order over "retry every run in hour 02 until
-done": it needs no stored state and the outbox relay before them is short.
+after the outbox relay. Account purge runs on every run of hour 02, not only at 02:00 (see
+amendment 2). Before, they came after the AI check (up to about 160 s) and the refill (which took
+all the time left), so a slow night could skip them for a whole day. The refill now gets at most
+60 s (`TOPICS_REFILL_MAX_MS`).
 
 **The 4-minute budget is best effort.** `runInTurn` does not start a job after the deadline, and
 gives each job the deadline. Jobs that stop early: search backfill (between pages), topics
@@ -104,3 +104,11 @@ every database, then throws naming the databases that failed, with the reason (s
 **The admin "purge now" route keeps answering 200.** `POST /admin/purge-accounts` calls `purgeNow`,
 which returns `{ deleted, failed }`. A partial failure is not a 500: the deleted accounts are
 really gone, and the rest are tried again on a later run. `failed` is a new field (a count).
+
+**An account that always fails goes last.** The purge queue was `ORDER BY delete_after LIMIT 5`, so
+five accounts that always fail would block every other account for good. New column
+`accounts.purge_attempts` (auth migration 0008, additive, with an index): each failed purge adds
+one, and the queue is `ORDER BY purge_attempts, delete_after`. A failing account is still tried
+when there is room. A new deletion request starts again at 0. We did not move `delete_after`
+forward instead: signing in before that time cancels the deletion, and a half-erased account must
+not be brought back.
