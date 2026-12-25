@@ -452,9 +452,9 @@ export const setSellerListingsHiddenRows = (env: Env, seller: string, at: string
 
 /** A listing's seller and title (any status). */
 export const listingForReport = (env: Env, id: string) =>
-  env.MARKET_DB.prepare("SELECT seller_id, title FROM listings WHERE id = ?")
+  env.MARKET_DB.prepare("SELECT seller_id, title, created_at FROM listings WHERE id = ?")
     .bind(id)
-    .first<{ seller_id: string; title: string }>();
+    .first<{ seller_id: string; title: string; created_at: string }>();
 
 // ---------------------------------------------------------------- admin dashboard and data export (ADR 0057)
 
@@ -476,4 +476,21 @@ export async function personalMarketRows(env: Env, me: string) {
     ),
   ]);
   return { listings: listings!.results, marketMessages: marketMessages!.results };
+}
+
+/**
+ * Opens again a listing the AI closed by mistake (ADR 0067). Not when the seller has since put
+ * the same car on sale again (only one open listing per car).
+ */
+export async function reopenListingRow(env: Env, id: string, at: string, event: RevoEvent) {
+  const db = env.MARKET_DB;
+  await db.batch([
+    db
+      .prepare(
+        `UPDATE listings SET status = 'active', closed_at = NULL, updated_at = ? WHERE id = ? AND status = 'closed'
+           AND (car_id IS NULL OR NOT EXISTS (SELECT 1 FROM listings o WHERE o.car_id = listings.car_id AND o.status = 'active'))`,
+      )
+      .bind(at, id),
+    outboxInsert(db, event),
+  ]);
 }

@@ -4,7 +4,8 @@ import { findPhotoProblem, findProblem, type CheckEnv } from "./check";
 import type { Problem } from "./openai";
 import { recordStrike, suspendedUntil } from "./standing";
 import * as reports from "./reports";
-import { checkReports, saveCheck } from "./report-checks";
+import { applyReport, planReport, reportsToDecide, type OwnerFacts, type ReportPlan } from "./report-checks";
+import { answerAppeals } from "./appeals";
 import { transcribe } from "./voice";
 
 export type Env = CheckEnv;
@@ -76,43 +77,58 @@ export default class ModerationService extends WorkerEntrypoint<Env> {
     return suspendedUntil(this.env, me);
   }
 
-  // ---- Reports and appeals (ADR 0031): called by the API, which checks who may do what.
+  // ---- Reports and appeals (ADR 0031, 0067): called by the API, which checks who may do what.
   report(input: Parameters<typeof reports.addReport>[1]) {
     return reports.addReport(this.env, input);
   }
-  openReports() {
-    return reports.openReports(this.env);
+  /** Reported things waiting for the AI's decision. */
+  reportsToDecide(limit: number) {
+    return reportsToDecide(this.env, limit);
   }
-  /** The AI reads open reports (ADR 0046); returns what to take down. */
-  checkReports(limit: number) {
-    return checkReports(this.env, limit);
+  /** The AI decides one reported thing (ADR 0067); writes nothing. Null: wait for the next run. */
+  planReport(kind: string, targetId: string, owner: OwnerFacts, untrusted: string[]) {
+    return planReport(this.env, kind, targetId, owner, untrusted);
   }
-  /** After the API took something down for the AI: note it and give the owner a strike. */
-  async aiRemoved(input: {
-    kind: string;
-    targetId: string;
-    ownerId: string;
-    category: ModerationCategory;
-    snippet: string;
-    flags: string[];
-  }) {
-    await saveCheck(this.env, input.kind, input.targetId, "removed", input.flags);
-    await recordStrike(this.env, input.ownerId, input.category, `[reported] ${input.snippet}`);
+  /** Writes the decision after the API took the content down (when the plan says so). */
+  applyReport(plan: ReportPlan) {
+    return applyReport(this.env, plan);
   }
+  /** The AI answers open appeals (only this account's, when given). */
+  answerAppeals(limit: number, deadline?: number, accountId?: string) {
+    return answerAppeals(this.env, limit, deadline, accountId);
+  }
+  /** The AI's decisions, newest first, and what still waits. */
+  decisionLog(limit?: number) {
+    return reports.decisionLog(this.env, limit);
+  }
+  /** Can this decision be reversed, and what would come back (writes nothing). */
+  undoCheck(id: string) {
+    return reports.undoCheck(this.env, id);
+  }
+  /** The super admin reverses a decision (emergency undo), after the API brought content back. */
+  undoDecision(id: string, by: string, restored: boolean) {
+    return reports.undoDecision(this.env, id, by, restored);
+  }
+  /** Appeals a person must answer (the super admin). */
+  humanAppeals() {
+    return reports.humanAppeals(this.env);
+  }
+  /** Someone's own decisions and standing (ADR 0067). */
+  standing(accountId: string) {
+    return reports.standing(this.env, accountId);
+  }
+  // ---- The super admin's emergency actions (ADR 0067); every one is written in the log.
   closeReports(kind: string, targetId: string, status: "dismissed" | "removed", by: string) {
     return reports.closeReports(this.env, kind, targetId, status, by);
   }
-  suspend(accountId: string, days: number) {
-    return reports.suspend(this.env, accountId, days);
+  suspend(accountId: string, days: number, by?: string) {
+    return reports.suspend(this.env, accountId, days, by);
   }
-  appeal(accountId: string, text: string) {
-    return reports.addAppeal(this.env, accountId, text);
+  appeal(accountId: string, text: string, decisionId?: string | null) {
+    return reports.addAppeal(this.env, accountId, text, decisionId ?? null);
   }
   myAppeal(accountId: string) {
     return reports.myAppeal(this.env, accountId);
-  }
-  openAppeals() {
-    return reports.openAppeals(this.env);
   }
   decideAppeal(id: string, accept: boolean, by: string) {
     return reports.decideAppeal(this.env, id, accept, by);

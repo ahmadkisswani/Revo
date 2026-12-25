@@ -950,6 +950,7 @@ export const PUSH_KINDS = [
   "appeal",
   "best_answer",
   "admin",
+  "moderation",
 ] as const;
 export type PushKind = (typeof PUSH_KINDS)[number];
 /** The switch in Settings that each kind belongs to ("account" can't be turned off). */
@@ -969,6 +970,7 @@ export const PUSH_GROUP: Record<
   appeal: "account",
   best_answer: "comments",
   admin: "account",
+  moderation: "account",
 };
 export const pushPrefsInput = z.object({
   likes: z.boolean(),
@@ -1257,6 +1259,93 @@ export function carName(car: { year: number; make: string; model: string }): str
  */
 export function carLabel(car: { year: number; make: string; model: string }): string {
   return `\u2068${carName(car)}\u2069`;
+}
+
+/** One decision of the AI on a report or an appeal, or a super admin's emergency action (ADR 0067). */
+export interface AiDecision {
+  id: string;
+  source: "report" | "appeal" | "admin" | "undo";
+  kind: (typeof REPORT_KINDS)[number];
+  targetId: string;
+  parentId: string | null;
+  ownerId: string;
+  /** The main reason people gave, or "appeal". */
+  reason: string;
+  /** What was found (words, harassment, threat, hate, sexual, child, violence, self-harm, spam, scam). */
+  category: string | null;
+  outcome:
+    | "removed"
+    | "strike"
+    | "warned"
+    | "suspended"
+    | "banned"
+    | "no_action"
+    | "accepted"
+    | "rejected"
+    | "referred"
+    | "undone";
+  content: "removed" | "kept" | "restored" | null;
+  account: "none" | "strike" | "warning" | "suspension" | "ban" | "lifted" | null;
+  until: string | null;
+  /** The rule from the table in ADR 0067. */
+  rule: string;
+  why: string;
+  flags: string[];
+  scores: Record<string, number>;
+  reporters: number;
+  decidedAt: string;
+  /** "ai" or the super admin's account id. */
+  by: string;
+  undone: boolean;
+  /** It did something the super admin can reverse. */
+  canUndo: boolean;
+}
+
+/** GET /api/v1/admin/reports: the AI's decisions, newest first (ADR 0067). */
+export interface AiDecisionLog {
+  decisions: (AiDecision & { ownerName: string })[];
+  /** Reported things and appeals the AI hasn't decided yet (the model was down, or they are new). */
+  waiting: { reports: number; appeals: number };
+  /** Only the super admin may reverse a decision; the app shows Undo only then. */
+  canUndo: boolean;
+  /** For the super admin only: appeals a person must answer. Empty for admins. */
+  humanAppeals: HumanAppeal[];
+}
+
+/** GET /api/v1/people/me/standing: what was decided about my content and account (ADR 0067). */
+export interface MyStanding {
+  decisions: {
+    id: string;
+    source: "report" | "appeal" | "admin" | "undo";
+    kind: (typeof REPORT_KINDS)[number];
+    outcome: AiDecision["outcome"];
+    /** The rule from ADR 0067; the app shows its plain sentence. */
+    rule: string;
+    category: string | null;
+    decidedAt: string;
+    until: string | null;
+    undone: boolean;
+    /** The person can ask for a review of this one. */
+    canAppeal: boolean;
+    /** My own text that was acted on (cut to ~120 characters); null for photos. Never who reported. */
+    excerpt: string | null;
+  }[];
+  /** Strikes in the last 30 days. */
+  strikes30: number;
+  suspendedUntil: string | null;
+  /** What one more strike would do. */
+  next: "strike" | "warning" | "suspension" | "ban";
+  appealOpen: boolean;
+}
+
+/** An appeal a person must answer (the super admin): the AI can't check it, or it is serious. */
+export interface HumanAppeal {
+  id: string;
+  accountId: string;
+  name: string;
+  text: string;
+  createdAt: string;
+  rule: string;
 }
 
 // ---------------------------------------------------------------- live signals (ADR 0029, 0069)

@@ -406,9 +406,11 @@ export async function handOverGroupRows(
 
 /** A live group's owner, name and about text. */
 export const liveGroupForReport = (env: Env, id: string) =>
-  env.GROUPS_DB.prepare("SELECT owner_id, name, about FROM groups WHERE id = ? AND deleted_at IS NULL")
+  env.GROUPS_DB.prepare(
+    "SELECT owner_id, name, about, created_at FROM groups WHERE id = ? AND deleted_at IS NULL",
+  )
     .bind(id)
-    .first<{ owner_id: string; name: string; about: string }>();
+    .first<{ owner_id: string; name: string; about: string; created_at: string }>();
 
 /** Deletes a live group (an admin took it down). */
 export async function softDeleteGroupRow(env: Env, id: string, now: string): Promise<void> {
@@ -426,4 +428,11 @@ export async function personalGroupRows(env: Env, me: string) {
     env.GROUPS_DB.prepare("SELECT * FROM group_members WHERE account_id = ?").bind(me),
   ]);
   return { groupsOwned: groupsOwned!.results, groupMemberships: groupMemberships!.results };
+}
+
+/** Brings back a group an admin or the AI took down (an appeal or undo, ADR 0067). */
+export async function restoreGroupRow(env: Env, id: string): Promise<void> {
+  await env.GROUPS_DB.prepare("UPDATE groups SET deleted_at = NULL WHERE id = ? AND deleted_at IS NOT NULL")
+    .bind(id)
+    .run();
 }
