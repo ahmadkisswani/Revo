@@ -27,7 +27,7 @@ existing content to people outside Revo is a new purpose, so it needs clear, rec
 - Consent lasts until the person turns it off; the texts say so ("until you turn it off in
   Settings"). Whenever the consent text changes, `PUBLIC_LINKS_VERSION` must go up, so the saved
   version always says which words a person agreed to (people on an older version can be asked
-  again). Version 1 is the first published text.
+  again). Version 1 was the #125 text (pre-ticked box, staging only); version 2 is the current text with an unticked box, so a yes given under version 1 no longer counts: the page stays "not available" and the person is asked again (`askNow`).
 - `askNow` is true only when the profile exists and there is no answer, so the card never shows
   in the moment between sign-up and the profile being made.
 - Settings › Shared links changes it any time; off works at once (the server checks every time).

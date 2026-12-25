@@ -67,7 +67,7 @@ describe("public links: the setting and consent", () => {
     expect((await open(`/posts/${postId}`)).status).toBe(404);
 
     const yes = await me.client.call("PUT", "/people/me/public-links", { allowed: true });
-    expect(yes.body).toMatchObject({ allowed: true, asked: true, version: 1, askNow: false });
+    expect(yes.body).toMatchObject({ allowed: true, asked: true, version: 2, askNow: false });
     expect(Date.parse(yes.body.decidedAt)).toBeGreaterThan(Date.now() - 60_000);
     expect((await open(`/posts/${postId}`)).status).toBe(200);
 
@@ -87,7 +87,7 @@ describe("public links: the setting and consent", () => {
       const res = await yes.client.call("GET", "/people/me/public-links");
       return res.body.asked ? res.body : undefined;
     });
-    expect(yesSetting).toMatchObject({ allowed: true, asked: true, version: 1 });
+    expect(yesSetting).toMatchObject({ allowed: true, asked: true, version: 2 });
     const noSetting = await eventually(async () => {
       const res = await no.client.call("GET", "/people/me/public-links");
       return res.body.asked ? res.body : undefined;

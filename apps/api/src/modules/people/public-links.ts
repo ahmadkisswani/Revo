@@ -17,11 +17,12 @@ import {
 const toSetting = (row: PublicLinksRow | null, profileReady = false): PublicLinksSetting =>
   row
     ? {
-        allowed: row.allowed === 1,
-        asked: true,
+        // A yes given to older consent text no longer counts: ask again (ADR 0073).
+        allowed: row.allowed === 1 && row.version >= PUBLIC_LINKS_VERSION,
+        asked: row.version >= PUBLIC_LINKS_VERSION || row.allowed === 0,
         decidedAt: row.decided_at,
         version: row.version,
-        askNow: false,
+        askNow: profileReady && row.allowed === 1 && row.version < PUBLIC_LINKS_VERSION,
       }
     : { allowed: false, asked: false, decidedAt: null, version: null, askNow: profileReady };
 
@@ -31,7 +32,7 @@ const toSetting = (row: PublicLinksRow | null, profileReady = false): PublicLink
  */
 export async function getPublicLinks(env: Env, me: string): Promise<PublicLinksSetting> {
   const row = await publicLinksRow(env, me);
-  return toSetting(row, !row && (await profileShown(env, me)));
+  return toSetting(row, row ? true : await profileShown(env, me));
 }
 
 /** Saves my answer now, with the current version of the text. Turning it off works at once. */
@@ -47,7 +48,7 @@ export async function setPublicLinks(env: Env, me: string, allowed: boolean): Pr
  */
 export async function publicPerson(env: Env, ref: string): Promise<PublicPerson | null> {
   if (!/^[A-Za-z0-9_-]{1,64}$/.test(ref)) return null;
-  const row = await publicProfileRow(env, ref);
+  const row = await publicProfileRow(env, ref, PUBLIC_LINKS_VERSION);
   return (
     row && {
       id: row.id,
