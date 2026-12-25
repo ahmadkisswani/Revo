@@ -29,27 +29,27 @@ async function post(client: Client, body: string) {
   return ((await res.json()) as { id: string }).id;
 }
 
-interface Queue {
-  reports: {
+interface Log {
+  decisions: {
+    id: string;
+    source: string;
     kind: string;
     targetId: string;
-    count: number;
-    reasons: string[];
+    rule: string;
+    by: string;
     ownerId: string;
-    ownerName: string;
   }[];
-  appeals: { id: string; accountId: string; text: string }[];
 }
 
 describe("reports and appeals", () => {
-  it("lets people report, and an admin remove what was reported", async () => {
+  it("lets people report; only the super admin can take something down by hand (emergency)", async () => {
     const owner = await person("Rami Haddad");
     const a = await person("Lina");
     const b = await person("Omar");
     const admin = await person("Admin", "admin@test.revo");
     const postId = await post(owner.client, "Selling cheap parts, DM me");
 
-    // Nobody but an admin sees the queue; you can't report yourself.
+    // Nobody but an admin sees the log; you can't report yourself.
     expect((await a.client.call("GET", "/admin/reports")).status).toBe(404);
     expect(
       (await owner.client.call("POST", "/reports", { kind: "post", targetId: postId, reason: "spam" }))
@@ -77,11 +77,6 @@ describe("reports and appeals", () => {
       ).status,
     ).toBe(204);
 
-    const queue = (await admin.client.call("GET", "/admin/reports")).body as Queue;
-    const item = queue.reports.find((r) => r.targetId === postId);
-    expect(item).toMatchObject({ kind: "post", count: 2, ownerId: owner.id, ownerName: "Rami Haddad" });
-    expect(item?.reasons.sort()).toEqual(["scam", "spam"]);
-
     expect(
       (
         await admin.client.call("POST", "/admin/reports/decide", {
@@ -92,11 +87,17 @@ describe("reports and appeals", () => {
       ).status,
     ).toBe(204);
     expect((await a.client.call("GET", `/posts/${postId}`)).status).toBe(404);
-    const after = (await admin.client.call("GET", "/admin/reports")).body as Queue;
-    expect(after.reports.some((r) => r.targetId === postId)).toBe(false);
+    // Written in the log like the AI's decisions.
+    const log = (await admin.client.call("GET", "/admin/reports")).body as Log;
+    expect(log.decisions.find((d) => d.targetId === postId)).toMatchObject({
+      source: "admin",
+      rule: "E1-manual",
+      by: admin.id,
+      ownerId: owner.id,
+    });
   });
 
-  it("lets a suspended person appeal once, and an admin lift the suspension", async () => {
+  it("lets a suspended person appeal once; the super admin's own suspension is theirs to undo", async () => {
     const user = await person("Yousef");
     const admin = await person("Admin", "admin@test.revo");
     // Not suspended: nothing to appeal.
@@ -115,20 +116,17 @@ describe("reports and appeals", () => {
     expect(
       (await user.client.call("POST", "/appeals", { text: "Please look again at my account" })).status,
     ).toBe(409);
+    // The AI leaves an appeal against the super admin's own suspension alone.
+    await admin.client.call("POST", "/admin/reports/check");
     expect((await user.client.call("GET", "/appeals/mine")).body).toMatchObject({
       appeal: { status: "open" },
     });
 
-    const queue = (await admin.client.call("GET", "/admin/reports")).body as Queue;
-    const appeal = queue.appeals.find((x) => x.accountId === user.id);
-    expect(appeal?.text).toContain("joke");
-    expect((await admin.client.call("POST", `/admin/appeals/${appeal?.id}`, { accept: true })).status).toBe(
-      204,
-    );
+    const log = (await admin.client.call("GET", "/admin/reports")).body as Log;
+    const suspension = log.decisions.find((d) => d.source === "admin" && d.targetId === user.id);
+    expect(suspension).toMatchObject({ rule: "E2-manual" });
+    expect((await admin.client.call("POST", `/admin/decisions/${suspension?.id}/undo`)).status).toBe(204);
     expect((await user.client.call("GET", "/auth/session")).body).toMatchObject({ suspendedUntil: null });
-    expect((await user.client.call("GET", "/appeals/mine")).body).toMatchObject({
-      appeal: { status: "accepted" },
-    });
   });
 });
 

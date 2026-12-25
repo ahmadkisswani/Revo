@@ -3,12 +3,12 @@ import type { Env } from "../../env";
 import { isSuperAdmin } from "../admin/roles";
 import { ApiError } from "../../lib/errors";
 import { photoStore } from "../../lib/photos";
-import { accountEmail } from "../auth/public";
+import { accountAgesByIds } from "../auth/public";
 import { adminReplaceMessage, messageForReportOf } from "../chats/public";
 import { chatFor } from "../chats/service";
-import { adminRemoveGroup, groupForReport } from "../groups/public";
+import { adminRemoveGroup, adminRestoreGroup, groupForReport } from "../groups/public";
 import { canReadGroup } from "../groups/service";
-import { listingForReportOf } from "../market/public";
+import { adminReopenListing, listingForReportOf } from "../market/public";
 import { adminCloseListing } from "../market/service";
 import { profileForReportOf } from "../people/public";
 import { commentForReport, postForReport } from "../posts/public";
@@ -79,20 +79,14 @@ export async function report(env: Env, me: string, input: ReportInput): Promise<
   await env.MODERATION.report({ ...input, reporterId: me, ...target });
 }
 
-/** An admin takes the reported thing down, then every open report about it closes. */
-export async function removeReported(
-  env: Env,
-  admin: string,
-  kind: string,
-  targetId: string,
-  parentId: string | null,
-) {
+/** Takes a reported thing down (for the AI, or the super admin's emergency action). */
+async function removeContent(env: Env, by: string, kind: string, targetId: string, parentId: string | null) {
   switch (kind) {
     case "post":
-      await deletePost(env, photoStore(env), admin, targetId, true).catch(ignoreGone);
+      await deletePost(env, photoStore(env), by, targetId, true).catch(ignoreGone);
       break;
     case "comment":
-      if (parentId) await deleteComment(env, admin, parentId, targetId, true).catch(ignoreGone);
+      if (parentId) await deleteComment(env, by, parentId, targetId, true).catch(ignoreGone);
       break;
     case "listing":
       await adminCloseListing(env, targetId);
@@ -109,6 +103,17 @@ export async function removeReported(
     default:
       throw ApiError.notFound("Unknown kind");
   }
+}
+
+/** The super admin takes the reported thing down (emergency), then every open report about it closes. */
+export async function removeReported(
+  env: Env,
+  admin: string,
+  kind: string,
+  targetId: string,
+  parentId: string | null,
+) {
+  await removeContent(env, admin, kind, targetId, parentId);
   await env.MODERATION.closeReports(kind, targetId, "removed", admin);
 }
 
@@ -119,43 +124,87 @@ function ignoreGone(error: unknown) {
 
 /** Who the AI acts as, in "resolved by". */
 export const AI_MODERATOR = "ai";
-/** Things the AI reads per run: the cron runs every 5 minutes, so up to ~5,700 a day. */
+/** Things the AI decides per run: the cron runs every 5 minutes, so up to ~5,700 a day. */
 const CHECKS_PER_RUN = 20;
+const APPEALS_PER_RUN = 10;
+const DAY_MS = 86_400_000;
+
+/** Brings back what the AI took down by mistake, where Revo can (ADR 0067). */
+export async function restoreReported(env: Env, kind: string, targetId: string) {
+  // Deleted posts and comments are gone, and a removed message keeps only "removed".
+  if (kind === "listing") await adminReopenListing(env, targetId);
+  if (kind === "group") await adminRestoreGroup(env, targetId);
+}
+
+/** Account age and protection of the owners, for the rules (the moderation Worker can't see accounts). */
+async function ownerFacts(env: Env, ids: string[]) {
+  const accounts = await accountAgesByIds(env, ids);
+  return (id: string) => {
+    const account = accounts.get(id);
+    return {
+      ageDays: account ? Math.floor((Date.now() - Date.parse(account.created_at)) / DAY_MS) : null,
+      // The super admin's content is never taken down by the AI (ADR 0048).
+      protected: account ? isSuperAdmin(env, { id, email: account.email }) : false,
+    };
+  };
+}
+
+const logError = (message: string, error: unknown, kind?: string) =>
+  console.error(JSON.stringify({ level: "error", message, kind, error: String(error) }));
 
 /**
- * The AI reads open reports and takes down what it is sure about (ADR 0046); the rest waits
- * for an admin with the AI's note. One failure doesn't stop the others.
+ * The AI decides every open report and answers appeals (ADR 0067): no admin queue. For each
+ * reported thing the moderation Worker decides; the API takes the content down when told to,
+ * then the Worker writes the decision with its strike or suspension. One failure doesn't stop
+ * the others; a failed one is decided again next run. Stops between items at `deadline` (ms).
  */
-export async function checkReported(env: Env): Promise<{ removed: number }> {
-  const decisions = await env.MODERATION.checkReports(CHECKS_PER_RUN);
+export async function checkReported(
+  env: Env,
+  deadline?: number,
+): Promise<{ removed: number; decided: number; appeals: number }> {
+  const late = () => deadline !== undefined && Date.now() >= deadline;
+  const pending = await env.MODERATION.reportsToDecide(CHECKS_PER_RUN);
+  const factsOf = await ownerFacts(
+    env,
+    pending.map((p) => p.ownerId),
+  );
   let removed = 0;
-  for (const d of decisions) {
+  let decided = 0;
+  for (const item of pending) {
+    if (late()) break;
     try {
-      // The super admin's content is never taken down by the AI (ADR 0048); it stays flagged.
-      const email = await accountEmail(env, d.ownerId);
-      if (email !== null && isSuperAdmin(env, { id: d.ownerId, email })) continue;
-      await removeReported(env, AI_MODERATOR, d.kind, d.targetId, d.parentId);
-      await env.MODERATION.aiRemoved({
-        kind: d.kind,
-        targetId: d.targetId,
-        ownerId: d.ownerId,
-        category: d.category,
-        snippet: d.snippet,
-        flags: d.flags,
-      });
-      removed++;
+      const plan = await env.MODERATION.planReport(item.kind, item.targetId, factsOf(item.ownerId));
+      if (!plan) continue;
+      if (plan.content === "remove")
+        await removeContent(env, AI_MODERATOR, plan.kind, plan.targetId, plan.parentId);
+      const { applied } = await env.MODERATION.applyReport(plan);
+      if (applied) {
+        decided++;
+        if (plan.content === "remove") removed++;
+      }
     } catch (error) {
-      console.error(
-        JSON.stringify({
-          level: "error",
-          message: "AI report removal failed",
-          kind: d.kind,
-          error: String(error),
-        }),
-      );
+      logError("AI report decision failed", error, item.kind);
     }
   }
-  return { removed };
+  const appeals = late() ? 0 : await answerAppeals(env, APPEALS_PER_RUN, deadline);
+  return { removed, decided, appeals };
+}
+
+/** The AI answers open appeals (one account's, when given), brings content back and tells the person. */
+export async function answerAppeals(env: Env, limit: number, deadline?: number, accountId?: string) {
+  const answers = await env.MODERATION.answerAppeals(limit, deadline, accountId);
+  for (const answer of answers) {
+    for (const r of answer.restore)
+      await restoreReported(env, r.kind, r.targetId).catch((error) =>
+        logError("Restore failed", error, r.kind),
+      );
+    await env.ALERTS.notify([answer.accountId], {
+      kind: "appeal",
+      url: "/home",
+      extra: answer.accepted ? "accepted" : "rejected",
+    }).catch((error) => logError("Appeal notice failed", error));
+  }
+  return answers.length;
 }
 
 /** Only a suspended person may appeal (ADR 0031); checked before the text is read. */
@@ -163,9 +212,15 @@ export async function assertCanAppeal(env: Env, me: string): Promise<void> {
   if (!(await env.MODERATION.suspendedUntil(me))) throw ApiError.conflict("appeal.notSuspended");
 }
 
-/** Sends the appeal; one open appeal at a time. */
-export async function appeal(env: Env, me: string, text: string): Promise<void> {
+/** Sends the appeal (one open at a time); the AI answers it right away, in the background. */
+export async function appeal(
+  env: Env,
+  me: string,
+  text: string,
+  wait: (work: Promise<unknown>) => void,
+): Promise<void> {
   if ((await env.MODERATION.appeal(me, text)) === "open") throw ApiError.conflict("appeal.open");
+  wait(answerAppeals(env, 1, undefined, me).catch((error) => logError("AI appeal failed", error)));
 }
 
 /** The person's latest appeal, if any. */

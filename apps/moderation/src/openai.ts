@@ -218,3 +218,22 @@ function toBase64(bytes: ArrayBuffer): string {
   }
   return btoa(binary);
 }
+
+/**
+ * The model's flags and its scores (0–1) on a text, for report and appeal decisions (ADR 0067).
+ * Undefined when it could not answer. Scores are kept for the flags and the three highest others.
+ */
+export async function openAiReview(
+  env: OpenAiEnv,
+  text: string,
+): Promise<{ flags: string[]; scores: Record<string, number> } | undefined> {
+  const result = await askRaw(env, [{ type: "text", text }]);
+  if (!result) return undefined;
+  const flags = Object.entries(result.categories ?? {})
+    .filter(([, on]) => on)
+    .map(([flag]) => flag);
+  const all = Object.entries(result.category_scores ?? {}).sort((a, b) => b[1] - a[1]);
+  const kept = all.filter(([flag], i) => flags.includes(flag) || i < 3);
+  const scores = Object.fromEntries(kept.map(([flag, score]) => [flag, Math.round(score * 1000) / 1000]));
+  return { flags, scores };
+}

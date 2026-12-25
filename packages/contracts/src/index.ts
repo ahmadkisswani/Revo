@@ -913,29 +913,6 @@ export const reportInput = z.object({
 });
 export type ReportInput = z.infer<typeof reportInput>;
 
-export interface ReportGroup {
-  kind: (typeof REPORT_KINDS)[number];
-  targetId: string;
-  parentId: string | null;
-  ownerId: string;
-  snippet: string;
-  count: number;
-  reasons: string[];
-  firstAt: string;
-  notes: string;
-  /** What the AI check said (ADR 0046); null until it has looked. */
-  ai: { verdict: "flagged" | "clean"; flags: string[] } | null;
-}
-
-export interface AppealItem {
-  id: string;
-  accountId: string;
-  text: string;
-  createdAt: string;
-  suspendedUntil: string | null;
-  strikes: number;
-}
-
 /** Phone notifications (ADR 0032). */
 export const PUSH_KINDS = [
   "like",
@@ -1242,4 +1219,52 @@ export interface AlertSectionPage {
    * newest 1,000, ADR 0058). False on other pages.
    */
   moreHistory: boolean;
+}
+
+/** One decision of the AI on a report or an appeal, or a super admin's emergency action (ADR 0067). */
+export interface AiDecision {
+  id: string;
+  source: "report" | "appeal" | "admin" | "undo";
+  kind: (typeof REPORT_KINDS)[number];
+  targetId: string;
+  parentId: string | null;
+  ownerId: string;
+  /** The main reason people gave, or "appeal". */
+  reason: string;
+  /** What was found (words, harassment, threat, hate, sexual, child, violence, self-harm, spam, scam). */
+  category: string | null;
+  outcome:
+    | "removed"
+    | "strike"
+    | "warned"
+    | "suspended"
+    | "banned"
+    | "no_action"
+    | "accepted"
+    | "rejected"
+    | "undone";
+  content: "removed" | "kept" | "restored" | null;
+  account: "none" | "strike" | "warning" | "suspension" | "ban" | "lifted" | null;
+  until: string | null;
+  /** The rule from the table in ADR 0067. */
+  rule: string;
+  why: string;
+  flags: string[];
+  scores: Record<string, number>;
+  reporters: number;
+  decidedAt: string;
+  /** "ai" or the super admin's account id. */
+  by: string;
+  undone: boolean;
+  /** It did something the super admin can reverse. */
+  canUndo: boolean;
+}
+
+/** GET /api/v1/admin/reports: the AI's decisions, newest first (ADR 0067). */
+export interface AiDecisionLog {
+  decisions: (AiDecision & { ownerName: string })[];
+  /** Reported things and appeals the AI hasn't decided yet (the model was down, or they are new). */
+  waiting: { reports: number; appeals: number };
+  /** Only the super admin may reverse a decision; the app shows Undo only then. */
+  canUndo: boolean;
 }

@@ -1,8 +1,8 @@
-import type { AdminOverview, AdminRole, REPORT_KINDS } from "@revo/contracts";
+import type { AdminOverview, AdminRole, AiDecisionLog, REPORT_KINDS } from "@revo/contracts";
 import type { Env } from "../../env";
 import { ApiError } from "../../lib/errors";
 import { displayNames } from "../people/service";
-import { removeReported } from "../reports/service";
+import { removeReported, restoreReported } from "../reports/service";
 import { analyse } from "./analysis";
 import { activeOn, activePerDay, activeSince, apiHoursSince, topActiveBy } from "../../lib/analytics";
 import { databaseBytes } from "../../lib/database-size";
@@ -57,20 +57,31 @@ export async function overview(env: Env): Promise<AdminOverview> {
   return { generatedAt: new Date().toISOString(), ...raw, analysis: analyse(raw) };
 }
 
-/** Open reports and appeals with the names of the people involved (ADR 0031). */
-export async function reviewQueue(env: Env) {
-  const [reports, appeals] = await Promise.all([env.MODERATION.openReports(), env.MODERATION.openAppeals()]);
-  const names = await displayNames(env, [
-    ...reports.map((r) => r.ownerId),
-    ...appeals.map((a) => a.accountId),
-  ]);
+/** The AI's decisions with the names of the people involved (ADR 0067): a read-only log. */
+export async function decisionLog(env: Env, role: AdminRole): Promise<AiDecisionLog> {
+  const log = await env.MODERATION.decisionLog(100);
+  const names = await displayNames(env, log.decisions.map((d) => d.ownerId).filter(Boolean));
+  const canUndo = role === "super";
   return {
-    reports: reports.map((r) => ({ ...r, ownerName: names.get(r.ownerId) ?? "" })),
-    appeals: appeals.map((a) => ({ ...a, name: names.get(a.accountId) ?? "" })),
+    decisions: log.decisions.map((d) => ({
+      ...d,
+      ownerName: names.get(d.ownerId) ?? "",
+      canUndo: canUndo && d.canUndo,
+    })),
+    waiting: log.waiting,
+    canUndo,
   };
 }
 
-/** Takes the reported thing down, or closes its reports as nothing wrong. */
+/** The super admin reverses one AI decision (emergency undo), and brings content back where Revo can. */
+export async function undoDecision(env: Env, admin: string, id: string) {
+  const undone = await env.MODERATION.undoDecision(id, admin);
+  if (undone.result === "missing") throw ApiError.notFound();
+  if (undone.result === "nothing") throw ApiError.conflict("decision.nothingToUndo");
+  if (undone.restore) await restoreReported(env, undone.restore.kind, undone.restore.targetId);
+}
+
+/** Super admin only (emergency): takes the reported thing down, or closes its reports. */
 export async function decideReport(
   env: Env,
   admin: string,
@@ -86,7 +97,7 @@ export async function decideReport(
   else await env.MODERATION.closeReports(input.kind, input.targetId, "dismissed", admin);
 }
 
-/** Suspends someone (days = 0: for good). Never yourself, never someone above you. */
+/** Super admin only (emergency): suspends someone (days = 0: for good). Never yourself. */
 export async function suspendAccount(
   env: Env,
   actor: { id: string; role: AdminRole },
@@ -95,10 +106,10 @@ export async function suspendAccount(
 ) {
   if (accountId === actor.id) throw ApiError.conflict("You can't suspend yourself");
   await assertMayActOn(env, actor.role, accountId);
-  await env.MODERATION.suspend(accountId, days);
+  await env.MODERATION.suspend(accountId, days, actor.id);
 }
 
-/** Accepts or rejects an appeal and tells the person (in the background, through `wait`). */
+/** Super admin only (emergency): answers an appeal and tells the person (in the background). */
 export async function decideAppeal(
   env: Env,
   admin: string,

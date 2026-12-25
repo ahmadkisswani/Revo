@@ -24,6 +24,6 @@ export const reportRoutes = new Hono<AppEnv>()
     const me = callerOf(c).accountId;
     await assertCanAppeal(c.env, me);
     const { text } = await parseBody(c.req.raw, appealInput);
-    await appeal(c.env, me, text);
+    await appeal(c.env, me, text, (w) => c.executionCtx.waitUntil(w));
     return c.body(null, 204);
   });

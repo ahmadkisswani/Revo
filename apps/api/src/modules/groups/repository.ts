@@ -427,3 +427,10 @@ export async function personalGroupRows(env: Env, me: string) {
   ]);
   return { groupsOwned: groupsOwned!.results, groupMemberships: groupMemberships!.results };
 }
+
+/** Brings back a group an admin or the AI took down (an appeal or undo, ADR 0067). */
+export async function restoreGroupRow(env: Env, id: string): Promise<void> {
+  await env.GROUPS_DB.prepare("UPDATE groups SET deleted_at = NULL WHERE id = ? AND deleted_at IS NOT NULL")
+    .bind(id)
+    .run();
+}

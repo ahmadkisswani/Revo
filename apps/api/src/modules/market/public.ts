@@ -11,6 +11,9 @@ import {
   setSellerListingsHiddenRows,
 } from "./repository";
 import { createdPerDayRows, personalMarketRows } from "./repository";
+import { reopenListingRow } from "./repository";
+import { nowIso } from "../../lib/time";
+import { searchChanged } from "../search/events";
 
 /**
  * Erases a leaving account's listings for good: kept closed (buyers' conversations point at
@@ -47,4 +50,9 @@ export function marketPerDay(
 /** Someone's own listings and the market messages they sent, for "download my data" (ADR 0057). */
 export function personalMarketData(env: Env, me: string) {
   return personalMarketRows(env, me);
+}
+
+/** Opens again a listing the AI closed by mistake (ADR 0067). */
+export function adminReopenListing(env: Env, id: string): Promise<void> {
+  return reopenListingRow(env, id, nowIso(), searchChanged("listing", id));
 }

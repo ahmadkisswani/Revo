@@ -1,6 +1,6 @@
 # 0046. The AI checks reports
 
-Status: accepted
+Status: accepted; the "an admin decides the rest" part is replaced by ADR 0067.
 
 ## Context
 
