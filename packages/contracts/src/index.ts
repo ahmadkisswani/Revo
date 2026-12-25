@@ -120,8 +120,16 @@ export const SEARCH_MAX_CHARS = 100;
 
 // ---------------------------------------------------------------- moderation (ADR 0016)
 
-/** Why something was not published: bad words, or what the AI found. */
-export type ModerationCategory = "words" | "hate" | "sexual" | "child" | "violence";
+/**
+ * Why something was not published: bad words, or what the AI found. Bullying ("harassment"),
+ * threats and self-harm instructions are checked before posting too (ADR 0066).
+ */
+export type ModerationCategory =
+  "words" | "hate" | "sexual" | "child" | "violence" | "harassment" | "threat" | "self-harm";
+
+/** Where the text or photo was going to be published; kept on the strike (ADR 0066). */
+export type ModerationPlace =
+  "post" | "comment" | "message" | "group" | "listing" | "person" | "car" | "note";
 
 /** What happened to the account: just blocked, a warning, or a suspension. */
 export type ModerationAction = "blocked" | "warning" | "suspended";
@@ -1240,6 +1248,21 @@ export interface AlertSectionPage {
    * newest 1,000, ADR 0058). False on other pages.
    */
   moreHistory: boolean;
+}
+
+/** A car's name in plain words, always year, make, model ("2022 Toyota GR86"), in every language. */
+export function carName(car: { year: number; make: string; model: string }): string {
+  return `${car.year} ${car.make.trim()} ${car.model.trim()}`;
+}
+
+/**
+ * `carName` wrapped in the invisible Unicode isolate marks U+2068 … U+2069, for plain-text places
+ * that can't hold a `<bdi>` (a `<select>` option): in Arabic text the year can't jump to the end
+ * ("Toyota GR86 2022"). Where markup is possible, draw `carName` inside a `<bdi>` instead, so copying
+ * the name gives plain words. For screens only: store and search the plain words (ADR 0071).
+ */
+export function carLabel(car: { year: number; make: string; model: string }): string {
+  return `\u2068${carName(car)}\u2069`;
 }
 
 // ---------------------------------------------------------------- public links (ADR 0073)

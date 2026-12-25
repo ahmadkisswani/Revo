@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useI18n } from "../i18n";
 
@@ -47,7 +47,7 @@ export function PhotoViewer({ src, alt, onClose }: { src: string; alt: string; o
       role="dialog"
       aria-modal="true"
       aria-label={alt}
-      style={{ backgroundColor: `rgb(0 0 0 / ${Math.max(0.35, 1 - far / 400)})` }}
+      style={{ "--viewer-fade": Math.max(0.35, 1 - far / 400) } as CSSProperties}
       onPointerDown={(event) => (start.current = { x: event.clientX, y: event.clientY })}
       onPointerMove={(event) => {
         if (!start.current) return;

@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Env } from "../src/env";
-import { MAX_ATTEMPTS, RELAY_BATCH, relayOutbox } from "../src/lib/outbox";
+import { MAX_ATTEMPTS, RELAY_BATCH, relayAllOutboxes, relayOutbox } from "../src/lib/outbox";
 
 /**
  * A small stand-in for D1 over Node's SQLite, with the real auth migrations applied, so the relay's
@@ -141,5 +141,38 @@ describe("outbox relay", () => {
     addEvents(sqlite, RELAY_BATCH + 5);
     const { queue } = fakeQueue();
     expect((await relayOutbox(envWith(db, queue), "AUTH_DB")).sent).toBe(RELAY_BATCH);
+  });
+
+  it("relays every database, then fails naming the ones that could not be read", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { db, sqlite } = fakeD1();
+    const ids = addEvents(sqlite, 3);
+    const { queue, delivered } = fakeQueue();
+    const broken = {
+      prepare: () => {
+        throw new Error("D1_ERROR: D1 DB is overloaded");
+      },
+    };
+    const env = {
+      AUTH_DB: db,
+      GARAGE_DB: broken,
+      POSTS_DB: db,
+      PEOPLE_DB: broken,
+      MARKET_DB: db,
+      EVENTS: queue,
+    };
+    const error = await relayAllOutboxes(env as unknown as Env).catch((e: unknown) => e);
+    // The working databases still sent their events.
+    expect(delivered).toEqual(ids);
+    expect(String(error)).toContain("outbox relay failed for 2 databases: GARAGE_DB, PEOPLE_DB");
+    // The reason stays in the message, so the cron's retry on "overloaded" still works.
+    expect(String(error)).toContain("D1 DB is overloaded");
+  });
+
+  it("does not fail when every database relayed", async () => {
+    const { db } = fakeD1();
+    const { queue } = fakeQueue();
+    const env = { AUTH_DB: db, GARAGE_DB: db, POSTS_DB: db, PEOPLE_DB: db, MARKET_DB: db, EVENTS: queue };
+    await expect(relayAllOutboxes(env as unknown as Env)).resolves.toBeUndefined();
   });
 });

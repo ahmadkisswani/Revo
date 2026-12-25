@@ -1,18 +1,31 @@
-import type { ModerationAction, ModerationCategory } from "@revo/contracts";
+import type { ModerationAction, ModerationCategory, ModerationPlace } from "@revo/contracts";
 import { DAY_MS, newId, nowIso } from "@revo/server-kit";
 
 /**
  * The rules, like other big apps:
  * - Bad words: each block is a strike. 3 strikes in 30 days → a warning. Another strike
  *   within 30 days of the warning → a suspension.
+ * - Bullying and insults ("harassment", ADR 0066) count like bad words: a normal strike.
+ * - Threats: a normal strike, unless the AI is sure (ADR 0066): then like hate.
  * - Hate, sexual content, child abuse, violence: a suspension at once.
+ * - Self-harm instructions: blocked with no strike at all (the writer may be at risk), so they
+ *   never reach this.
  * - Suspensions grow: 3 days, then 30 days, then a ban.
  */
 const WINDOW_MS = 30 * DAY_MS;
 const STRIKES_FOR_WARNING = 3;
 const SUSPENSIONS_MS = [3 * DAY_MS, 30 * DAY_MS];
 export const BANNED_UNTIL = "9999-12-31T00:00:00.000Z";
-const SEVERE = new Set<ModerationCategory>(["hate", "sexual", "child", "violence"]);
+/** Serious when the caller doesn't say: report removals (ADR 0046) and older callers. */
+const SEVERE = new Set<ModerationCategory>(["hate", "sexual", "child", "violence", "threat"]);
+
+/**
+ * strikes.category only allows the first five kinds (a CHECK the table can't drop without a
+ * rebuild), so newer kinds are kept in `detail` and the old column gets the old kind with the
+ * same weight: "words" for a normal strike, "violence" for a serious one. The real kind is
+ * COALESCE(detail, category); anything reading strikes must use that.
+ */
+const NEWER_KINDS = new Set<ModerationCategory>(["harassment", "threat", "self-harm"]);
 
 export interface Env {
   MODERATION_DB: D1Database;
@@ -23,13 +36,27 @@ export async function recordStrike(
   accountId: string,
   category: ModerationCategory,
   excerpt: string,
+  place?: ModerationPlace | null,
+  /** How much the strike weighs; by default from the category (SEVERE). */
+  weight?: "normal" | "serious",
 ): Promise<{ action: ModerationAction; until: string | null }> {
+  const serious = weight ? weight === "serious" : SEVERE.has(category);
+  const newer = NEWER_KINDS.has(category);
   const now = Date.now();
   const since = new Date(now - WINDOW_MS).toISOString();
   const [, recent, warning, suspensions] = await env.MODERATION_DB.batch([
     env.MODERATION_DB.prepare(
-      "INSERT INTO strikes (id, account_id, category, excerpt, created_at) VALUES (?, ?, ?, ?, ?)",
-    ).bind(newId(), accountId, category, excerpt.slice(0, 280), nowIso()),
+      `INSERT INTO strikes (id, account_id, category, detail, place, excerpt, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    ).bind(
+      newId(),
+      accountId,
+      newer ? (serious ? "violence" : "words") : category,
+      newer ? category : null,
+      place ?? null,
+      excerpt.slice(0, 280),
+      nowIso(),
+    ),
     env.MODERATION_DB.prepare(
       "SELECT COUNT(*) AS n FROM strikes WHERE account_id = ? AND created_at > ?",
     ).bind(accountId, since),
@@ -45,7 +72,7 @@ export async function recordStrike(
   const suspendedBefore = (suspensions!.results[0] as { n: number }).n;
 
   let action: ModerationAction = "blocked";
-  if (SEVERE.has(category) || (warned && strikes > STRIKES_FOR_WARNING)) action = "suspended";
+  if (serious || (warned && strikes > STRIKES_FOR_WARNING)) action = "suspended";
   else if (!warned && strikes >= STRIKES_FOR_WARNING) action = "warning";
 
   let until: string | null = null;

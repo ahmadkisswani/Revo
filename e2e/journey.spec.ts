@@ -73,6 +73,10 @@ test("a new driver signs up, edits their profile, signs out and back in", async 
   expect(
     await page.locator(".avatar-edit .avatar img").evaluate((img: HTMLImageElement) => img.naturalWidth),
   ).toBeGreaterThan(0);
+  // A form screen has no tab bar (ADR 0072); Back leads out of it.
+  await expect(page.getByRole("navigation", { name: "Main" })).toBeHidden();
+  await page.getByRole("link", { name: "Back" }).click();
+  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
 
   await signOut(page);
   await expect(page).toHaveURL(/\/$/);
@@ -441,7 +445,8 @@ test("rude posts are blocked, then a warning, then a suspension shown on every s
     page.getByText(/Your account is suspended until .+ You can still look around\./),
   ).toBeVisible();
 
-  // Still on every screen.
+  // Still on every screen. (The post form has no tab bar, so leave it first.)
+  await page.getByRole("link", { name: "Cancel" }).click();
   await page.getByRole("link", { name: "Market", exact: true }).click();
   await expect(page.getByText(/Your account is suspended until/)).toBeVisible();
 });
@@ -475,6 +480,16 @@ test("search finds a post and its author while typing", async ({ page }) => {
   await page.getByRole("tab", { name: "People" }).click();
   await box.fill("Search Driv");
   await expect(page.getByRole("link", { name: /Search Driver/ }).first()).toBeVisible({ timeout: 15_000 });
+});
+
+test("a signed-out visitor with the light theme opening an app link sees the dark landing", async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem("revo.theme", "light"));
+  await page.goto("/home");
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("link", { name: "Create your account" })).toBeVisible();
+  await expect(page.locator("html")).not.toHaveAttribute("data-theme", "light");
 });
 
 test("a signed-out visitor opens a shared post, signs up, and lands back on the post", async ({

@@ -756,7 +756,7 @@ export const en = {
   "tags.trending": "Trending",
   "tags.see": "See posts with this tag",
   "tags.none": "No posts with this tag yet. Be the first.",
-  "tags.postWith": "Post with {tag}",
+  "tags.postWith": "Post with \u2068{tag}\u2069",
   "error.tag.invalid": "That isn't a hashtag. Use letters, like #E46.",
   "tags.people.zero": "No one yet",
   "tags.people.one": "1 person",
@@ -964,6 +964,40 @@ export const en = {
   "explore.open.few": "Open post, {n} likes",
   "explore.open.many": "Open post, {n} likes",
   "explore.open.other": "Open post, {n} likes",
+  "theme.title": "Appearance",
+  "theme.dark": "Dark",
+  "theme.light": "Light",
+  "theme.device": "Same as my phone",
+  "empty.savedTitle": "Nothing saved yet",
+  "empty.findPosts": "Find posts",
+  "empty.browseMarket": "Browse the Market",
+
+  // Why something can't be posted, then what happened to the account (ADR 0066).
+  "error.content.reason.words": "This can't be posted: it breaks Revo's rules. It has bad words.",
+  "error.content.reason.hate":
+    "This can't be posted: it breaks Revo's rules. It looks like hate against people.",
+  "error.content.reason.sexual":
+    "This can't be posted: it breaks Revo's rules. It looks like sexual content.",
+  "error.content.reason.child":
+    "This can't be posted: it breaks Revo's rules. It looks like content that harms children.",
+  "error.content.reason.violence":
+    "This can't be posted: it breaks Revo's rules. It looks like violent content.",
+  "error.content.reason.harassment":
+    "This can't be posted: it breaks Revo's rules. It looks like bullying or insulting someone.",
+  "error.content.reason.threat":
+    "This can't be posted: it breaks Revo's rules. It looks like a threat against someone.",
+  "error.content.reason.self-harm": "We didn't post this because it could hurt someone.",
+  "error.content.next.blocked":
+    "Please keep it friendly. Breaking the rules again can get your account suspended.",
+  "error.content.next.warning": "This is your warning. Next time, your account will be suspended.",
+  "error.content.next.suspended": "Your account is now suspended.",
+  "error.content.blocked.self-harm":
+    "We didn't post this because it could hurt someone. If you are going through a hard time, you are not alone: talk to someone you trust. In an emergency in Jordan, call 911.",
+  "error.content.next.suspendedUntil": "Your account is now suspended until {date}.",
+  "error.content.next.banned": "Your account is now closed for breaking Revo's rules again.",
+  "error.content.next.appeal":
+    "If you think this is a mistake, tap “Ask for a review” on the banner at the top.",
+  "alerts.comma": ",",
   "public.join": "Join Revo",
   "public.signIn": "Sign in",
   "public.bar": "Join Revo to like, comment and follow car people.",

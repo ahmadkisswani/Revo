@@ -76,21 +76,34 @@ export async function relayOutbox(
   return result;
 }
 
-/** The cron job: every module's outbox, independently, so one failure does not block the others. */
+/**
+ * The cron job: every module's outbox, independently, so one failure does not block the others.
+ * After all of them ran, it fails if any database could not be relayed, so the cron shows it.
+ */
 export async function relayAllOutboxes(env: Env): Promise<void> {
   const results = await Promise.allSettled(OUTBOX_DATABASES.map((database) => relayOutbox(env, database)));
+  const failed: string[] = [];
   results.forEach((outcome, index) => {
     if (outcome.status === "rejected") {
+      const database = OUTBOX_DATABASES[index];
+      failed.push(`${database} (${String(outcome.reason).slice(0, 200)})`);
       console.error(
         JSON.stringify({
           level: "error",
           message: "outbox relay failed",
-          database: OUTBOX_DATABASES[index],
+          database,
           error: String(outcome.reason),
         }),
       );
     }
   });
+  if (failed.length) {
+    const names = failed.map((f) => f.slice(0, f.indexOf(" ")));
+    // The reasons stay in the message: on "D1 DB is overloaded" the cron tries the relay once more.
+    throw new Error(
+      `outbox relay failed for ${failed.length} database${failed.length === 1 ? "" : "s"}: ${names.join(", ")}. ${failed.join("; ")}`,
+    );
+  }
 }
 
 /** Sends a module's pending events soon after the response, without waiting for it. */

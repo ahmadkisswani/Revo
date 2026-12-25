@@ -17,6 +17,7 @@ import type {
   PublicPost,
   PublicProfile,
 } from "@revo/contracts";
+import { carName } from "@revo/contracts";
 import type { Env } from "../../env";
 import { ApiError } from "../../lib/errors";
 import * as repo from "./repository";
@@ -36,8 +37,7 @@ async function visibleOwner(env: Env, ref: string, viewer: string | null): Promi
   return person;
 }
 
-const carTitle = (car: Car) => `${car.year} ${car.make} ${car.model}`;
-const toCar = (car: Car): PublicCar => ({ id: car.id, title: carTitle(car), photoUrl: car.photoUrl });
+const toCar = (car: Car): PublicCar => ({ id: car.id, title: carName(car), photoUrl: car.photoUrl });
 
 /** Only these fields: nothing about the person asking, no shared card (it may be someone else's). */
 const toPost = (post: Post, author: PublicPerson): PublicPost => ({

@@ -3,6 +3,7 @@ import { Navigate, Route, Routes, useLocation, useParams } from "react-router";
 import { clearReturn, peekReturn, rememberReturn } from "./lib/return-to";
 import { useSession } from "./api/session";
 import { useI18n } from "./i18n";
+import { useDarkOutsideApp } from "./lib/theme";
 import { AppShell } from "./layouts/AppShell";
 import { Home } from "./pages/Home";
 import { SignIn } from "./pages/SignIn";
@@ -71,6 +72,8 @@ function Gate({
   children: ReactNode;
 }) {
   const { data: user, isPending } = useSession();
+  // Landing, sign-in and the code screen are dark, even after a redirect from an app link.
+  useDarkOutsideApp(need !== "user");
   const { pathname, search } = useLocation();
   const next = need === "guest" ? new URLSearchParams(search).get("next") : null;
   useEffect(() => rememberReturn(next), [next]);
