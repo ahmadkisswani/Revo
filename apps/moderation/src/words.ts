@@ -138,11 +138,13 @@ const ENGLISH_THREAT_HINT =
   /\b(?:i\s*will|i'?ll|ill|i'?m\s+(?:gonna|going\s+to)|im\s+(?:gonna|going\s+to)|gonna)\s+(?:kill|murder)\s+(?:you|u|ya)\b/i;
 
 function arabicWords(text: string): string[] {
-  return normalizeArabic(text)
-    .split(/(?:[^\u0600-\u06FF]|[\u060C\u061B\u061F\u066A-\u066D\u06D4])+/) // also Arabic , ; ? . %
-    .filter(Boolean)
-    // A leading "و" is usually "and", but not in "واطي".
-    .map((word) => (ARABIC_SOFT_INSULTS.has(word) ? word : word.replace(/^و(?=..)/, "")));
+  return (
+    normalizeArabic(text)
+      .split(/(?:[^\u0600-\u06FF]|[\u060C\u061B\u061F\u066A-\u066D\u06D4])+/) // also Arabic , ; ? . %
+      .filter(Boolean)
+      // A leading "و" is usually "and", but not in "واطي".
+      .map((word) => (ARABIC_SOFT_INSULTS.has(word) ? word : word.replace(/^و(?=..)/, "")))
+  );
 }
 
 /** The words of the text and of its spaced-out spelling ("ح م ا ر" -> "حمار"). */
