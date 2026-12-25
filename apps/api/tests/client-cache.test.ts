@@ -117,7 +117,9 @@ describe("live signals that keep saved data fresh", () => {
     const there = connect(me.client, "dddddddddddddddd");
     await there.opened;
 
-    await me.client.call("PUT", `/people/id/${other.id}/block`, undefined, { [TAB_HEADER]: "eeeeeeeeeeeeeeee" });
+    await me.client.call("PUT", `/people/id/${other.id}/block`, undefined, {
+      [TAB_HEADER]: "eeeeeeeeeeeeeeee",
+    });
 
     const signals = await eventually(async () => (there.received.length >= 2 ? there.received : undefined));
     expect(signals).toContainEqual({ type: "blocked", accountId: other.id });

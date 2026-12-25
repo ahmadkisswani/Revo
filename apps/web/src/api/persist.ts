@@ -113,7 +113,7 @@ export async function restoreCache(
   keepInMemory(client);
   const text = await store.get(CACHE_KEY).catch(() => undefined);
   if (!text) return false;
-  let saved: Saved | null = null;
+  let saved: Saved | null;
   try {
     saved = JSON.parse(text) as Saved;
   } catch {

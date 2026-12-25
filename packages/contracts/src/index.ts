@@ -1243,16 +1243,7 @@ export interface AlertSectionPage {
  * windows and devices after a change, so they refresh just those parts.
  */
 export type SyncArea =
-  | "posts"
-  | "people"
-  | "avatar"
-  | "garage"
-  | "market"
-  | "groups"
-  | "chats"
-  | "alerts"
-  | "foryou"
-  | "session";
+  "posts" | "people" | "avatar" | "garage" | "market" | "groups" | "chats" | "alerts" | "foryou" | "session";
 
 /**
  * What the live connection (GET /api/v1/live) tells an open app. Small on purpose: it says what

@@ -37,7 +37,10 @@ export class LiveHub extends DurableObject<Env> {
     let sent = 0;
     for (const socket of this.ctx.getWebSockets()) {
       try {
-        if (exceptTab && (socket.deserializeAttachment() as { tab?: string | null } | null)?.tab === exceptTab)
+        if (
+          exceptTab &&
+          (socket.deserializeAttachment() as { tab?: string | null } | null)?.tab === exceptTab
+        )
           continue;
         socket.send(message);
         sent++;
