@@ -19,11 +19,12 @@ vi.mock("../src/modules/groups/public", () => ({ leaveAllGroups: vi.fn(async () 
 vi.mock("../src/lib/analytics", () => ({ forgetActiveDays: vi.fn(async () => undefined) }));
 vi.mock("../src/lib/photos", () => ({ photoStore: () => ({ delete: async () => undefined }) }));
 vi.mock("../src/modules/auth/repository", () => ({
-  deleteAccountRows: vi.fn(async () => undefined),
+  deleteAccountRows: vi.fn(async (_env: unknown, _id: string) => undefined),
   dueAccountIds: vi.fn(async () => ["a1", "a2", "a3"]),
 }));
 
-const { purgeAccount, purgeDueAccounts } = await import("../src/modules/auth/purge");
+const { AccountPurgeFailed, purgeAccount, purgeDueAccounts, purgeNow } =
+  await import("../src/modules/auth/purge");
 const { deleteAccountRows } = await import("../src/modules/auth/repository");
 
 function fakeSearch() {
@@ -72,7 +73,13 @@ describe("account purge and search", () => {
       throw new Error("search down");
     };
     await purgeAccount(search.env, "a1");
+    // The person and their taste still leave search, and the account is still deleted.
+    expect(search.calls).toEqual(['remove(["person","a1"])', 'forget(["a1"])']);
     expect(deleteAccountRows).toHaveBeenCalledOnce();
+    expect(log.mock.calls.map((c) => String(c[0]))).toEqual([
+      expect.stringContaining('"part":"posts"'),
+      expect.stringContaining('"part":"listings"'),
+    ]);
     expect(String(log.mock.calls[0]?.[0])).toContain("search down");
     log.mockRestore();
   });
@@ -84,5 +91,41 @@ describe("account purge and search", () => {
     expect(await purgeDueAccounts(search.env, undefined, Date.now() - 1)).toEqual([]);
     expect(deleteAccountRows).not.toHaveBeenCalled();
     expect(await purgeDueAccounts(search.env, undefined, Date.now() + 60_000)).toEqual(["a1", "a2", "a3"]);
+  });
+
+  it("stops after the account in progress when the deadline passes mid-run", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+    let clock = 0;
+    vi.spyOn(Date, "now").mockImplementation(() => clock);
+    // The first account takes all the time left.
+    vi.mocked(deleteAccountRows).mockImplementationOnce(async () => void (clock = 2_000));
+    expect(await purgeDueAccounts(fakeSearch().env, undefined, 1_000)).toEqual(["a1"]);
+    expect(deleteAccountRows).toHaveBeenCalledOnce();
+    vi.mocked(Date.now).mockRestore();
+  });
+
+  it("tries every account, then fails naming how many could not be deleted", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.mocked(deleteAccountRows).mockImplementation(async (_env, id) => {
+      if (id === "a2") throw new Error("D1 busy");
+    });
+    const error = await purgeDueAccounts(fakeSearch().env).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(AccountPurgeFailed);
+    expect((error as InstanceType<typeof AccountPurgeFailed>).deleted).toEqual(["a1", "a3"]);
+    expect((error as Error).message).toBe("1 of 3 accounts could not be deleted; tried again next run");
+    // No account ids (or emails) in the message that goes to the cron's Past Events.
+    expect((error as Error).message).not.toMatch(/a2/);
+  });
+
+  it("gives the admin route what was deleted and how many failed, without throwing", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.mocked(deleteAccountRows).mockImplementation(async (_env, id) => {
+      if (id === "a3") throw new Error("D1 busy");
+    });
+    expect(await purgeNow(fakeSearch().env)).toEqual({ deleted: ["a1", "a2"], failed: 1 });
+    vi.mocked(deleteAccountRows).mockImplementation(async () => undefined);
+    expect(await purgeNow(fakeSearch().env)).toEqual({ deleted: ["a1", "a2", "a3"], failed: 0 });
   });
 });

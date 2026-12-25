@@ -10,20 +10,36 @@ import { removeAccountFromSearch } from "../search/indexer";
 import { deleteAccountRows, dueAccountIds } from "./repository";
 
 /**
- * Deleting an account for good, after its 30-day wait (ADR 0043). Run by the nightly job, a few
- * accounts at a time. Every step is safe to repeat, and the account row goes last, so a run that
- * stops halfway simply finishes next night.
+ * Deleting an account for good, after its 30-day wait (ADR 0043). Run by every cron run of hour
+ * 02 UTC, a few accounts at a time (ADR 0064). Every step is safe to repeat, and the account row
+ * goes last, so a run that stops halfway simply finishes on a later run.
  *
  * Each module erases its own rows (ADR 0056); this file only decides the order.
  *
  * Kept on purpose: messages in other people's chats and Market conversations (they show
  * "Deleted account"), and reports about the person (safety records).
  */
+/** Per cron run; 12 runs in hour 02 make up to 60 accounts a day. */
 const PER_RUN = 5;
+
+/** Some accounts could not be deleted this run. They stay due and are tried again next run. */
+export class AccountPurgeFailed extends Error {
+  constructor(
+    readonly deleted: string[],
+    readonly failed: number,
+    tried: number,
+  ) {
+    // No account ids or emails here: this message goes to the cron's Past Events. The ids are in
+    // the per-account log lines.
+    super(`${failed} of ${tried} accounts could not be deleted; tried again next run`);
+    this.name = "AccountPurgeFailed";
+  }
+}
 
 /**
  * Accounts whose wait is over (or one forced in development), deleted for good. With a
- * `deadline` (the cron's), no new account is started after it; the rest wait for the next night.
+ * `deadline` (the cron's), no new account is started after it; the rest wait for the next run.
+ * Every account is tried; if any failed, it throws `AccountPurgeFailed` at the end.
  */
 export async function purgeDueAccounts(env: Env, force?: string, deadline?: number): Promise<string[]> {
   const due = await dueAccountIds(
@@ -33,18 +49,36 @@ export async function purgeDueAccounts(env: Env, force?: string, deadline?: numb
     PER_RUN,
   );
   const done: string[] = [];
+  let failed = 0;
+  let tried = 0;
   for (const id of due) {
     if (deadline !== undefined && Date.now() >= deadline) break;
+    tried++;
     try {
       await purgeAccount(env, id);
       done.push(id);
     } catch (error) {
+      failed++;
       console.error(
-        JSON.stringify({ msg: "account purge failed, retried next night", id, error: String(error) }),
+        JSON.stringify({ msg: "account purge failed, retried next run", id, error: String(error) }),
       );
     }
   }
+  if (failed) throw new AccountPurgeFailed(done, failed, tried);
   return done;
+}
+
+/**
+ * For the admin "purge now" button: the same work, but a partial failure is an answer, not an
+ * error. The accounts that were deleted are really gone, and the rest are tried again later.
+ */
+export async function purgeNow(env: Env, force?: string): Promise<{ deleted: string[]; failed: number }> {
+  try {
+    return { deleted: await purgeDueAccounts(env, force), failed: 0 };
+  } catch (error) {
+    if (error instanceof AccountPurgeFailed) return { deleted: error.deleted, failed: error.failed };
+    throw error;
+  }
 }
 
 export async function purgeAccount(env: Env, me: string): Promise<void> {
