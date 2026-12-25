@@ -45,8 +45,9 @@ before. We chose this over folding in SQL for old rows, because that slow path i
 removing. With about 1,000 posts every 5 minutes, the last 30 days (all Explore uses) are done
 soon after deploy.
 
-When you change a topic word, a fold or a prefix, raise `TOPICS_VERSION`. A test hashes the
-rules and fails if they change without a new version, so this can't be forgotten.
+When you change a topic word, a fold or a prefix, raise `TOPICS_VERSION`. A test hashes what the
+rules produce and fails if that changes without a new version, so this can't be forgotten (see
+"Amendment" below for how).
 
 **Arabic prefixes.** Whole words now also match with و / ب / ل / ال / وال / بال / لل joined to
 the front (`WHOLE_WORD_PREFIXES`, one list): فحص matches وفحص, بالفحص, للفحص; بنز matches والبنز.
@@ -96,3 +97,57 @@ Node's SQLite with the posts migrations, 50,000 posts over 54 days, text that ma
   posts exist. If you follow or unfollow someone in the middle of a scroll, their posts' score
   changes (the ×1.25 boost) between pages, so one of them can show twice or be skipped.
 - The report lookup now types a post's body as `string | null` (photo-only posts have none).
+
+## Amendment (after the review of #106): version 2
+
+**The version guard hashes results, not source code.** The first guard hashed the word lists and
+`normalizeText.toString()`. That text only names its regexes, and it left out `wholeWordForms`
+and `topicsOf`, so a change there (a narrower vowel range, turning off the prefix forms) passed
+without a new version. Now the test hashes three things the rules produce:
+
+- `normalizeText` of every character in ASCII, Latin-1, Arabic, Arabic Supplement, the Unicode
+  space and punctuation block, the ideographic space and the BOM, plus a few emoji. These blocks
+  are fully assigned in all Unicode versions Node 22 ships, so a Node update doesn't change the hash.
+- `TOPIC_MATCHERS` (now exported): every topic's tags, words and whole words with every prefix form.
+- `topicsOf()` for about 70 fixed sample texts (all the match / no-match test texts and a few more),
+  as body and as car title.
+
+We checked it by breaking the code on purpose: narrowing the vowel range, turning off the prefix
+forms, dropping one prefix, no longer removing invisible marks, and ignoring the car title each
+make the guard (and usually other tests) fail.
+
+**Unicode spaces and marks.** A whole word next to a no-break space (U+00A0), "…" or an RLM
+(U+200F, which phones often add to Arabic text) did not match: only ASCII and a few Arabic marks
+were spaces. Now `normalizeText` removes every invisible format mark (`\p{Cf}`: RLM, LRM, ZWNJ,
+ZWJ, BOM) and turns every Unicode space (`\p{Z}`), punctuation mark (`\p{P}`), line break and emoji
+(with flags, skin tones and variation marks) into a space. The list of single marks in `TEXT_FOLDS`
+is gone; it now only holds the letter folds. Symbols such as `+` or `$` are not punctuation and stay.
+Removing ZWNJ joins the two sides (it is used inside Persian words, so that is right for them).
+
+`TOPICS_VERSION` is now **2**, so the cron works out the topics of saved posts again.
+
+**The refill only does posts Explore can show.** Nothing but Explore reads `topic_ids` (we checked:
+only the Explore query and the code that saves it), and Explore never looks back more than
+`fallbackWindowDays` (30 days). So the refill now only does posts made in the last 30 days
+(`created_at >= now − 30 days`). Older posts keep their old topics or none, and they are never read:
+both halves of the query seek `idx_posts_topics_todo` by version and date (the older versions are
+one bound JSON list, `topics_version IN (SELECT value FROM json_each(?))`), and a test checks the
+plan has no table scan and no sort. **If topic_ids is ever used for something that reaches further
+back (a topic page, search by topic, a longer Explore window), remove this limit first**, so the
+refill fills those older posts too.
+
+**Never onto a deleted post.** `saveTopics` now also checks `deleted_at IS NULL`. Before, if an
+account was erased between the refill reading a post and saving its batch, the batch wrote topics
+(worked out from the erased text) onto the erased row.
+
+**Words.** Electric now also has `كهربائي` ("electric", masculine, as in محرك كهربائي) next to
+`كهربائيه`. Both are "words anywhere", so they also catch "مشكلة كهربائية" (an electrical problem
+in any car): accepted, like كهربا.
+
+**Trade-off we accept: بنيسان.** نيسان is a whole word and gets the prefix forms, so `بنيسان` ("in
+April", the most common way to write it) and `لنيسان` ("until April") match JDM too. We keep it:
+people write the car the same way (بنيسان باترول), and Ahmad chose نيسان as a whole word in ADR 0059.
+
+The migration comment on `idx_posts_topics_todo` is corrected: the index holds every live post at
+every version (it is not small once all are filled), and it is one more index to update when a post
+is made. Searching it stays cheap.
