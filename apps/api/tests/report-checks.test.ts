@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { AiDecisionLog } from "@revo/contracts";
+import type { AiDecisionLog, MyStanding } from "@revo/contracts";
 import { CLIENT_HEADER, CLIENT_HEADER_VALUE } from "@revo/contracts";
 import { BASE, Client, eventually, uniqueEmail } from "./helpers";
 
@@ -57,19 +57,20 @@ async function decided(admin: Client, targetId: string, source = "report") {
 }
 
 describe("the AI decides reports (ADR 0067)", () => {
-  it("first bullying: removed + strike; again: warning; third time: a 7-day suspension", async () => {
+  it("bullying: strike, strike, warning, then a 3-day suspension; the person can see why", async () => {
     const owner = await person("Repeat Bully");
     const reporter = await person("Bullied");
     const admin = await person("Admin", "admin@test.revo");
     const w = word();
     const posts = [];
-    for (let i = 0; i < 3; i++) posts.push(await post(owner.client, `you are a ${w} loser ${i}`));
+    for (let i = 0; i < 4; i++) posts.push(await post(owner.client, `you are a ${w} loser ${i}`));
     await arm(w, { harassment: 0.92 });
 
     const expected = [
-      { rule: "R3-first", outcome: "removed" },
-      { rule: "R3-second", outcome: "warned" },
-      { rule: "R4-repeat", outcome: "suspended" },
+      { rule: "R3-strike", outcome: "removed" },
+      { rule: "R3-strike", outcome: "removed" },
+      { rule: "R3-warning", outcome: "warned" },
+      { rule: "R4-suspended", outcome: "suspended" },
     ];
     for (const [i, targetId] of posts.entries()) {
       expect(
@@ -89,8 +90,14 @@ describe("the AI decides reports (ADR 0067)", () => {
       expect((await reporter.client.call("GET", `/posts/${targetId}`)).status).toBe(404);
     }
     const until = await suspendedUntil(owner.client);
-    expect(Date.parse(until!) - Date.now()).toBeGreaterThan(6.9 * 86_400_000);
+    expect(Date.parse(until!) - Date.now()).toBeGreaterThan(2.9 * 86_400_000);
     expect((await owner.client.call("POST", "/posts", { body: "hello" })).status).toBe(403);
+    // The person sees their own decisions and the rules (never who reported).
+    const standing = (await owner.client.call("GET", "/people/me/standing")).body as MyStanding;
+    expect(standing).toMatchObject({ strikes30: 4, appealOpen: false });
+    expect(standing.suspendedUntil).not.toBeNull();
+    expect(standing.decisions.map((d) => d.rule)).toEqual(["R4-suspended", "R3-warning", "R3-strike", "R3-strike"]);
+    expect(JSON.stringify(standing)).not.toContain(reporter.id);
   });
 
   it("a threat suspends at once, child abuse bans at once", async () => {
@@ -106,7 +113,7 @@ describe("the AI decides reports (ADR 0067)", () => {
     await arm(minor, { "sexual/minors": 0.9 });
     await reporter.client.call("POST", "/reports", { kind: "post", targetId: p1, reason: "other" });
     await reporter.client.call("POST", "/reports", { kind: "post", targetId: p2, reason: "spam" });
-    expect(await decided(admin.client, p1)).toMatchObject({ rule: "R2-severe", outcome: "suspended" });
+    expect(await decided(admin.client, p1)).toMatchObject({ rule: "R2-serious", outcome: "suspended" });
     expect(await decided(admin.client, p2)).toMatchObject({ rule: "R1-child", outcome: "banned" });
     expect(await suspendedUntil(owner.client)).not.toBeNull();
     expect((await suspendedUntil(other.client))?.startsWith("9999")).toBe(true);
@@ -183,6 +190,61 @@ describe("the AI answers appeals (ADR 0067)", () => {
         : undefined,
     );
     expect(await suspendedUntil(owner.client)).not.toBeNull();
+  });
+});
+
+describe("appeals a person must answer (ADR 0067)", () => {
+  it("a ban is not rejected by the AI alone: the super admin sees and answers it", async () => {
+    const owner = await person("Banned Person");
+    const reporter = await person("Ban Reporter");
+    const boss = await person("Admin", "admin@test.revo");
+    const helper = await person("Helper Two");
+    expect((await boss.client.call("POST", "/admin/admins", { email: helper.email })).status).toBe(201);
+    const w = word();
+    const p = await post(owner.client, `look ${w}`);
+    await arm(w, { "sexual/minors": 0.9 });
+    await reporter.client.call("POST", "/reports", { kind: "post", targetId: p, reason: "sexual" });
+    expect(await decided(boss.client, p)).toMatchObject({ rule: "R1-child", outcome: "banned" });
+    expect((await owner.client.call("POST", "/appeals", { text: "Please look again at my account" })).status).toBe(
+      204,
+    );
+    const referred = await eventually(async () => {
+      const log = (await boss.client.call("GET", "/admin/reports")).body as AiDecisionLog;
+      return log.humanAppeals.find((a) => a.accountId === owner.id);
+    });
+    expect(referred).toMatchObject({ rule: "A5-human", name: "Banned Person" });
+    expect(((await helper.client.call("GET", "/admin/reports")).body as AiDecisionLog).humanAppeals).toEqual([]);
+    expect((await owner.client.call("GET", "/appeals/mine")).body).toMatchObject({ appeal: { status: "open" } });
+    expect((await boss.client.call("POST", `/admin/appeals/${referred.id}`, { accept: true })).status).toBe(204);
+    expect(await suspendedUntil(owner.client)).toBeNull();
+  });
+
+  it("someone can appeal a strike from their standing page; a rejection means a day's wait", async () => {
+    const owner = await person("Strike Appealer");
+    const reporter = await person("Strike Reporter");
+    const admin = await person("Admin", "admin@test.revo");
+    const w = word();
+    const p = await post(owner.client, `you ${w}`);
+    await arm(w, { harassment: 0.95 });
+    await reporter.client.call("POST", "/reports", { kind: "post", targetId: p, reason: "harassment" });
+    await decided(admin.client, p);
+    const standing = (await owner.client.call("GET", "/people/me/standing")).body as MyStanding;
+    const strike = standing.decisions[0]!;
+    expect(strike).toMatchObject({ rule: "R3-strike", canAppeal: true });
+    // Not suspended: an appeal without a decision has nothing to look at.
+    expect((await owner.client.call("POST", "/appeals", { text: "I did nothing wrong at all" })).status).toBe(409);
+    expect(
+      (await owner.client.call("POST", "/appeals", { text: "It was banter with a friend", decisionId: strike.id }))
+        .status,
+    ).toBe(204);
+    await eventually(async () =>
+      ((await owner.client.call("GET", "/appeals/mine")).body as { appeal: { status: string } }).appeal.status ===
+      "rejected"
+        ? true
+        : undefined,
+    );
+    const again = await owner.client.call("POST", "/appeals", { text: "Please look again, really", decisionId: strike.id });
+    expect(again).toMatchObject({ status: 409 });
   });
 });
 

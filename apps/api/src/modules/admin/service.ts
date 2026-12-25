@@ -57,28 +57,43 @@ export async function overview(env: Env): Promise<AdminOverview> {
   return { generatedAt: new Date().toISOString(), ...raw, analysis: analyse(raw) };
 }
 
-/** The AI's decisions with the names of the people involved (ADR 0067): a read-only log. */
+/**
+ * The AI's decisions with the names of the people involved (ADR 0067): a read-only log. The super
+ * admin also gets Undo and the appeals a person must answer.
+ */
 export async function decisionLog(env: Env, role: AdminRole): Promise<AiDecisionLog> {
-  const log = await env.MODERATION.decisionLog(100);
-  const names = await displayNames(env, log.decisions.map((d) => d.ownerId).filter(Boolean));
-  const canUndo = role === "super";
+  const isSuper = role === "super";
+  const [log, appeals] = await Promise.all([
+    env.MODERATION.decisionLog(100),
+    isSuper ? env.MODERATION.humanAppeals() : Promise.resolve([]),
+  ]);
+  const names = await displayNames(env, [
+    ...log.decisions.map((d) => d.ownerId).filter(Boolean),
+    ...appeals.map((a) => a.accountId),
+  ]);
   return {
     decisions: log.decisions.map((d) => ({
       ...d,
       ownerName: names.get(d.ownerId) ?? "",
-      canUndo: canUndo && d.canUndo,
+      canUndo: isSuper && d.canUndo,
     })),
     waiting: log.waiting,
-    canUndo,
+    canUndo: isSuper,
+    humanAppeals: appeals.map((a) => ({ ...a, name: names.get(a.accountId) ?? "" })),
   };
 }
 
-/** The super admin reverses one AI decision (emergency undo), and brings content back where Revo can. */
+/**
+ * The super admin reverses one AI decision (emergency undo). The content comes back first; only
+ * then is the undo written, so a failed restore can simply be tried again.
+ */
 export async function undoDecision(env: Env, admin: string, id: string) {
-  const undone = await env.MODERATION.undoDecision(id, admin);
-  if (undone.result === "missing") throw ApiError.notFound();
-  if (undone.result === "nothing") throw ApiError.conflict("decision.nothingToUndo");
-  if (undone.restore) await restoreReported(env, undone.restore.kind, undone.restore.targetId);
+  const check = await env.MODERATION.undoCheck(id);
+  if (check.result === "missing") throw ApiError.notFound();
+  if (check.result === "nothing") throw ApiError.conflict("decision.nothingToUndo");
+  if (check.restore) await restoreReported(env, check.restore.kind, check.restore.targetId);
+  const undone = await env.MODERATION.undoDecision(id, admin, check.restore !== null);
+  if (undone.result !== "done") throw ApiError.conflict("decision.nothingToUndo");
 }
 
 /** Super admin only (emergency): takes the reported thing down, or closes its reports. */
@@ -109,7 +124,10 @@ export async function suspendAccount(
   await env.MODERATION.suspend(accountId, days, actor.id);
 }
 
-/** Super admin only (emergency): answers an appeal and tells the person (in the background). */
+/**
+ * Super admin only: answers an appeal the AI handed over (or one against their own suspension),
+ * brings content back and tells the person (in the background).
+ */
 export async function decideAppeal(
   env: Env,
   admin: string,
@@ -117,9 +135,14 @@ export async function decideAppeal(
   accept: boolean,
   wait: (work: Promise<unknown>) => void,
 ) {
-  const accountId = await env.MODERATION.decideAppeal(appealId, accept, admin);
-  if (!accountId) throw ApiError.notFound();
+  const answered = await env.MODERATION.decideAppeal(appealId, accept, admin);
+  if (!answered) throw ApiError.notFound();
+  if (answered.restore) await restoreReported(env, answered.restore.kind, answered.restore.targetId);
   wait(
-    env.ALERTS.notify([accountId], { kind: "appeal", url: "/home", extra: accept ? "accepted" : "rejected" }),
+    env.ALERTS.notify([answered.accountId], {
+      kind: "appeal",
+      url: "/settings/standing",
+      extra: accept ? "accepted" : "rejected",
+    }),
   );
 }

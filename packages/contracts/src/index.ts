@@ -927,6 +927,7 @@ export const PUSH_KINDS = [
   "appeal",
   "best_answer",
   "admin",
+  "moderation",
 ] as const;
 export type PushKind = (typeof PUSH_KINDS)[number];
 /** The switch in Settings that each kind belongs to ("account" can't be turned off). */
@@ -946,6 +947,7 @@ export const PUSH_GROUP: Record<
   appeal: "account",
   best_answer: "comments",
   admin: "account",
+  moderation: "account",
 };
 export const pushPrefsInput = z.object({
   likes: z.boolean(),
