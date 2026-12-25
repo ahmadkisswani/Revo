@@ -78,6 +78,8 @@ export async function decisionLog(env: Env, role: AdminRole): Promise<AiDecision
       canUndo: isSuper && d.canUndo,
     })),
     waiting: log.waiting,
+    today: log.today,
+    lastAiAt: log.lastAiAt,
     canUndo: isSuper,
     humanAppeals: appeals.map((a) => ({ ...a, name: names.get(a.accountId) ?? "" })),
   };

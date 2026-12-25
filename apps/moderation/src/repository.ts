@@ -352,14 +352,38 @@ const DECISION_COLUMNS = `d.id, d.source, d.kind, d.target_id, d.parent_id, d.ow
   d.strike_id, d.action_id,
   EXISTS (SELECT 1 FROM decisions u WHERE u.undoes = d.id) AS undone`;
 
-/** The newest decisions, for the admin log. */
-export async function latestDecisions(env: Env, limit: number): Promise<DecisionRow[]> {
+/**
+ * The newest decisions, for the admin log, with the text that was judged: the strike's excerpt,
+ * else what was reported (admins may read reported content, ADR 0031), else the appeal's text.
+ */
+export async function latestDecisions(
+  env: Env,
+  limit: number,
+): Promise<(DecisionRow & { excerpt: string | null })[]> {
   const { results } = await env.MODERATION_DB.prepare(
-    `SELECT ${DECISION_COLUMNS} FROM decisions d ORDER BY d.decided_at DESC, d.rowid DESC LIMIT ?`,
+    `SELECT ${DECISION_COLUMNS},
+            COALESCE((SELECT s.excerpt FROM strikes s WHERE s.id = d.strike_id),
+                     (SELECT MAX(r.snippet) FROM reports r WHERE r.kind = d.kind AND r.target_id = d.target_id),
+                     (SELECT a.text FROM appeals a WHERE a.id = d.target_id)) AS excerpt
+       FROM decisions d ORDER BY d.decided_at DESC, d.rowid DESC LIMIT ?`,
   )
     .bind(limit)
-    .all<DecisionRow>();
+    .all<DecisionRow & { excerpt: string | null }>();
   return results;
+}
+
+/** Decisions on reports since a time, and how many took something down (the admin page's tiles). */
+export async function decidedSince(env: Env, since: string) {
+  const row = await env.MODERATION_DB.prepare(
+    `SELECT COUNT(*) AS decided, COALESCE(SUM(content = 'removed'), 0) AS removed, MAX(decided_at) AS last_at
+       FROM decisions WHERE source = 'report' AND decided_at >= ?`,
+  )
+    .bind(since)
+    .first<{ decided: number; removed: number; last_at: string | null }>();
+  const last = await env.MODERATION_DB.prepare(
+    "SELECT MAX(decided_at) AS at FROM decisions WHERE by = 'ai'",
+  ).first<{ at: string | null }>();
+  return { decided: row?.decided ?? 0, removed: row?.removed ?? 0, lastAiAt: last?.at ?? null };
 }
 
 /** One person's own decisions, newest first, with their own text that was acted on (their standing page). */

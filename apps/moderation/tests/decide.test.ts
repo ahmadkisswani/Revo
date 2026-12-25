@@ -386,3 +386,17 @@ describe("my standing", () => {
     expect(JSON.stringify(me)).not.toContain("reporter-77");
   });
 });
+
+describe("the admin log's summary", () => {
+  it("counts today's decisions and removals, shows the judged text, and when the AI last decided", async () => {
+    model.flag("BULLY", { harassment: 0.92 });
+    await report("t1", "you are a BULLY");
+    await decide("t1");
+    await report("t2", "Selling my exhaust");
+    await decide("t2");
+    const log = await decisionLog(env);
+    expect(log.today).toEqual({ decided: 2, removed: 1 });
+    expect(log.lastAiAt).not.toBeNull();
+    expect(log.decisions.map((d) => d.excerpt)).toEqual(["Selling my exhaust", "you are a BULLY"]);
+  });
+});

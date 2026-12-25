@@ -13,6 +13,7 @@ import {
   insertSuspension,
   latestAppealOf,
   latestDecisions,
+  decidedSince,
   applyUndoRows,
   openAppealOf,
   ownerOfReported,
@@ -286,8 +287,18 @@ const undoable = (r: DecisionRow) =>
 
 /** The newest decisions and what still waits for the AI. */
 export async function decisionLog(env: Env, limit = 100) {
-  const [rows, waiting] = await Promise.all([latestDecisions(env, limit), waitingCounts(env)]);
-  return { decisions: rows.map(toDecision), waiting };
+  const startOfDay = `${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`;
+  const [rows, waiting, today] = await Promise.all([
+    latestDecisions(env, limit),
+    waitingCounts(env),
+    decidedSince(env, startOfDay),
+  ]);
+  return {
+    decisions: rows.map((r) => ({ ...toDecision(r), excerpt: ownText(r.excerpt) })),
+    waiting,
+    today: { decided: today.decided, removed: today.removed },
+    lastAiAt: today.lastAiAt,
+  };
 }
 
 type Restore = { kind: string; targetId: string; parentId: string | null };
