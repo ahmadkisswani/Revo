@@ -1,6 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useSyncExternalStore } from "react";
-import { refreshInbox } from "./inbox-key";
+import type { LiveSignal } from "@revo/contracts";
+import { TAB_ID } from "./client";
+import { applySignal, refreshAfterReconnect } from "./live-cache";
 
 /**
  * Whether the live connection is open. While it is, the server tells the app about new alerts and
@@ -28,11 +30,6 @@ export function useSafetyNet(whenClosedMs: number): number {
   return open ? 5 * 60_000 : whenClosedMs;
 }
 
-type LiveSignal =
-  | { type: "alert"; postId?: string }
-  | { type: "message"; conversationId: string }
-  | { type: "chat"; chatId: string };
-
 /**
  * Keeps one live connection open while the app is open. When the server says something changed,
  * the matching data is reloaded at once. If the connection drops it comes back by itself, waiting
@@ -48,30 +45,18 @@ export function useLiveUpdates() {
     let ping: ReturnType<typeof setInterval> | undefined;
     let reconnect: ReturnType<typeof setTimeout> | undefined;
 
-    const onSignal = (signal: LiveSignal) => {
-      if (signal.type === "alert") {
-        void queryClient.invalidateQueries({ queryKey: ["alerts"] });
-        // Someone liked or commented on your post: an open post page shows it at once.
-        if (signal.postId) {
-          void queryClient.invalidateQueries({ queryKey: ["posts", "post", signal.postId] });
-          void queryClient.invalidateQueries({ queryKey: ["posts", "comments", signal.postId] });
-        }
-      } else if (signal.type === "chat") {
-        // A private message: the chat, the list and the badge update at once (ADR 0029).
-        void queryClient.invalidateQueries({ queryKey: ["chats"] });
-        void refreshInbox(queryClient);
-      } else {
-        void queryClient.invalidateQueries({ queryKey: ["market", "thread", signal.conversationId] });
-        void refreshInbox(queryClient);
-      }
-    };
+    let wasOpen = false;
+    const onSignal = (signal: LiveSignal) => applySignal(queryClient, signal);
 
     const open = () => {
       if (stopped) return;
-      const url = `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/v1/live`;
+      const url = `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/v1/live?tab=${TAB_ID}`;
       socket = new WebSocket(url);
       socket.onopen = () => {
         retry = 0;
+        // Back after a drop: refresh what the missed signals would have refreshed.
+        if (wasOpen) refreshAfterReconnect(queryClient);
+        wasOpen = true;
         setLiveOpen(true);
         // Mobile networks drop quiet connections; a small ping keeps it open.
         ping = setInterval(() => socket?.readyState === WebSocket.OPEN && socket.send("ping"), 25_000);
