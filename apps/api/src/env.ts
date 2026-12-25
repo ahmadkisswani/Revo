@@ -71,6 +71,10 @@ export interface Env {
   EMAIL_FROM?: string;
   AUTH_LIMITER?: RateLimit;
   WRITE_LIMITER?: RateLimit;
+  /** Shared links for visitors, per address (ADR 0073). */
+  PUBLIC_LIMITER?: RateLimit;
+  /** Link-preview bots (WhatsApp, X…), per bot and address (ADR 0073). */
+  PREVIEW_LIMITER?: RateLimit;
 }
 
 /** The signed-in caller, resolved from the session cookie. */

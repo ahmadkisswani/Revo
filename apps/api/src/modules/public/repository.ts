@@ -4,6 +4,7 @@
  * come from the moderation service. No rules here; the service decides what a visitor may see.
  */
 import type { Env } from "../../env";
+import { suspendedSafely } from "./safety";
 import { carsOfOwner } from "../garage/public";
 import { listingForVisitor } from "../market/public";
 import { blockedBetween, publicPerson } from "../people/public";
@@ -17,7 +18,7 @@ export const ownerCars = carsOfOwner;
 export const personAllowingLinks = publicPerson;
 export const blockBetween = blockedBetween;
 
-/** Whether the account is suspended or banned right now. */
-export async function isSuspended(env: Env, accountId: string): Promise<boolean> {
-  return !!(await env.MODERATION.suspendedUntil(accountId));
+/** Whether the account is suspended or banned right now (true when moderation can't answer). */
+export function isSuspended(env: Env, accountId: string): Promise<boolean> {
+  return suspendedSafely(() => env.MODERATION.suspendedUntil(accountId));
 }

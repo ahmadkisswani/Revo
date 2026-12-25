@@ -5,7 +5,8 @@
  */
 import { Hono, type MiddlewareHandler } from "hono";
 import type { AppEnv } from "../../env";
-import { rateLimit } from "../../middleware/rate-limit";
+import { ApiError } from "../../lib/errors";
+import { publicLimit } from "./limit";
 import { publicListing, publicPost, publicProfile } from "./service";
 
 /** Seconds a browser may keep a found answer. Short, so turning links off soon shows everywhere. */
@@ -18,11 +19,19 @@ const publicHeaders: MiddlewareHandler<AppEnv> = async (c, next) => {
   c.header("Vary", "Cookie, Authorization");
 };
 
+/** Per address for people, per bot and address for link-preview bots (limit.ts). */
+const publicRateLimit: MiddlewareHandler<AppEnv> = async (c, next) => {
+  const { limiter, key } = publicLimit(c.req.raw);
+  const allowed = (await c.env[limiter]?.limit({ key }))?.success ?? true;
+  if (!allowed) throw ApiError.rateLimited();
+  await next();
+};
+
 const viewerOf = (c: { get(key: "caller"): { accountId: string } | null }) =>
   c.get("caller")?.accountId ?? null;
 
 export const publicRoutes = new Hono<AppEnv>()
-  .use(publicHeaders, rateLimit("WRITE_LIMITER", "public"))
+  .use(publicHeaders, publicRateLimit)
   .get("/posts/:id", async (c) => c.json(await publicPost(c.env, c.req.param("id"), viewerOf(c))))
   .get("/listings/:id", async (c) => c.json(await publicListing(c.env, c.req.param("id"), viewerOf(c))))
   .get("/people/:ref", async (c) => c.json(await publicProfile(c.env, c.req.param("ref"), viewerOf(c))));

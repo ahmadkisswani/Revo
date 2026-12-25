@@ -9,6 +9,7 @@
 import { PUBLIC_PATH } from "@revo/contracts";
 import type { Env } from "../../env";
 import { readCookie, SESSION_COOKIE } from "../../lib/cookies";
+import { publicLimit } from "./limit";
 import { PUBLIC_MAX_AGE } from "./routes";
 import { previewOf, type Preview } from "./service";
 
@@ -63,6 +64,13 @@ function headTags(preview: Preview, url: string, origin: string): string {
   return tags.map(([attr, key, value]) => `<meta ${attr}="${key}" content="${escape(value)}">`).join("");
 }
 
+/** The page differs with and without a session, so caches must keep them apart. */
+function varyOnCookie(response: Response): Response {
+  const copy = new Response(response.body, response);
+  copy.headers.set("Vary", "Cookie");
+  return copy;
+}
+
 /**
  * The app page for a shared address, with its preview in the head. Signed-in people (a session
  * cookie) get the page as it is: they use the normal app, and crawlers never have a cookie.
@@ -73,12 +81,13 @@ export async function servePublicPage(
   page: { kind: Kind; id: string },
 ): Promise<Response> {
   const asset = await env.ASSETS.fetch(request);
-  if (readCookie(request.headers.get("cookie") ?? undefined, SESSION_COOKIE)) return asset;
-  if (!asset.ok || !asset.headers.get("content-type")?.includes("text/html")) return asset;
+  if (readCookie(request.headers.get("cookie") ?? undefined, SESSION_COOKIE)) return varyOnCookie(asset);
+  if (!asset.ok || !asset.headers.get("content-type")?.includes("text/html")) return varyOnCookie(asset);
 
   const url = new URL(request.url);
-  const ip = request.headers.get("cf-connecting-ip") ?? "local";
-  const allowed = (await env.WRITE_LIMITER?.limit({ key: `public-page:ip:${ip}` }))?.success ?? true;
+  // The same key as the page's API call (limit.ts); bots on their own limiter.
+  const { limiter, key } = publicLimit(request);
+  const allowed = (await env[limiter]?.limit({ key }))?.success ?? true;
   const preview = (allowed ? await previewOf(env, page.kind, page.id).catch(() => null) : null) ?? GENERIC;
 
   const rewritten = new HTMLRewriter()

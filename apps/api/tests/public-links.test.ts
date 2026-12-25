@@ -270,6 +270,11 @@ describe("public links: link previews (Open Graph)", () => {
     expect(res.headers.get("x-robots-tag")).toContain("noindex");
     expect(html).toContain('<meta name="robots" content="noindex">');
     expect(meta(html, "og:title")).toBe("Preview &lt;Poster&gt; on Revo");
+    expect(res.headers.get("vary")).toContain("Cookie");
+    // A signed-in person gets the plain app page, still marked as differing by cookie.
+    const member = await page(`/posts/${postId}`, { Cookie: me.client.cookie });
+    expect(member.res.headers.get("vary")).toContain("Cookie");
+    expect(meta(member.html, "og:title")).not.toBe("Preview &lt;Poster&gt; on Revo");
     const description = meta(html, "og:description")!;
     expect(description.startsWith("Track day &quot;at&quot; Petra &amp; more")).toBe(true);
     expect(description.length).toBeLessThan(220);
