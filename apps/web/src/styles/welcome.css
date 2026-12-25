@@ -9,7 +9,7 @@
   color: var(--ink);
 }
 
-/* Top bar: sits on the photo, then turns solid when the page scrolls under it. */
+/* Top bar: solid, so text never shows through it (no glass, ADR 0072). */
 .landing__nav {
   position: sticky;
   top: 0;
@@ -19,8 +19,7 @@
   justify-content: space-between;
   gap: var(--space-3);
   padding: calc(var(--space-3) + env(safe-area-inset-top)) var(--edge) var(--space-3);
-  background: color-mix(in srgb, var(--paper) 85%, transparent);
-  backdrop-filter: blur(10px);
+  background: var(--paper);
 }
 .landing__nav-actions {
   display: flex;
@@ -61,27 +60,27 @@
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: linear-gradient(180deg, rgb(0 0 0 / 0.15) 0%, rgb(0 0 0 / 0.1) 35%, var(--paper) 96%);
+  background: linear-gradient(180deg, var(--scrim-faint) 0%, var(--scrim-faint) 35%, var(--paper) 96%);
 }
 .landing__hero-text {
   max-width: 640px;
 }
 .landing__title {
   margin: 0;
-  font-size: clamp(56px, 17vw, 132px);
+  font-size: var(--text-display-1);
   font-stretch: 62%;
   font-weight: 900;
   line-height: 0.86;
-  letter-spacing: -0.01em;
+  letter-spacing: var(--tracking-tight);
   word-spacing: 0.06em;
   text-wrap: balance;
 }
 .landing__lead {
   max-width: 34em;
-  text-shadow: 0 1px 12px rgb(0 0 0 / 0.8);
+  text-shadow: var(--text-shadow-photo);
   margin: var(--space-4) 0 0;
-  font-size: 18px;
-  line-height: 1.5;
+  font-size: var(--text-l);
+  line-height: var(--leading-body);
   color: var(--ink-soft);
 }
 .landing__cta {
@@ -91,8 +90,8 @@
   margin-top: var(--space-5);
 }
 .landing__ghost {
-  border-color: #4a4c52;
-  background: rgb(0 0 0 / 0.35);
+  border-color: var(--line-strong);
+  background: var(--scrim-soft);
   color: var(--ink);
 }
 .landing__credit {
@@ -100,7 +99,7 @@
   align-items: center;
   gap: var(--space-2);
   margin: var(--space-6) 0 0;
-  font-size: 13px;
+  font-size: var(--text-s);
   color: var(--muted);
 }
 
@@ -108,28 +107,28 @@
 .plate {
   display: inline-flex;
   align-items: stretch;
-  border: 2px solid #111;
-  border-radius: 5px;
-  background: #f3f1ed;
-  color: #111;
+  border: 2px solid var(--fixed-black);
+  border-radius: var(--radius-s);
+  background: var(--plate);
+  color: var(--fixed-black);
   font-family: "Archivo Variable", system-ui, sans-serif;
   font-weight: 800;
   line-height: 1;
-  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.5);
+  box-shadow: 0 0 0 1px var(--on-photo-soft);
 }
 .plate__year {
   padding: 5px 6px;
-  border-inline-end: 2px solid #111;
-  font-size: 11px;
+  border-inline-end: 2px solid var(--fixed-black);
+  font-size: var(--text-xs);
   font-stretch: 80%;
   writing-mode: vertical-rl;
   transform: rotate(180deg);
 }
 .plate__car {
   padding: 6px 10px;
-  font-size: 18px;
+  font-size: var(--text-l);
   font-stretch: 70%;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--tracking-wide);
 }
 
 /* Posts: real photos with the owner's words under them, like the feed. */
@@ -138,7 +137,7 @@
 }
 .landing__heading {
   margin: 0 var(--edge) var(--space-5);
-  font-size: 28px;
+  font-size: var(--text-2xl);
   font-stretch: 75%;
   font-weight: 900;
 }
@@ -166,7 +165,7 @@
   height: auto;
   aspect-ratio: 16 / 10;
   object-fit: cover;
-  border-radius: 10px;
+  border-radius: var(--radius-s);
 }
 .landing__post-photo .plate {
   position: absolute;
@@ -179,12 +178,12 @@
 }
 .landing__post-text {
   margin: 0;
-  line-height: 1.45;
+  line-height: var(--leading-body);
   color: var(--ink-soft);
 }
 .landing__post-stats {
   margin: var(--space-2) 0 0;
-  font-size: 14px;
+  font-size: var(--text-m);
   color: var(--muted);
 }
 
@@ -203,20 +202,20 @@
 .landing__row img {
   width: 100%;
   height: auto;
-  border: 5px solid #2a2c31;
-  border-radius: 20px;
+  border: 5px solid var(--paper-high);
+  border-radius: var(--radius-l);
 }
 .landing__row h2 {
   margin: 0 0 var(--space-2);
-  font-size: 22px;
+  font-size: var(--text-xl);
   font-stretch: 80%;
   font-weight: 900;
-  line-height: 1.1;
+  line-height: var(--leading-tight);
 }
 .landing__row p {
   margin: 0;
   max-width: 32em;
-  line-height: 1.5;
+  line-height: var(--leading-body);
   color: var(--ink-soft);
 }
 
@@ -224,23 +223,23 @@
 .landing__final {
   padding: var(--space-7) var(--edge);
   background: var(--signal);
-  color: #fff;
+  color: var(--on-signal);
 }
 .landing__final h2 {
   margin: 0;
-  font-size: clamp(40px, 11vw, 88px);
+  font-size: var(--text-display-3);
   font-stretch: 62%;
   font-weight: 900;
   line-height: 0.9;
 }
 .landing__final p {
   margin: var(--space-3) 0 var(--space-5);
-  font-size: 18px;
+  font-size: var(--text-l);
 }
 .landing__final .button {
-  border-color: #111;
-  background: #111;
-  color: #fff;
+  border-color: var(--fixed-black);
+  background: var(--fixed-black);
+  color: var(--fixed-white);
 }
 
 .landing__footer {
@@ -251,14 +250,14 @@
   gap: var(--space-3);
   padding: var(--space-5) var(--edge) calc(var(--space-5) + env(safe-area-inset-bottom));
   color: var(--muted);
-  font-size: 14px;
+  font-size: var(--text-m);
 }
 
 /* Arabic letters don't narrow, so the headline gets a calmer size and line height. */
 [dir="rtl"] .landing__title,
 [dir="rtl"] .landing__final h2 {
-  font-size: clamp(48px, 13vw, 104px);
-  line-height: 1.1;
+  font-size: var(--text-display-2);
+  line-height: var(--leading-tight);
 }
 
 @media (min-width: 600px) {
@@ -283,12 +282,12 @@
   }
   .landing__hero::after {
     background:
-      linear-gradient(90deg, rgb(0 0 0 / 0.55) 0%, transparent 60%),
+      linear-gradient(90deg, var(--scrim) 0%, transparent 60%),
       linear-gradient(180deg, transparent 55%, var(--paper) 100%);
   }
   [dir="rtl"] .landing__hero::after {
     background:
-      linear-gradient(270deg, rgb(0 0 0 / 0.55) 0%, transparent 60%),
+      linear-gradient(270deg, var(--scrim) 0%, transparent 60%),
       linear-gradient(180deg, transparent 55%, var(--paper) 100%);
   }
   .landing__post-list {
@@ -318,7 +317,7 @@
     order: 2;
   }
   .landing__row h2 {
-    font-size: 40px;
+    font-size: var(--text-3xl);
   }
   .landing__final {
     display: grid;
@@ -338,7 +337,7 @@
 
 @media (max-width: 380px) {
   .landing__nav .wordmark {
-    font-size: 20px;
+    font-size: var(--text-xl);
   }
 }
 
@@ -353,8 +352,8 @@
   place-items: center;
   width: 40px;
   height: 40px;
-  border-radius: 999px;
-  border: 1px solid #5a5d63;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--line-strong);
   font-weight: 700;
   cursor: pointer;
 }
@@ -396,7 +395,7 @@
   place-items: center;
   width: 48px;
   height: 48px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--paper-raised);
   border: 1px solid var(--line);
   color: var(--signal);
@@ -407,7 +406,7 @@
   padding-top: 4px;
 }
 .path__text strong {
-  font-size: 17px;
+  font-size: var(--text-l);
 }
 .path__text span {
   color: var(--ink-soft);
@@ -423,14 +422,14 @@
   margin: var(--space-5) var(--edge);
   padding: var(--space-6, 40px) var(--space-5);
   border: 1px solid var(--line);
-  border-radius: 28px;
+  border-radius: var(--radius-l);
   background:
     radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--signal) 28%, transparent), transparent 60%),
     var(--paper-raised);
   color: var(--ink);
 }
 .landing__final h2 {
-  font-size: clamp(36px, 9vw, 72px);
+  font-size: var(--text-display-3);
 }
 .landing__final p {
   color: var(--ink-soft);
@@ -448,7 +447,7 @@
   border-top: 1px solid var(--line);
 }
 .landing__footer .wordmark {
-  font-size: 22px;
+  font-size: var(--text-xl);
 }
 .landing__footer-links {
   display: flex;

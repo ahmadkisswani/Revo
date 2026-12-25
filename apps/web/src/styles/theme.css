@@ -8,18 +8,18 @@ body {
 }
 .wordmark {
   font-stretch: 125%;
-  letter-spacing: 0.04em;
+  letter-spacing: var(--tracking-wide);
 }
 
 /* Every main action is orange, like the design. */
 .button {
-  border-radius: 12px;
+  border-radius: var(--radius-m);
   border-color: var(--line);
   background: var(--paper-high);
   color: var(--ink);
 }
 .button:hover {
-  background: #2e3036;
+  background: var(--paper-hover);
 }
 .button--primary,
 .button--signal {
@@ -29,7 +29,7 @@ body {
 }
 .button--primary:hover,
 .button--signal:hover {
-  background: #ff7038;
+  background: var(--signal-hover);
 }
 .button--quiet {
   background: transparent;
@@ -37,9 +37,9 @@ body {
   color: var(--ink-soft);
 }
 .button--danger {
-  background: #c8352b;
-  border-color: #c8352b;
-  color: #fff;
+  background: var(--danger-strong);
+  border-color: var(--danger-strong);
+  color: var(--on-danger);
 }
 .button--outline {
   background: transparent;
@@ -65,14 +65,14 @@ body {
 textarea,
 input[type="search"] {
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius-m);
   background: var(--paper-raised);
   color: var(--ink);
 }
 .field__input:focus {
   border-color: var(--signal);
   outline: none;
-  box-shadow: 0 0 0 3px rgb(255 91 31 / 0.25);
+  box-shadow: 0 0 0 3px var(--signal-ring);
 }
 .field__input::placeholder,
 input::placeholder {
@@ -86,14 +86,18 @@ input::placeholder {
 }
 .tabbar {
   border-top: 1px solid var(--line);
-  background: #121316;
+  background: var(--bar);
 }
 .tabbar__link {
   color: var(--muted);
 }
+/* The current tab: orange words in the readable orange (--signal-ink), the icon in signal. */
 .tabbar__link[aria-current="page"] {
-  color: var(--signal);
+  color: var(--signal-ink);
   box-shadow: none;
+}
+.tabbar__link[aria-current="page"] .tabbar__icon {
+  color: var(--signal);
 }
 
 /* Cards: raised, rounded, a hairline edge. */
@@ -119,13 +123,13 @@ input::placeholder {
 .listing-card,
 .car-card {
   border-width: 1px;
-  border-radius: 16px;
+  border-radius: var(--radius-l);
   overflow: hidden;
 }
 .notice {
-  border-radius: 12px;
-  background: rgb(255 90 79 / 0.12);
-  color: #ffb4ad;
+  border-radius: var(--radius-m);
+  background: var(--danger-soft);
+  color: var(--danger-soft-ink);
 }
 .notice--quiet {
   color: var(--ink);
@@ -135,13 +139,13 @@ input::placeholder {
 }
 .avatar {
   background: var(--paper-high);
-  color: var(--signal);
+  color: var(--signal-ink);
 }
 .stripe {
   background: linear-gradient(to right, var(--signal) 0 70%, transparent 70% 74%, var(--signal) 74% 100%);
 }
 .skeleton {
-  background: linear-gradient(90deg, #1a1b1f, #24262b, #1a1b1f);
+  background: linear-gradient(90deg, var(--paper-raised), var(--paper-high), var(--paper-raised));
   background-size: 200% 100%;
 }
 a {
@@ -152,7 +156,7 @@ a {
 .gallery,
 .car-card__photo,
 .car-hero {
-  background: #000;
+  background: var(--photo-bg);
 }
 .gallery__track img {
   object-fit: cover;
@@ -174,7 +178,7 @@ a {
 /* Chat: my messages orange, theirs dark grey. */
 .bubble {
   border: 0;
-  border-radius: 18px;
+  border-radius: var(--radius-l);
   background: var(--paper-high);
   color: var(--ink);
 }
@@ -185,21 +189,21 @@ a {
 
 /* Listing badges: "for sale" filled orange, the others outlined. */
 .badge {
-  border-radius: 8px;
+  border-radius: var(--radius-s);
   background: var(--signal);
   color: var(--on-signal);
 }
 .badge--rent,
 .badge--part {
   border: 1.5px solid var(--signal);
-  background: rgb(14 15 17 / 0.75);
-  color: #fff;
+  background: var(--photo-chip);
+  color: var(--on-photo);
 }
 
 /* Sign-in and sign-up on computers: the brand panel is a night photo. */
 .auth__brand {
   background:
-    linear-gradient(180deg, rgb(14 15 17 / 0.2), rgb(14 15 17 / 0.85)),
+    linear-gradient(180deg, var(--scrim-faint), var(--scrim)),
     url("/landing/hero-car.webp") center / cover;
-  color: #fff;
+  color: var(--on-photo);
 }

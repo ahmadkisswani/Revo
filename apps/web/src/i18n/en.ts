@@ -964,6 +964,13 @@ export const en = {
   "explore.open.few": "Open post, {n} likes",
   "explore.open.many": "Open post, {n} likes",
   "explore.open.other": "Open post, {n} likes",
+  "theme.title": "Appearance",
+  "theme.dark": "Dark",
+  "theme.light": "Light",
+  "theme.device": "Same as my phone",
+  "empty.savedTitle": "Nothing saved yet",
+  "empty.findPosts": "Find posts",
+  "empty.browseMarket": "Browse the Market",
 
   // Why something can't be posted, then what happened to the account (ADR 0066).
   "error.content.reason.words": "This can't be posted: it breaks Revo's rules. It has bad words.",

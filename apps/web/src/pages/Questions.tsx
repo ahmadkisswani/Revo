@@ -1,4 +1,5 @@
 import { POPULAR_MAKES } from "@revo/contracts";
+import { EmptyState } from "../components/EmptyState";
 import { useState } from "react";
 import { Link } from "react-router";
 import { useQuestions } from "../api/posts";
@@ -70,7 +71,7 @@ export function Questions() {
         {list.isPending && <div className="skeleton post post--skeleton" aria-busy="true" />}
         {list.isError && <p className="notice">{t("error.generic")}</p>}
         {list.isSuccess && items.length === 0 && (
-          <p className="field__hint">{filter === "unanswered" ? t("ask.noneOpen") : t("ask.none")}</p>
+          <EmptyState icon="comment" title={filter === "unanswered" ? t("ask.noneOpen") : t("ask.none")} />
         )}
         {items.map((post) => (
           <PostCard key={post.id} post={post} />

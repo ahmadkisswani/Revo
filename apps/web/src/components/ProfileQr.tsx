@@ -1,4 +1,5 @@
 import { encode } from "uqr";
+import { tokenValue } from "../lib/tokens";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useI18n } from "../i18n";
@@ -97,13 +98,15 @@ function QrSvg({ modules, label }: { modules: boolean[][]; label: string }) {
   const d = modules.flatMap((row, y) => row.map((on, x) => (on ? `M${x} ${y}h1v1h-1z` : ""))).join("");
   return (
     <svg className="qr__code" viewBox={`-2 -2 ${size + 4} ${size + 4}`} role="img" aria-label={label}>
-      <rect x="-2" y="-2" width={size + 4} height={size + 4} fill="#fff" />
-      <path d={d} fill="#111214" shapeRendering="crispEdges" />
+      {/* Colours: .qr__code in components.css (always black on white, so it scans). */}
+      <rect x="-2" y="-2" width={size + 4} height={size + 4} />
+      <path d={d} shapeRendering="crispEdges" />
     </svg>
   );
 }
 
-/** Draws the card (orange, white card, name, QR) to an image and saves it. */
+/** Draws the card (flat orange, white card, name, QR) to an image and saves it. Colours come from
+ *  the design tokens (styles/tokens.css). */
 async function downloadCard(modules: boolean[][], person: Person, hint: string) {
   const W = 1080;
   const H = 1350;
@@ -112,20 +115,22 @@ async function downloadCard(modules: boolean[][], person: Person, hint: string) 
   canvas.height = H;
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
-  const bg = ctx.createLinearGradient(0, 0, W, H);
-  bg.addColorStop(0, "#ff6a2b");
-  bg.addColorStop(1, "#d93c0b");
-  ctx.fillStyle = bg;
+  const orange = tokenValue("--signal");
+  const white = tokenValue("--fixed-white");
+  const black = tokenValue("--fixed-black");
+  const grey = tokenValue("--fixed-grey");
+  const onOrange = tokenValue("--on-signal");
+  ctx.fillStyle = orange;
   ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = "#ffffff";
+  ctx.fillStyle = white;
   ctx.beginPath();
   ctx.roundRect(120, 170, W - 240, H - 340, 56);
   ctx.fill();
-  ctx.fillStyle = "#111214";
+  ctx.fillStyle = black;
   ctx.textAlign = "center";
   ctx.font = "800 60px system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif";
   ctx.fillText(person.name, W / 2, 300, W - 320);
-  ctx.fillStyle = "#6b6f76";
+  ctx.fillStyle = grey;
   ctx.font = "500 40px system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif";
   ctx.fillText(`@${person.username}`, W / 2, 360);
   const size = modules.length;
@@ -133,14 +138,14 @@ async function downloadCard(modules: boolean[][], person: Person, hint: string) 
   const cell = Math.floor(box / size);
   const left = Math.round((W - cell * size) / 2);
   const top = 420;
-  ctx.fillStyle = "#111214";
+  ctx.fillStyle = black;
   modules.forEach((row, y) =>
     row.forEach((on, x) => on && ctx.fillRect(left + x * cell, top + y * cell, cell, cell)),
   );
-  ctx.fillStyle = "#6b6f76";
+  ctx.fillStyle = grey;
   ctx.font = "500 36px system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif";
   ctx.fillText(hint, W / 2, top + cell * size + 80);
-  ctx.fillStyle = "#ffffff";
+  ctx.fillStyle = onOrange;
   ctx.font = "900 64px system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif";
   ctx.fillText("REVO", W / 2, H - 70);
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
