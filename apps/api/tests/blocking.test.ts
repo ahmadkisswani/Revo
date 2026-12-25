@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Client, eventually, uniqueEmail } from "./helpers";
+import { Client, DEV_CODE, eventually, uniqueEmail } from "./helpers";
 
 async function person(name: string) {
   const client = new Client();
@@ -304,5 +304,131 @@ describe("follow lists with a bad cursor", () => {
       expect(res.status).toBe(200);
       expect(res.body).toMatchObject({ items: [], nextCursor: null });
     }
+  });
+});
+
+describe("a block also hides the person in search listings, group members and saved listings", () => {
+  async function member(name: string, tag: string) {
+    const p = await person(name);
+    await p.client.call("PUT", "/people/me/details", { birthYear: 1990 });
+    const listing = await p.client.call("POST", "/market/listings", {
+      kind: "sale",
+      category: "part",
+      title: `${tag} coilovers`,
+      partType: "other",
+      condition: "used",
+      price: 500,
+      currency: "JOD",
+      city: "Amman",
+    });
+    expect(listing.status).toBe(201);
+    return { ...p, listing: listing.body.id as string };
+  }
+  type Member = Awaited<ReturnType<typeof member>>;
+
+  /** What `viewer` sees of `other` in the three places. */
+  async function sees(viewer: Member, other: Member, groupId: string, tag: string) {
+    const [search, members, saved] = await Promise.all([
+      viewer.client.call("GET", `/search?q=${encodeURIComponent(tag)}&tab=listings`),
+      viewer.client.call("GET", `/groups/${groupId}/members`),
+      viewer.client.call("GET", "/market/saved"),
+    ]);
+    expect([search.status, members.status, saved.status]).toEqual([200, 200, 200]);
+    const ids = (list: { id: string }[]) => list.map((item) => item.id);
+    return {
+      inSearch: ids(search.body.listings).includes(other.listing),
+      inMembers: ids(members.body.members).includes(other.id),
+      inSaved: ids(saved.body.listings).includes(other.listing),
+    };
+  }
+  const all = { inSearch: true, inMembers: true, inSaved: true };
+  const none = { inSearch: false, inMembers: false, inSaved: false };
+
+  for (const who of ["the blocker", "the blocked person"] as const) {
+    it(`hides them both ways when ${who} looks, and unblocking shows them again`, async () => {
+      const tag = `bl${Math.random().toString(36).slice(2, 8)}`;
+      const [lina, troll, friend] = await Promise.all([
+        member(`${tag} Lina`, tag),
+        member(`${tag} Troll`, tag),
+        member(`${tag} Friend`, tag),
+      ]);
+      const group = await lina.client.call("POST", "/groups", { name: `${tag} club`, visibility: "public" });
+      expect(group.status).toBe(201);
+      const groupId = group.body.id as string;
+      for (const p of [troll, friend]) await p.client.call("POST", `/groups/${groupId}/join`);
+      // Each saves the other's listing before the block.
+      await lina.client.call("PUT", `/market/listings/${troll.listing}/save`);
+      await troll.client.call("PUT", `/market/listings/${lina.listing}/save`);
+      await friend.client.call("PUT", `/market/listings/${lina.listing}/save`);
+      await friend.client.call("PUT", `/market/listings/${troll.listing}/save`);
+      // Search fills a moment later.
+      await eventually(async () => {
+        const [a, b] = await Promise.all([sees(lina, troll, groupId, tag), sees(troll, lina, groupId, tag)]);
+        return a.inSearch && b.inSearch ? true : undefined;
+      });
+      expect(await sees(lina, troll, groupId, tag)).toEqual(all);
+      expect(await sees(troll, lina, groupId, tag)).toEqual(all);
+
+      // Either person can be the one who blocks; the result is the same both ways.
+      const [blocker, blocked] = who === "the blocker" ? [lina, troll] : [troll, lina];
+      expect((await blocker.client.call("PUT", `/people/id/${blocked.id}/block`)).status).toBe(200);
+      expect(await sees(lina, troll, groupId, tag)).toEqual(none);
+      expect(await sees(troll, lina, groupId, tag)).toEqual(none);
+      // Other people still see both.
+      expect(await sees(friend, lina, groupId, tag)).toEqual(all);
+      expect(await sees(friend, troll, groupId, tag)).toEqual(all);
+
+      await blocker.client.call("DELETE", `/people/id/${blocked.id}/block`);
+      expect(await sees(lina, troll, groupId, tag)).toEqual(all);
+      expect(await sees(troll, lina, groupId, tag)).toEqual(all);
+    });
+  }
+});
+
+describe("follow lists leave out hidden accounts", () => {
+  it("someone waiting for deletion is not in anyone's followers or following, and comes back if they return", async () => {
+    const leaving = new Client();
+    const email = uniqueEmail();
+    const res = await leaving.call("POST", "/auth/sign-up", {
+      displayName: "Leaving Follower",
+      email,
+      password: "correct-horse-battery",
+    });
+    const leavingId = res.body.id as string;
+    await eventually(async () =>
+      (await leaving.call("GET", "/people/me")).status === 200 ? true : undefined,
+    );
+    const star = await person("Followed Star");
+    const fan = await person("Other Viewer");
+    await leaving.call("PUT", `/people/id/${star.id}/follow`);
+    await star.client.call("PUT", `/people/id/${leavingId}/follow`);
+    const lists = async () => {
+      const [followers, following] = await Promise.all([
+        fan.client.call("GET", `/people/id/${star.id}/followers`),
+        fan.client.call("GET", `/people/id/${star.id}/following`),
+      ]);
+      return {
+        inFollowers: followers.body.items.some((p: { id: string }) => p.id === leavingId),
+        inFollowing: following.body.items.some((p: { id: string }) => p.id === leavingId),
+      };
+    };
+    expect(await lists()).toEqual({ inFollowers: true, inFollowing: true });
+
+    await leaving.call("POST", "/auth/delete/code");
+    expect((await leaving.call("POST", "/auth/delete", { code: DEV_CODE })).status).toBe(200);
+    await eventually(async () =>
+      (await fan.client.call("GET", `/people/id/${leavingId}`)).status === 404 ? true : undefined,
+    );
+    expect(await lists()).toEqual({ inFollowers: false, inFollowing: false });
+    // The person's own lists from the star's side too.
+    const starOwn = await star.client.call("GET", `/people/id/${star.id}/followers`);
+    expect(starOwn.body.items.some((p: { id: string }) => p.id === leavingId)).toBe(false);
+
+    // Signing in again within 30 days cancels the deletion: they show again.
+    await new Client().call("POST", "/auth/sign-in", { email, password: "correct-horse-battery" });
+    await eventually(async () =>
+      (await fan.client.call("GET", `/people/id/${leavingId}`)).status === 200 ? true : undefined,
+    );
+    expect(await lists()).toEqual({ inFollowers: true, inFollowing: true });
   });
 });

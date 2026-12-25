@@ -1,14 +1,11 @@
-import { checkReported } from "./modules/reports/service";
 import { app } from "./app";
 import type { Env } from "./env";
 import type { RevoEvent } from "./events";
-import { CRON_BUDGET_MS, runInTurn, type CronJob } from "./lib/cron";
-import { relayAllOutboxes } from "./lib/outbox";
+import { runCron } from "./cron-jobs";
 import { handlePeopleEvent } from "./modules/people/consumer";
 import { signal } from "./modules/live/hub";
 import { handleBlockEvent, handleFollowEvent, handlePostsEvent } from "./modules/posts/consumer";
-import { backfillSearch, reindex } from "./modules/search/indexer";
-import { refillPostTopics } from "./modules/posts/explore";
+import { reindex } from "./modules/search/indexer";
 
 /** The alerts service saves the alerts; whoever got one is told at once over the live connection. */
 async function alert(env: Env, event: Parameters<Env["ALERTS"]["apply"]>[0]): Promise<void> {
@@ -58,9 +55,6 @@ async function dispatch(env: Env, event: RevoEvent): Promise<void> {
 
 import { learnFollow, learnPosts, WEIGHTS } from "./modules/foryou/learn";
 
-import { isNightlyRun, runRetention } from "./lib/retention";
-import { purgeDueAccounts } from "./modules/auth/purge";
-
 export { LiveHub } from "./modules/live/hub";
 
 export default {
@@ -89,26 +83,13 @@ export default {
 
   /**
    * Every 5 minutes. The jobs run one after another inside a time budget, never all at once:
-   * together they overloaded D1 (ADR 0064). Events first, as people wait for those.
+   * together they overloaded D1 (ADR 0064). The list and its order are in cron-jobs.ts.
    */
   async scheduled(controller, env, ctx) {
-    const nightly = isNightlyRun(controller.scheduledTime);
-    const jobs: CronJob[] = [
-      { name: "outbox relay", run: () => relayAllOutboxes(env) },
-      // The AI reads new reports and takes down what it is sure about (ADR 0046).
-      { name: "AI report check", run: () => checkReported(env) },
-      // Gives older posts their Explore topics, a few at a time (ADR 0060).
-      {
-        name: "post topics refill",
-        run: (deadline: number) => refillPostTopics(env, Math.max(0, deadline - Date.now())),
-      },
-      // Keeps the databases small: removes data nobody needs any more (ADR 0028).
-      ...(nightly ? [{ name: "retention", run: () => runRetention(env) }] : []),
-      // Accounts whose 30-day wait is over are deleted for good (ADR 0043).
-      ...(nightly ? [{ name: "account purge", run: () => purgeDueAccounts(env) }] : []),
-      // Fills the search index from what already exists, then gives vectors to what waits.
-      { name: "search backfill", run: (deadline: number) => backfillSearch(env, { deadline }) },
-    ];
-    ctx.waitUntil(runInTurn(jobs, { budgetMs: CRON_BUDGET_MS }));
+    // No platform retry: each job already gets one retry when D1 is busy, and a new run comes
+    // in 5 minutes. A retry of the whole run would repeat the jobs that worked.
+    controller.noRetry();
+    // Rejects only after every job ran, so a failed job shows in Cron "Past Events".
+    ctx.waitUntil(runCron(env, controller.scheduledTime));
   },
 } satisfies ExportedHandler<Env, RevoEvent>;
