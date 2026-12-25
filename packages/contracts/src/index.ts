@@ -1309,6 +1309,8 @@ export interface PublicCar {
 /** GET /api/v1/public/posts/:id. Counts only: no comments, no likers, nothing about the viewer. */
 export interface PublicPost {
   id: string;
+  /** "car_added": the automatic "added a car to their garage" post. */
+  kind: PostKind;
   author: PublicPerson;
   body: string | null;
   photoUrls: string[];

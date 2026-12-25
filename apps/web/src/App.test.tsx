@@ -9,6 +9,7 @@ import { I18nProvider } from "./i18n";
 /** Shared links for visitors and the way back after signing in (ADR 0073). */
 const POST = {
   id: "11111111-1111-4111-8111-111111111111",
+  kind: "post",
   author: { id: "a1", username: "lina_gr86", displayName: "Lina", avatarUrl: null },
   body: "Sunday run to the Dead Sea",
   photoUrls: [],

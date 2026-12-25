@@ -33,8 +33,8 @@ export function PublicProfilePage({ id }: { id: string }) {
                 ) : (
                   <span className="public-car__photo" aria-hidden="true" />
                 )}
-                <span className="public-car__title" dir="auto">
-                  {car.title}
+                <span className="public-car__title">
+                  <bdi>{car.title}</bdi>
                 </span>
               </li>
             ))}

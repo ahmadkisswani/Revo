@@ -26,15 +26,24 @@ export function PublicPostCard({ post, heading = false }: { post: PublicPost; he
           </span>
         </span>
       </header>
-      {post.body && (
-        <p className="public-post__body" dir="auto">
-          {post.body}
+      {post.kind === "car_added" && post.car ? (
+        <p className="public-post__body">
+          {t("posts.carAdded")}{" "}
+          <strong>
+            <bdi>{post.car.title}</bdi>
+          </strong>
         </p>
+      ) : (
+        post.body && (
+          <p className="public-post__body" dir="auto">
+            {post.body}
+          </p>
+        )
       )}
       {post.photoUrls.length > 0 && <Gallery urls={post.photoUrls} fallback="car" priority={heading} />}
-      {post.car && (
-        <p className="public-post__car" dir="auto">
-          {post.car.title}
+      {post.car && post.kind !== "car_added" && (
+        <p className="public-post__car">
+          <bdi>{post.car.title}</bdi>
         </p>
       )}
       <footer className="public-post__stats">

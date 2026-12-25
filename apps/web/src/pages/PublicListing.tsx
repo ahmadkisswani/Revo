@@ -18,12 +18,12 @@ export function PublicListingPage({ id }: { id: string }) {
   return (
     <article className="public-listing">
       <Gallery urls={item.photoUrls} fallback={item.category === "car" ? "car" : "part"} priority />
-      <h1 className="public-listing__title" dir="auto">
-        {item.title}
+      <h1 className="public-listing__title">
+        <bdi>{item.title}</bdi>
       </h1>
       <p className="public-listing__price">{price(item)}</p>
-      <p className="public-listing__city" dir="auto">
-        {item.city}
+      <p className="public-listing__city">
+        <bdi>{item.city}</bdi>
       </p>
       {item.description && (
         <p className="public-listing__text" dir="auto">

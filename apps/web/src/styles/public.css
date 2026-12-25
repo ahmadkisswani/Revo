@@ -39,6 +39,7 @@
   padding-inline: var(--space-2);
   font-weight: 600;
   color: var(--ink);
+  white-space: nowrap;
 }
 
 .public__main {

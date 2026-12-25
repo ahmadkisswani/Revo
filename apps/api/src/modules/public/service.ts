@@ -42,6 +42,7 @@ const toCar = (car: Car): PublicCar => ({ id: car.id, title: carName(car), photo
 /** Only these fields: nothing about the person asking, no shared card (it may be someone else's). */
 const toPost = (post: Post, author: PublicPerson): PublicPost => ({
   id: post.id,
+  kind: post.kind,
   author,
   body: post.body,
   photoUrls: post.photoUrls,
