@@ -1102,11 +1102,11 @@ export const en = {
   "links.off": "Off",
   "links.askTitle": "Let people without Revo open your shared links?",
   "links.askText":
-    "When you share a post or listing, friends without Revo could see it. Only your name, cars and posts. You can change this any time in Settings.",
+    "When you share a post or listing, friends without Revo could see it. Only your name, cars and posts. This stays on until you turn it off in Settings.",
   "links.yes": "Yes, allow",
   "links.notNow": "Not now",
   "links.signUp":
-    "Let people without Revo open the posts and listings I share (name, cars and posts only). I can change this in Settings.",
+    "Let people without Revo open the posts and listings I share (name, cars and posts only), until I turn it off in Settings.",
   "links.since": "Your choice was saved on {date}.",
 } as const;
 

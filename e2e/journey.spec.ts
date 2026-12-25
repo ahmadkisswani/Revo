@@ -581,12 +581,14 @@ test("a signed-out visitor opens a shared post, signs up, and lands back on the 
 }) => {
   const text = `Shared drive ${Date.now()}`;
   const author = await newPersonPage();
-  // The sign-up box "let people without Revo open my shared links" is ticked by default.
+  // The sign-up box "let people without Revo open my shared links" starts unticked; they tick it.
   await author.goto("/sign-up");
   await author.getByLabel("Your name").fill("Lina Sharer");
   await author.getByLabel("Email").fill(uniqueEmail());
   await author.getByLabel("Password", { exact: true }).fill(password);
-  await expect(author.getByRole("checkbox", { name: /people without Revo open/ })).toBeChecked();
+  const consent = author.getByRole("checkbox", { name: /people without Revo open/ });
+  await expect(consent).not.toBeChecked();
+  await consent.check();
   await author.getByRole("button", { name: "Create account" }).click();
   await confirmEmail(author);
   await author.getByRole("link", { name: "What's new with your car?" }).click();
