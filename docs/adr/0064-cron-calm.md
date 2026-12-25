@@ -48,3 +48,41 @@ with `json_each`.
 - The search Worker has Node tests that run its real SQL on SQLite (`apps/search/tests/support/d1.ts`),
   and that fake fails past 100 bound values, as D1 does.
 - `backfillState(kind)` stays for now, so an older main Worker keeps working during a deploy.
+
+## Amendment (December 2026): job order, time budget, failures
+
+Review of #103 found four gaps. Changes:
+
+**The job list has its own file and tests.** `cronJobs(env, nightly)` in `apps/api/src/cron-jobs.ts`
+returns the jobs in order; `scheduled()` only calls `runCron`. `tests/cron-jobs.test.ts` checks the
+names and order for a normal and a nightly run, that they run one at a time, and that
+`scheduled()` goes through `runCron`. Dropping a job (as happened with "post topics refill") or
+going back to parallel `waitUntil` calls now fails a test.
+
+**Nightly jobs come early.** Order on a normal run: outbox relay, AI report check, post topics
+refill, search backfill. On the nightly run (02:00 UTC) retention and account purge come right
+after the outbox relay. Before, they came after the AI check (up to about 160 s) and the refill
+(which took all the time left), so a slow night could skip them for a whole day. The refill now
+gets at most 60 s (`TOPICS_REFILL_MAX_MS`). We chose order over "retry every run in hour 02 until
+done": it needs no stored state and the outbox relay before them is short.
+
+**The 4-minute budget is best effort.** `runInTurn` does not start a job after the deadline, and
+gives each job the deadline. Jobs that stop early: search backfill (between pages), topics
+refill (between batches, at most 60 s), account purge (between accounts), and the AI report check
+(between reports, once the reports module takes the deadline: signature
+`checkReported(env, deadline?)`, agreed with the moderation work). Jobs that cannot stop early:
+outbox relay and retention. They are short, but a run can still go a little past 4 minutes. That
+is safe: the outbox uses claims, and the other jobs are idempotent.
+
+**Failures are visible.** `runInTurn` ends every run with one log line
+(`"message": "cron run done"`, with `ok`, `failed`, `skipped`), at error level if a job failed.
+`runCron` then rejects, after all jobs ran, so Cloudflare's Cron "Past Events" shows the run as
+failed. Other jobs are never stopped by this. `scheduled()` calls `controller.noRetry()`: each job
+already gets one retry on "D1 DB is overloaded", and a retry of the whole run would repeat the jobs
+that worked. A skipped job (no time left) is a warning, not a failure: it runs next time.
+
+**Account purge uses `removeMany`.** A deleted account leaves search with
+`removeMany("post", ids)`, `removeMany("listing", ids)`, `remove("person", id)` and `forget(id)`,
+one call after another (`removeAccountFromSearch` in `modules/search/indexer.ts`), not one
+`reindex` per item in parallel. `forget` is new here: the person's taste and interests are erased
+too. A failed search step is logged and the erase goes on.

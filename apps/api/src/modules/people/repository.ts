@@ -244,8 +244,9 @@ const noBlockWith = (person: string, viewer: string) =>
                                           OR (b.blocker_id = ${person} AND b.blocked_id = ${viewer}))`;
 
 /**
- * One page of followers or following, newest first, after the (created_at, id) cursor. People
- * with a block between them and `viewer` are left out in the query, so pages stay full.
+ * One page of followers or following, newest first, after the (created_at, id) cursor. Hidden
+ * profiles (suspended, or waiting for deletion) and people with a block between them and
+ * `viewer` are left out in the query, so pages stay full.
  */
 export function followRows(
   env: Env,
@@ -262,7 +263,7 @@ export function followRows(
   return env.PEOPLE_DB.prepare(
     `SELECT p.id, p.username, p.display_name, f.created_at, f.${theirs} AS other
        FROM follows f JOIN profiles p ON p.id = f.${theirs}
-      WHERE f.${mine} = ?1 AND ${noBlockWith("p.id", "?2")}
+      WHERE f.${mine} = ?1 AND p.hidden_at IS NULL AND ${noBlockWith("p.id", "?2")}
         ${after ? `AND (f.created_at < ?4 OR (f.created_at = ?4 AND f.${theirs} < ?5))` : ""}
       ORDER BY f.created_at DESC, f.${theirs} DESC
       LIMIT ?3`,
