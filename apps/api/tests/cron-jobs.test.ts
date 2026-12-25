@@ -93,6 +93,19 @@ describe("the cron job list", () => {
     expect(runRetention).toHaveBeenCalledOnce();
   });
 
+  it("does not retry the AI report check, as a retry could give a second strike", () => {
+    // Only until the moderation check writes the strike and the check together.
+    const retry = Object.fromEntries(cronJobs(env, NIGHT).map((j) => [j.name, j.retry !== false]));
+    expect(retry).toEqual({
+      "outbox relay": true,
+      retention: true,
+      "account purge": true,
+      "AI report check": false,
+      "post topics refill": true,
+      "search backfill": true,
+    });
+  });
+
   it("caps the topics refill at a minute, or the time left", () => {
     expect(TOPICS_REFILL_MAX_MS).toBe(60_000);
     expect(refillTime(1_000 + 240_000, 1_000)).toBe(60_000);
