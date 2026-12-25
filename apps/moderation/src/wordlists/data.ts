@@ -135,7 +135,7 @@ export const WORD_GROUPS: WordGroup[] = [
     category: "insult",
     source: "asammour",
     aimedOnly: true,
-    words: "سافل|حقير|نذل|حمار|غبي|حيوان|كلب|اهبل|عبيط|تافه|داعر",
+    words: "سافل|حقير|نذل|حمار|غبي|اهبل|عبيط|تافه|داعر",
   },
   {
     lang: "ar",
@@ -174,7 +174,7 @@ export const WORD_GROUPS: WordGroup[] = [
     category: "insult",
     source: "revo",
     aimedOnly: true,
-    words: "7mar|hmar|7ayawan|kalb|ghabi|8abi",
+    words: "7mar|hmar|ghabi|8abi",
   },
   {
     lang: "en",

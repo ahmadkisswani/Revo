@@ -1,5 +1,6 @@
 import type { ModerationCategory } from "@revo/contracts";
 import { RegExpMatcher, englishDataset, englishRecommendedTransformers } from "obscenity";
+import { findListedWord } from "./wordlists";
 
 /**
  * Bad words, free and instant: checked before the AI and still working when the AI's free
@@ -190,7 +191,12 @@ export function wordProblem(text: string): ModerationCategory | null {
   const joined = joinSpacedLetters(text);
   if (ENGLISH_THREAT.test(text) || ENGLISH_THREAT.test(joined)) return "threat";
   if (hasBadWords(text)) return "words";
+  // The bigger lists in 12 languages (ADR 0070): a strong word blocks; an insult counts only when
+  // said to someone (mild swear words never block by themselves: the AI decides).
+  const listed = findListedWord(text);
+  if (listed?.severity === "strong") return "words";
   if (ARABIZI_INSULT.test(text) || wordsOf(text).some((words) => aimedInsult(words, ARABIC_INSULTS)))
     return "harassment";
+  if (listed?.category === "insult" && listed.aimed) return "harassment";
   return null;
 }
