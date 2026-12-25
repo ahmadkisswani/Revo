@@ -3,6 +3,7 @@ import { MessageBar } from "./MessageBar";
 import { insertAtCursor } from "../lib/text";
 import { ReportSheet } from "./ReportSheet";
 import { MAX_COMMENT_CHARS, splitTags, type PostComment } from "@revo/contracts";
+import { MoreMenu } from "./MoreMenu";
 import { Fragment, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { usePeopleSearch } from "../api/people";
@@ -71,7 +72,6 @@ function CommentItem({ comment, postId, canPin, question, onReply }: { comment: 
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(comment.body);
   const [problem, setProblem] = useState<string | null>(null);
-  const [confirming, setConfirming] = useState(false);
   const [reporting, setReporting] = useState(false);
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -100,7 +100,12 @@ function CommentItem({ comment, postId, canPin, question, onReply }: { comment: 
           {comment.best ? (
             <span className="comment__best">{t("ask.best")}</span>
           ) : (
-            comment.pinned && <span className="comment__pinned">{t("comments.pinned")}</span>
+            comment.pinned && (
+              <span className="comment__pinned">
+                <Icon name="pin" size={14} />
+                {t("comments.pinned")}
+              </span>
+            )
           )}
           <span className="comment__top">
             <Link to={`/people/${comment.author.id}`} className="post__author" dir="auto">
@@ -138,7 +143,8 @@ function CommentItem({ comment, postId, canPin, question, onReply }: { comment: 
           ) : (
             <>
               {comment.body && (
-                <p dir="auto">
+                // Text with no letters (only emoji) follows the page direction.
+                <p dir={textDir(comment.body)}>
                   <WithMentions text={comment.body} />
                 </p>
               )}
@@ -169,11 +175,6 @@ function CommentItem({ comment, postId, canPin, question, onReply }: { comment: 
           <button type="button" onClick={() => onReply(comment)}>
             {t("comments.reply")}
           </button>
-          {comment.canEdit && !editing && (
-            <button type="button" onClick={() => setEditing(true)}>
-              {t("comments.edit")}
-            </button>
-          )}
           {question && canPin && !comment.parentId && !comment.canEdit && (
             <button
               type="button"
@@ -185,31 +186,37 @@ function CommentItem({ comment, postId, canPin, question, onReply }: { comment: 
               {comment.best ? t("ask.unmark") : t("ask.mark")}
             </button>
           )}
-          {canPin && !comment.parentId && !comment.best && (
-            <button type="button" onClick={() => pin.mutate(comment.pinned ? null : comment.id)}>
-              {comment.pinned ? t("comments.unpin") : t("comments.pin")}
-            </button>
-          )}
-          {!comment.canEdit && (
-            <button type="button" onClick={() => setReporting(true)}>
-              {t("report.report")}
-            </button>
-          )}
-          {comment.canDelete &&
-            (confirming ? (
-              <>
-                <button type="button" className="is-danger" onClick={() => remove.mutate(comment.id)}>
-                  {t("posts.deleteYes")}
-                </button>
-                <button type="button" onClick={() => setConfirming(false)}>
-                  {t("app.cancel")}
-                </button>
-              </>
-            ) : (
-              <button type="button" onClick={() => setConfirming(true)}>
-                {t("posts.deleteComment")}
-              </button>
-            ))}
+          {/* Less common actions in the "⋯" menu: edit, pin, report, delete (asks first). */}
+          <span className="comment__more">
+            <MoreMenu
+              label={t("profile.more")}
+              items={[
+                ...(comment.canEdit && !editing
+                  ? [{ label: t("comments.edit"), onSelect: () => setEditing(true) }]
+                  : []),
+                ...(canPin && !comment.parentId && !comment.best
+                  ? [
+                      {
+                        label: comment.pinned ? t("comments.unpin") : t("comments.pin"),
+                        onSelect: () => pin.mutate(comment.pinned ? null : comment.id),
+                      },
+                    ]
+                  : []),
+                ...(!comment.canEdit
+                  ? [{ label: t("report.report"), onSelect: () => setReporting(true) }]
+                  : []),
+                ...(comment.canDelete
+                  ? [
+                      {
+                        label: t("posts.deleteComment"),
+                        danger: true,
+                        onSelect: () => window.confirm(t("comments.deleteSure")) && remove.mutate(comment.id),
+                      },
+                    ]
+                  : []),
+              ]}
+            />
+          </span>
         </div>
         {reporting && (
           <ReportSheet
@@ -240,7 +247,16 @@ function CommentItem({ comment, postId, canPin, question, onReply }: { comment: 
 const mentionQuery = (text: string) => /(?:^|\s)@([\p{L}\p{N}_.]{1,30})$/u.exec(text)?.[1] ?? "";
 
 /** Comments with replies, likes, pin, edit and delete, and a box that suggests @mentions. */
-export function Comments({ postId, question = false }: { postId: string; question?: boolean }) {
+export function Comments({
+  postId,
+  question = false,
+  count,
+}: {
+  postId: string;
+  question?: boolean;
+  /** How many comments the post has (from the post), shown beside the heading. */
+  count?: number;
+}) {
   const { t, error } = useI18n();
   const comments = useComments(postId);
   const add = useAddComment(postId);
@@ -290,8 +306,9 @@ export function Comments({ postId, question = false }: { postId: string; questio
 
   return (
     <section aria-labelledby="comments-heading" className="comments">
-      <h2 id="comments-heading" className="section-head__title">
+      <h2 id="comments-heading" className="comments__title">
         {t("posts.comments")}
+        {!!count && <span className="comments__count"> · {count}</span>}
       </h2>
       {comments.isSuccess && items.length === 0 && <p className="field__hint">{t("posts.noComments")}</p>}
       <ul className="comment-list">

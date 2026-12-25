@@ -324,8 +324,20 @@ test("a driver posts a photo, another driver likes and comments, the author sees
   await expect(comment.locator(".comment--reply", { hasText: "Thank you!" })).toBeVisible();
   await comment.getByRole("button", { name: "Like", exact: true }).first().click();
   await expect(comment.getByRole("button", { name: "Like · 1" }).first()).toBeVisible();
-  await comment.getByRole("button", { name: "Pin" }).click();
+  // Pin is in the comment's "⋯" menu (with edit, report and delete).
+  await comment.getByRole("button", { name: "More options" }).first().click();
+  await comment.getByRole("menuitem", { name: "Pin" }).click();
   await expect(author.getByText("Pinned by the author")).toBeVisible();
+  // Deleting a comment asks first; saying no keeps it.
+  const reply = comment.locator(".comment--reply", { hasText: "Thank you!" });
+  author.once("dialog", (dialog) => dialog.dismiss());
+  await reply.getByRole("button", { name: "More options" }).click();
+  await reply.getByRole("menuitem", { name: "Delete" }).click();
+  await expect(reply).toBeVisible();
+  author.once("dialog", (dialog) => dialog.accept());
+  await reply.getByRole("button", { name: "More options" }).click();
+  await reply.getByRole("menuitem", { name: "Delete" }).click();
+  await expect(reply).toBeHidden();
 });
 
 test("a driver follows another from their post and sees them in the Following feed", async ({

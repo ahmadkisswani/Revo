@@ -1108,6 +1108,8 @@ export const en = {
   "links.signUp":
     "Let people without Revo open the posts and listings I share (name, cars and posts only). I can change this in Settings.",
   "links.since": "Your choice was saved on {date}.",
+  "comments.deleteSure": "Delete this comment?",
+  "posts.deleteSure": "Delete this post? This can't be undone.",
 } as const;
 
 export type MessageKey = keyof typeof en;

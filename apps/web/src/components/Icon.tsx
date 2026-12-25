@@ -43,6 +43,8 @@ const PATHS = {
     "M9 11a3.2 3.2 0 1 0 0-6.4A3.2 3.2 0 0 0 9 11zM3.5 19.5c.8-3 2.9-4.6 5.5-4.6s4.7 1.6 5.5 4.6M15.5 4.8a3.1 3.1 0 0 1 0 6M17 15c2 .4 3.1 1.9 3.5 4.5",
   // Light and dark: a circle, half filled with lines.
   contrast: "M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 3.5v17M12 8h4.5M12 12h6M12 16h4.5",
+  // A pushpin: a pinned comment.
+  pin: "M9 4.5h6l-1 5 3 3v1.5H7V12.5l3-3zM12 14v6",
 } as const;
 
 export type IconName = keyof typeof PATHS;

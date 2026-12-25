@@ -17,7 +17,6 @@ export function PostPage() {
   // Opening a post says you're interested (For you).
   useEffect(() => recordView(id, 0, true), [id]);
   const deletePost = useDeletePost(id);
-  const [confirming, setConfirming] = useState(false);
   const [reporting, setReporting] = useState(false);
 
   return (
@@ -27,10 +26,27 @@ export function PostPage() {
           {t("app.back")}
         </Link>
         <h1 className="topbar__title">{t("posts.post")}</h1>
-        {post.data && !post.data.mine ? (
+        {post.data && (!post.data.mine || post.data.canDelete) ? (
           <MoreMenu
             label={t("profile.more")}
-            items={[{ label: t("report.report"), danger: true, onSelect: () => setReporting(true) }]}
+            items={[
+              ...(post.data.mine
+                ? []
+                : [{ label: t("report.report"), danger: true, onSelect: () => setReporting(true) }]),
+              ...(post.data.canDelete
+                ? [
+                    {
+                      label: t("posts.delete"),
+                      danger: true,
+                      onSelect: () =>
+                        window.confirm(t("posts.deleteSure")) &&
+                        deletePost.mutate(undefined, {
+                          onSuccess: () => navigate("/home", { replace: true }),
+                        }),
+                    },
+                  ]
+                : []),
+            ]}
           />
         ) : (
           <span aria-hidden="true" />
@@ -41,40 +57,10 @@ export function PostPage() {
         {post.isError && <p className="notice">{t("posts.notFound")}</p>}
         {post.data && <PostCard post={post.data} linkToPost={false} />}
 
-        {post.data?.canDelete && (
-          <div className="row">
-            {!confirming ? (
-              <button
-                type="button"
-                className="button button--quiet button--small"
-                onClick={() => setConfirming(true)}
-              >
-                {t("posts.delete")}
-              </button>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  className="button button--danger button--small"
-                  disabled={deletePost.isPending}
-                  onClick={() =>
-                    deletePost.mutate(undefined, { onSuccess: () => navigate("/home", { replace: true }) })
-                  }
-                >
-                  {t("posts.deleteYes")}
-                </button>
-                <button type="button" className="button button--small" onClick={() => setConfirming(false)}>
-                  {t("app.cancel")}
-                </button>
-              </>
-            )}
-          </div>
-        )}
-
         {reporting && (
           <ReportSheet target={{ kind: "post", targetId: id }} onClose={() => setReporting(false)} />
         )}
-        {post.data && <Comments postId={id} question={!!post.data.question} />}
+        {post.data && <Comments postId={id} question={!!post.data.question} count={post.data.commentCount} />}
         {post.data && <MoreLikeThis postId={id} />}
       </section>
     </>
