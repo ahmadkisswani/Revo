@@ -324,8 +324,23 @@ test("a driver posts a photo, another driver likes and comments, the author sees
   await expect(comment.locator(".comment--reply", { hasText: "Thank you!" })).toBeVisible();
   await comment.getByRole("button", { name: "Like", exact: true }).first().click();
   await expect(comment.getByRole("button", { name: "Like · 1" }).first()).toBeVisible();
-  await comment.getByRole("button", { name: "Pin" }).click();
+  // Pin is in the comment's "⋯" menu (with edit, report and delete).
+  await comment
+    .getByRole("button", { name: /^More options for/ })
+    .first()
+    .click();
+  await comment.getByRole("menuitem", { name: "Pin" }).click();
   await expect(author.getByText("Pinned by the author")).toBeVisible();
+  // Deleting a comment asks first; saying no keeps it.
+  const reply = comment.locator(".comment--reply", { hasText: "Thank you!" });
+  author.once("dialog", (dialog) => dialog.dismiss());
+  await reply.getByRole("button", { name: /^More options for/ }).click();
+  await reply.getByRole("menuitem", { name: "Delete" }).click();
+  await expect(reply).toBeVisible();
+  author.once("dialog", (dialog) => dialog.accept());
+  await reply.getByRole("button", { name: /^More options for/ }).click();
+  await reply.getByRole("menuitem", { name: "Delete" }).click();
+  await expect(reply).toBeHidden();
 });
 
 test("a driver follows another from their post and sees them in the Following feed", async ({
@@ -581,12 +596,14 @@ test("a signed-out visitor opens a shared post, signs up, and lands back on the 
 }) => {
   const text = `Shared drive ${Date.now()}`;
   const author = await newPersonPage();
-  // The sign-up box "let people without Revo open my shared links" is ticked by default.
+  // The sign-up box "let people without Revo open my shared links" starts unticked; they tick it.
   await author.goto("/sign-up");
   await author.getByLabel("Your name").fill("Lina Sharer");
   await author.getByLabel("Email").fill(uniqueEmail());
   await author.getByLabel("Password", { exact: true }).fill(password);
-  await expect(author.getByRole("checkbox", { name: /people without Revo open/ })).toBeChecked();
+  const consent = author.getByRole("checkbox", { name: /people without Revo open/ });
+  await expect(consent).not.toBeChecked();
+  await consent.check();
   await author.getByRole("button", { name: "Create account" }).click();
   await confirmEmail(author);
   await author.getByRole("link", { name: "What's new with your car?" }).click();

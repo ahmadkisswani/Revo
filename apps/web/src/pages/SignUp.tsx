@@ -23,7 +23,7 @@ export function SignUp() {
       displayName: form.get("displayName"),
       email: form.get("email"),
       password: form.get("password"),
-      // Shown ticked with plain words; unticking keeps shared links for members only (ADR 0073).
+      // Not ticked for them: only a clear yes is consent (ADR 0073).
       publicLinks: form.get("publicLinks") === "on",
     });
     if (!parsed.success) {
@@ -79,7 +79,7 @@ export function SignUp() {
           error={errors.password && error(errors.password)}
         />
         <label className="public-consent">
-          <input type="checkbox" name="publicLinks" defaultChecked />
+          <input type="checkbox" name="publicLinks" />
           <span>{t("links.signUp")}</span>
         </label>
         <button className="button button--primary button--block" type="submit" disabled={signUp.isPending}>

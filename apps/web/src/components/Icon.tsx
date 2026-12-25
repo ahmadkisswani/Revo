@@ -45,6 +45,8 @@ const PATHS = {
   contrast: "M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 3.5v17M12 8h4.5M12 12h6M12 16h4.5",
   // A warning: a triangle with "!" (the admin's emergency undo).
   warning: "M12 4 21 19.5H3zM12 10v4.5M12 17h.01",
+  // A pushpin: a pinned comment.
+  pin: "M9 4.5h6l-1 5 3 3v1.5H7V12.5l3-3zM12 14v6",
 } as const;
 
 export type IconName = keyof typeof PATHS;

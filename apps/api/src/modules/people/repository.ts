@@ -612,11 +612,11 @@ export async function savePublicLinksRow(env: Env, id: string, row: PublicLinksR
  * A shown (not hidden) profile that allows public links, by id or by username, or null. Missing,
  * hidden and "off" all give null, so a visitor can't tell them apart.
  */
-export const publicProfileRow = (env: Env, ref: string) =>
+export const publicProfileRow = (env: Env, ref: string, minVersion: number) =>
   env.PEOPLE_DB.prepare(
     `SELECT p.id, p.username, p.display_name, p.avatar_photo_id FROM profiles p
-     JOIN public_links l ON l.account_id = p.id AND l.allowed = 1
+     JOIN public_links l ON l.account_id = p.id AND l.allowed = 1 AND l.version >= ?3
      WHERE (p.id = ?1 OR p.username = ?2) AND p.hidden_at IS NULL LIMIT 1`,
   )
-    .bind(ref, ref.toLowerCase())
+    .bind(ref, ref.toLowerCase(), minVersion)
     .first<{ id: string; username: string; display_name: string; avatar_photo_id: string | null }>();

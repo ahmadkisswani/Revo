@@ -94,7 +94,7 @@ describe("SignUp", () => {
     expect(document.documentElement).toHaveAttribute("lang", "ar");
   });
 
-  it("asks about shared links in plain words, ticked, and sends the choice (ADR 0073)", async () => {
+  it("asks about shared links in plain words, unticked, and sends the choice (ADR 0073)", async () => {
     const bodies: unknown[] = [];
     vi.stubGlobal(
       "fetch",
@@ -109,8 +109,8 @@ describe("SignUp", () => {
     const consent = screen.getByRole("checkbox", {
       name: /people without Revo open the posts and listings I share/,
     });
-    expect(consent).toBeChecked();
-    await userEvent.click(consent);
+    // Not ticked for them: consent is a clear yes (GDPR / Jordan PDPL).
+    expect(consent).not.toBeChecked();
 
     await userEvent.type(screen.getByLabelText("Your name"), "Lina");
     await userEvent.type(screen.getByLabelText("Email"), "lina@example.com");

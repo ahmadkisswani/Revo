@@ -1392,7 +1392,7 @@ export const TAB_HEADER = "X-Revo-Tab";
  * Saved with their answer and its time (documented consent, Jordan PDPL). Raise it when the text
  * changes meaning, so people are asked again.
  */
-export const PUBLIC_LINKS_VERSION = 1;
+export const PUBLIC_LINKS_VERSION = 2;
 
 /** GET and PUT /api/v1/people/me/public-links. Off until the person says yes. */
 export interface PublicLinksSetting {

@@ -1095,11 +1095,11 @@ export const en = {
   "links.off": "Off",
   "links.askTitle": "Let people without Revo open your shared links?",
   "links.askText":
-    "When you share a post or listing, friends without Revo could see it. Only your name, cars and posts. You can change this any time in Settings.",
+    "When you share a post or listing, friends without Revo could see it. Only your name, cars and posts. This stays on until you turn it off in Settings.",
   "links.yes": "Yes, allow",
   "links.notNow": "Not now",
   "links.signUp":
-    "Let people without Revo open the posts and listings I share (name, cars and posts only). I can change this in Settings.",
+    "Let people without Revo open the posts and listings I share (name, cars and posts only), until I turn it off in Settings.",
   "links.since": "Your choice was saved on {date}.",
   "decision.summary": "The AI decides reports and appeals on its own. Today:",
   "decision.tile.decided": "Decided",
@@ -1113,6 +1113,9 @@ export const en = {
   "decision.emptyText": "When people report something, the AI's decisions appear here.",
   "decision.someone": "Someone",
   "decision.nothingToUndo": "Nothing here can be undone.",
+  "comments.deleteSure": "Delete this comment?",
+  "posts.deleteSure": "Delete this post? This can't be undone.",
+  "comments.more": "More options for {name}'s comment",
 } as const;
 
 export type MessageKey = keyof typeof en;

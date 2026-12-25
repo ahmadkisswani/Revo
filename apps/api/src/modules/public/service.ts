@@ -28,13 +28,31 @@ export const PROFILE_POSTS = 12;
 /** The one answer for every case a visitor may not see, whatever the reason. */
 export const notAvailable = () => ApiError.notFound("Not available");
 
-/** The person behind a link, if a visitor (or `viewer`, when signed in) may see their things. */
-async function visibleOwner(env: Env, ref: string, viewer: string | null): Promise<PublicPerson | null> {
+/**
+ * The person behind a link, if a visitor (or `viewer`, when signed in) may see their things.
+ * With the owner's id known (posts, listings), the profile, suspension and block checks run at
+ * the same time.
+ */
+async function visibleOwner(
+  env: Env,
+  ref: string,
+  viewer: string | null,
+  knownId?: string,
+): Promise<PublicPerson | null> {
+  const blockedWith = (id: string) =>
+    viewer && viewer !== id ? repo.blockBetween(env, viewer, id) : Promise.resolve(false);
+  if (knownId) {
+    const [person, suspended, blocked] = await Promise.all([
+      repo.personAllowingLinks(env, knownId),
+      repo.isSuspended(env, knownId),
+      blockedWith(knownId),
+    ]);
+    return person && !suspended && !blocked ? person : null;
+  }
   const person = await repo.personAllowingLinks(env, ref);
   if (!person) return null;
-  if (await repo.isSuspended(env, person.id)) return null;
-  if (viewer && viewer !== person.id && (await repo.blockBetween(env, viewer, person.id))) return null;
-  return person;
+  const [suspended, blocked] = await Promise.all([repo.isSuspended(env, person.id), blockedWith(person.id)]);
+  return suspended || blocked ? null : person;
 }
 
 const toCar = (car: Car): PublicCar => ({ id: car.id, title: carName(car), photoUrl: car.photoUrl });
@@ -71,7 +89,7 @@ const toListing = (listing: Listing, seller: PublicPerson): PublicListing => ({
 export async function publicPost(env: Env, id: string, viewer: string | null): Promise<PublicPost> {
   const post = await repo.visitorPost(env, id);
   if (!post) throw notAvailable();
-  const author = await visibleOwner(env, post.author.id, viewer);
+  const author = await visibleOwner(env, post.author.id, viewer, post.author.id);
   if (!author) throw notAvailable();
   return toPost(post, author);
 }
@@ -79,7 +97,7 @@ export async function publicPost(env: Env, id: string, viewer: string | null): P
 export async function publicListing(env: Env, id: string, viewer: string | null): Promise<PublicListing> {
   const listing = await repo.visitorListing(env, id);
   if (!listing) throw notAvailable();
-  const seller = await visibleOwner(env, listing.seller.id, viewer);
+  const seller = await visibleOwner(env, listing.seller.id, viewer, listing.seller.id);
   if (!seller) throw notAvailable();
   return toListing(listing, seller);
 }
