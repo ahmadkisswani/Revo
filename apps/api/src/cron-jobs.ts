@@ -37,7 +37,13 @@ export function cronJobs(env: Env, scheduledTime: number): CronJob[] {
     // The AI reads new reports and takes down what it is sure about (ADR 0046). The deadline is
     // passed now; the reports module stops between reports once it takes it (agreed signature
     // `checkReported(env, deadline?)`), and until then simply ignores it.
-    { name: "AI report check", run: (deadline: number) => checkReportedUntil(env, deadline) },
+    // Not retried: a strike is written before the check is saved, so a retry after an error in
+    // between could give a second strike for one report. The next run picks it up instead.
+    {
+      name: "AI report check",
+      retry: false,
+      run: (deadline: number) => checkReportedUntil(env, deadline),
+    },
     // Gives older posts their Explore topics, a few at a time (ADR 0060).
     { name: "post topics refill", run: (deadline: number) => refillPostTopics(env, refillTime(deadline)) },
     // Fills the search index from what already exists, then gives vectors to what waits.
