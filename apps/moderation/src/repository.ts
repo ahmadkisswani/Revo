@@ -426,7 +426,7 @@ export async function appealCauseRows(env: Env, accountId: string, windowMs: num
   if (!suspension) return { suspension: null, strikes: [] };
   const since = new Date(Date.parse(suspension.created_at) - windowMs).toISOString();
   const { results } = await env.MODERATION_DB.prepare(
-    `SELECT id, category, excerpt, created_at FROM strikes
+    `SELECT id, COALESCE(detail, category) AS category, excerpt, created_at FROM strikes
       WHERE account_id = ? AND created_at <= ? AND created_at > ? ORDER BY created_at DESC LIMIT 10`,
   )
     .bind(accountId, suspension.created_at, since)
