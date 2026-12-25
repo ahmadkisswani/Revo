@@ -6,5 +6,7 @@
 -- topics by their tags.
 ALTER TABLE posts ADD COLUMN topic_ids TEXT;
 ALTER TABLE posts ADD COLUMN topics_version INTEGER;
--- Lets the cron find posts with no topics yet or from older rules; small once all are filled.
+-- Lets the cron find posts with no topics yet or from older rules, by version and date. It holds
+-- every live post (any version), so it is not small, but the cron only seeks into it, and only
+-- inside the Explore window. It is one more index updated when a post is made.
 CREATE INDEX idx_posts_topics_todo ON posts (topics_version, created_at DESC) WHERE deleted_at IS NULL;
