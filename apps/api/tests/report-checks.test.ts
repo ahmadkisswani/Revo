@@ -82,7 +82,8 @@ describe("the AI decides reports (ADR 0067)", () => {
         ...expected[i],
         category: "harassment",
         content: "removed",
-        reporters: 1,
+        // Test accounts are minutes old: new accounts don't count as reporters (ADR 0067).
+        reporters: 0,
         by: "ai",
         ownerName: "Repeat Bully",
       });
@@ -136,7 +137,7 @@ describe("the AI decides reports (ADR 0067)", () => {
       rule: "R8-nothing",
       outcome: "no_action",
       content: "kept",
-      reporters: 4,
+      reporters: 0,
     });
     expect((await admin.client.call("GET", `/posts/${clean}`)).status).toBe(200);
     expect(await suspendedUntil(owner.client)).toBeNull();
