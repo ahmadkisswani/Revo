@@ -164,7 +164,11 @@ describe("public links: what a visitor sees", () => {
 
     const res = await open(`/people/${me.username}`);
     expect(res.status).toBe(200);
-    expect(res.body.person).toMatchObject({ id: me.id, username: me.username, displayName: "Public Profile" });
+    expect(res.body.person).toMatchObject({
+      id: me.id,
+      username: me.username,
+      displayName: "Public Profile",
+    });
     expect(res.body.cars).toEqual([expect.objectContaining({ title: "2022 Toyota GR86" })]);
     expect(res.body.posts.map((p: { id: string }) => p.id)).toContain(postId);
     const text = JSON.stringify(res.body);
@@ -203,7 +207,9 @@ describe("public links: what a visitor sees", () => {
     const me = await sharer("Soon Suspended");
     const postId = await post(me.client, "Before the suspension");
     expect((await open(`/posts/${postId}`)).status).toBe(200);
-    expect((await admin.client.call("POST", "/admin/suspend", { accountId: me.id, days: 3 })).status).toBe(204);
+    expect((await admin.client.call("POST", "/admin/suspend", { accountId: me.id, days: 3 })).status).toBe(
+      204,
+    );
     expect((await open(`/posts/${postId}`)).status).toBe(404);
     expect((await open(`/people/${me.id}`)).status).toBe(404);
   });

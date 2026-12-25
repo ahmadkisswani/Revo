@@ -14,6 +14,7 @@ existing content to people outside Revo is a new purpose, so it needs clear, rec
 ## Decision
 
 **Consent, stored on the server (PEOPLE_DB `public_links`, a new table).**
+
 - One row per person: `allowed` (0/1), `decided_at`, `version` (of the text they saw,
   `PUBLIC_LINKS_VERSION` in contracts). No row = never asked = **off**.
 - Accounts from before this change are off until they say yes on a one-time card on Home
@@ -30,6 +31,7 @@ existing content to people outside Revo is a new purpose, so it needs clear, rec
 **What a visitor sees.** `GET /api/v1/public/posts/:id`, `/public/listings/:id`,
 `/public/people/:idOrUsername` (new module `modules/public/`: routes → service → repository; the
 repository has no SQL and only calls other modules' `public.ts`; a layers test checks this).
+
 - Posts: author name, username, picture, text, photos, car title, like and comment counts. No
   comments (commenters did not agree), no "liked by me", no shared card (it may be someone
   else's).

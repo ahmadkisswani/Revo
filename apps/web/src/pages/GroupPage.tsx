@@ -121,77 +121,83 @@ export function GroupPage() {
         {group.isError && <p className="notice">{t("group.notFound")}</p>}
         {g && (
           <>
+            {/* Header: photo beside the name and facts, then the actions, then the tabs. */}
             <div className="group-head">
               <GroupPhoto
                 url={g.photoUrl}
                 busy={photo.isPending}
                 onPick={isMod ? (blob) => photo.mutate({ groupId: id, photo: blob }) : undefined}
               />
-              <div>
-                <p className="field__hint">
+              <div className="group-head__info">
+                <h2 className="group-head__name">
+                  {/* Follows the page direction; the name itself is isolated (Latin or Arabic). */}
+                  <bdi>{g.name}</bdi>
+                </h2>
+                <p className="group-head__meta">
                   {t(g.visibility === "public" ? "group.public" : "group.private")} ·{" "}
                   {tn("count.members", g.memberCount)}
-                  {g.make && ` · ${[g.make, g.model].filter(Boolean).join(" ").toUpperCase()}`}
+                  {g.make && (
+                    <>
+                      {" · "}
+                      <bdi>{[g.make, g.model].filter(Boolean).join(" ").toUpperCase()}</bdi>
+                    </>
+                  )}
                 </p>
-                <div className="group-head__actions">
-                  {!g.me && (
-                    <button
-                      type="button"
-                      className="button button--signal button--small"
-                      disabled={action.isPending}
-                      onClick={() => action.mutate("join")}
-                    >
-                      {t(g.visibility === "public" ? "group.join" : "group.ask")}
-                    </button>
-                  )}
-                  {g.me?.status === "invited" && (
-                    <button
-                      type="button"
-                      className="button button--signal button--small"
-                      onClick={() => action.mutate("join")}
-                    >
-                      {t("group.acceptInvite")}
-                    </button>
-                  )}
-                  {g.me?.status === "pending" && (
+              </div>
+            </div>
+            <div className="group-head__actions">
+              {!g.me && (
+                <button
+                  type="button"
+                  className="button button--signal button--small"
+                  disabled={action.isPending}
+                  onClick={() => action.mutate("join")}
+                >
+                  {t(g.visibility === "public" ? "group.join" : "group.ask")}
+                </button>
+              )}
+              {g.me?.status === "invited" && (
+                <button
+                  type="button"
+                  className="button button--signal button--small"
+                  onClick={() => action.mutate("join")}
+                >
+                  {t("group.acceptInvite")}
+                </button>
+              )}
+              {g.me?.status === "pending" && (
+                <button type="button" className="button button--small" onClick={() => action.mutate("leave")}>
+                  {t("group.cancelRequest")}
+                </button>
+              )}
+              {active && (
+                <>
+                  <Link to={`/post/new?group=${id}`} className="button button--signal button--small">
+                    <Icon name="plus" size={18} />
+                    {t("group.write")}
+                  </Link>
+                  {g.me?.role !== "owner" && (
                     <button
                       type="button"
                       className="button button--small"
-                      onClick={() => action.mutate("leave")}
+                      onClick={() => window.confirm(t("group.sure")) && action.mutate("leave")}
                     >
-                      {t("group.cancelRequest")}
+                      {t("group.leave")}
                     </button>
                   )}
-                  {active && (
-                    <>
-                      <Link to={`/post/new?group=${id}`} className="button button--signal button--small">
-                        <Icon name="plus" size={18} />
-                        {t("group.write")}
-                      </Link>
-                      {g.me?.role !== "owner" && (
-                        <button
-                          type="button"
-                          className="button button--small"
-                          onClick={() => window.confirm(t("group.sure")) && action.mutate("leave")}
-                        >
-                          {t("group.leave")}
-                        </button>
-                      )}
-                    </>
-                  )}
-                </div>
-                {g.me?.muted && <p className="field__hint">{t("group.youMuted")}</p>}
-              </div>
+                </>
+              )}
             </div>
+            {g.me?.muted && <p className="field__hint">{t("group.youMuted")}</p>}
 
-            <div className="chips" role="tablist" aria-label={g.name}>
+            <div className="ig-tabs group-tabs" role="tablist" aria-label={g.name}>
               {(["posts", "about", "members"] as const).map((item) => (
                 <button
                   key={item}
                   type="button"
                   role="tab"
                   aria-selected={tab === item}
-                  className="chip"
+                  className="ig-tabs__tab group-tabs__tab"
                   onClick={() => setTab(item)}
                 >
                   {t(`group.tab.${item}` as never)}

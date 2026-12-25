@@ -18,7 +18,8 @@ const publicHeaders: MiddlewareHandler<AppEnv> = async (c, next) => {
   c.header("Vary", "Cookie, Authorization");
 };
 
-const viewerOf = (c: { get(key: "caller"): { accountId: string } | null }) => c.get("caller")?.accountId ?? null;
+const viewerOf = (c: { get(key: "caller"): { accountId: string } | null }) =>
+  c.get("caller")?.accountId ?? null;
 
 export const publicRoutes = new Hono<AppEnv>()
   .use(publicHeaders, rateLimit("WRITE_LIMITER", "public"))

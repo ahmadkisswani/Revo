@@ -1184,20 +1184,72 @@ button.topbar__back {
   font-size: var(--text-s);
   color: var(--muted);
 }
+/* Group photos everywhere (group header, groups list, share sheet): a fixed rounded square.
+   The photo is placed to fill the box exactly, so a tall photo is cropped and can never make
+   the box taller (it used to push past the box over the tabs and the name). */
+.group-row__pic,
+.share__face--group {
+  position: relative;
+}
+.group-row__pic img,
+.share__face--group img {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+}
+
+/* Group page header: photo beside the name and facts; the actions on their own row below. */
 .group-head {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
   gap: var(--space-4);
-  align-items: flex-start;
 }
 .group-head__pic {
   inline-size: 72px;
   block-size: 72px;
 }
+.group-head__info {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.group-head__name {
+  font-size: var(--text-xl);
+  line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
+}
+.group-head__meta {
+  color: var(--muted);
+  font-size: var(--text-s);
+}
 .group-head__actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
-  margin-top: var(--space-2);
+}
+.group-head__actions:empty {
+  display: none;
+}
+.group-head__actions > * {
+  flex: 1 1 0;
+  min-width: max-content;
+}
+/* On wider screens the buttons keep their own width instead of a long bar. */
+@media (min-width: 720px) {
+  .group-head__actions > * {
+    flex: 0 0 auto;
+    min-width: 160px;
+  }
+}
+/* Posts / About / Members: the same light underline tabs as a profile, with words. */
+.group-tabs__tab {
+  font-size: var(--text-m);
+  font-weight: 700;
+  height: 44px;
 }
 .member-row {
   display: flex;

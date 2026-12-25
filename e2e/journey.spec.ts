@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { deflateSync } from "node:zlib";
 import { expect, test } from "./fixtures";
 
 const password = "correct-horse-battery";
@@ -490,6 +491,89 @@ test("a signed-out visitor with the light theme opening an app link sees the dar
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("link", { name: "Create your account" })).toBeVisible();
   await expect(page.locator("html")).not.toHaveAttribute("data-theme", "light");
+});
+
+/** A tall solid PNG (w×h), made here so the test needs no image files. */
+function tallPng(w: number, h: number): Buffer {
+  const crcTable = Array.from({ length: 256 }, (_, n) => {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    return c >>> 0;
+  });
+  const crc = (buf: Buffer) => {
+    let c = 0xffffffff;
+    for (const b of buf) c = crcTable[(c ^ b) & 0xff]! ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  };
+  const chunk = (type: string, data: Buffer) => {
+    const body = Buffer.concat([Buffer.from(type), data]);
+    const out = Buffer.alloc(8 + data.length + 4);
+    out.writeUInt32BE(data.length, 0);
+    body.copy(out, 4);
+    out.writeUInt32BE(crc(body), 8 + data.length);
+    return out;
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(w, 0);
+  header.writeUInt32BE(h, 4);
+  header.set([8, 2, 0, 0, 0], 8);
+  const row = Buffer.concat([Buffer.from([0]), Buffer.alloc(w * 3, 0x60)]);
+  const pixels = deflateSync(Buffer.concat(Array.from({ length: h }, () => row)));
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", header),
+    chunk("IDAT", pixels),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+
+test("a tall group photo stays in its box: above the tabs, and above the group's name when sharing", async ({
+  page,
+  baseURL,
+}) => {
+  await page.goto("/sign-up");
+  await page.getByLabel("Your name").fill("Rana Photo");
+  await page.getByLabel("Email").fill(uniqueEmail());
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Create account" }).click();
+  await confirmEmail(page);
+
+  const headers = { "X-Revo-Client": "web", Origin: baseURL! };
+  const created = await page.request.post("/api/v1/groups", {
+    headers,
+    data: { name: "Tall photo club", about: "", rules: "", make: "", model: "", visibility: "public" },
+  });
+  expect(created.ok()).toBe(true);
+  const group = (await created.json()) as { id: string };
+  const photo = await page.request.put(`/api/v1/groups/${group.id}/photo`, {
+    headers: { ...headers, "Content-Type": "image/png" },
+    data: tallPng(200, 600),
+  });
+  expect(photo.ok()).toBe(true);
+  const post = await page.request.post("/api/v1/posts", {
+    headers,
+    multipart: { body: "Hello group", groupId: group.id },
+  });
+  expect(post.ok()).toBe(true);
+
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(`/groups/${group.id}`);
+    const img = page.locator(".group-head__pic img");
+    await expect(img).toBeVisible();
+    await expect(img).toHaveJSProperty("complete", true);
+    const pic = (await img.boundingBox())!;
+    const tabs = (await page.getByRole("tablist").boundingBox())!;
+    expect(pic.y + pic.height).toBeLessThanOrEqual(tabs.y);
+    // The photo is cropped to its square, not stretched taller.
+    expect(Math.abs(pic.height - pic.width)).toBeLessThanOrEqual(1);
+  }
+
+  await page.locator(".post").first().getByRole("button", { name: "Share" }).click();
+  const tile = page.locator(".share__groups .share__person").first();
+  const face = (await tile.locator("img").boundingBox())!;
+  const name = (await tile.locator(".share__name").boundingBox())!;
+  expect(face.y + face.height).toBeLessThanOrEqual(name.y);
 });
 
 test("a signed-out visitor opens a shared post, signs up, and lands back on the post", async ({
