@@ -8,7 +8,7 @@ import { checkReported } from "../reports/service";
 import { decideAppeal, decideReport, decisionLog, overview, suspendAccount, undoDecision } from "./service";
 import { addAdmin, listAdmins, removeAdmin } from "./roles";
 import { requireAdmin, requireSuper } from "../../middleware/admin";
-import { REPORT_KINDS } from "@revo/contracts";
+import { REPORT_KINDS, TIME_ZONE_HEADER, isTimeZone } from "@revo/contracts";
 import * as z from "zod/mini";
 
 /** /api/v1/admin — the admin dashboard (ADR 0025). */
@@ -54,7 +54,16 @@ export const adminRoutes = new Hono<AppEnv>()
   )
   // ---- The AI's decisions (ADR 0067): a read-only log for admins.
   .get("/reports", async (c) =>
-    c.json(await decisionLog(c.env, c.get("adminRole")!), 200, { "Cache-Control": "private, no-store" }),
+    c.json(
+      // "Today" is the admin's own day: the app sends its time zone (as for Alerts, ADR 0055).
+      await decisionLog(
+        c.env,
+        c.get("adminRole")!,
+        isTimeZone(c.req.header(TIME_ZONE_HEADER)) ? c.req.header(TIME_ZONE_HEADER) : undefined,
+      ),
+      200,
+      { "Cache-Control": "private, no-store" },
+    ),
   )
   // Runs the AI now (it also runs every few minutes on its own).
   .post("/reports/check", async (c) => c.json(await checkReported(c.env)))

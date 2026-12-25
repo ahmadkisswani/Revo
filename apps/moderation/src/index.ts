@@ -98,8 +98,8 @@ export default class ModerationService extends WorkerEntrypoint<Env> {
     return answerAppeals(this.env, limit, deadline, accountId);
   }
   /** The AI's decisions, newest first, and what still waits. */
-  decisionLog(limit?: number) {
-    return reports.decisionLog(this.env, limit);
+  decisionLog(limit?: number, timeZone?: string) {
+    return reports.decisionLog(this.env, limit, timeZone);
   }
   /** Can this decision be reversed, and what would come back (writes nothing). */
   undoCheck(id: string) {

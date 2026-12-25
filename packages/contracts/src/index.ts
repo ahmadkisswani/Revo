@@ -1313,8 +1313,8 @@ export interface AiDecision {
 export interface AiDecisionLog {
   decisions: (AiDecision & { ownerName: string })[];
   /** Reported things and appeals the AI hasn't decided yet (the model was down, or they are new). */
-  waiting: { reports: number; appeals: number };
-  /** Since midnight UTC: report decisions, and how many took something down. */
+  waiting: { reports: number; appeals: number; total: number };
+  /** Since the viewer's midnight (X-Revo-TZ): decisions, and how many took something down. */
   today: { decided: number; removed: number };
   /** When the AI last decided anything; null when never. */
   lastAiAt: string | null;

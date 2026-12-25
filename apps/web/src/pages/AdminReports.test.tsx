@@ -35,7 +35,7 @@ const decision = (over: Partial<AiDecision> = {}): AiDecision & { ownerName: str
 
 const log = (over: Partial<AiDecisionLog> = {}): AiDecisionLog => ({
   decisions: [decision()],
-  waiting: { reports: 2, appeals: 1 },
+  waiting: { reports: 2, appeals: 1, total: 3 },
   today: { decided: 5, removed: 2 },
   lastAiAt: new Date(Date.now() - 4 * 60_000).toISOString(),
   canUndo: false,

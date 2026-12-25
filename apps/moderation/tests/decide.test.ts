@@ -400,3 +400,12 @@ describe("the admin log's summary", () => {
     expect(log.decisions.map((d) => d.excerpt)).toEqual(["Selling my exhaust", "you are a BULLY"]);
   });
 });
+
+describe("the viewer's day", () => {
+  it("starts at local midnight in their time zone", async () => {
+    const { startOfToday } = await import("../src/time");
+    const at = Date.parse("2026-12-26T01:30:00.000Z"); // 04:30 in Amman
+    expect(startOfToday(at, "Asia/Amman")).toBe("2026-12-25T21:00:00.000Z");
+    expect(startOfToday(at)).toBe("2026-12-26T00:00:00.000Z");
+  });
+});

@@ -61,10 +61,10 @@ export async function overview(env: Env): Promise<AdminOverview> {
  * The AI's decisions with the names of the people involved (ADR 0067): a read-only log. The super
  * admin also gets Undo and the appeals a person must answer.
  */
-export async function decisionLog(env: Env, role: AdminRole): Promise<AiDecisionLog> {
+export async function decisionLog(env: Env, role: AdminRole, timeZone?: string): Promise<AiDecisionLog> {
   const isSuper = role === "super";
   const [log, appeals] = await Promise.all([
-    env.MODERATION.decisionLog(100),
+    env.MODERATION.decisionLog(100, timeZone),
     isSuper ? env.MODERATION.humanAppeals() : Promise.resolve([]),
   ]);
   const names = await displayNames(env, [

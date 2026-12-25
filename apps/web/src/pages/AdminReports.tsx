@@ -1,5 +1,5 @@
 import type { AiDecision, AiDecisionLog } from "@revo/contracts";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { useAnswerAppeal, useCheckReportsNow, useDecisionLog, useUndoDecision } from "../api/reports";
 import { Icon } from "../components/Icon";
@@ -44,7 +44,7 @@ export function AdminReports() {
   const log = useDecisionLog();
   const check = useCheckReportsNow();
   const data = log.data;
-  const decisions = data?.decisions ?? [];
+  const decisions = useMemo(() => data?.decisions ?? [], [data]);
   const appeals = data?.humanAppeals ?? [];
   const locale = language === "ar" ? "ar-JO-u-nu-latn" : "en";
 
@@ -55,21 +55,24 @@ export function AdminReports() {
     before.setDate(now.getDate() - 1);
     return { today: localDay(now.toISOString()), yesterday: localDay(before.toISOString()) };
   });
-  const dayLabel = (iso: string) => {
-    const day = localDay(iso);
-    if (day === today) return t("decision.day.today");
-    if (day === yesterday) return t("decision.day.yesterday");
-    return new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long" }).format(
-      new Date(iso),
-    );
-  };
-  const days: { label: string; rows: Row[] }[] = [];
-  for (const d of decisions) {
-    const label = dayLabel(d.decidedAt);
-    const last = days[days.length - 1];
-    if (last?.label === label) last.rows.push(d);
-    else days.push({ label, rows: [d] });
-  }
+  // One heading per day; worked out again only when the list or the language changes.
+  const days = useMemo(() => {
+    const format = new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long" });
+    const label = (iso: string) => {
+      const day = localDay(iso);
+      if (day === today) return t("decision.day.today");
+      if (day === yesterday) return t("decision.day.yesterday");
+      return format.format(new Date(iso));
+    };
+    const out: { label: string; rows: Row[] }[] = [];
+    for (const d of decisions) {
+      const name = label(d.decidedAt);
+      const last = out[out.length - 1];
+      if (last?.label === name) last.rows.push(d);
+      else out.push({ label: name, rows: [d] });
+    }
+    return out;
+  }, [decisions, locale, t, today, yesterday]);
 
   return (
     <>
@@ -103,7 +106,7 @@ export function AdminReports() {
               </div>
               <div className="decisions__tile">
                 <dt>{t("decision.tile.waiting")}</dt>
-                <dd>{data.waiting.reports + data.waiting.appeals}</dd>
+                <dd>{data.waiting.total}</dd>
               </div>
             </dl>
             <div className="decisions__run">
@@ -277,6 +280,12 @@ function Emergency({ decisions }: { decisions: Row[] }) {
                 <span>{d.ownerName || t("decision.someone")}</span>
                 <span className="decision__time">{timeAgo(d.decidedAt, language)}</span>
               </p>
+              <p className="decision__rule">{t(`decision.rule.${d.rule}` as MessageKey)}</p>
+              {d.excerpt && (
+                <p className="decision__excerpt" dir="auto">
+                  {d.excerpt}
+                </p>
+              )}
               <button
                 type="button"
                 className="button button--outline button--small decision__undo"

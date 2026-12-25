@@ -363,7 +363,8 @@ export async function latestDecisions(
   const { results } = await env.MODERATION_DB.prepare(
     `SELECT ${DECISION_COLUMNS},
             COALESCE((SELECT s.excerpt FROM strikes s WHERE s.id = d.strike_id),
-                     (SELECT MAX(r.snippet) FROM reports r WHERE r.kind = d.kind AND r.target_id = d.target_id),
+                     (SELECT r.snippet FROM reports r WHERE r.kind = d.kind AND r.target_id = d.target_id
+                       ORDER BY r.created_at DESC LIMIT 1),
                      (SELECT a.text FROM appeals a WHERE a.id = d.target_id)) AS excerpt
        FROM decisions d ORDER BY d.decided_at DESC, d.rowid DESC LIMIT ?`,
   )
@@ -372,16 +373,16 @@ export async function latestDecisions(
   return results;
 }
 
-/** Decisions on reports since a time, and how many took something down (the admin page's tiles). */
+/** Decisions since a time (every kind, like the log's rows), and how many took something down. */
 export async function decidedSince(env: Env, since: string) {
   const row = await env.MODERATION_DB.prepare(
     `SELECT COUNT(*) AS decided, COALESCE(SUM(content = 'removed'), 0) AS removed, MAX(decided_at) AS last_at
-       FROM decisions WHERE source = 'report' AND decided_at >= ?`,
+       FROM decisions WHERE decided_at >= ?`,
   )
     .bind(since)
     .first<{ decided: number; removed: number; last_at: string | null }>();
   const last = await env.MODERATION_DB.prepare(
-    "SELECT MAX(decided_at) AS at FROM decisions WHERE by = 'ai'",
+    "SELECT decided_at AS at FROM decisions WHERE by = 'ai' ORDER BY decided_at DESC LIMIT 1",
   ).first<{ at: string | null }>();
   return { decided: row?.decided ?? 0, removed: row?.removed ?? 0, lastAiAt: last?.at ?? null };
 }

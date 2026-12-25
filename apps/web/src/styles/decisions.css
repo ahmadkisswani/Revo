@@ -231,11 +231,12 @@
   color: var(--muted);
   transition: transform 0.15s;
 }
-[dir="rtl"] .decisions__chevron {
-  transform: scaleX(-1);
-}
+/* "›" is mirrored by the text direction itself; open, it points down in both. */
 .decisions__emergency[open] .decisions__chevron {
   transform: rotate(90deg);
+}
+[dir="rtl"] .decisions__emergency[open] .decisions__chevron {
+  transform: rotate(-90deg);
 }
 .decisions__emergency[open] {
   display: grid;
