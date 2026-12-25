@@ -22,7 +22,7 @@ export const garageRoutes = new Hono<AppEnv>()
   )
   .post("/cars", rateLimit("WRITE_LIMITER", "car"), async (c) => {
     const input = await parseBody(c.req.raw, carInput);
-    await screen(c, input.nickname);
+    await screen(c, "car", input.make, input.model, input.nickname);
     const caller = callerOf(c);
     const { car, eventId } = await addCar(c.env, caller.accountId, input, caller.displayName);
     c.executionCtx.waitUntil(relayOutbox(c.env, "GARAGE_DB", [eventId]).catch(() => undefined));
@@ -31,7 +31,7 @@ export const garageRoutes = new Hono<AppEnv>()
   .get("/cars/:id", async (c) => c.json(await getCar(c.env, c.req.param("id"), callerOf(c).accountId)))
   .patch("/cars/:id", rateLimit("WRITE_LIMITER", "car"), async (c) => {
     const input = await parseBody(c.req.raw, updateCarInput);
-    await screen(c, input.nickname);
+    await screen(c, "car", input.make, input.model, input.nickname);
     return c.json(await updateCar(c.env, callerOf(c).accountId, c.req.param("id"), input));
   })
   .delete("/cars/:id", rateLimit("WRITE_LIMITER", "car"), async (c) => {
@@ -41,7 +41,7 @@ export const garageRoutes = new Hono<AppEnv>()
   /** The body is the image itself (already resized and stripped of location data by the app). */
   .put("/cars/:id/photo", rateLimit("WRITE_LIMITER", "photo"), async (c) => {
     const photo = await readPhoto(c.req.raw);
-    await screenPhotos(c, [photo]);
+    await screenPhotos(c, "car", [photo]);
     return c.json(await setPhoto(c.env, photoStore(c.env), callerOf(c).accountId, c.req.param("id"), photo));
   });
 

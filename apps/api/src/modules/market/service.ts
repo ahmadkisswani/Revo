@@ -310,20 +310,22 @@ async function findParticipantConversation(env: Env, id: string, me: string): Pr
   return row;
 }
 
-/** A buyer's message to a seller: starts the conversation the first time, continues it after. */
+/**
+ * A buyer's message to a seller: starts the conversation the first time, continues it after.
+ * The listing is read with `listingFor` first: blocked either way (ADR 0018, 0063) it looks like
+ * it doesn't exist (404), before "closed" or "your own" could tell of a block.
+ */
 export async function messageSeller(env: Env, caller: Caller, listingId: string, body: string) {
-  const listing = await findListingRow(env, listingId);
+  const listing = await listingFor(env, caller.accountId, listingId);
   if (listing.status !== "active")
     throw ApiError.conflict("This listing is closed", { listing: "listing.closed" });
-  if (listing.seller_id === caller.accountId) {
+  if (listing.seller.id === caller.accountId) {
     throw ApiError.conflict("This is your own listing", { listing: "listing.ownListing" });
   }
-  // Blocked either way: no messages (ADR 0018).
-  if (await blockedBetween(env, caller.accountId, listing.seller_id)) throw ApiError.blocked();
   await saveBuyerMessage(env, {
     listingId,
     buyer: { id: caller.accountId, name: caller.displayName },
-    seller: { id: listing.seller_id, name: listing.seller_name },
+    seller: listing.seller,
     body,
     at: nowIso(),
     conversationId: newId(),
@@ -533,6 +535,6 @@ export async function listingFor(env: Env, me: string, id: string): Promise<List
 /** Every text of a new listing that others will read (for the word checks). */
 export function listingTexts(input: ListingInput): (string | undefined)[] {
   return input.category === "part"
-    ? [input.title, input.description, input.fitsMake, input.fitsModel]
-    : [input.description];
+    ? [input.title, input.city, input.description, input.fitsMake, input.fitsModel]
+    : [input.city, input.description];
 }

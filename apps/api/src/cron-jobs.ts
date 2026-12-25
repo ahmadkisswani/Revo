@@ -15,20 +15,24 @@ export const refillTime = (deadline: number, now = Date.now()) =>
   Math.max(0, Math.min(TOPICS_REFILL_MAX_MS, deadline - now));
 
 /**
- * The 5-minute cron's jobs, in the order they run (ADR 0064). Events first, as people wait for
- * those. On the nightly run, retention and the account purge come right after: they run only
- * once a day, so a slow AI check or refill must never use up their time.
+ * Account purge runs on every run of hour 02 UTC (12 runs of up to 5 accounts), so it keeps up
+ * when many accounts are due. When none are, it is one read on a small index.
  */
-export function cronJobs(env: Env, nightly: boolean): CronJob[] {
+export const isPurgeRun = (scheduledTime: number) => new Date(scheduledTime).getUTCHours() === 2;
+
+/**
+ * The 5-minute cron's jobs, in the order they run (ADR 0064). Events first, as people wait for
+ * those. Retention (the nightly run only) and the account purge (hour 02) come right after, so a
+ * slow AI check or refill never uses up their time.
+ */
+export function cronJobs(env: Env, scheduledTime: number): CronJob[] {
   return [
     { name: "outbox relay", run: () => relayAllOutboxes(env) },
-    ...(nightly
-      ? [
-          // Keeps the databases small: removes data nobody needs any more (ADR 0028).
-          { name: "retention", run: () => runRetention(env) },
-          // Accounts whose 30-day wait is over are deleted for good (ADR 0043).
-          { name: "account purge", run: (deadline: number) => purgeDueAccounts(env, undefined, deadline) },
-        ]
+    // Keeps the databases small: removes data nobody needs any more (ADR 0028).
+    ...(isNightlyRun(scheduledTime) ? [{ name: "retention", run: () => runRetention(env) }] : []),
+    // Accounts whose 30-day wait is over are deleted for good (ADR 0043).
+    ...(isPurgeRun(scheduledTime)
+      ? [{ name: "account purge", run: (deadline: number) => purgeDueAccounts(env, undefined, deadline) }]
       : []),
     // The AI reads new reports and takes down what it is sure about (ADR 0046). The deadline is
     // passed now; the reports module stops between reports once it takes it (agreed signature
@@ -56,7 +60,7 @@ export class CronRunFailed extends Error {
  * earlier one fails; only at the end does the run reject, naming the failed jobs.
  */
 export async function runCron(env: Env, scheduledTime: number): Promise<CronResult[]> {
-  const results = await runInTurn(cronJobs(env, isNightlyRun(scheduledTime)), { budgetMs: CRON_BUDGET_MS });
+  const results = await runInTurn(cronJobs(env, scheduledTime), { budgetMs: CRON_BUDGET_MS });
   const failed = results.filter((r) => r.status === "failed").map((r) => r.name);
   if (failed.length) throw new CronRunFailed(failed);
   return results;

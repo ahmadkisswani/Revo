@@ -52,7 +52,7 @@ export const marketRoutes = new Hono<AppEnv>()
     const input = await parseBody(c.req.raw, listingInput);
     // Selling needs a birth year; asked once, here (ADR 0039).
     await requireBirthYear(c.env, callerOf(c).accountId);
-    await screen(c, ...listingTexts(input));
+    await screen(c, "listing", ...listingTexts(input));
     const listing = await createListing(c.env, callerOf(c), input);
     relaySoon(c, "MARKET_DB");
     return c.json(listing, 201);
@@ -74,7 +74,7 @@ export const marketRoutes = new Hono<AppEnv>()
   )
   .patch("/listings/:id", rateLimit("WRITE_LIMITER", "listing"), async (c) => {
     const input = await parseBody(c.req.raw, updateListingInput);
-    await screen(c, input.description);
+    await screen(c, "listing", input.city, input.description);
     const listing = await updateListing(c.env, callerOf(c).accountId, c.req.param("id"), input);
     relaySoon(c, "MARKET_DB");
     return c.json(listing);
@@ -86,7 +86,7 @@ export const marketRoutes = new Hono<AppEnv>()
   })
   .post("/listings/:id/messages", rateLimit("WRITE_LIMITER", "message"), async (c) => {
     const { body } = await parseBody(c.req.raw, messageInput);
-    await screen(c, body);
+    await screen(c, "message", body);
     const conversation = await messageSeller(c.env, callerOf(c), c.req.param("id"), body);
     // The seller's open app windows show it at once.
     c.executionCtx.waitUntil(
@@ -96,7 +96,7 @@ export const marketRoutes = new Hono<AppEnv>()
   })
   .post("/listings/:id/photos", rateLimit("WRITE_LIMITER", "photo"), async (c) => {
     const photo = await readPhoto(c.req.raw);
-    await screenPhotos(c, [photo]);
+    await screenPhotos(c, "listing", [photo]);
     return c.json(
       await addListingPhoto(c.env, photoStore(c.env), callerOf(c).accountId, c.req.param("id"), photo),
       201,
@@ -122,7 +122,7 @@ export const marketRoutes = new Hono<AppEnv>()
   )
   .post("/conversations/:id/messages", rateLimit("WRITE_LIMITER", "message"), async (c) => {
     const { body } = await parseBody(c.req.raw, messageInput);
-    await screen(c, body);
+    await screen(c, "message", body);
     const { message, recipientId } = await reply(c.env, callerOf(c), c.req.param("id"), body);
     c.executionCtx.waitUntil(
       signal(c.env, recipientId, { type: "message", conversationId: c.req.param("id") }),
