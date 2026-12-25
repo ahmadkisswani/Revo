@@ -4,8 +4,10 @@ import { prepareForUpload } from "../lib/image";
 import { Icon } from "./Icon";
 
 /**
- * A group's photo. With `onPick` (owner and moderators), tapping it opens the photo
- * picker and a small pencil shows it can be changed (ADR 0030).
+ * A group's photo: a fixed rounded square, the photo always cropped to fill it (styles:
+ * .group-row__pic). With `onPick` (owner and moderators), tapping it opens the photo picker and
+ * a small camera shows it changes the photo; editing the group itself is the pencil in the top bar
+ * (ADR 0030).
  */
 export function GroupPhoto({
   url,
@@ -42,7 +44,7 @@ export function GroupPhoto({
     >
       {picture}
       <span className="me-profile__badge" aria-hidden="true">
-        <Icon name="edit" size={14} />
+        <Icon name="camera" size={14} />
       </span>
       <input
         type="file"
