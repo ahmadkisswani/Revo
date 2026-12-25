@@ -1265,6 +1265,31 @@ export function carLabel(car: { year: number; make: string; model: string }): st
   return `\u2068${carName(car)}\u2069`;
 }
 
+// ---------------------------------------------------------------- live signals (ADR 0029, 0069)
+
+/**
+ * Parts of the app's saved data that one of your own changes touched. Sent to your other open
+ * windows and devices after a change, so they refresh just those parts.
+ */
+export type SyncArea =
+  "posts" | "people" | "avatar" | "garage" | "market" | "groups" | "chats" | "alerts" | "foryou" | "session";
+
+/**
+ * What the live connection (GET /api/v1/live) tells an open app. Small on purpose: it says what
+ * changed, the app then asks for it with its normal requests. Nothing private travels in it.
+ */
+export type LiveSignal =
+  | { type: "alert"; postId?: string }
+  | { type: "message"; conversationId: string }
+  | { type: "chat"; chatId: string }
+  /** You changed something in another window or device. */
+  | { type: "sync"; areas: SyncArea[] }
+  /** You blocked this person (in another window or device): remove what is shown of theirs. */
+  | { type: "blocked"; accountId: string };
+
+/** Sent on writes by the web app; the live connection then skips the window that made the change. */
+export const TAB_HEADER = "X-Revo-Tab";
+
 // ---------------------------------------------------------------- public links (ADR 0073)
 
 /**

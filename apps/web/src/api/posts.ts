@@ -8,6 +8,7 @@ import {
   type QueryClient,
 } from "@tanstack/react-query";
 import { api, upload } from "./client";
+import { forgetPhotos } from "./photo-cache";
 
 const FEED_KEY = ["posts", "feed"] as const;
 
@@ -80,7 +81,11 @@ export function useDeletePost(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => api<void>("DELETE", `/posts/${id}`),
-    onSuccess: () => Promise.all(POST_LISTS.map((queryKey) => queryClient.invalidateQueries({ queryKey }))),
+    onSuccess: () => {
+      // Gone at once from every list and from the saved photos, then the lists refresh.
+      forgetPhotos(removePosts(queryClient, (post) => post.id === id));
+      return Promise.all(POST_LISTS.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+    },
   });
 }
 
@@ -99,6 +104,36 @@ export function patchPost(queryClient: QueryClient, id: string, change: (post: P
       };
     });
   queryClient.setQueryData<Post>(postKey(id), (post) => (post ? change(post) : post));
+}
+
+/**
+ * Takes posts out of every cached list and drops their own pages (deleted, taken down, or by
+ * someone just blocked). Returns the photo links of what was removed, so the saved photos can
+ * be dropped too (ADR 0069).
+ */
+export function removePosts(queryClient: QueryClient, match: (post: Post) => boolean): string[] {
+  const photos: string[] = [];
+  const gone = (post: Post) => {
+    if (!match(post)) return false;
+    photos.push(...post.photoUrls);
+    return true;
+  };
+  for (const queryKey of POST_LISTS)
+    queryClient.setQueriesData<InfiniteData<PostPage>>({ queryKey }, (data) => {
+      if (!data || !("pages" in data) || !Array.isArray(data.pages) || !data.pages[0]?.items) return data;
+      if (!data.pages.some((page) => page.items.some(match))) return data;
+      return {
+        ...data,
+        pages: data.pages.map((page) => ({ ...page, items: page.items.filter((p) => !gone(p)) })),
+      };
+    });
+  for (const query of queryClient.getQueryCache().findAll({ queryKey: ["posts", "post"] })) {
+    const post = query.state.data as Post | undefined;
+    // A page that is open keeps showing until it is left (it would only ask again and fail).
+    if (post && gone(post) && query.getObserversCount() === 0)
+      queryClient.removeQueries({ queryKey: query.queryKey, exact: true });
+  }
+  return [...new Set(photos)];
 }
 
 /**

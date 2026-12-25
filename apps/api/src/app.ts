@@ -21,6 +21,8 @@ import { publicRoutes } from "./modules/public/routes";
 import { searchRoutes } from "./modules/search/routes";
 import { csrfGuard, errorHandler, requestContext } from "./middleware/security";
 import { guardWrites, loadCaller } from "./middleware/session";
+import { conditionalGet } from "./middleware/conditional-get";
+import { liveSync } from "./middleware/live-sync";
 
 export const app = new Hono<AppEnv>().basePath("/api/v1");
 
@@ -55,7 +57,8 @@ app.post("/csp-report", async (c) => {
   return c.body(null, 204);
 });
 
-app.use(requestContext, requestMetrics, csrfGuard, loadCaller, guardWrites);
+// liveSync tells your other windows what you changed; conditionalGet makes refreshes cheap (ADR 0069).
+app.use(requestContext, requestMetrics, csrfGuard, loadCaller, guardWrites, liveSync, conditionalGet);
 app.onError(errorHandler);
 app.notFound((c) => {
   const error = ApiError.notFound("No such endpoint");

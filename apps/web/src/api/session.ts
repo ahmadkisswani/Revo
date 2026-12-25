@@ -8,6 +8,7 @@ import type {
 } from "@revo/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiRequestError, api } from "./client";
+import { forgetCache } from "./persist";
 
 export const SESSION_KEY = ["session"] as const;
 
@@ -50,6 +51,8 @@ export function useSignOut() {
   return useMutation({
     mutationFn: () => api<void>("POST", "/auth/sign-out"),
     onSettled: () => {
+      // Nothing of this person stays on the phone: saved data, saved photos, other tabs (ADR 0069).
+      void forgetCache(queryClient);
       queryClient.clear();
       queryClient.setQueryData(SESSION_KEY, null);
     },
