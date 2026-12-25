@@ -98,6 +98,32 @@ describe("cron jobs", () => {
     expect(report.map((r) => r.status)).toEqual(["ok", "skipped"]);
   });
 
+  it("ends with one summary line, an error when a job failed", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const info = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    await runInTurn([{ name: "fine", run: async () => undefined }], { budgetMs: 60_000 });
+    expect(JSON.parse(String(info.mock.calls.at(-1)?.[0]))).toMatchObject({
+      level: "info",
+      message: "cron run done",
+      ok: ["fine"],
+      failed: [],
+      skipped: [],
+    });
+    await runInTurn(
+      [
+        { name: "broken", run: async () => Promise.reject(new Error("x")) },
+        { name: "fine", run: async () => undefined },
+      ],
+      { budgetMs: 60_000 },
+    );
+    expect(JSON.parse(String(error.mock.calls.at(-1)?.[0]))).toMatchObject({
+      level: "error",
+      message: "cron run done",
+      ok: ["fine"],
+      failed: ["broken"],
+    });
+  });
+
   it("gives each job the time left, so long jobs can stop early", async () => {
     let clock = 1_000;
     let deadline = 0;

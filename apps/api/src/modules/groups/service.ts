@@ -223,7 +223,12 @@ export async function leaveGroup(env: Env, me: string, id: string): Promise<void
   await deleteMember(env, id, me, isActive(m));
 }
 
-/** Members (active ones for everyone who can read; moderators also see requests, invites, bans). */
+/**
+ * Members (active ones for everyone who can read; moderators also see requests, invites, bans).
+ * For members who aren't moderators, people with a block with `me` (either way) are left out
+ * (ADR 0063). Moderators see everyone, so a moderator who blocked a troll can still remove, ban,
+ * approve, reject or unban them.
+ */
 export async function listMembers(
   env: Env,
   me: string,
@@ -234,7 +239,11 @@ export async function listMembers(
   const m = await membership(env, id, me);
   if (which !== "active" && !isMod(m)) throw ApiError.notFound("No such group");
   if (row.visibility === "private" && !isActive(m)) throw ApiError.notFound("No such group");
-  const results = await memberRowsOf(env, id, which);
+  const [rows, blocked] = await Promise.all([
+    memberRowsOf(env, id, which),
+    isMod(m) ? new Set<string>() : blockedSet(env, me),
+  ]);
+  const results = rows.filter((r) => !blocked.has(r.account_id));
   const ids = results.map((r) => r.account_id);
   const [avatars, names] = await Promise.all([avatarUrls(env, ids), displayNames(env, ids)]);
   return results.map((r) => ({

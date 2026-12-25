@@ -426,14 +426,20 @@ export async function removeListingPhoto(
 
 // ---------------------------------------------------------------- search (ADR 0017)
 
-/** Active listings by id for search results, in the given order. */
+/**
+ * Active listings by id for search results, in the given order. With `me`, listings of sellers
+ * with a block with `me` (either way) are left out (ADR 0063).
+ */
 export async function listingsByIds(env: Env, ids: string[], me: string | null = null): Promise<Listing[]> {
   if (ids.length === 0) return [];
-  const results = await activeListingRowsByIds(env, ids);
+  const [results, blocked] = await Promise.all([
+    activeListingRowsByIds(env, ids),
+    me ? blockedSet(env, me) : new Set<string>(),
+  ]);
   const byId = new Map(results.map((row) => [row.id, row]));
   return toListings(
     env,
-    ids.flatMap((id) => byId.get(id) ?? []),
+    ids.flatMap((id) => byId.get(id) ?? []).filter((row) => !blocked.has(row.seller_id)),
     me,
   );
 }
@@ -462,18 +468,28 @@ export async function listingSearchDocs(env: Env, after: string | null, limit: n
 
 // ---------------------------------------------------------------- saved (bookmarks)
 
-/** Save or unsave a listing that exists and is shown. Private to me. */
+/**
+ * Save or unsave a listing that exists and is shown to me. Private to me. With a block between
+ * me and the seller (either way) it is 404, as on the listing page (ADR 0063).
+ */
 export async function setListingSaved(env: Env, me: string, id: string, saved: boolean) {
-  await getListing(env, id);
+  await listingFor(env, me, id);
   const at = nowIso();
   await (saved ? saveListingFor(env, me, id, at) : unsaveListingFor(env, me, id));
   return { savedByMe: saved };
 }
 
-/** My saved listings that are still for sale, newest saved first. */
+/**
+ * My saved listings that are still for sale, newest saved first. A listing whose seller has a
+ * block with me (either way) is left out, as its page is 404; unblocking brings it back.
+ */
 export async function savedListings(env: Env, me: string): Promise<Listing[]> {
-  const results = await savedActiveListingRows(env, me);
-  return toListings(env, results, me);
+  const [results, blocked] = await Promise.all([savedActiveListingRows(env, me), blockedSet(env, me)]);
+  return toListings(
+    env,
+    results.filter((row) => !blocked.has(row.seller_id)),
+    me,
+  );
 }
 
 // ---------------------------------------------------------------- what each person sees

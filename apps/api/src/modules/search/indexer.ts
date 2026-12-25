@@ -29,6 +29,44 @@ export async function reindex(env: Env, kind: SearchKind, id: string): Promise<v
 }
 
 /**
+ * A deleted account leaves search: its posts and listings in one call per kind (`removeMany`),
+ * then the person and their taste and interests. One call at a time, never one per item (ADR
+ * 0064). Each step is tried even if one before it failed; failures are logged, not thrown, so the
+ * account erase goes on.
+ */
+export async function removeAccountFromSearch(
+  env: Env,
+  accountId: string,
+  postIds: string[],
+  listingIds: string[],
+): Promise<void> {
+  const steps: [string, () => Promise<unknown>][] = [
+    ["posts", () => (postIds.length ? env.SEARCH.removeMany("post", postIds) : Promise.resolve())],
+    [
+      "listings",
+      () => (listingIds.length ? env.SEARCH.removeMany("listing", listingIds) : Promise.resolve()),
+    ],
+    ["person", () => env.SEARCH.remove("person", accountId)],
+    ["taste", () => env.SEARCH.forget(accountId)],
+  ];
+  for (const [part, step] of steps) {
+    try {
+      await step();
+    } catch (error) {
+      console.error(
+        JSON.stringify({
+          level: "error",
+          message: "search removal failed",
+          part,
+          accountId,
+          error: String(error),
+        }),
+      );
+    }
+  }
+}
+
+/**
  * Things per page and pages per kind per cron run. Small on purpose: each page is one batch
  * on the search database, and the cron must not crowd D1 (P1-3, ADR 0064).
  */

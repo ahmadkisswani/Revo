@@ -9,7 +9,7 @@ import { ApiError } from "../../lib/errors";
 import { listChats, shareTo } from "../chats/service";
 import { sameCarOwners } from "../garage/public";
 import { assertCanPost, groupsICanPostIn, groupVisibility } from "../groups/service";
-import { getListing } from "../market/service";
+import { listingFor } from "../market/service";
 import { avatarUrls, blockedSet, listFollows, searchPeople } from "../people/service";
 import { getPost } from "../posts/service";
 import { alreadySharedInto, createSharedPost, sharedPostsSince } from "../posts/shared";
@@ -25,7 +25,8 @@ const SHEET_PEOPLE = 24;
  */
 async function keptInGroup(env: Env, me: string, kind: "post" | "listing", id: string) {
   if (kind === "listing") {
-    await getListing(env, id);
+    // With a block between me and the seller (either way), the listing looks missing (ADR 0063).
+    await listingFor(env, me, id);
     return null;
   }
   const post = await getPost(env, id, me);

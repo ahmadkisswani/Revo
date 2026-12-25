@@ -1,7 +1,8 @@
 /**
  * The 5-minute cron runs its jobs one after another, never all at the same moment: many
  * queries reaching one D1 database together made it fail with "D1 DB is overloaded" (P1-3,
- * ADR 0064). A job that fails is logged by name and the next job still runs.
+ * ADR 0064). A job that fails is logged by name and the next job still runs; the run ends with
+ * one summary line. `runInTurn` itself never rejects: the caller decides (see cron-jobs.ts).
  */
 
 export interface CronJob {
@@ -59,5 +60,23 @@ export async function runInTurn(jobs: CronJob[], options: CronOptions): Promise<
       );
     }
   }
+  summarize(results, now() - (deadline - options.budgetMs));
   return results;
+}
+
+/** One line per run, so a log search shows at a glance what ran, what failed and what waited. */
+function summarize(results: CronResult[], ms: number): void {
+  const named = (status: CronResult["status"]) =>
+    results.filter((r) => r.status === status).map((r) => r.name);
+  const failed = named("failed");
+  const line = JSON.stringify({
+    level: failed.length ? "error" : "info",
+    message: "cron run done",
+    ok: named("ok"),
+    failed,
+    skipped: named("skipped"),
+    ms,
+  });
+  if (failed.length) console.error(line);
+  else console.log(line);
 }
