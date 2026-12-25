@@ -1076,4 +1076,7 @@ export const ar: Record<MessageKey, string> = {
   "links.signUp":
     "اسمح لمن ليس لديهم Revo بفتح المنشورات والإعلانات التي أشاركها (الاسم والسيارات والمنشورات فقط)، إلى أن أوقف ذلك من الإعدادات.",
   "links.since": "حُفظ اختيارك في {date}.",
+  "comments.deleteSure": "حذف هذا التعليق؟",
+  "posts.deleteSure": "حذف هذا المنشور؟ لا يمكن التراجع عن ذلك.",
+  "comments.more": "خيارات أخرى لتعليق {name}",
 };
