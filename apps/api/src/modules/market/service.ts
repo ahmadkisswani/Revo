@@ -468,9 +468,12 @@ export async function listingSearchDocs(env: Env, after: string | null, limit: n
 
 // ---------------------------------------------------------------- saved (bookmarks)
 
-/** Save or unsave a listing that exists and is shown. Private to me. */
+/**
+ * Save or unsave a listing that exists and is shown to me. Private to me. With a block between
+ * me and the seller (either way) it is 404, as on the listing page (ADR 0063).
+ */
 export async function setListingSaved(env: Env, me: string, id: string, saved: boolean) {
-  await getListing(env, id);
+  await listingFor(env, me, id);
   const at = nowIso();
   await (saved ? saveListingFor(env, me, id, at) : unsaveListingFor(env, me, id));
   return { savedByMe: saved };
