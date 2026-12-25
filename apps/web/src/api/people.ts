@@ -9,7 +9,8 @@ import type {
 } from "@revo/contracts";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Note } from "@revo/contracts";
-import { bumpAvatar } from "../components/Avatar";
+import { bumpAvatar } from "./avatars";
+import { purgePerson } from "./live-cache";
 import { ApiRequestError, api, upload } from "./client";
 import { SESSION_KEY } from "./session";
 
@@ -117,6 +118,8 @@ export function useToggleBlock(id: string) {
           : profile,
       );
       void queryClient.invalidateQueries({ queryKey: BLOCKED_KEY });
+      // Their posts and photos leave this phone's saved data at once (ADR 0069).
+      if (blockedByMe) purgePerson(queryClient, id);
       setTimeout(() => queryClient.invalidateQueries({ queryKey: ["posts"] }), 1500);
     },
   });

@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import react from "@vitejs/plugin-react";
 import type { Plugin } from "vite";
 import { defineConfig } from "vitest/config";
@@ -16,9 +18,20 @@ function buildVersion(): Plugin {
   };
 }
 
+/**
+ * The version of the data the app saves on the phone (ADR 0069): a hash of the shared API shapes
+ * plus a number to raise by hand when the app reads saved data differently. Saved data from
+ * another version is dropped. Not the build id, so a normal deploy keeps everyone's saved feed.
+ */
+const CACHE_FORMAT = 1;
+const DATA_VERSION = `${CACHE_FORMAT}-${createHash("sha256")
+  .update(readFileSync(new URL("../../packages/contracts/src/index.ts", import.meta.url)))
+  .digest("hex")
+  .slice(0, 12)}`;
+
 export default defineConfig({
   plugins: [react(), buildVersion()],
-  define: { __REVO_BUILD__: JSON.stringify(BUILD_ID) },
+  define: { __REVO_BUILD__: JSON.stringify(BUILD_ID), __REVO_DATA__: JSON.stringify(DATA_VERSION) },
   server: {
     port: 5173,
     // In development the API Worker runs on 8787 (npm run dev:api).

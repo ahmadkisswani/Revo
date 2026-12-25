@@ -1,20 +1,6 @@
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
+import { useAvatarVersion } from "../api/avatars";
 import { smallPhoto } from "../lib/photos";
-
-/**
- * After someone changes their own picture, their avatar links get a new version number, so the
- * new face shows at once instead of after the 5-minute cache. Others see it within 5 minutes.
- */
-const versions = new Map<string, number>();
-const listeners = new Set<() => void>();
-export function bumpAvatar(accountId: string) {
-  versions.set(accountId, Date.now());
-  listeners.forEach((listener) => listener());
-}
-const subscribe = (listener: () => void) => {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-};
 
 /** A person's profile picture, or the first letter of their name when they have none. */
 export function Avatar({
@@ -32,7 +18,7 @@ export function Avatar({
    */
   url?: string | null;
 }) {
-  const version = useSyncExternalStore(subscribe, () => (id ? versions.get(id) : undefined));
+  const version = useAvatarVersion(id);
   const [failed, setFailed] = useState<{ src: string; tries: number } | null>(null);
   // Your own new picture (version set) always comes from the lookup, so it shows at once.
   const known = url !== undefined && !version;

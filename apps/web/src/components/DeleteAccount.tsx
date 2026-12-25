@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { api, ApiRequestError } from "../api/client";
+import { forgetCache } from "../api/persist";
 import { useSession } from "../api/session";
 import { useI18n } from "../i18n";
 import { CodeField } from "./CodeField";
@@ -19,6 +20,8 @@ export function DeleteAccount() {
   const send = useMutation({ mutationFn: () => api<{ sent: boolean }>("POST", "/auth/delete/code") });
   const confirm = useMutation({
     mutationFn: (code: string) => api<{ deleteAfter: string }>("POST", "/auth/delete", { code }),
+    // Signed out everywhere: nothing of the account stays saved on this phone (ADR 0069).
+    onSuccess: () => forgetCache(queryClient),
   });
 
   const ask = () => {

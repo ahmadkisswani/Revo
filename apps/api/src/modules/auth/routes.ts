@@ -62,6 +62,13 @@ const credentialBody = z.object({
   }),
 });
 
+/**
+ * Signing out (or deleting the account) tells the browser to drop the API answers it kept for
+ * cheap refreshes (ADR 0069). Only the HTTP cache: the app clears its own saved data itself, and
+ * the saved app files stay so Revo still opens offline.
+ */
+const CLEAR_CACHE = '"cache"';
+
 export const authRoutes = new Hono<AppEnv>()
   .post("/sign-up", rateLimit("AUTH_LIMITER", "sign-up"), async (c) => {
     const input = await parseBody(c.req.raw, signUpInput);
@@ -165,6 +172,7 @@ export const authRoutes = new Hono<AppEnv>()
     const { code } = await parseBody(c.req.raw, verifyEmailInput);
     const deleteAfter = await confirmDeletion(c.env, callerOf(c).accountId, code);
     c.header("Set-Cookie", clearSessionCookie(isSecure(c.req.url)));
+    c.header("Clear-Site-Data", CLEAR_CACHE);
     return c.json({ deleteAfter });
   })
   .get("/passkeys", requireCaller, async (c) => c.json(await listPasskeys(c.env, callerOf(c).accountId)))
@@ -193,6 +201,7 @@ export const authRoutes = new Hono<AppEnv>()
     const caller = c.get("caller");
     if (caller) await revokeSession(c.env, caller.sessionId);
     c.header("Set-Cookie", clearSessionCookie(isSecure(c.req.url)));
+    c.header("Clear-Site-Data", CLEAR_CACHE);
     return c.body(null, 204);
   })
   .get("/session", requireCaller, async (c) => c.json(await currentSessionUser(c.env, callerOf(c))));
