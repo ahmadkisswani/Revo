@@ -35,7 +35,8 @@ export function cronJobs(env: Env, scheduledTime: number): CronJob[] {
       ? [{ name: "account purge", run: (deadline: number) => purgeDueAccounts(env, undefined, deadline) }]
       : []),
     // The AI decides reports and answers appeals (ADR 0067); it stops between items at the deadline.
-    { name: "AI report check", run: (deadline: number) => checkReported(env, deadline) },
+    // Not retried: the next run picks up anything left (each decision is written once).
+    { name: "AI report check", retry: false, run: (deadline: number) => checkReported(env, deadline) },
     // Gives older posts their Explore topics, a few at a time (ADR 0060).
     { name: "post topics refill", run: (deadline: number) => refillPostTopics(env, refillTime(deadline)) },
     // Fills the search index from what already exists, then gives vectors to what waits.

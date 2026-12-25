@@ -913,6 +913,29 @@ export const reportInput = z.object({
 });
 export type ReportInput = z.infer<typeof reportInput>;
 
+export interface ReportGroup {
+  kind: (typeof REPORT_KINDS)[number];
+  targetId: string;
+  parentId: string | null;
+  ownerId: string;
+  snippet: string;
+  count: number;
+  reasons: string[];
+  firstAt: string;
+  notes: string;
+  /** What the AI check said (ADR 0046); null until it has looked. */
+  ai: { verdict: "flagged" | "clean"; flags: string[] } | null;
+}
+
+export interface AppealItem {
+  id: string;
+  accountId: string;
+  text: string;
+  createdAt: string;
+  suspendedUntil: string | null;
+  strikes: number;
+}
+
 /** Phone notifications (ADR 0032). */
 export const PUSH_KINDS = [
   "like",
@@ -1221,6 +1244,21 @@ export interface AlertSectionPage {
    * newest 1,000, ADR 0058). False on other pages.
    */
   moreHistory: boolean;
+}
+
+/** A car's name in plain words, always year, make, model ("2022 Toyota GR86"), in every language. */
+export function carName(car: { year: number; make: string; model: string }): string {
+  return `${car.year} ${car.make.trim()} ${car.model.trim()}`;
+}
+
+/**
+ * `carName` wrapped in the invisible Unicode isolate marks U+2068 … U+2069, for plain-text places
+ * that can't hold a `<bdi>` (a `<select>` option): in Arabic text the year can't jump to the end
+ * ("Toyota GR86 2022"). Where markup is possible, draw `carName` inside a `<bdi>` instead, so copying
+ * the name gives plain words. For screens only: store and search the plain words (ADR 0071).
+ */
+export function carLabel(car: { year: number; make: string; model: string }): string {
+  return `\u2068${carName(car)}\u2069`;
 }
 
 /** One decision of the AI on a report or an appeal, or a super admin's emergency action (ADR 0067). */

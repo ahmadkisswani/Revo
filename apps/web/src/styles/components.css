@@ -7,10 +7,10 @@
   min-height: var(--tap);
   padding-inline: var(--space-5);
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: var(--radius-m);
   background: transparent;
   font-weight: 700;
-  font-size: 16px;
+  font-size: var(--text-base);
   text-decoration: none;
   color: var(--ink);
   cursor: pointer;
@@ -39,7 +39,7 @@
 }
 .field__label {
   font-weight: 700;
-  font-size: 15px;
+  font-size: var(--text-m);
 }
 .field__control {
   position: relative;
@@ -49,9 +49,9 @@
   min-height: 52px;
   padding: var(--space-3) var(--space-4);
   border: 2px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: var(--radius-m);
   background: var(--paper-raised);
-  font-size: 17px;
+  font-size: var(--text-l);
 }
 .field__input:focus {
   border-color: var(--ink);
@@ -70,16 +70,16 @@
   border: 0;
   background: none;
   font-weight: 700;
-  font-size: 14px;
+  font-size: var(--text-m);
   color: var(--muted);
   cursor: pointer;
 }
 .field__hint {
-  font-size: 14px;
+  font-size: var(--text-m);
   color: var(--muted);
 }
 .field__error {
-  font-size: 14px;
+  font-size: var(--text-m);
   font-weight: 600;
   color: var(--danger);
 }
@@ -87,7 +87,7 @@
 .notice {
   padding: var(--space-3) var(--space-4);
   border-inline-start: 4px solid var(--danger);
-  background: #f6dfda;
+  background: var(--danger-soft);
   font-weight: 600;
 }
 
@@ -115,7 +115,7 @@
   min-height: 60px;
   padding-top: var(--space-2);
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-xs);
   font-weight: 700;
   text-decoration: none;
 }
@@ -137,24 +137,45 @@
 .wordmark {
   font-stretch: 125%;
   font-weight: 900;
-  font-size: 22px;
-  letter-spacing: 0.04em;
+  font-size: var(--text-xl);
+  letter-spacing: var(--tracking-wide);
   color: var(--ink);
   text-decoration: none;
 }
 
+/* Empty lists: one pattern everywhere (EmptyState.tsx): an orange icon in a round badge, a
+   title, a line of text, at most one action. Centred, like the garage and inbox. */
 .empty {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  align-items: center;
+  gap: var(--space-3);
   padding: var(--space-6) var(--space-5);
+  text-align: center;
+}
+.empty > svg,
+.empty__icon {
+  color: var(--signal);
+}
+.empty__icon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: var(--radius-pill);
+  background: var(--paper-raised);
+  border: 1px solid var(--line);
 }
 .empty__title {
-  font-size: 26px;
+  font-size: var(--text-xl);
+  line-height: var(--leading-tight);
 }
 .empty__text {
   color: var(--ink-soft);
   max-width: 34ch;
+}
+.empty .button {
+  margin-top: var(--space-2);
 }
 
 .page {
@@ -171,7 +192,7 @@
 }
 
 .topbar__title {
-  font-size: 20px;
+  font-size: var(--text-xl);
 }
 
 .stack {
@@ -195,21 +216,21 @@
   gap: var(--space-4);
   padding: var(--space-4);
   border: 2px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: var(--radius-m);
   background: var(--paper-raised);
 }
 .panel__title {
-  font-size: 18px;
+  font-size: var(--text-l);
 }
 
 .field__input--area {
   min-height: 96px;
   resize: vertical;
-  line-height: 1.45;
+  line-height: var(--leading-body);
 }
 
 .me__name {
-  font-size: 28px;
+  font-size: var(--text-2xl);
 }
 .me__handle {
   color: var(--muted);
@@ -221,7 +242,7 @@
   display: inline-grid;
   grid-template-columns: 1fr 1fr;
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: var(--radius-m);
   overflow: hidden;
 }
 .lang__option {
@@ -237,11 +258,11 @@
   color: var(--paper);
 }
 .lang--compact {
-  border-color: #5a5d63;
+  border-color: var(--line-strong);
 }
 .lang--compact .lang__option {
   min-height: 36px;
-  font-size: 14px;
+  font-size: var(--text-m);
   color: var(--paper);
 }
 .lang--compact .lang__option[aria-pressed="true"] {
@@ -266,7 +287,7 @@
   gap: var(--space-3);
 }
 .section-head__title {
-  font-size: 26px;
+  font-size: var(--text-2xl);
 }
 
 /* Garage cards: the photo is the hero, the words sit under it. */
@@ -277,7 +298,7 @@
 .car-card {
   display: block;
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: var(--radius-m);
   background: var(--paper-raised);
   color: var(--ink);
   text-decoration: none;
@@ -300,16 +321,16 @@
   border-top: 4px solid var(--signal);
 }
 .car-card__nickname {
-  font-size: 14px;
+  font-size: var(--text-m);
   font-weight: 700;
   color: var(--signal-ink);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: var(--tracking-wide);
 }
 .car-card__title {
-  font-stretch: 112%;
+  font-stretch: var(--car-stretch);
   font-weight: 800;
-  font-size: 20px;
+  font-size: var(--text-xl);
 }
 
 .car-hero {
@@ -325,7 +346,8 @@
   object-fit: cover;
 }
 .car-page__title {
-  font-size: 30px;
+  font-stretch: var(--car-stretch);
+  font-size: var(--text-2xl);
 }
 
 .photo-picker {
@@ -333,7 +355,7 @@
   place-items: center;
   aspect-ratio: 16 / 10;
   border: 2px dashed var(--ink-soft);
-  border-radius: var(--radius);
+  border-radius: var(--radius-m);
   background: var(--paper-raised);
   cursor: pointer;
   overflow: hidden;
@@ -353,7 +375,7 @@
 
 .vin {
   border: 2px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: var(--radius-m);
   padding: var(--space-3) var(--space-4);
 }
 .vin summary {
@@ -376,7 +398,7 @@
 .button--danger {
   background: var(--danger);
   border-color: var(--danger);
-  color: #fff;
+  color: var(--on-danger);
 }
 
 .skeleton {
@@ -406,17 +428,17 @@
   width: 100%;
   min-height: var(--tap);
   padding-inline: 12px;
-  border: 1px solid #747775;
-  border-radius: var(--radius);
-  background: #ffffff;
-  color: #1f1f1f;
+  border: 1px solid var(--google-line);
+  border-radius: var(--radius-m);
+  background: var(--fixed-white);
+  color: var(--google-ink);
   font-family:
     Roboto,
     "Segoe UI",
     system-ui,
     -apple-system,
     sans-serif;
-  font-size: 15px;
+  font-size: var(--text-m);
   font-weight: 500;
   letter-spacing: 0.25px;
   cursor: pointer;
@@ -425,8 +447,8 @@
   font-family: "IBM Plex Sans Arabic", Roboto, system-ui, sans-serif;
 }
 .button--google:hover {
-  background: #f8f9fa;
-  border-color: #747775;
+  background: var(--google-hover);
+  border-color: var(--google-line);
 }
 .button--google:focus-visible {
   outline: 3px solid var(--focus);
@@ -444,7 +466,7 @@
   align-items: center;
   gap: var(--space-3);
   color: var(--muted);
-  font-size: 14px;
+  font-size: var(--text-m);
 }
 .divider::before,
 .divider::after {
@@ -466,7 +488,7 @@
   gap: var(--space-3);
   padding: var(--space-3);
   border: 2px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: var(--radius-m);
   background: var(--paper);
 }
 .passkey__text {
@@ -477,7 +499,7 @@
 }
 .passkey__text span {
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--text-s);
 }
 .nudge {
   display: flex;
@@ -486,16 +508,16 @@
   padding: var(--space-4);
   border: 1px solid var(--line);
   border-inline-start: 6px solid var(--signal);
-  border-radius: var(--radius);
+  border-radius: var(--radius-m);
   background: var(--paper-raised);
 }
 .nudge__title {
-  font-size: 18px;
+  font-size: var(--text-l);
 }
 
 /* Email code screens (confirm email, forgot password). */
 .field__input[autocomplete="one-time-code"] {
-  font-size: 24px;
+  font-size: var(--text-xl);
   font-weight: 700;
   letter-spacing: 0.4em;
   text-align: center;
@@ -557,7 +579,7 @@
 }
 .offline h1 {
   margin: 0;
-  font-size: 24px;
+  font-size: var(--text-xl);
 }
 .offline p {
   max-width: 30em;
@@ -578,7 +600,7 @@
   flex: none;
   width: 6px;
   height: 6px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--ink-soft);
 }
 .about-you__gender {
@@ -592,12 +614,12 @@
   margin-top: var(--space-4);
   padding: var(--space-4);
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: var(--radius-l);
   background: var(--paper-raised);
 }
 .complete-profile h2 {
   margin: 0 0 4px;
-  font-size: 1rem;
+  font-size: var(--text-base);
 }
 .complete-profile p {
   margin: 0;
@@ -615,13 +637,13 @@
   margin-top: var(--space-4);
   padding: var(--space-3) var(--space-4);
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: var(--radius-l);
   background: var(--paper-raised);
 }
 .google-photo__img {
   width: 48px;
   height: 48px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   object-fit: cover;
 }
 .google-photo__text {
@@ -643,9 +665,9 @@
   margin-inline: auto;
   padding: 10px 10px 10px 16px;
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: var(--radius-l);
   background: var(--paper-raised);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.4);
+  box-shadow: var(--shadow-1);
 }
 
 /* The phone's autofill must not paint inputs yellow on the dark theme. */
@@ -670,11 +692,12 @@ body::before {
   pointer-events: none;
 }
 
-/* Floating tab bar on phones (like Instagram): a rounded glass pill above the content, icons
-   only (names stay for screen readers), the current tab in its own pill. Hidden inside a
-   conversation. Everything pinned to the bottom sits above it via --tabbar-space. */
+/* Tab bar on phones (ADR 0072): a solid bar across the bottom, no glass, so nothing shows
+   through it. Each tab has its icon and a short name; the current tab is orange with a short
+   bar on top. Hidden inside a conversation and on form screens (shell--no-tabs), so forms get
+   the whole screen. Everything pinned to the bottom sits above it via --tabbar-space. */
 .shell {
-  --tabbar-space: calc(84px + env(safe-area-inset-bottom));
+  --tabbar-space: calc(60px + env(safe-area-inset-bottom));
 }
 .shell--no-tabs {
   --tabbar-space: env(safe-area-inset-bottom);
@@ -685,43 +708,49 @@ body::before {
   }
   .shell .tabbar {
     position: fixed;
-    left: 50%;
-    bottom: calc(10px + env(safe-area-inset-bottom));
+    inset-inline: 0;
+    bottom: 0;
     z-index: 40;
-    width: min(calc(100% - 24px), 440px);
-    padding: 6px;
-    transform: translateX(-50%);
-    border: 1px solid rgb(255 255 255 / 0.08);
-    border-radius: 999px;
-    background: rgb(22 23 27 / 0.8);
-    backdrop-filter: blur(18px) saturate(1.6);
-    -webkit-backdrop-filter: blur(18px) saturate(1.6);
-    box-shadow: 0 10px 30px rgb(0 0 0 / 0.45);
+    max-width: var(--app-width);
+    margin-inline: auto;
+    padding-bottom: env(safe-area-inset-bottom);
+    border-top: 1px solid var(--line);
+    background: var(--bar);
   }
   .shell--no-tabs .tabbar {
     display: none;
   }
   .shell .tabbar__link {
+    position: relative;
     justify-content: center;
-    min-height: 52px;
-    padding: 0;
-    border-radius: 999px;
-    transition: background-color 0.15s ease;
+    gap: 3px;
+    min-height: 60px;
+    padding: 0 var(--space-1);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    line-height: var(--leading-tight);
   }
   .shell .tabbar__link[aria-current="page"] {
-    background: rgb(255 255 255 / 0.1);
-    color: var(--signal);
+    color: var(--signal-ink);
+    font-weight: 800;
+  }
+  .shell .tabbar__link[aria-current="page"]::before {
+    content: "";
+    position: absolute;
+    top: -1px;
+    inset-inline: 30%;
+    height: 3px;
+    border-radius: 0 0 var(--radius-s) var(--radius-s);
+    background: var(--signal);
   }
   .shell .tabbar__link:focus-visible {
     outline: 2px solid var(--signal);
     outline-offset: -2px;
   }
   .tabbar__label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
+    max-width: 100%;
     overflow: hidden;
-    clip-path: inset(50%);
+    text-overflow: ellipsis;
     white-space: nowrap;
   }
 }
@@ -787,12 +816,12 @@ body::before {
   justify-items: center;
   gap: var(--space-5);
   padding: calc(56px + env(safe-area-inset-top)) var(--space-5) calc(24px + env(safe-area-inset-bottom));
-  background: linear-gradient(160deg, #ff6a2b, #d93c0b);
+  background: var(--signal);
   animation: msg-actions-in 0.16s ease-out;
 }
 .qr__close {
   top: calc(12px + env(safe-area-inset-top));
-  background: rgb(0 0 0 / 0.18);
+  background: var(--scrim-faint);
 }
 .qr__card {
   display: grid;
@@ -800,20 +829,26 @@ body::before {
   gap: 6px;
   width: min(100%, 340px);
   padding: var(--space-5);
-  border-radius: 28px;
-  background: #fff;
-  color: #111214;
-  box-shadow: 0 20px 50px rgb(0 0 0 / 0.25);
+  border-radius: var(--radius-l);
+  background: var(--fixed-white);
+  color: var(--fixed-black);
+  box-shadow: var(--shadow-2);
 }
 .qr__name {
   margin-top: var(--space-2);
-  font-size: 1.25rem;
+  font-size: var(--text-xl);
   text-align: center;
 }
 .qr__handle,
 .qr__hint {
-  color: #6b6f76;
-  font-size: 14px;
+  color: var(--fixed-grey);
+  font-size: var(--text-m);
+}
+.qr__code rect {
+  fill: var(--fixed-white);
+}
+.qr__code path {
+  fill: var(--fixed-black);
 }
 .qr__code {
   width: 100%;
@@ -829,23 +864,23 @@ body::before {
   display: grid;
   justify-items: center;
   gap: 6px;
-  color: #fff;
-  font-size: 13px;
+  color: var(--fixed-black);
+  font-size: var(--text-s);
   font-weight: 700;
   cursor: pointer;
 }
 .qr__action:focus-visible {
-  outline: 2px solid #fff;
+  outline: 2px solid var(--fixed-black);
   outline-offset: 4px;
-  border-radius: 12px;
+  border-radius: var(--radius-m);
 }
 .qr__icon {
   display: grid;
   place-items: center;
   width: 56px;
   height: 56px;
-  border-radius: 999px;
-  background: rgb(255 255 255 / 0.2);
+  border-radius: var(--radius-pill);
+  background: var(--scrim-faint);
 }
 
 /* AI check note on a report (ADR 0046). */
@@ -853,7 +888,7 @@ body::before {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.85rem;
+  font-size: var(--text-s);
   color: var(--muted);
 }
 .queue__ai--flagged {

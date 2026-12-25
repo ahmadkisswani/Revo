@@ -8,11 +8,15 @@ import { Icon } from "../components/Icon";
 import { NotesRow } from "../components/NotesRow";
 import { useI18n } from "../i18n";
 import { listTime } from "../lib/time";
+import "../styles/bidi.css";
 
 /**
  * Inbox: the server sends chats and market chats as one list, newest first, with the unread
  * count and the waiting requests (ADR 0054). The page draws it; the search box only filters the
  * rows already on screen by what the person typed.
+ *
+ * Each row's lines follow the page's direction; what people wrote (message, listing title) is its
+ * own island, so "You:" stays in front of a message in the other script (ADR 0071).
  */
 export function Inbox() {
   const { t, language } = useI18n();
@@ -54,7 +58,7 @@ export function Inbox() {
     ) : chat.preview === "[removed]" ? (
       t("chat.removed")
     ) : (
-      chat.preview
+      <bdi>{chat.preview}</bdi>
     );
 
   const chatRow = (chat: ChatSummary) => (
@@ -66,7 +70,7 @@ export function Inbox() {
             <strong dir="auto">{chat.with.name}</strong>
             <span className="conversation__time">{listTime(chat.lastAt, language)}</span>
           </span>
-          <span className="conversation__last" dir="auto">
+          <span className="conversation__last bidi-line">
             {chat.lastFromMe && `${t("inbox.you")} `}
             {preview(chat)}
           </span>
@@ -85,16 +89,16 @@ export function Inbox() {
             <strong dir="auto">{c.with.name || t("chat.deletedAccount")}</strong>
             <span className="conversation__time">{listTime(c.lastMessage.at, language)}</span>
           </span>
-          <span className="conversation__listing" dir="auto">
+          <span className="conversation__listing bidi-line">
             <span className="market-tag">
               <Icon name="market" size={12} />
               {c.myRole === "buyer" ? t("inbox.buying") : t("inbox.selling")}
             </span>{" "}
-            {c.listingTitle}
+            <bdi>{c.listingTitle}</bdi>
           </span>
-          <span className="conversation__last" dir="auto">
+          <span className="conversation__last bidi-line">
             {c.lastMessage.fromMe && `${t("inbox.you")} `}
-            {c.lastMessage.body}
+            <bdi>{c.lastMessage.body}</bdi>
           </span>
         </span>
         {c.unread && <span className="dot" aria-label={t("inbox.unread")} />}

@@ -1,0 +1,28 @@
+/*
+ * Mixed Arabic and Latin text (ADR 0071). A post can have an Arabic line and an English line:
+ * each line (paragraph) takes the direction of its own first letter, not of the whole post.
+ */
+.post__body[dir="auto"] {
+  unicode-bidi: plaintext;
+}
+
+/*
+ * A list line with a label and a message or title in the other script ("أنت: Looks amazing…"): the line
+ * follows the page, the message is an island. Without this a long English message in an Arabic
+ * row is cut at its start ("…zing, see you there"); here the island gets its own "…" at its end.
+ */
+.bidi-line {
+  display: flex;
+  align-items: center;
+  gap: 0.25em;
+  min-width: 0;
+}
+.bidi-line > :not(bdi) {
+  flex: none;
+}
+.bidi-line > bdi {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

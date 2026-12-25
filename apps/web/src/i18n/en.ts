@@ -743,7 +743,7 @@ export const en = {
   "tags.trending": "Trending",
   "tags.see": "See posts with this tag",
   "tags.none": "No posts with this tag yet. Be the first.",
-  "tags.postWith": "Post with {tag}",
+  "tags.postWith": "Post with \u2068{tag}\u2069",
   "error.tag.invalid": "That isn't a hashtag. Use letters, like #E46.",
   "tags.people.zero": "No one yet",
   "tags.people.one": "1 person",
@@ -948,6 +948,13 @@ export const en = {
   "explore.open.few": "Open post, {n} likes",
   "explore.open.many": "Open post, {n} likes",
   "explore.open.other": "Open post, {n} likes",
+  "theme.title": "Appearance",
+  "theme.dark": "Dark",
+  "theme.light": "Light",
+  "theme.device": "Same as my phone",
+  "empty.savedTitle": "Nothing saved yet",
+  "empty.findPosts": "Find posts",
+  "empty.browseMarket": "Browse the Market",
 
   // Why something can't be posted, then what happened to the account (ADR 0066).
   "error.content.reason.words": "This can't be posted: it breaks Revo's rules. It has bad words.",
@@ -974,6 +981,7 @@ export const en = {
   "error.content.next.banned": "Your account is now closed for breaking Revo's rules again.",
   "error.content.next.appeal":
     "If you think this is a mistake, tap “Ask for a review” on the banner at the top.",
+  "alerts.comma": ",",
   "decision.intro":
     "The AI decides every report and appeal by itself, with fixed rules. This page shows what it did and why.",
   "decision.waiting": "Waiting for the AI: {reports} reported, {appeals} appeals",

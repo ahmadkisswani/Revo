@@ -77,6 +77,55 @@ describe("cron jobs", () => {
     expect(report.map((r) => r.status)).toEqual(["ok", "failed"]);
   });
 
+  it("also tries once more after a transient D1 error, and logs a warning when that works", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+    let tries = 0;
+    const report = await runInTurn(
+      [
+        {
+          name: "outbox relay",
+          run: async () => {
+            if (tries++ === 0) throw new Error("D1_ERROR: Network connection lost.");
+          },
+        },
+      ],
+      { budgetMs: 60_000, retryDelayMs: 1 },
+    );
+    expect(tries).toBe(2);
+    expect(report.map((r) => r.status)).toEqual(["ok"]);
+    // A warning, not an error: nothing failed in the end.
+    expect(error).not.toHaveBeenCalled();
+    expect(JSON.parse(String(warn.mock.calls[0]?.[0]))).toMatchObject({
+      level: "warn",
+      message: "cron job ok after retry",
+      job: "outbox relay",
+    });
+    expect(String(warn.mock.calls[0]?.[0])).toContain("Network connection lost");
+  });
+
+  it("never retries a job that is not safe to repeat", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+    let tries = 0;
+    const report = await runInTurn(
+      [
+        {
+          name: "AI report check",
+          retry: false,
+          run: async () => {
+            tries++;
+            throw new Error("D1_ERROR: Network connection lost.");
+          },
+        },
+      ],
+      { budgetMs: 60_000, retryDelayMs: 1 },
+    );
+    expect(tries).toBe(1);
+    expect(report.map((r) => r.status)).toEqual(["failed"]);
+  });
+
   it("does not start more jobs once the time is used up", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     let clock = 0;

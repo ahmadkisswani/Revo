@@ -111,3 +111,21 @@ one, and the queue is `ORDER BY purge_attempts, delete_after`. A failing account
 when there is room. A new deletion request starts again at 0. We did not move `delete_after`
 forward instead: signing in before that time cancels the deletion, and a half-erased account must
 not be brought back.
+
+## Amendment 3 (December 2026): retry transient D1 errors too
+
+Staging showed `outbox relay failed — MARKET_DB — D1_ERROR: Network connection lost.` on about 9
+runs in two hours, on a tiny database with nothing to send: a short D1 hiccup, not a bug. The
+Cloudflare D1 docs (Debug D1, "List of D1_ERRORs") say to retry these.
+
+- `isTransientD1Error` (`apps/api/src/lib/d1-errors.ts`) knows the errors the docs mark "Retry the
+  operation": network connection lost, reset because its code was updated, storage reset (while
+  starting up or later), cannot resolve due to a transient issue, replica disconnected. "D1 DB is
+  overloaded" stays on the list. Not on the list: storage timeouts and CPU-limit resets (the query
+  would fail again), client disconnects, the free-tier write limit.
+- `runInTurn` gives a job its one retry (after 2 s, if time is left) for any of these. When the
+  retry works, it logs `"cron job ok after retry"` at **warn**, and the job counts as ok.
+- A job can say `retry: false`. The AI report check does: it writes a strike before it saves the
+  check, so a retry after an error between them could give a second strike for one report. It is
+  picked up on the next run instead. This goes away once the moderation check writes both
+  together.

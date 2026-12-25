@@ -24,6 +24,10 @@ import { authConfigQuery } from "./api/easy-sign-in";
 import { setPhotoCdn } from "./lib/photos";
 import { SESSION_KEY } from "./api/session";
 import { I18nProvider } from "./i18n";
+import { applyStartTheme } from "./lib/theme";
+
+// Light or dark before the first screen (no dark flash for light-theme users, ADR 0072).
+applyStartTheme(location.pathname);
 
 const queryClient: QueryClient = new QueryClient({
   defaultOptions: {

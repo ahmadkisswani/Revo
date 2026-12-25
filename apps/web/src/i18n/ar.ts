@@ -732,7 +732,7 @@ export const ar: Record<MessageKey, string> = {
   "tags.trending": "الأكثر تداولاً",
   "tags.see": "شوف المنشورات بهذا الوسم",
   "tags.none": "لا توجد منشورات بهذا الوسم بعد. كن الأول.",
-  "tags.postWith": "انشر مع {tag}",
+  "tags.postWith": "انشر مع \u2068{tag}\u2069",
   "error.tag.invalid": "هذا ليس وسماً. استخدم حروفاً، مثل ‎#E46.",
   "tags.people.zero": "لا أحد بعد",
   "tags.people.one": "شخص واحد",
@@ -931,6 +931,13 @@ export const ar: Record<MessageKey, string> = {
   "explore.open.few": "افتح المنشور، {n} إعجابات",
   "explore.open.many": "افتح المنشور، {n} إعجابًا",
   "explore.open.other": "افتح المنشور، {n} إعجاب",
+  "theme.title": "المظهر",
+  "theme.dark": "داكن",
+  "theme.light": "فاتح",
+  "theme.device": "مثل إعدادات هاتفي",
+  "empty.savedTitle": "لا شيء محفوظ بعد",
+  "empty.findPosts": "تصفّح المنشورات",
+  "empty.browseMarket": "تصفّح السوق",
 
   // سبب عدم النشر، ثم ما حدث للحساب (ADR 0066).
   "error.content.reason.words": "لا يمكن نشر هذا: إنه يخالف قواعد Revo. فيه كلمات مسيئة.",
@@ -949,6 +956,7 @@ export const ar: Record<MessageKey, string> = {
   "error.content.next.suspendedUntil": "تم إيقاف حسابك الآن حتى {date}.",
   "error.content.next.banned": "تم إغلاق حسابك بسبب تكرار مخالفة قواعد Revo.",
   "error.content.next.appeal": "إذا كنت ترى أن هذا خطأ، اضغط على «اطلب المراجعة» في الشريط أعلى الشاشة.",
+  "alerts.comma": "،",
   "decision.intro":
     "يقرر الذكاء الاصطناعي في كل بلاغ وكل طلب مراجعة بنفسه، حسب قواعد ثابتة. هذه الصفحة تعرض ما فعله ولماذا.",
   "decision.waiting": "بانتظار الذكاء الاصطناعي: {reports} بلاغ، {appeals} طلب مراجعة",

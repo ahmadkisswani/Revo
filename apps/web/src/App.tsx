@@ -2,6 +2,7 @@ import { Suspense, lazy, type ReactNode } from "react";
 import { Navigate, Route, Routes } from "react-router";
 import { useSession } from "./api/session";
 import { useI18n } from "./i18n";
+import { useDarkOutsideApp } from "./lib/theme";
 import { AppShell } from "./layouts/AppShell";
 import { Home } from "./pages/Home";
 import { SignIn } from "./pages/SignIn";
@@ -58,6 +59,8 @@ function Loading() {
  */
 function Gate({ need, children }: { need: "guest" | "user" | "unconfirmed"; children: ReactNode }) {
   const { data: user, isPending } = useSession();
+  // Landing, sign-in and the code screen are dark, even after a redirect from an app link.
+  useDarkOutsideApp(need !== "user");
   if (isPending) return <Loading />;
   if (need === "guest") return user ? <Navigate to="/home" replace /> : children;
   if (!user) return <Navigate to="/" replace />;
