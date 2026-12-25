@@ -1259,6 +1259,11 @@ export interface PublicLinksSetting {
   decidedAt: string | null;
   /** The version of the text they answered (null: never asked). */
   version: number | null;
+  /**
+   * Show the one-time question now: never asked, and the profile is ready (right after sign-up
+   * the sign-up answer may still be on its way, so the app must not ask twice).
+   */
+  askNow: boolean;
 }
 export const publicLinksInput = z.object({ allowed: z.boolean() });
 export type PublicLinksInput = z.infer<typeof publicLinksInput>;

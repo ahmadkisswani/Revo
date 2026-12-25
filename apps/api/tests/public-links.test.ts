@@ -62,12 +62,12 @@ describe("public links: the setting and consent", () => {
   it("is off for an account that was never asked, and records the answer with a time and version", async () => {
     const me = await person("Never Asked");
     const before = await me.client.call("GET", "/people/me/public-links");
-    expect(before.body).toMatchObject({ allowed: false, asked: false, decidedAt: null });
+    expect(before.body).toMatchObject({ allowed: false, asked: false, decidedAt: null, askNow: true });
     const postId = await post(me.client, "Not public yet");
     expect((await open(`/posts/${postId}`)).status).toBe(404);
 
     const yes = await me.client.call("PUT", "/people/me/public-links", { allowed: true });
-    expect(yes.body).toMatchObject({ allowed: true, asked: true, version: 1 });
+    expect(yes.body).toMatchObject({ allowed: true, asked: true, version: 1, askNow: false });
     expect(Date.parse(yes.body.decidedAt)).toBeGreaterThan(Date.now() - 60_000);
     expect((await open(`/posts/${postId}`)).status).toBe(200);
 

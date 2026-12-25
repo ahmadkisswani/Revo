@@ -6,6 +6,8 @@ import { useState, type ReactNode, useEffect, useRef } from "react";
 import { Link, NavLink, useNavigate, useParams } from "react-router";
 import { useBlocked, useDetails, useMyProfile, useSetAvatar } from "../api/people";
 import { BlockedPeople } from "../components/BlockedPeople";
+import { PublicLinksPanel } from "../components/PublicLinks";
+import { usePublicLinks } from "../api/public";
 import { usePasskeys } from "../api/easy-sign-in";
 import { useSession, useSignOut } from "../api/session";
 import { Avatar } from "../components/Avatar";
@@ -25,6 +27,7 @@ type Part =
   | "language"
   | "interests"
   | "blocked"
+  | "links"
   | "data"
   | "delete";
 type Group = "account" | "use" | "visibility" | "data";
@@ -37,6 +40,7 @@ const PARTS: { id: Part; icon: IconName; label: MessageKey; group: Group }[] = [
   { id: "language", icon: "globe", label: "me.language", group: "use" },
   { id: "interests", icon: "heart", label: "interests.title", group: "use" },
   { id: "blocked", icon: "block", label: "blocked.title", group: "visibility" },
+  { id: "links", icon: "globe", label: "links.title", group: "visibility" },
   { id: "data", icon: "download", label: "data.title", group: "data" },
   { id: "delete", icon: "trash", label: "deleteAccount.title", group: "data" },
 ];
@@ -85,6 +89,7 @@ export function Settings() {
           {current === "language" && <LanguagePicker />}
           {current === "interests" && <Interests />}
           {current === "blocked" && <BlockedPeople />}
+          {current === "links" && <PublicLinksPanel />}
           {current === "data" && <DownloadData />}
           {current === "delete" && <DeleteAccount />}
           {!current && <p className="field__hint settings__pick">{t("settings.pick")}</p>}
@@ -108,6 +113,7 @@ function SettingsList({ current }: { current: Part | null }) {
   const passkeys = usePasskeys();
   const details = useDetails();
   const blocked = useBlocked();
+  const links = usePublicLinks();
   const signOut = useSignOut();
   const [confirm, setConfirm] = useState(false);
   const [query, setQuery] = useState("");
@@ -120,6 +126,7 @@ function SettingsList({ current }: { current: Part | null }) {
     language: LANGUAGES.find((option) => option.code === language)?.label ?? "",
     interests: "",
     blocked: blocked.data ? String(blocked.data.length) : "",
+    links: links.data ? t(links.data.allowed ? "links.on" : "links.off") : "",
     data: "",
     delete: "",
   };

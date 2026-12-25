@@ -476,3 +476,55 @@ test("search finds a post and its author while typing", async ({ page }) => {
   await box.fill("Search Driv");
   await expect(page.getByRole("link", { name: /Search Driver/ }).first()).toBeVisible({ timeout: 15_000 });
 });
+
+test("a signed-out visitor opens a shared post, signs up, and lands back on the post", async ({
+  newPersonPage,
+}) => {
+  const text = `Shared drive ${Date.now()}`;
+  const author = await newPersonPage();
+  // The sign-up box "let people without Revo open my shared links" is ticked by default.
+  await author.goto("/sign-up");
+  await author.getByLabel("Your name").fill("Lina Sharer");
+  await author.getByLabel("Email").fill(uniqueEmail());
+  await author.getByLabel("Password", { exact: true }).fill(password);
+  await expect(author.getByRole("checkbox", { name: /people without Revo open/ })).toBeChecked();
+  await author.getByRole("button", { name: "Create account" }).click();
+  await confirmEmail(author);
+  await author.getByRole("link", { name: "What's new with your car?" }).click();
+  await author.getByPlaceholder("What's new with your car?").fill(text);
+  await author.locator('input[type="file"]').setInputFiles({
+    name: "car.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+      "base64",
+    ),
+  });
+  await author.getByRole("button", { name: "Share" }).click();
+  await expect(author).toHaveURL(/\/posts\//);
+  const link = new URL(author.url()).pathname;
+
+  // Someone without Revo opens the link: the post, read-only, and a link preview in the page head.
+  const visitor = await newPersonPage();
+  await visitor.goto(link);
+  await expect(visitor.getByText(text)).toBeVisible();
+  await expect(visitor.getByRole("heading", { name: "Lina Sharer" })).toBeVisible();
+  await expect(visitor.locator('meta[property="og:title"]')).toHaveAttribute(
+    "content",
+    "Lina Sharer on Revo",
+  );
+  await expect(visitor.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex");
+
+  // They join, confirm their email, and are back on the same post, now in the app.
+  await visitor.getByRole("link", { name: "Join Revo" }).click();
+  await visitor.getByLabel("Your name").fill("Omar Visitor");
+  await visitor.getByLabel("Email").fill(uniqueEmail());
+  await visitor.getByLabel("Password", { exact: true }).fill(password);
+  await visitor.getByRole("button", { name: "Create account" }).click();
+  await expect(visitor.getByRole("heading", { name: "Check your email" })).toBeVisible();
+  await visitor.getByLabel("6-digit code").fill(DEV_CODE);
+  await visitor.getByRole("button", { name: "Confirm" }).click();
+  await expect(visitor).toHaveURL(new RegExp(`${link}$`));
+  await expect(visitor.getByText(text)).toBeVisible();
+  await expect(visitor.getByRole("link", { name: "Join Revo" })).toHaveCount(0);
+});

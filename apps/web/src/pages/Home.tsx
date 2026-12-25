@@ -6,6 +6,7 @@ import { useFeed } from "../api/posts";
 import { useSession } from "../api/session";
 import { Icon } from "../components/Icon";
 import { PasskeyNudge } from "../components/PasskeysPanel";
+import { PublicLinksAsk } from "../components/PublicLinks";
 import { PostCard } from "../components/PostCard";
 import { useI18n } from "../i18n";
 import { Avatar } from "../components/Avatar";
@@ -49,6 +50,7 @@ export function Home() {
         </span>
       </header>
       <section className="page__body feed">
+        <PublicLinksAsk />
         <PasskeyNudge />
         <Link to="/post/new" className="composer-prompt">
           <Avatar id={user?.id} name={user?.displayName} size="small" />

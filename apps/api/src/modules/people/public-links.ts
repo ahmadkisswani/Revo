@@ -6,16 +6,32 @@
 import { PUBLIC_LINKS_VERSION, type PublicLinksSetting, type PublicPerson } from "@revo/contracts";
 import type { Env } from "../../env";
 import { nowIso } from "../../lib/time";
-import { publicLinksRow, publicProfileRow, savePublicLinksRow, type PublicLinksRow } from "./repository";
+import {
+  profileShown,
+  publicLinksRow,
+  publicProfileRow,
+  savePublicLinksRow,
+  type PublicLinksRow,
+} from "./repository";
 
-const toSetting = (row: PublicLinksRow | null): PublicLinksSetting =>
+const toSetting = (row: PublicLinksRow | null, profileReady = false): PublicLinksSetting =>
   row
-    ? { allowed: row.allowed === 1, asked: true, decidedAt: row.decided_at, version: row.version }
-    : { allowed: false, asked: false, decidedAt: null, version: null };
+    ? {
+        allowed: row.allowed === 1,
+        asked: true,
+        decidedAt: row.decided_at,
+        version: row.version,
+        askNow: false,
+      }
+    : { allowed: false, asked: false, decidedAt: null, version: null, askNow: profileReady };
 
-/** My answer, or "off, never asked". */
+/**
+ * My answer, or "off, never asked". The sign-up answer is saved with the profile, in one
+ * transaction, so with a profile and no answer the person really was never asked.
+ */
 export async function getPublicLinks(env: Env, me: string): Promise<PublicLinksSetting> {
-  return toSetting(await publicLinksRow(env, me));
+  const row = await publicLinksRow(env, me);
+  return toSetting(row, !row && (await profileShown(env, me)));
 }
 
 /** Saves my answer now, with the current version of the text. Turning it off works at once. */

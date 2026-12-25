@@ -1,5 +1,6 @@
-import { Suspense, lazy, type ReactNode } from "react";
-import { Navigate, Route, Routes } from "react-router";
+import { Suspense, lazy, useEffect, type ReactNode } from "react";
+import { Navigate, Route, Routes, useLocation, useParams } from "react-router";
+import { clearReturn, peekReturn, rememberReturn } from "./lib/return-to";
 import { useSession } from "./api/session";
 import { useI18n } from "./i18n";
 import { AppShell } from "./layouts/AppShell";
@@ -42,6 +43,7 @@ const GroupPage = lazy(() => import("./pages/GroupPage").then((m) => ({ default:
 const GroupForm = lazy(() => import("./pages/GroupForm").then((m) => ({ default: m.GroupForm })));
 const Settings = lazy(() => import("./pages/Settings").then((m) => ({ default: m.Settings })));
 const Thread = lazy(() => import("./pages/Thread").then((m) => ({ default: m.Thread })));
+const PublicPage = lazy(() => import("./pages/PublicPage").then((m) => ({ default: m.PublicPage })));
 
 function Loading() {
   const { t } = useI18n();
@@ -55,15 +57,42 @@ function Loading() {
 /**
  * Signed-out people see welcome and sign-in; signed-in people go straight to the app.
  * A new account confirms its email first ("unconfirmed" is the code screen).
+ * Shared links (ADR 0073): a signed-out visitor on a post, listing or profile address sees it
+ * read-only (`visitor`). A "next" address on sign-in or sign-up is remembered, and once signed in
+ * (and confirmed) the person goes back there. Only Revo's shared-page addresses are accepted.
  */
-function Gate({ need, children }: { need: "guest" | "user" | "unconfirmed"; children: ReactNode }) {
+function Gate({
+  need,
+  visitor,
+  children,
+}: {
+  need: "guest" | "user" | "unconfirmed";
+  visitor?: ReactNode;
+  children: ReactNode;
+}) {
   const { data: user, isPending } = useSession();
+  const { pathname, search } = useLocation();
+  const next = need === "guest" ? new URLSearchParams(search).get("next") : null;
+  useEffect(() => rememberReturn(next), [next]);
+  const waiting = peekReturn();
+  const arrived = need === "user" && !!user?.emailVerified && waiting === pathname;
+  useEffect(() => {
+    if (arrived) clearReturn();
+  }, [arrived]);
   if (isPending) return <Loading />;
-  if (need === "guest") return user ? <Navigate to="/home" replace /> : children;
-  if (!user) return <Navigate to="/" replace />;
+  if (need === "guest") return user ? <Navigate to={waiting ?? "/home"} replace /> : children;
+  if (!user)
+    return visitor ? <Suspense fallback={<Loading />}>{visitor}</Suspense> : <Navigate to="/" replace />;
   if (need === "user" && !user.emailVerified) return <Navigate to="/verify-email" replace />;
   if (need === "unconfirmed" && user.emailVerified) return <Navigate to="/home" replace />;
+  if (need === "user" && waiting && !arrived) return <Navigate to={waiting} replace />;
   return <Suspense fallback={<Loading />}>{children}</Suspense>;
+}
+
+/** /listings/:id is another address for a Market listing (/market/:id). */
+function ListingAddress() {
+  const { id = "" } = useParams();
+  return <Navigate to={`/market/${encodeURIComponent(id)}`} replace />;
 }
 
 export function App() {
@@ -115,7 +144,7 @@ export function App() {
       />
       <Route
         element={
-          <Gate need="user">
+          <Gate need="user" visitor={<PublicPage />}>
             <AppShell />
           </Gate>
         }
@@ -126,6 +155,7 @@ export function App() {
         <Route path="/market" element={<Market />} />
         <Route path="/market/new" element={<NewListing />} />
         <Route path="/market/:id" element={<ListingPage />} />
+        <Route path="/listings/:id" element={<ListingAddress />} />
         <Route path="/alerts" element={<Alerts />} />
         <Route path="/inbox" element={<Inbox />} />
         <Route path="/inbox/:id" element={<Thread />} />
