@@ -16,7 +16,7 @@ export function openChatPartnerIds(env: Env, me: string): Promise<string[]> {
 /** A message of a chat someone reports: its sender and text (null if there is none). */
 export async function messageForReportOf(env: Env, id: string, chatId: string) {
   const row = await messageForReport(env, id, chatId);
-  return row && { senderId: row.sender_id, body: row.body };
+  return row && { senderId: row.sender_id, body: row.body, createdAt: row.created_at };
 }
 
 /** An admin takes a message down: its text becomes `body` and its media leaves the thread (kept in storage for evidence). */

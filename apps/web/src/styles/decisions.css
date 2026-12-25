@@ -1,0 +1,110 @@
+/*
+ * The AI's decisions (ADR 0067): the admin log and the person's own standing page.
+ * Design tokens only (ADR 0072, tokens.test.ts).
+ */
+.decisions__lead {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  line-height: var(--leading-body);
+}
+.decisions__lead svg {
+  flex: none;
+  color: var(--signal-ink);
+}
+.decision__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  opacity: 1;
+}
+.decision__time {
+  margin-inline-start: auto;
+  color: var(--muted);
+}
+.decision__outcome {
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  color: var(--ink-soft);
+  background: var(--tint);
+}
+.decision__outcome--removed,
+.decision__outcome--strike,
+.decision__outcome--warned,
+.decision__outcome--referred {
+  color: var(--signal-ink);
+}
+.decision__outcome--suspended,
+.decision__outcome--banned {
+  color: var(--danger);
+}
+.decision__outcome--accepted,
+.decision__outcome--undone {
+  color: var(--success);
+}
+.decision__rule {
+  margin: 0;
+  font-weight: 600;
+  line-height: var(--leading-snug);
+}
+.decision__scores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.decision__scores span {
+  padding: 1px 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+}
+.decision__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+.decision--undone .decision__rule {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.decision__undo,
+.decision__appeal {
+  justify-self: start;
+  min-height: var(--tap);
+}
+.decisions__emergency {
+  border: 1px dashed var(--danger);
+}
+.decisions__emergency h2 {
+  color: var(--danger);
+}
+.decisions__emergency label {
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+}
+.standing {
+  display: grid;
+  gap: var(--space-3);
+}
+.standing__summary p {
+  margin: 0;
+}
+.standing__strikes {
+  font-weight: 700;
+  font-size: var(--text-l);
+}
+.standing__excerpt {
+  margin: 0;
+  padding-inline-start: var(--space-3);
+  border-inline-start: 3px solid var(--line-strong);
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}

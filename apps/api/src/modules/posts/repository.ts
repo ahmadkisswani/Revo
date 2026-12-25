@@ -1067,18 +1067,20 @@ export const setAuthorPostsHiddenRows = (env: Env, author: string, at: string | 
 
 /** A live post: its author, words (null for a photo-only post) and group. */
 export const livePostForReport = (env: Env, id: string) =>
-  env.POSTS_DB.prepare("SELECT author_id, body, group_id FROM posts WHERE id = ? AND deleted_at IS NULL")
+  env.POSTS_DB.prepare(
+    "SELECT author_id, body, group_id, created_at FROM posts WHERE id = ? AND deleted_at IS NULL",
+  )
     .bind(id)
-    .first<{ author_id: string; body: string | null; group_id: string | null }>();
+    .first<{ author_id: string; body: string | null; group_id: string | null; created_at: string }>();
 
 /** A live comment on a live post: its author, words (never null: comments.body is NOT NULL) and the post's group. */
 export const liveCommentForReport = (env: Env, id: string, postId: string) =>
   env.POSTS_DB.prepare(
-    `SELECT c.author_id, c.body, p.group_id FROM comments c JOIN posts p ON p.id = c.post_id
+    `SELECT c.author_id, c.body, p.group_id, c.created_at FROM comments c JOIN posts p ON p.id = c.post_id
       WHERE c.id = ? AND c.post_id = ? AND c.deleted_at IS NULL AND p.deleted_at IS NULL`,
   )
     .bind(id, postId)
-    .first<{ author_id: string; body: string; group_id: string | null }>();
+    .first<{ author_id: string; body: string; group_id: string | null; created_at: string }>();
 
 // ---------------------------------------------------------------- admin dashboard and data export (ADR 0057)
 

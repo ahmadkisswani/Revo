@@ -212,9 +212,9 @@ export const openChatPartnerRows = (env: Env, me: string) =>
 
 /** A message of a chat: its sender and text. */
 export const messageForReport = (env: Env, id: string, chatId: string) =>
-  env.CHATS_DB.prepare("SELECT sender_id, body FROM chat_messages WHERE id = ? AND chat_id = ?")
+  env.CHATS_DB.prepare("SELECT sender_id, body, created_at FROM chat_messages WHERE id = ? AND chat_id = ?")
     .bind(id, chatId)
-    .first<{ sender_id: string; body: string }>();
+    .first<{ sender_id: string; body: string; created_at: string }>();
 
 /** Replaces a message's text and drops its media from the thread. */
 export async function replaceMessageRow(env: Env, id: string, body: string): Promise<void> {

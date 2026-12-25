@@ -8,6 +8,7 @@ import "./styles/components.css";
 import "./styles/welcome.css";
 import "./styles/market.css";
 import "./styles/posts.css";
+import "./styles/decisions.css";
 // Catch the browser's install offer as early as possible.
 import "./lib/install";
 import "./styles/responsive.css";

@@ -72,13 +72,13 @@ export function setAccountPostsHidden(env: Env, accountId: string, at: string | 
 /** A live post someone reports: its author, words and group (null if gone). */
 export async function postForReport(env: Env, id: string) {
   const row = await livePostForReport(env, id);
-  return row && { authorId: row.author_id, body: row.body, groupId: row.group_id };
+  return row && { authorId: row.author_id, body: row.body, groupId: row.group_id, createdAt: row.created_at };
 }
 
 /** A live comment on a live post someone reports (null if gone). */
 export async function commentForReport(env: Env, id: string, postId: string) {
   const row = await liveCommentForReport(env, id, postId);
-  return row && { authorId: row.author_id, body: row.body, groupId: row.group_id };
+  return row && { authorId: row.author_id, body: row.body, groupId: row.group_id, createdAt: row.created_at };
 }
 
 /** Posts, likes or comments made per day since that day (YYYY-MM-DD), for the admin dashboard. */

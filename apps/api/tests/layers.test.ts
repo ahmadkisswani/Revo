@@ -116,6 +116,21 @@ describe("layers", () => {
     expect(offenders).toEqual([]);
   });
 
+  it("keeps SQL of the moderation Worker's reports and appeals in its repository files (ADR 0067)", () => {
+    // standing.ts (strikes at posting time), check.ts and voice.ts (the daily AI count) are older and keep
+    // their few queries for now; every newer file uses repository.ts or a *-repository.ts.
+    const MODERATION = join(__dirname, "../../moderation/src");
+    const allowed = new Set(["standing.ts", "check.ts", "voice.ts"]);
+    const files = readdirSync(MODERATION, { recursive: true, encoding: "utf8" }).filter((f) =>
+      f.endsWith(".ts"),
+    );
+    expect(files).toContain("rules.ts");
+    const offenders = files
+      .filter((f) => !f.endsWith("repository.ts") && !allowed.has(f))
+      .filter((f) => /\.prepare\(|\.batch\(/.test(read(MODERATION, f)));
+    expect(offenders).toEqual([]);
+  });
+
   // ADR 0056 (split-auth): auth and reports follow the layers rule. These checks start once that
   // work is in (auth/actions.ts is part of it), so ADR 0056 and 0057 pass in any merge order.
   it.runIf(exists(MODULES, "auth", "actions.ts"))(

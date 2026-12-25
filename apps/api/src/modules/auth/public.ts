@@ -12,6 +12,7 @@ import {
   personalAccountRows,
 } from "./repository";
 import { sessionByTokenHashRow, slideSessionRow, type SessionRow } from "./repository";
+import { accountAgeRowsByIds } from "./repository";
 
 /** A session not signed out, found by its token's hash, with its account (the session middleware). */
 export function sessionByTokenHash(env: Env, tokenHash: string): Promise<SessionRow | null> {
@@ -58,4 +59,14 @@ export async function accountsByIds(
 /** Someone's account, sign-in methods, passkeys and sessions for "download my data" (ADR 0057). */
 export function personalAccountData(env: Env, me: string) {
   return personalAccountRows(env, me);
+}
+
+/** Email and creation time of accounts by id, for the AI's report rules (ADR 0067). */
+export async function accountAgesByIds(
+  env: Env,
+  ids: string[],
+): Promise<Map<string, { id: string; email: string; created_at: string }>> {
+  const unique = [...new Set(ids)];
+  if (unique.length === 0) return new Map();
+  return new Map((await accountAgeRowsByIds(env, unique)).map((row) => [row.id, row]));
 }

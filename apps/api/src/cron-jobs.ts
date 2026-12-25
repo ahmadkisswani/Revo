@@ -34,24 +34,15 @@ export function cronJobs(env: Env, scheduledTime: number): CronJob[] {
     ...(isPurgeRun(scheduledTime)
       ? [{ name: "account purge", run: (deadline: number) => purgeDueAccounts(env, undefined, deadline) }]
       : []),
-    // The AI reads new reports and takes down what it is sure about (ADR 0046). The deadline is
-    // passed now; the reports module stops between reports once it takes it (agreed signature
-    // `checkReported(env, deadline?)`), and until then simply ignores it.
-    // Not retried: a strike is written before the check is saved, so a retry after an error in
-    // between could give a second strike for one report. The next run picks it up instead.
-    {
-      name: "AI report check",
-      retry: false,
-      run: (deadline: number) => checkReportedUntil(env, deadline),
-    },
+    // The AI decides reports and answers appeals (ADR 0067); it stops between items at the deadline.
+    // Not retried: the next run picks up anything left (each decision is written once).
+    { name: "AI report check", retry: false, run: (deadline: number) => checkReported(env, deadline) },
     // Gives older posts their Explore topics, a few at a time (ADR 0060).
     { name: "post topics refill", run: (deadline: number) => refillPostTopics(env, refillTime(deadline)) },
     // Fills the search index from what already exists, then gives vectors to what waits.
     { name: "search backfill", run: (deadline: number) => backfillSearch(env, { deadline }) },
   ];
 }
-
-const checkReportedUntil = checkReported as (env: Env, deadline?: number) => Promise<unknown>;
 
 /** Thrown after a run in which a job failed, so Cloudflare's Cron "Past Events" shows it. */
 export class CronRunFailed extends Error {

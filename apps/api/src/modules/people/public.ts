@@ -11,6 +11,9 @@ import {
   setProfileHiddenRow,
 } from "./repository";
 import { setFollow } from "./service";
+import { saveProfileChange } from "./repository";
+import { nowIso } from "../../lib/time";
+import { searchChanged } from "../search/events";
 
 /** Unfollows everyone a leaving account follows, through `setFollow`, so counts stay right. */
 export async function unfollowEveryone(env: Env, me: string): Promise<void> {
@@ -37,6 +40,11 @@ export function setProfileHidden(env: Env, accountId: string, at: string | null)
 export async function profileForReportOf(env: Env, id: string) {
   const row = await profileForReport(env, id);
   return row && { displayName: row.display_name, username: row.username, bio: row.bio };
+}
+
+/** Clears a reported bio the AI found a problem in (ADR 0067); name and username stay. */
+export async function adminClearBio(env: Env, id: string): Promise<void> {
+  await saveProfileChange(env, id, { displayName: null, bio: "", at: nowIso() }, searchChanged("person", id));
 }
 
 // ---------------------------------------------------------------- public links (ADR 0073)

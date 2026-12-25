@@ -1,5 +1,7 @@
 # 0031 — Reports and appeals
 
+Status: the admin queue below was replaced by ADR 0067 (the AI decides every report and appeal).
+
 ## Context
 
 The word and photo checks (ADR 0016) catch a lot, but not everything: scams, fake listings,
