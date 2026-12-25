@@ -10,6 +10,7 @@ import { newId } from "../../lib/crypto";
 import { nowIso } from "../../lib/time";
 import { canReadGroup } from "../groups/service";
 import { getListing } from "../market/service";
+import { blockedSet } from "../people/service";
 import { topicsOf } from "./explore";
 import { hasSharedInto, livePostsFor, saveSharedPost, sharesSince } from "./repository";
 
@@ -63,7 +64,8 @@ export async function createSharedPost(
 
 /**
  * The card for each row that shares something, checked for the reader `me`: a fixed number of
- * queries for posts, plus one group check per distinct group and one look-up per listing.
+ * queries for posts, plus one group check per distinct group, one look-up per listing and one
+ * block look-up when there are listings.
  */
 export async function sharedRefs(
   env: Env,
@@ -80,17 +82,20 @@ export async function sharedRefs(
 
   const postIds = [...new Set(sharing.filter((r) => r.shared_kind === "post").map((r) => r.shared_id))];
   const listingIds = [...new Set(sharing.filter((r) => r.shared_kind === "listing").map((r) => r.shared_id))];
-  const [live, listings] = await Promise.all([
+  const [live, found, blocked] = await Promise.all([
     livePostsFor(env, me, postIds),
     Promise.all(
       listingIds.map((id) =>
         getListing(env, id).then(
-          () => id,
+          (listing) => ({ id, seller: listing.seller.id }),
           () => null,
         ),
       ),
     ),
+    listingIds.length ? blockedSet(env, me) : new Set<string>(),
   ]);
+  // A listing whose seller has a block with the reader (either way) shows as unavailable (ADR 0063).
+  const listings = found.flatMap((l) => (l && !blocked.has(l.seller) ? [l.id] : []));
   const groups = [...new Set(live.flatMap((p) => (p.group_id ? [p.group_id] : [])))];
   const readable = new Set(
     (await Promise.all(groups.map(async (g) => ((await canReadGroup(env, me, g)) ? g : null)))).filter(
