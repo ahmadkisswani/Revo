@@ -92,7 +92,28 @@ describe("the word lists: what they catch", () => {
 
   it("only counts a mild insult when it is said to someone", () => {
     expect(findListedWord("السيارة حيوان")).toBeNull();
-    expect(findListedWord("يا حيوان")).toMatchObject({ category: "insult", aimed: true });
+    expect(findListedWord("يا غبي")).toMatchObject({ category: "insult", aimed: true });
+  });
+
+  it("leaves حيوان, كلب and واطي to the AI: among drivers they are praise as often as insults", () => {
+    // ADR 0066: these are hints for the AI only, never a word-list insult.
+    for (const text of [
+      "يا حيوان على هالصوت 🔥",
+      "يا كلب شو بتدرفت",
+      "انت كلب بالدرفت",
+      "يا واطي",
+      "ya kalb",
+      "enta 7ayawan",
+    ]) {
+      expect(findListedWord(text), text).toBeNull();
+    }
+  });
+
+  it("lets the workhorse idiom through, but not حمار said to someone", () => {
+    expect(findListedWord("يا حمار الشغل، 300 الف كيلو وما وقفت")).toBeNull();
+    expect(findListedWord("انت حمار شغل")).toBeNull();
+    expect(findListedWord("يا حمار")).toMatchObject({ category: "insult", aimed: true });
+    expect(findListedWord("انت حمار ما بتفهم")).toMatchObject({ category: "insult", aimed: true });
   });
 
   it("marks words said to someone as aimed", () => {
@@ -342,7 +363,7 @@ describe("the word lists: the data", () => {
       ],
       ...["كير", "كيري", "كونت", "اغتصاب", "ثدي", "مجنون", "وحش", "قتل"],
       ...["pede", "cono", "manyak", "خول", "بزاز", "jerk", "fdp", "hdp", "fck", "cumming", "spic", "ayre"],
-      ...["عرصه", "wichsen"],
+      ...["عرصه", "wichsen", "حيوان", "كلب", "واطي", "7ayawan", "kalb", "wati"],
     ].map((word) => normalizeForList(word));
     const all = new Set(WORD_GROUPS.flatMap((group) => group.words.split("|")));
     for (const word of removed) expect(all.has(word), word).toBe(false);
