@@ -1,6 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderHook, act } from "@testing-library/react";
-import { applyStartTheme, applyTheme, readTheme, saveTheme, resolveTheme, useThemeChoice } from "./theme";
+import {
+  applyStartTheme,
+  applyTheme,
+  readTheme,
+  saveTheme,
+  resolveTheme,
+  useDarkOutsideApp,
+  useThemeChoice,
+} from "./theme";
 
 function mockDevice(light: boolean) {
   vi.stubGlobal(
@@ -70,5 +78,19 @@ describe("theme", () => {
       window.dispatchEvent(new StorageEvent("storage", { key: "revo.theme" }));
     });
     expect(result.current[0]).toBe("light");
+  });
+
+  it("puts dark back outside the app, e.g. a signed-out visitor sent from /home to the landing", () => {
+    localStorage.setItem("revo.theme", "light");
+    applyStartTheme("/home");
+    expect(document.documentElement.dataset.theme).toBe("light");
+    renderHook(() => useDarkOutsideApp(true));
+    expect(document.documentElement.dataset.theme).toBeUndefined();
+  });
+
+  it("leaves the theme alone inside the app", () => {
+    applyTheme("light");
+    renderHook(() => useDarkOutsideApp(false));
+    expect(document.documentElement.dataset.theme).toBe("light");
   });
 });

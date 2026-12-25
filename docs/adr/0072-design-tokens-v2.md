@@ -48,7 +48,9 @@ action.
   tokens on every surface 4.5:1, orange icons 3:1. Orange _words_ (hashtags, the current tab's name,
   the current desktop menu item, avatar initials) use `--signal-ink`; `--signal` is for fills, bars
   and icons. In the light theme the orange is a little deeper (`#ef4a10`, `--signal-ink` `#b23b0a`)
-  so it passes on light grey.
+  so it passes on light grey. See-through tokens (soft danger, photo chips) are checked painted over
+  their background. To pass on hover, dark `--muted` is a touch lighter (`#94989f`) and light
+  `--paper-hover` a touch lighter (`#e4e1db`).
 - **Solid tab bar on phones**: full width, `--bar` background with a top hairline, icon + short
   name under it, the current tab orange with a short bar on top. No blur anywhere except the
   backdrops of full-screen sheets (message actions, peek). The landing top bar is solid too.
@@ -61,7 +63,9 @@ action.
   `lib/theme.ts`. Only the signed-in app follows it; the landing and sign-in pages stay dark (they
   sit on night photos). `main.tsx` sets the theme before the first screen on app pages, so there is
   no dark flash while the session loads (inline scripts are blocked by the page rule). Other open
-  tabs follow a change (`storage` event).
+  tabs follow a change (`storage` event). Every screen outside the app (landing, sign-in, sign-up,
+  the email code) puts dark back (`useDarkOutsideApp` in `Gate`), also when a signed-out visitor
+  opens an app link and is sent to the landing page.
 - **One empty state**: `components/EmptyState.tsx` (orange icon in a round badge, title, a line, at
   most one action), used on Saved, Questions and Groups. The `.empty` style is shared with Garage,
   Market, Inbox and Alerts, which now look the same (centred).

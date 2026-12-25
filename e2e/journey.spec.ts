@@ -481,3 +481,13 @@ test("search finds a post and its author while typing", async ({ page }) => {
   await box.fill("Search Driv");
   await expect(page.getByRole("link", { name: /Search Driver/ }).first()).toBeVisible({ timeout: 15_000 });
 });
+
+test("a signed-out visitor with the light theme opening an app link sees the dark landing", async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem("revo.theme", "light"));
+  await page.goto("/home");
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("link", { name: "Create your account" })).toBeVisible();
+  await expect(page.locator("html")).not.toHaveAttribute("data-theme", "light");
+});

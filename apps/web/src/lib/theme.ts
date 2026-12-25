@@ -57,6 +57,17 @@ export function applyStartTheme(pathname: string) {
   applyTheme(resolveTheme(readTheme()));
 }
 
+/**
+ * Screens outside the signed-in app (landing, sign-in, sign-up, the email code) are always dark,
+ * also when someone signed out opens an app link and is sent to the landing page after
+ * applyStartTheme already turned light on.
+ */
+export function useDarkOutsideApp(outside: boolean) {
+  useLayoutEffect(() => {
+    if (outside) applyTheme("dark");
+  }, [outside]);
+}
+
 // Another open tab changed the choice: follow it.
 if (typeof window !== "undefined") {
   window.addEventListener("storage", (event) => {

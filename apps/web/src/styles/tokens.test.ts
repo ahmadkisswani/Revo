@@ -3,8 +3,10 @@
  * - Style files (other than tokens.css): no raw colours (hex, rgb()/hsl()/hwb()/lab()/lch()/
  *   oklab()/oklch()/color(), CSS colour names), text sizes only as var(--text-*), no px/rem/em
  *   sizes in the `font` shorthand, no px/rem/em corner sizes.
- * - Code (.ts/.tsx, not tests): no colour literals. Read a token instead (lib/tokens.ts) or use a
- *   class. Only Google's logo keeps its brand colours.
+ * - Code (.ts/.tsx, not tests): no colour literals (hex or colour names in fill=, color:, fillStyle
+ *   and the like, any quoted 6/8-digit hex, colour functions). Read a token instead (lib/tokens.ts)
+ *   or use a class. Short quoted "#e46" alone is allowed: it can be a hashtag. Only Google's logo
+ *   keeps its brand colours.
  * Missing a value? Add a token to tokens.css.
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -58,16 +60,26 @@ function cssProblems(css: string): string[] {
   return found;
 }
 
-/** Colour literals in code: "#abc"-style strings, "prop: #abc" in style strings, colour functions. */
+const COLOUR_KEY = String.raw`(?:fill|stroke|stopColor|stop-color|color|colour|background(?:Color)?|border(?:Color)?|outline(?:Color)?|shadowColor|fillStyle|strokeStyle|caretColor)`;
+/** In a colour place: fill="…", color: "…", ctx.fillStyle = "…", addColorStop(0, "…"). */
+const COLOUR_PLACE = (value: string) =>
+  new RegExp(String.raw`(${COLOUR_KEY}\s*[=:]\s*\{?\s*|addColorStop\([^,]+,\s*)["'\`]${value}["'\`]`, "i");
+const PLACE_HEX = COLOUR_PLACE("#[0-9a-f]{3,8}");
+const PLACE_NAMED = COLOUR_PLACE(`(?:${NAMED_COLOURS.join("|")})`);
+/** A quoted 6- or 8-digit hex anywhere. Short ones like "#e46" can be hashtags, so only in a colour place. */
+const LONG_HEX = /["'`]#(?:[0-9a-f]{6}|[0-9a-f]{8})["'`]/i;
+/** "prop: #abc" inside a CSS string. */
+const CSS_HEX = /[a-z-]+:\s*#[0-9a-f]{3,8}\b/i;
+
+/** Colour literals in code. */
 function codeProblems(code: string): string[] {
   const found: string[] = [];
   code.split("\n").forEach((text, i) => {
-    if (
-      /["'`]#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})["'`]/i.test(text) ||
-      /:\s*#[0-9a-f]{3,8}\b/i.test(text)
-    )
-      found.push(`colour literal, line ${i + 1}: ${text.trim()}`);
-    if (COLOUR_FN.test(text)) found.push(`colour function, line ${i + 1}: ${text.trim()}`);
+    const where = `line ${i + 1}: ${text.trim()}`;
+    if (PLACE_HEX.test(text) || LONG_HEX.test(text) || CSS_HEX.test(text))
+      found.push(`colour literal, ${where}`);
+    else if (PLACE_NAMED.test(text)) found.push(`named colour, ${where}`);
+    if (COLOUR_FN.test(text)) found.push(`colour function, ${where}`);
   });
   return found;
 }
@@ -125,7 +137,15 @@ describe("design tokens guard: code", () => {
     expect(codeProblems('ctx.fillStyle = "#ffffff";')).toHaveLength(1);
     expect(codeProblems("style={{ background: `rgb(0 0 0 / ${a})` }}")).toHaveLength(1);
     expect(codeProblems('<rect fill="#fff" />')).toHaveLength(1);
+    expect(codeProblems('ctx.strokeStyle = "#abc";')).toHaveLength(1);
+    expect(codeProblems('const accent = "#ff5b1f";')).toHaveLength(1);
+    expect(codeProblems('<path fill="white" />')).toHaveLength(1);
+    expect(codeProblems('<circle stroke="black" />')).toHaveLength(1);
+    expect(codeProblems("style={{ color: 'tomato' }}")).toHaveLength(1);
     expect(codeProblems('const tag = "#e46 is a hashtag";')).toEqual([]);
+    expect(codeProblems('const tag = "#e46";')).toEqual([]);
+    expect(codeProblems('tags: ["#cafe", "#bad"]')).toEqual([]);
+    expect(codeProblems('<svg fill="none" stroke="currentColor" />')).toEqual([]);
     expect(codeProblems('t("error.tag.invalid") // like #E46.')).toEqual([]);
   });
 

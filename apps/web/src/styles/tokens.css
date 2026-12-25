@@ -20,7 +20,7 @@
   /* Text and lines. */
   --ink: #f3f1ed;
   --ink-soft: #c9c6c0;
-  --muted: #8d9199;
+  --muted: #94989f;
   --line: #2c2e34;
   --line-strong: #4a4c52;
 
@@ -130,7 +130,7 @@
   --paper: #f2f0ec;
   --paper-raised: #fff;
   --paper-high: #e8e5df;
-  --paper-hover: #dcd8d1;
+  --paper-hover: #e4e1db;
   --bar: #fff;
   --ink: #141519;
   --ink-soft: #3d4047;
