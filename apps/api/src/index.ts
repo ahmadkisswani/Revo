@@ -6,6 +6,7 @@ import { handlePeopleEvent } from "./modules/people/consumer";
 import { signal } from "./modules/live/hub";
 import { handleBlockEvent, handleFollowEvent, handlePostsEvent } from "./modules/posts/consumer";
 import { reindex } from "./modules/search/indexer";
+import { publicPageOf, servePublicPage } from "./modules/public/page";
 
 /** The alerts service saves the alerts; whoever got one is told at once over the live connection. */
 async function alert(env: Env, event: Parameters<Env["ALERTS"]["apply"]>[0]): Promise<void> {
@@ -58,7 +59,17 @@ import { learnFollow, learnPosts, WEIGHTS } from "./modules/foryou/learn";
 export { LiveHub } from "./modules/live/hub";
 
 export default {
-  fetch: app.fetch,
+  /**
+   * The API, plus the app's page for shared addresses (/posts/:id, /market/:id, /listings/:id,
+   * /people/:id), which gets its link preview in the head (ADR 0073). Any other page the Worker
+   * is asked for (such as /market/new) is the app as it is.
+   */
+  async fetch(request, env, ctx) {
+    const { pathname } = new URL(request.url);
+    if (pathname.startsWith("/api/")) return app.fetch(request, env, ctx);
+    const page = request.method === "GET" ? publicPageOf(pathname) : null;
+    return page ? servePublicPage(request, env, page) : env.ASSETS.fetch(request);
+  },
 
   /** Each message is acknowledged on its own, so one bad event does not hold back the batch. */
   async queue(batch, env) {

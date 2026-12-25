@@ -1,3 +1,4 @@
+import { PUBLIC_LINKS_VERSION } from "@revo/contracts";
 import type {
   FollowState,
   PeoplePage,
@@ -114,7 +115,14 @@ export async function updateProfile(env: Env, id: string, input: UpdateProfileIn
  * so a redelivered message changes nothing.
  */
 export async function applyUserRegistered(env: Env, event: UserRegistered): Promise<boolean> {
-  return insertRegisteredProfile(env, event, event.data, nowIso());
+  const choice = event.data.publicLinks;
+  return insertRegisteredProfile(
+    env,
+    event,
+    event.data,
+    nowIso(),
+    choice === undefined ? undefined : { allowed: choice, version: PUBLIC_LINKS_VERSION },
+  );
 }
 
 // ---------------------------------------------------------------- following

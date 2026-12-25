@@ -52,6 +52,7 @@ export async function signUp(env: Env, input: SignUpInput) {
     displayName: input.displayName,
     passwordHash: await hashPassword(input.password, pepperOf(env)),
     emailVerified: isDemoEmail(env, input.email),
+    publicLinks: input.publicLinks,
   });
 }
 
@@ -70,7 +71,14 @@ export const NO_PASSWORD = "!none";
  */
 export async function createAccount(
   env: Env,
-  input: { email: string; displayName: string; passwordHash: string; emailVerified: boolean },
+  input: {
+    email: string;
+    displayName: string;
+    passwordHash: string;
+    emailVerified: boolean;
+    /** The public links choice from the sign-up form (ADR 0073); Google sign-up asks later. */
+    publicLinks?: boolean;
+  },
   google?: { subject: string; createdAt: string; photo: string | null },
 ) {
   const createdAt = nowIso();
@@ -87,7 +95,12 @@ export async function createAccount(
       type: "user.registered",
       version: 1,
       occurredAt: createdAt,
-      data: { accountId: account.id, username: account.username, displayName: account.display_name },
+      data: {
+        accountId: account.id,
+        username: account.username,
+        displayName: account.display_name,
+        ...(input.publicLinks === undefined ? {} : { publicLinks: input.publicLinks }),
+      },
     };
     try {
       // One transaction: the account and its event (and a Google identity) are saved together or not at all.

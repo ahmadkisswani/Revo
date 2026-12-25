@@ -46,3 +46,8 @@ export async function profileForReportOf(env: Env, id: string) {
 export async function adminClearBio(env: Env, id: string): Promise<void> {
   await saveProfileChange(env, id, { displayName: null, bio: "", at: nowIso() }, searchChanged("person", id));
 }
+
+// ---------------------------------------------------------------- public links (ADR 0073)
+
+export { publicPerson } from "./public-links";
+export { blockedBetween } from "./service";

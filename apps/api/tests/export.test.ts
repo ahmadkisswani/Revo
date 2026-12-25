@@ -68,6 +68,7 @@ describe("download my data", () => {
       "following",
       "followers",
       "blocked",
+      "publicLinks",
       "cars",
       "posts",
       "comments",

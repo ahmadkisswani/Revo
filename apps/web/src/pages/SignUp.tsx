@@ -7,6 +7,7 @@ import { Field } from "../components/Field";
 import { AuthLayout } from "../layouts/AuthLayout";
 import { useI18n } from "../i18n";
 import { fieldErrors, requestErrors } from "./form-errors";
+import "../styles/public.css";
 
 /** One screen: name, email, password. Nothing else is asked before people get in. */
 export function SignUp() {
@@ -22,6 +23,8 @@ export function SignUp() {
       displayName: form.get("displayName"),
       email: form.get("email"),
       password: form.get("password"),
+      // Shown ticked with plain words; unticking keeps shared links for members only (ADR 0073).
+      publicLinks: form.get("publicLinks") === "on",
     });
     if (!parsed.success) {
       setErrors(fieldErrors(parsed.error.issues));
@@ -75,6 +78,10 @@ export function SignUp() {
           hint={t("signUp.passwordHint")}
           error={errors.password && error(errors.password)}
         />
+        <label className="public-consent">
+          <input type="checkbox" name="publicLinks" defaultChecked />
+          <span>{t("links.signUp")}</span>
+        </label>
         <button className="button button--primary button--block" type="submit" disabled={signUp.isPending}>
           {signUp.isPending ? t("signUp.submitting") : t("signUp.submit")}
         </button>

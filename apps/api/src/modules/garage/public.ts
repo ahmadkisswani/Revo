@@ -75,3 +75,12 @@ export async function eraseAccountCars(env: Env, me: string): Promise<string[]> 
 export async function personalGarageData(env: Env, me: string) {
   return { cars: await personalCarRows(env, me) };
 }
+
+// ---------------------------------------------------------------- public links (ADR 0073)
+
+import { listCars } from "./service";
+
+/** Someone's cars, for their public profile (the caller decides whether the profile is shown). */
+export function carsOfOwner(env: Env, ownerId: string): Promise<Car[]> {
+  return listCars(env, ownerId, ownerId);
+}

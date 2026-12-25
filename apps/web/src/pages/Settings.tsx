@@ -7,6 +7,8 @@ import { Link, NavLink, useNavigate, useParams } from "react-router";
 import { useBlocked, useDetails, useMyProfile, useSetAvatar } from "../api/people";
 import { BlockedPeople } from "../components/BlockedPeople";
 import { MyStanding } from "../components/MyStanding";
+import { PublicLinksPanel } from "../components/PublicLinks";
+import { usePublicLinks } from "../api/public";
 import { usePasskeys } from "../api/easy-sign-in";
 import { useSession, useSignOut } from "../api/session";
 import { Avatar } from "../components/Avatar";
@@ -29,6 +31,7 @@ type Part =
   | "interests"
   | "blocked"
   | "standing"
+  | "links"
   | "data"
   | "delete";
 type Group = "account" | "use" | "visibility" | "data";
@@ -43,6 +46,7 @@ const PARTS: { id: Part; icon: IconName; label: MessageKey; group: Group }[] = [
   { id: "interests", icon: "heart", label: "interests.title", group: "use" },
   { id: "blocked", icon: "block", label: "blocked.title", group: "visibility" },
   { id: "standing", icon: "shield", label: "standing.title", group: "visibility" },
+  { id: "links", icon: "globe", label: "links.title", group: "visibility" },
   { id: "data", icon: "download", label: "data.title", group: "data" },
   { id: "delete", icon: "trash", label: "deleteAccount.title", group: "data" },
 ];
@@ -93,6 +97,7 @@ export function Settings() {
           {current === "interests" && <Interests />}
           {current === "blocked" && <BlockedPeople />}
           {current === "standing" && <MyStanding />}
+          {current === "links" && <PublicLinksPanel />}
           {current === "data" && <DownloadData />}
           {current === "delete" && <DeleteAccount />}
           {!current && <p className="field__hint settings__pick">{t("settings.pick")}</p>}
@@ -116,6 +121,7 @@ function SettingsList({ current }: { current: Part | null }) {
   const passkeys = usePasskeys();
   const details = useDetails();
   const blocked = useBlocked();
+  const links = usePublicLinks();
   const signOut = useSignOut();
   const [confirm, setConfirm] = useState(false);
   const [query, setQuery] = useState("");
@@ -131,6 +137,7 @@ function SettingsList({ current }: { current: Part | null }) {
     interests: "",
     blocked: blocked.data ? String(blocked.data.length) : "",
     standing: "",
+    links: links.data ? t(links.data.allowed ? "links.on" : "links.off") : "",
     data: "",
     delete: "",
   };

@@ -17,6 +17,7 @@ import { avatarRoutes, peopleRoutes } from "./modules/people/routes";
 import { alertsRoutes } from "./modules/alerts/routes";
 import { liveRoutes } from "./modules/live/routes";
 import { postsRoutes } from "./modules/posts/routes";
+import { publicRoutes } from "./modules/public/routes";
 import { searchRoutes } from "./modules/search/routes";
 import { csrfGuard, errorHandler, requestContext } from "./middleware/security";
 import { guardWrites, loadCaller } from "./middleware/session";
@@ -84,6 +85,8 @@ app.route("/inbox", inboxRoutes);
 app.route("/groups", groupRoutes);
 app.route("/push", pushRoutes);
 app.route("/gifs", gifRoutes);
+// Shared links for people who are not signed in (ADR 0073).
+app.route("/public", publicRoutes);
 // Reports and appeals (ADR 0031): /reports, /appeals.
 app.route("/", reportRoutes);
 

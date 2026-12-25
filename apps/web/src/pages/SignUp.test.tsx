@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -92,5 +92,31 @@ describe("SignUp", () => {
     expect(screen.getByText("اكتب اسمك")).toBeInTheDocument();
     expect(document.documentElement).toHaveAttribute("dir", "rtl");
     expect(document.documentElement).toHaveAttribute("lang", "ar");
+  });
+
+  it("asks about shared links in plain words, ticked, and sends the choice (ADR 0073)", async () => {
+    const bodies: unknown[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url.endsWith("/auth/config")) return new Response(JSON.stringify({ google: null }));
+        if (url.endsWith("/auth/sign-up")) bodies.push(JSON.parse(String(init?.body)));
+        return new Response(null, { status: 500 });
+      }),
+    );
+    renderSignUp();
+    const consent = screen.getByRole("checkbox", {
+      name: /people without Revo open the posts and listings I share/,
+    });
+    expect(consent).toBeChecked();
+    await userEvent.click(consent);
+
+    await userEvent.type(screen.getByLabelText("Your name"), "Lina");
+    await userEvent.type(screen.getByLabelText("Email"), "lina@example.com");
+    await userEvent.type(screen.getByLabelText("Password"), "correct-horse-battery");
+    await userEvent.click(screen.getByRole("button", { name: "Create account" }));
+
+    await waitFor(() => expect(bodies).toEqual([expect.objectContaining({ publicLinks: false })]));
   });
 });

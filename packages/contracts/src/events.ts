@@ -12,7 +12,13 @@ export interface EventEnvelope<TType extends string, TData> {
 
 export type UserRegistered = EventEnvelope<
   "user.registered",
-  { accountId: string; username: string; displayName: string }
+  {
+    accountId: string;
+    username: string;
+    displayName: string;
+    /** The public links choice made at sign-up (ADR 0073); missing: not asked. */
+    publicLinks?: boolean;
+  }
 >;
 
 export type CarAdded = EventEnvelope<

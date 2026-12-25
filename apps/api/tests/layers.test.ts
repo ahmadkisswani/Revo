@@ -158,4 +158,17 @@ describe("layers", () => {
       expect(/\.prepare\(|\.batch\(|env\.[A-Z]+_DB\b/.test(session)).toBe(false);
     },
   );
+
+  it("keeps the public links module free of databases, asking other modules only through public.ts (ADR 0073)", () => {
+    for (const f of readdirSync(join(MODULES, "public")).filter((f) => f.endsWith(".ts"))) {
+      const text = read(MODULES, "public", f);
+      expect(/\.prepare\(|\.batch\(/.test(text), `public/${f}`).toBe(false);
+      expect(databasesIn(text), `public/${f}`).toEqual([]);
+      const others = [...text.matchAll(/from "\.\.\/([a-z-]+)\/([a-z-]+)"/g)].map((m) => `${m[1]}/${m[2]}`);
+      expect(
+        others.filter((path) => !path.endsWith("/public")),
+        `public/${f}`,
+      ).toEqual([]);
+    }
+  });
 });

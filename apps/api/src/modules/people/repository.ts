@@ -78,6 +78,8 @@ export async function insertRegisteredProfile(
   event: { id: string; occurredAt: string },
   profile: { accountId: string; username: string; displayName: string },
   now: string,
+  /** The public links answer given at sign-up (ADR 0073), with the version of the text shown. */
+  publicLinks?: { allowed: boolean; version: number },
 ): Promise<boolean> {
   const db = env.PEOPLE_DB;
   const [marker] = await db.batch([
@@ -93,6 +95,16 @@ export async function insertRegisteredProfile(
        ON CONFLICT (id) DO NOTHING`,
       )
       .bind(profile.accountId, profile.username, profile.displayName, event.occurredAt, now),
+    ...(publicLinks
+      ? [
+          db
+            .prepare(
+              `INSERT INTO public_links (account_id, allowed, decided_at, version) VALUES (?, ?, ?, ?)
+               ON CONFLICT (account_id) DO NOTHING`,
+            )
+            .bind(profile.accountId, publicLinks.allowed ? 1 : 0, event.occurredAt, publicLinks.version),
+        ]
+      : []),
   ]);
   return (marker?.meta.changes ?? 0) > 0;
 }
@@ -498,7 +510,8 @@ export async function personalDataRows(env: Env, me: string) {
     rowsOf(db, "SELECT follower_id, created_at FROM follows WHERE followee_id = ?", me),
     rowsOf(db, "SELECT blocked_id, created_at FROM blocks WHERE blocker_id = ?", me),
   ]);
-  return { profile, aboutYou, following, followers, blocked };
+  const publicLinks = await rowsOf(db, "SELECT * FROM public_links WHERE account_id = ?", me);
+  return { profile, aboutYou, following, followers, blocked, publicLinks };
 }
 
 // ---------------------------------------------------------------- for other modules (ADR 0053)
@@ -543,6 +556,7 @@ export async function erasePersonRows(env: Env, me: string): Promise<void> {
     db.prepare("DELETE FROM blocks WHERE blocker_id = ?1 OR blocked_id = ?1").bind(me),
     db.prepare("DELETE FROM private_details WHERE account_id = ?").bind(me),
     db.prepare("DELETE FROM notes WHERE account_id = ?").bind(me),
+    db.prepare("DELETE FROM public_links WHERE account_id = ?").bind(me),
     db.prepare("DELETE FROM suggestion_hides WHERE account_id = ?1 OR person_id = ?1").bind(me),
     db.prepare("DELETE FROM profiles WHERE id = ?").bind(me),
   ]);
@@ -568,3 +582,41 @@ export const profileRowsByIdsFor = (env: Env, ids: string[], viewer: string) =>
     .bind(JSON.stringify(ids), viewer)
     .all<ProfileRow>()
     .then((r) => r.results);
+
+// ---------------------------------------------------------------- public links (ADR 0073)
+
+export interface PublicLinksRow {
+  allowed: number;
+  decided_at: string;
+  version: number;
+}
+
+/** Someone's public links answer, or null when they were never asked. */
+export const publicLinksRow = (env: Env, id: string) =>
+  env.PEOPLE_DB.prepare("SELECT allowed, decided_at, version FROM public_links WHERE account_id = ?")
+    .bind(id)
+    .first<PublicLinksRow>();
+
+/** Saves an answer with its time and the version of the text. */
+export async function savePublicLinksRow(env: Env, id: string, row: PublicLinksRow): Promise<void> {
+  await env.PEOPLE_DB.prepare(
+    `INSERT INTO public_links (account_id, allowed, decided_at, version) VALUES (?, ?, ?, ?)
+     ON CONFLICT (account_id) DO UPDATE SET allowed = excluded.allowed, decided_at = excluded.decided_at,
+       version = excluded.version`,
+  )
+    .bind(id, row.allowed, row.decided_at, row.version)
+    .run();
+}
+
+/**
+ * A shown (not hidden) profile that allows public links, by id or by username, or null. Missing,
+ * hidden and "off" all give null, so a visitor can't tell them apart.
+ */
+export const publicProfileRow = (env: Env, ref: string) =>
+  env.PEOPLE_DB.prepare(
+    `SELECT p.id, p.username, p.display_name, p.avatar_photo_id FROM profiles p
+     JOIN public_links l ON l.account_id = p.id AND l.allowed = 1
+     WHERE (p.id = ?1 OR p.username = ?2) AND p.hidden_at IS NULL LIMIT 1`,
+  )
+    .bind(ref, ref.toLowerCase())
+    .first<{ id: string; username: string; display_name: string; avatar_photo_id: string | null }>();
