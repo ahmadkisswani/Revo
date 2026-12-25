@@ -91,6 +91,9 @@ const LINKING = new Set([
   ...["eine", "un", "una", "une", "um", "uma", "bir", "واحد", "يا"],
 ]);
 
+/** Words after which a listed word is an idiom, not an insult: "يا حمار الشغل" (a workhorse car). */
+const IDIOM_AFTER: Record<string, string[]> = { حمار: ["الشغل", "شغل"], "7mar": ["shoghol", "shughl"] };
+
 /** Persian and Urdu letters: in those languages کس means "person" ("هیچ کس", "یہ کس کی"). */
 const PERSIAN_URDU = /[پچژگکیہھےۀٹڈڑں]/;
 const PERSIAN_PERSON = new Set(["كس"]);
@@ -243,6 +246,7 @@ function scan(text: string, nearPersianOrUrdu: (i: number) => boolean, best: Lis
       for (const entry of found) {
         if (!entry) continue;
         if (PERSIAN_PERSON.has(entry.word) && nearPersianOrUrdu(i)) continue;
+        if (length === 1 && (IDIOM_AFTER[entry.word] ?? []).includes(list[i + 1] ?? "")) continue;
         const aimed = entry.selfAimed || toSomeone || YOU.has(entry.word.split(" ")[0] ?? "");
         // A mild insult alone is car talk ("السيارة حيوان", "dumb question"); said to someone, it counts.
         if (entry.aimedOnly && !aimed) continue;
