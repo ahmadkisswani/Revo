@@ -69,8 +69,7 @@ done": it needs no stored state and the outbox relay before them is short.
 **The 4-minute budget is best effort.** `runInTurn` does not start a job after the deadline, and
 gives each job the deadline. Jobs that stop early: search backfill (between pages), topics
 refill (between batches, at most 60 s), account purge (between accounts), and the AI report check
-(between reports, once the reports module takes the deadline: signature
-`checkReported(env, deadline?)`, agreed with the moderation work). Jobs that cannot stop early:
+(between reports and appeals, ADR 0067). Jobs that cannot stop early:
 outbox relay and retention. They are short, but a run can still go a little past 4 minutes. That
 is safe: the outbox uses claims, and the other jobs are idempotent.
 
