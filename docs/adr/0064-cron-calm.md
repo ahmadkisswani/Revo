@@ -107,7 +107,7 @@ really gone, and the rest are tried again on a later run. `failed` is a new fiel
 
 **An account that always fails goes last.** The purge queue was `ORDER BY delete_after LIMIT 5`, so
 five accounts that always fail would block every other account for good. New column
-`accounts.purge_attempts` (auth migration 0008, additive, with an index): each failed purge adds
+`accounts.purge_attempts` (auth migration 0008, additive; no new index, the queue uses `idx_accounts_delete_after`): each failed purge adds
 one, and the queue is `ORDER BY purge_attempts, delete_after`. A failing account is still tried
 when there is room. A new deletion request starts again at 0. We did not move `delete_after`
 forward instead: signing in before that time cancels the deletion, and a half-erased account must
