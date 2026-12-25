@@ -95,4 +95,61 @@ describe("Inbox page", () => {
     await waitFor(() => expect(screen.queryByText("Sara")).toBeNull());
     expect(screen.getByText("Laith")).toBeTruthy();
   });
+
+  it("in Arabic, keeps “أنت:” in front and the English message whole", async () => {
+    const mixed: InboxData = {
+      ...INBOX,
+      items: [
+        {
+          ...INBOX.items[0]!,
+          type: "market",
+          conversation: {
+            ...(INBOX.items[0] as Extract<InboxData["items"][number], { type: "market" }>).conversation,
+            listingTitle: "\u20681998 Toyota Supra\u2069",
+            lastMessage: { body: "Is the price negotiable?", fromMe: true, at: "2026-12-24T10:00:00.000Z" },
+          },
+        },
+        {
+          ...INBOX.items[1]!,
+          type: "chat",
+          chat: {
+            ...(INBOX.items[1] as Extract<InboxData["items"][number], { type: "chat" }>).chat,
+            preview: "Looks amazing 🔥 see you there 2pm",
+          },
+        },
+      ],
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        const body = url === "/api/v1/inbox" ? mixed : { notes: [] };
+        return new Response(JSON.stringify(body), { status: 200 });
+      }),
+    );
+    const { container } = render(
+      <QueryClientProvider client={new QueryClient()}>
+        <I18nProvider language="ar">
+          <MemoryRouter>
+            <Inbox />
+          </MemoryRouter>
+        </I18nProvider>
+      </QueryClientProvider>,
+    );
+    await screen.findAllByRole("link", { name: /Laith|Sara/ });
+    const lines = [...container.querySelectorAll(".conversations .conversation__last")];
+    expect(lines).toHaveLength(2);
+    for (const line of lines) {
+      // The line follows the page (right to left); dir="auto" would make it a Latin line,
+      // and "أنت:" would end up after the message: "?Is the price negotiable :أنت".
+      expect(line.hasAttribute("dir")).toBe(false);
+      expect(line.firstChild?.textContent).toBe("أنت: ");
+    }
+    // The message is its own island, so "?" stays at its end and the words keep their order.
+    expect(lines[0]!.querySelector("bdi")?.textContent).toBe("Is the price negotiable?");
+    expect(lines[1]!.querySelector("bdi")?.textContent).toBe("Looks amazing 🔥 see you there 2pm");
+    // The listing title is its own island too: "1998 Toyota Supra", not "Toyota Supra 1998".
+    const listing = container.querySelector(".conversation__listing")!;
+    expect(listing.hasAttribute("dir")).toBe(false);
+    expect(listing.querySelector("bdi")?.textContent).toBe("\u20681998 Toyota Supra\u2069");
+  });
 });

@@ -149,4 +149,76 @@ describe("Alerts page", () => {
     // Page 2 goes on with "Today": still one heading for it.
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["New", "Today"]);
   });
+
+  it("quotes comments with marks that fit their language, each comment its own island", async () => {
+    show({
+      ...READ_ONLY,
+      sections: [
+        {
+          key: "today",
+          groups: [
+            group({ key: "comment:c1:0", kind: "comment", snippet: "ما شاء الله، روعة" }),
+            group({ key: "comment:c2:0", kind: "comment", snippet: "What wheels are those? 19in" }),
+          ],
+        },
+      ],
+    });
+    const arabic = await screen.findByText("«ما شاء الله، روعة»");
+    expect(arabic.tagName).toBe("BDI");
+    expect(arabic.getAttribute("dir")).toBe("rtl");
+    const english = screen.getByText("“What wheels are those? 19in”");
+    expect(english.tagName).toBe("BDI");
+    expect(english.getAttribute("dir")).toBe("ltr");
+    // The line itself follows the page, not the comment.
+    expect(english.parentElement?.hasAttribute("dir")).toBe(false);
+  });
+
+  it("in Arabic, joins names with the Arabic comma and keeps a Latin group name whole", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        const page: AlertSectionPage = {
+          ...READ_ONLY,
+          sections: [
+            {
+              key: "today",
+              groups: [
+                group({
+                  key: "like:post-1:0",
+                  kind: "like",
+                  actors: [person("p3", "Dana Farouk"), person("p2", "Yara Mansour")],
+                  count: 7,
+                  target: { type: "post", id: "post-1" },
+                }),
+                group({
+                  key: "group_invite:g1:0",
+                  kind: "group_invite",
+                  actors: [person("p4", "Rami Aziz")],
+                  group: { id: "g1", name: "GR86 Owners 2024" },
+                  target: { type: "group", id: "g1" },
+                }),
+              ],
+            },
+          ],
+        };
+        if (url.startsWith("/api/v1/alerts/sections"))
+          return new Response(JSON.stringify(page), { status: 200 });
+        return new Response(null, { status: 204 });
+      }),
+    );
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <I18nProvider language="ar">
+          <MemoryRouter>
+            <Alerts />
+          </MemoryRouter>
+        </I18nProvider>
+      </QueryClientProvider>,
+    );
+    const like = await screen.findByRole("link", { name: /Dana Farouk/ });
+    expect(like.querySelector(".alert-row__text")?.textContent).toMatch(/^Dana Farouk، Yara Mansour /);
+    const invite = screen.getByRole("link", { name: /Rami Aziz/ });
+    const groupName = [...invite.querySelectorAll("bdi")].find((b) => b.textContent === "GR86 Owners 2024");
+    expect(groupName).toBeTruthy();
+  });
 });

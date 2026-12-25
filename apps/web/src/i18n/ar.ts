@@ -745,7 +745,7 @@ export const ar: Record<MessageKey, string> = {
   "tags.trending": "الأكثر تداولاً",
   "tags.see": "شوف المنشورات بهذا الوسم",
   "tags.none": "لا توجد منشورات بهذا الوسم بعد. كن الأول.",
-  "tags.postWith": "انشر مع {tag}",
+  "tags.postWith": "انشر مع \u2068{tag}\u2069",
   "error.tag.invalid": "هذا ليس وسماً. استخدم حروفاً، مثل ‎#E46.",
   "tags.people.zero": "لا أحد بعد",
   "tags.people.one": "شخص واحد",
@@ -965,4 +965,5 @@ export const ar: Record<MessageKey, string> = {
   "error.content.next.suspendedUntil": "تم إيقاف حسابك الآن حتى {date}.",
   "error.content.next.banned": "تم إغلاق حسابك بسبب تكرار مخالفة قواعد Revo.",
   "error.content.next.appeal": "إذا كنت ترى أن هذا خطأ، اضغط على «اطلب المراجعة» في الشريط أعلى الشاشة.",
+  "alerts.comma": "،",
 };
