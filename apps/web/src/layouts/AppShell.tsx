@@ -11,6 +11,8 @@ import { InstallHint } from "../components/InstallHint";
 import { SuspendedBanner } from "../components/SuspendedBanner";
 import { useI18n } from "../i18n";
 import type { MessageKey } from "../i18n/en";
+import { useAppliedTheme } from "../lib/theme";
+import { showsTabs } from "./tabs";
 
 const TABS: { to: string; label: MessageKey; icon: IconName }[] = [
   { to: "/home", label: "tabs.home", icon: "home" },
@@ -21,17 +23,18 @@ const TABS: { to: string; label: MessageKey; icon: IconName }[] = [
 ];
 
 /**
- * Signed-in layout. Phones: the screen, then five tabs at the bottom.
+ * Signed-in layout. Phones: the screen, then a solid bar of five tabs (icon + name) at the bottom.
  * Wider screens: the same tabs become a side menu and the page gets room to breathe.
  */
 export function AppShell() {
   const { t } = useI18n();
   const { pathname } = useLocation();
-  // Inside a conversation the message box gets the whole bottom, like other chat apps.
-  const inConversation = /^\/(chats|inbox)\/[^/]+$/.test(pathname);
+  // Conversations and form screens get the whole screen on phones (layouts/tabs.ts).
+  const noTabs = !showsTabs(pathname);
   // The admin dashboard uses the full desktop width for its columns.
   const wide = pathname.startsWith("/admin");
   useLiveUpdates();
+  useAppliedTheme();
   const unreadInbox = useInboxBadge();
   const unreadAlerts = useUnreadAlerts();
   const badges: Record<string, number | undefined> = {
@@ -39,7 +42,7 @@ export function AppShell() {
     "/alerts": unreadAlerts.data,
   };
   return (
-    <div className={`app-frame shell${inConversation ? " shell--no-tabs" : ""}${wide ? " shell--wide" : ""}`}>
+    <div className={`app-frame shell${noTabs ? " shell--no-tabs" : ""}${wide ? " shell--wide" : ""}`}>
       <main className="page shell__main">
         <SuspendedBanner />
         <Suspense fallback={<div className="page__body" aria-busy="true" />}>

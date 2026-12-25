@@ -947,4 +947,11 @@ export const ar: Record<MessageKey, string> = {
   "explore.open.few": "افتح المنشور، {n} إعجابات",
   "explore.open.many": "افتح المنشور، {n} إعجابًا",
   "explore.open.other": "افتح المنشور، {n} إعجاب",
+  "theme.title": "المظهر",
+  "theme.dark": "داكن",
+  "theme.light": "فاتح",
+  "theme.device": "مثل إعدادات هاتفي",
+  "empty.savedTitle": "لا شيء محفوظ بعد",
+  "empty.findPosts": "تصفّح المنشورات",
+  "empty.browseMarket": "تصفّح السوق",
 };

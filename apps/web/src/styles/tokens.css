@@ -1,27 +1,110 @@
 /*
- * Revo design tokens: a dark app. Night asphalt behind, raised dark cards, light text,
- * one signal orange for every action. Names stay the same, so every screen follows:
- * --paper is the page, --paper-raised a card, --ink the text.
+ * Revo design tokens v2 (ADR 0072). The ONLY file with raw colours, text sizes and corner sizes;
+ * every other style file uses these names (a test, styles/tokens.test.ts, checks it).
+ *
+ * The look: night asphalt behind, raised dark cards, light text, one signal orange for every
+ * action, number plates and condensed type for cars. A light "daylight" theme uses the same names.
+ * Names stay the same, so every screen follows: --paper is the page, --paper-raised a card,
+ * --ink the text.
  */
 :root {
   color-scheme: dark;
+
+  /* Surfaces: page, card, something raised inside a card, its hover, the solid bars. */
   --paper: #0e0f11;
   --paper-raised: #1a1b1f;
   --paper-high: #24262b;
+  --paper-hover: #2e3036;
+  --bar: #121316;
+
+  /* Text and lines. */
   --ink: #f3f1ed;
   --ink-soft: #c9c6c0;
   --muted: #8d9199;
   --line: #2c2e34;
+  --line-strong: #4a4c52;
+
+  /* Signal orange: buttons, the current tab, unread dots, links. */
   --signal: #ff5b1f;
+  --signal-hover: #ff7038;
+  /* Orange words and links (readable on cards). */
   --signal-ink: #ff8a5c;
   /* Text on orange is dark: white on #ff5b1f is only 3.1:1, dark is 6.2:1 (WCAG AA needs 4.5). */
   --on-signal: #0e0f11;
+  --signal-ring: rgb(255 91 31 / 0.25);
+  /* One colour for "new / unread" everywhere. */
+  --unread: var(--signal);
+
+  /* Status. */
   --danger: #ff5a4f;
+  --danger-strong: #c8352b;
+  --on-danger: #fff;
+  --danger-soft: rgb(255 90 79 / 0.12);
+  --danger-soft-ink: #ffb4ad;
+  --success: #3fb950;
+  --success-strong: #1f7a4d;
+  --on-success: #fff;
   --focus: #6ea0ff;
 
+  /* A light wash over a surface (hover, pressed). */
+  --tint: rgb(255 255 255 / 0.08);
+  --tint-strong: rgb(255 255 255 / 0.14);
+
+  /* Over photos and behind sheets: the same in both themes (photos are never "light"). */
+  --photo-bg: #000;
+  --on-photo: #fff;
+  --on-photo-soft: rgb(255 255 255 / 0.5);
+  --photo-chip: rgb(20 21 24 / 0.8);
+  --photo-button: rgb(247 245 241 / 0.9);
+  --scrim: rgb(0 0 0 / 0.55);
+  --scrim-soft: rgb(0 0 0 / 0.35);
+  --scrim-faint: rgb(0 0 0 / 0.15);
+  --text-shadow-photo: 0 1px 12px rgb(0 0 0 / 0.8);
+  --drop-photo: drop-shadow(0 1px 2px rgb(0 0 0 / 0.6));
+
+  /* Shadows: 1 = a menu or toast, 2 = something lifted above everything. */
+  --shadow-1: 0 8px 24px rgb(0 0 0 / 0.4);
+  --shadow-2: 0 16px 40px rgb(0 0 0 / 0.5);
+
+  /* Fixed colours that never follow the theme: number plates, the QR card, Google's button. */
+  --fixed-white: #fff;
+  --fixed-black: #111214;
+  --fixed-grey: #6b6f76;
+  --plate: #f3f1ed;
+  --google-line: #747775;
+  --google-ink: #1f1f1f;
+  --google-hover: #f8f9fa;
+
+  /* Type. */
   --font: "Archivo Variable", "Segoe UI", system-ui, sans-serif;
   --display-stretch: 100%;
+  /* Condensed Archivo for car names and prices: the brand voice inside the app. */
+  --car-stretch: 88%;
 
+  /* Text sizes: 8 steps. 16 is the body and every input (smaller inputs make iPhones zoom). */
+  --text-xs: 12px; /* badges, counts, tiny labels */
+  --text-s: 13px; /* times, hints, meta */
+  --text-m: 15px; /* secondary text, small buttons, tabs on computers */
+  --text-base: 16px; /* body, buttons, inputs */
+  --text-l: 18px; /* card titles, lead text */
+  --text-xl: 22px; /* screen titles, section titles */
+  --text-2xl: 28px; /* big titles: profile name, car name */
+  --text-3xl: 36px; /* hero numbers and titles */
+  /* Landing page headlines only. */
+  --text-display-1: clamp(56px, 17vw, 132px);
+  --text-display-2: clamp(48px, 13vw, 104px);
+  --text-display-3: clamp(40px, 11vw, 88px);
+  --text-display-4: clamp(56px, 6vw, 96px);
+
+  /* Line heights. Arabic needs more room (see :lang(ar) below). */
+  --leading-tight: 1.1;
+  --leading-snug: 1.35;
+  --leading-body: 1.5;
+  /* Letter spacing. Arabic letters join, so Arabic sets these to 0. */
+  --tracking-tight: -0.01em;
+  --tracking-wide: 0.04em;
+
+  /* Spacing. */
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -30,9 +113,43 @@
   --space-6: 32px;
   --space-7: 48px;
 
-  --radius: 14px;
+  /* Corners: 4 values. s = badges and small things, m = buttons and fields, l = cards and
+     sheets, pill = chips, round buttons and avatars. */
+  --radius-s: 8px;
+  --radius-m: 12px;
+  --radius-l: 16px;
+  --radius-pill: 999px;
+
   --tap: 48px;
   --app-width: 480px;
+}
+
+/* Daylight: the same names, light values. Chosen in Settings → Appearance (lib/theme.ts). */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --paper: #f2f0ec;
+  --paper-raised: #fff;
+  --paper-high: #e8e5df;
+  --paper-hover: #dcd8d1;
+  --bar: #fff;
+  --ink: #141519;
+  --ink-soft: #3d4047;
+  --muted: #5f636b;
+  --line: #dcd8d1;
+  --line-strong: #b4b0a8;
+  --signal-hover: #f04a0f;
+  /* Orange text on white needs to be darker to be readable (5.2:1). */
+  --signal-ink: #c2410c;
+  --danger: #c0352b;
+  --danger-strong: #c0352b;
+  --danger-soft: rgb(192 53 43 / 0.1);
+  --danger-soft-ink: #9a2820;
+  --success: #1f7a4d;
+  --focus: #2f6fe0;
+  --tint: rgb(0 0 0 / 0.05);
+  --tint-strong: rgb(0 0 0 / 0.08);
+  --shadow-1: 0 8px 24px rgb(20 21 24 / 0.12);
+  --shadow-2: 0 16px 40px rgb(20 21 24 / 0.2);
 }
 
 /*
@@ -45,8 +162,14 @@
  * Older rules still use 600, 700 and 960px; move them to the nearest one when the file is next changed.
  */
 
-/* Arabic: Archivo has no Arabic letters, so Arabic text uses IBM Plex Sans Arabic. */
+/* Arabic: Archivo has no Arabic letters, so Arabic text uses IBM Plex Sans Arabic. Arabic needs
+   taller lines (marks above and below letters) and no letter spacing (letters join). */
 :root:lang(ar) {
   --font: "IBM Plex Sans Arabic", "Archivo Variable", system-ui, sans-serif;
   --display-stretch: 100%;
+  --leading-tight: 1.35;
+  --leading-snug: 1.55;
+  --leading-body: 1.7;
+  --tracking-tight: 0;
+  --tracking-wide: 0;
 }

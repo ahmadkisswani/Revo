@@ -73,6 +73,10 @@ test("a new driver signs up, edits their profile, signs out and back in", async 
   expect(
     await page.locator(".avatar-edit .avatar img").evaluate((img: HTMLImageElement) => img.naturalWidth),
   ).toBeGreaterThan(0);
+  // A form screen has no tab bar (ADR 0072); Back leads out of it.
+  await expect(page.getByRole("navigation", { name: "Main" })).toBeHidden();
+  await page.getByRole("link", { name: "Back" }).click();
+  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
 
   await signOut(page);
   await expect(page).toHaveURL(/\/$/);
@@ -441,7 +445,8 @@ test("rude posts are blocked, then a warning, then a suspension shown on every s
     page.getByText(/Your account is suspended until .+ You can still look around\./),
   ).toBeVisible();
 
-  // Still on every screen.
+  // Still on every screen. (The post form has no tab bar, so leave it first.)
+  await page.getByRole("link", { name: "Cancel" }).click();
   await page.getByRole("link", { name: "Market", exact: true }).click();
   await expect(page.getByText(/Your account is suspended until/)).toBeVisible();
 });

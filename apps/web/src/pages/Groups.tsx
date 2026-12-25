@@ -1,4 +1,5 @@
 import type { Group } from "@revo/contracts";
+import { EmptyState } from "../components/EmptyState";
 import { useState } from "react";
 import { Link } from "react-router";
 import { useGroups, useMyGroups } from "../api/groups";
@@ -76,7 +77,13 @@ export function Groups() {
           </>
         )}
         <h2 className="section-title">{t(q ? "group.results" : "group.suggested")}</h2>
-        {found.isSuccess && others.length === 0 && <p className="field__hint">{t("group.none")}</p>}
+        {found.isSuccess && others.length === 0 && (
+          <EmptyState
+            icon="people"
+            title={t("group.none")}
+            action={{ to: "/groups/new", label: t("group.create") }}
+          />
+        )}
         <ul className="group-list">
           {others.map((g) => (
             <GroupRow key={g.id} group={g} />
