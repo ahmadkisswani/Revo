@@ -29,9 +29,13 @@ const ARABIC_FOLDS: [RegExp, string][] = [
   [/ے/g, "ي"], // Urdu yeh barree
 ];
 
+/** Zero-width characters, the soft hyphen and direction marks: hidden inside words to get past filters. */
+const INVISIBLE = /[\u00AD\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF]/g;
+
 /** One spelling for the many ways the same word is typed (the same Arabic folds as explore topics). */
 export function normalizeForList(text: string): string {
   let folded = text
+    .replace(INVISIBLE, "")
     .normalize("NFKC")
     .toLowerCase()
     .replace(/\u0307/g, "") // "İ".toLowerCase() leaves a combining dot
@@ -46,6 +50,7 @@ interface Entry {
   lang: Language;
   severity: Severity;
   category: Category;
+  aimedOnly: boolean;
 }
 
 /** Every entry, by its words joined with one space. */
@@ -53,33 +58,60 @@ const ENTRIES = new Map<string, Entry>();
 let longestPhrase = 1;
 for (const group of WORD_GROUPS) {
   for (const word of group.words.split("|")) {
-    ENTRIES.set(word, { word, lang: group.lang, severity: group.severity, category: group.category });
+    ENTRIES.set(word, {
+      word,
+      lang: group.lang,
+      severity: group.severity,
+      category: group.category,
+      aimedOnly: group.aimedOnly === true,
+    });
     longestPhrase = Math.max(longestPhrase, word.split(" ").length);
   }
 }
 
-/** Words that, just before a word, mean it is said to someone. */
+/**
+ * Words that, right before a word, mean it is said to someone. Not words that are also common
+ * in another language: "du" (French "of the"), "ya" (Spanish "already"), "u", "sei", "seu", "sua",
+ * "تو" (Arabic "just now").
+ */
 const YOU = new Set([
-  ...["يا", "انت", "انتي", "انتا", "انتو", "انتم", "ya", "enta", "inta", "enti", "inti", "ente"],
-  ...[
-    "you",
-    "u",
-    "ur",
-    "youre",
-    "your",
-    "du",
-    "tu",
-    "toi",
-    "eres",
-    "sei",
-    "você",
-    "voce",
-    "vc",
-    "seu",
-    "sua",
-  ],
-  ...["sen", "seni", "ulan", "ты", "вы", "تو", "شما", "tum", "तू", "तुम"],
+  ...["يا", "انت", "انتي", "انتا", "انتو", "انتم", "enta", "inta", "enti", "inti", "ente"],
+  ...["you", "youre", "bist", "tu", "toi", "espèce", "eres", "você", "voce", "vc", "sen", "seni", "ulan"],
+  ...["ты", "вы", "شما", "tum", "तू", "तुम"],
 ]);
+
+/** One word that may stand between "you" and the insult: "you absolute idiot", "du bist ein …". */
+const LINKING = new Set([
+  ...["a", "an", "such", "absolute", "total", "complete", "fucking", "big", "little", "de", "ein", "eine"],
+  ...["un", "una", "une", "um", "uma", "bir", "واحد", "يا"],
+]);
+
+/** Persian and Urdu letters: in those languages کس means "person" ("هیچ کس", "یہ کس کی"). */
+const PERSIAN_URDU = /[پچژگکیہھےۀٹڈڑں]/;
+const PERSIAN_PERSON = new Set(["كس"]);
+
+/** Cyrillic letters that look like Latin ones, and back: "fuсk" with a Cyrillic с. */
+const CYRILLIC_TO_LATIN: Record<string, string> = {
+  а: "a",
+  в: "b",
+  е: "e",
+  к: "k",
+  м: "m",
+  н: "h",
+  о: "o",
+  р: "p",
+  с: "c",
+  т: "t",
+  у: "y",
+  х: "x",
+  і: "i",
+  ј: "j",
+  ѕ: "s",
+};
+const LATIN_TO_CYRILLIC = Object.fromEntries(Object.entries(CYRILLIC_TO_LATIN).map(([c, l]) => [l, c]));
+const LATIN = /[a-z]/;
+const CYRILLIC = /[\u0400-\u04FF]/;
+const ALPHABET = "abcdefghijklmnopqrstuvwxyz";
 
 /** Arabic letters joined to the front of a word: "and", the "يا" of calling, "the". */
 const ARABIC_PREFIXES = ["و", "يا", "ال", "وال", "يال"];
@@ -95,9 +127,16 @@ const LEET: Record<string, string> = {
   $: "s",
 };
 
-/** Splits into words. Inside a word, letters, digits, and @ or $ (as in "b1tch", "a$$"). */
+/**
+ * Splits into words. Inside a word: letters, digits, @ or $ ("b1tch", "a$$") and * ("sh*t");
+ * stars at the ends are dropped. "you're" is one word.
+ */
 function words(text: string): string[] {
-  return text.split(/[^\p{L}\p{M}\p{N}@$]+/u).filter(Boolean);
+  return text
+    .replace(/\b(you|u)['’]re\b/g, "youre")
+    .split(/[^\p{L}\p{M}\p{N}@$*]+/u)
+    .map((word) => word.replace(/^\*+|\*+$/g, ""))
+    .filter(Boolean);
 }
 
 /**
@@ -110,14 +149,34 @@ function joinSpacedLetters(text: string): string {
   );
 }
 
-/** "sh*t", "ش.رموط" -> the dots and stars inside a word go away. */
+/** "ش.رموط", "fu_ck" -> the dots and underscores inside a word go away (a star is a letter, see `forms`). */
 function dropInnerMarks(text: string): string {
-  return text.replace(/(?<=[\p{L}\p{N}])[.*_~]+(?=[\p{L}\p{N}])/gu, "");
+  return text.replace(/(?<=[\p{L}\p{N}])[._~]+(?=[\p{L}\p{N}])/gu, "");
+}
+
+/** "sh*t" -> "shat", "shbt" … "shit": each star (at most two) stands for one hidden letter. */
+function fillStars(word: string): string[] {
+  const stars = word.split("*").length - 1;
+  if (stars === 0 || stars > 2 || !/^[a-z*]+$/.test(word) || word.length < 3) return [];
+  let out = [word];
+  for (let n = 0; n < stars; n++) {
+    out = out.flatMap((form) => [...ALPHABET].map((letter) => form.replace("*", letter)));
+  }
+  return out;
+}
+
+/** A word mixing Latin and Cyrillic letters, written all in one of them. */
+function unmixScripts(word: string): string[] {
+  if (!LATIN.test(word) || !CYRILLIC.test(word)) return [];
+  return [
+    word.replace(/./g, (ch) => CYRILLIC_TO_LATIN[ch] ?? ch),
+    word.replace(/./g, (ch) => LATIN_TO_CYRILLIC[ch] ?? ch),
+  ];
 }
 
 /** The forms one typed word may stand for: itself, letters held down ("fuuuck"), leetspeak. */
 function forms(word: string): string[] {
-  const out = [word];
+  const out = [word, ...unmixScripts(word)];
   if (/(.)\1\1/u.test(word)) {
     out.push(word.replace(/(.)\1{2,}/gu, "$1$1"), word.replace(/(.)\1{2,}/gu, "$1"));
   }
@@ -125,13 +184,14 @@ function forms(word: string): string[] {
     const decoded = word.replace(/[0-9@$]/g, (ch) => LEET[ch] ?? ch);
     if (/^[a-z]+$/.test(decoded)) out.push(decoded);
   }
+  out.push(...fillStars(word));
   if (ARABIC_LETTER.test(word)) {
     for (const form of [...out]) {
       for (const prefix of ARABIC_PREFIXES) {
         if (!form.startsWith(prefix)) continue;
         const rest = form.slice(prefix.length);
-        // Two-letter words ("كس") only lose "و", "يا", "ال": "بكس" (a pickup) must stay itself.
-        if (rest.length >= 2) out.push(rest);
+        // Two-letter words ("كس") only lose "يا" and "ال": "بكس" (a pickup) and "وكس" (a loss) stay.
+        if (rest.length >= 3 || (rest.length === 2 && (prefix === "يا" || prefix === "ال"))) out.push(rest);
       }
     }
   }
@@ -140,23 +200,32 @@ function forms(word: string): string[] {
 
 const RANK: Record<Severity, number> = { mild: 0, strong: 1 };
 
-function scan(text: string, best: ListedWord | null): ListedWord | null {
+/** "you idiot", "you absolute idiot": "you" right before, or with one linking word between. */
+function saidToSomeone(list: string[], i: number): boolean {
+  const before = list[i - 1];
+  if (before === undefined) return false;
+  if (YOU.has(before)) return true;
+  const twoBefore = list[i - 2];
+  return LINKING.has(before) && twoBefore !== undefined && YOU.has(twoBefore);
+}
+
+function scan(text: string, persianOrUrdu: boolean, best: ListedWord | null): ListedWord | null {
   const list = words(text);
   for (const [i, word] of list.entries()) {
     const first = forms(word);
-    const previous = list.slice(Math.max(0, i - 3), i);
-    const prefixedYa = word.startsWith("يا") && word.length > 2;
+    const toSomeone = saidToSomeone(list, i) || (word.startsWith("يا") && word.length > 2);
     for (let length = 1; length <= longestPhrase && i + length <= list.length; length++) {
       const rest = list.slice(i + 1, i + length).join(" ");
       for (const form of first) {
         const entry = ENTRIES.get(length === 1 ? form : `${form} ${rest}`);
         if (!entry) continue;
-        const aimed =
-          prefixedYa || previous.some((before) => YOU.has(before)) || YOU.has(entry.word.split(" ")[0] ?? "");
+        if (persianOrUrdu && PERSIAN_PERSON.has(entry.word)) continue;
+        const aimed = toSomeone || YOU.has(entry.word.split(" ")[0] ?? "");
         // A mild insult alone is car talk ("السيارة حيوان", "dumb question"); said to someone, it counts.
-        if (entry.category === "insult" && entry.severity === "mild" && !aimed) continue;
+        if (entry.aimedOnly && !aimed) continue;
         if (!best || RANK[entry.severity] > RANK[best.severity]) {
-          best = { ...entry, aimed };
+          const { aimedOnly: _aimedOnly, ...found } = entry;
+          best = { ...found, aimed };
           if (entry.severity === "strong") return best;
         }
       }
@@ -168,9 +237,10 @@ function scan(text: string, best: ListedWord | null): ListedWord | null {
 /** The most serious listed word in the text, or null. Strong words win over mild ones. */
 export function findListedWord(text: string): ListedWord | null {
   const normal = normalizeForList(text);
+  const persianOrUrdu = PERSIAN_URDU.test(text);
   let best: ListedWord | null = null;
   for (const variant of new Set([normal, dropInnerMarks(normal), joinSpacedLetters(normal)])) {
-    best = scan(variant, best);
+    best = scan(variant, persianOrUrdu, best);
     if (best?.severity === "strong") return best;
   }
   return best;

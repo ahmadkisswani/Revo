@@ -21,6 +21,8 @@ export interface WordGroup {
   severity: Severity;
   category: Category;
   source: Source;
+  /** Only counts when said to someone ("يا …", "you …"). */
+  aimedOnly?: boolean;
   /** Words in matching form, split by "|". */
   words: string;
 }
@@ -31,7 +33,7 @@ export const WORD_GROUPS: WordGroup[] = [
     severity: "strong",
     category: "sexual",
     source: "ldnoobw",
-    words: "كس|زب|نيك|متناك|متناكه|بزاز",
+    words: "كس|زب|متناك|متناكه",
   },
   {
     lang: "ar",
@@ -80,7 +82,7 @@ export const WORD_GROUPS: WordGroup[] = [
     severity: "strong",
     category: "insult",
     source: "asammour",
-    words: "قحاب|قحب|كحبه|عاهر|معرص|ديوث|عرصه|سارموتا|سرموتا|ابن عاهر|اخو القحبه|ولد القحبه|العرص",
+    words: "قحاب|قحب|كحبه|عاهر|معرص|ديوث|سارموتا|سرموتا|ابن عاهر|اخو القحبه|ولد القحبه|العرص",
   },
   {
     lang: "ar",
@@ -95,7 +97,7 @@ export const WORD_GROUPS: WordGroup[] = [
     severity: "strong",
     category: "slur",
     source: "ldnoobw",
-    words: "خول|لوطي",
+    words: "لوطي",
   },
   {
     lang: "ar",
@@ -130,14 +132,16 @@ export const WORD_GROUPS: WordGroup[] = [
     severity: "mild",
     category: "insult",
     source: "asammour",
-    words: "سافل|حقير|نذل|حمار|غبي|حيوان|كلب|اهبل|عبيط|تافه|ابن كلب|يلعن ابوك|داعر",
+    aimedOnly: true,
+    words: "سافل|حقير|نذل|حمار|غبي|حيوان|كلب|اهبل|عبيط|تافه|داعر",
   },
   {
     lang: "ar",
     severity: "mild",
     category: "insult",
     source: "revo",
-    words: "جحش|بهيم|زباله|منحط|حقيره|ابن الكلب|يلعن امك|كلب ابن كلب",
+    aimedOnly: true,
+    words: "جحش|بهيم|زباله|منحط|حقيره",
   },
   {
     lang: "ar",
@@ -145,7 +149,7 @@ export const WORD_GROUPS: WordGroup[] = [
     category: "sexual",
     source: "revo",
     words:
-      "kosomak|kosomk|kos omak|kos omk|kos okhtak|kos o5tak|kos ekhtak|kuss ummak|kuss omak|kosom|kusomak|ksomak|manyak|manyok|manyook|manyouk|metnak|mitnak|metnaka|neekak|anikak|aneekak|ayre|ayri|ayrak|zebi|zobri|teezak|teezi|ibn el neek",
+      "kosomak|kosomk|kos omak|kos omk|kos okhtak|kos o5tak|kos ekhtak|kuss ummak|kuss omak|kosom|kusomak|ksomak|manyok|manyook|manyouk|metnak|mitnak|metnaka|neekak|anikak|aneekak|ayri|ayrak|zebi|zobri|teezak|teezi|ibn el neek",
   },
   {
     lang: "ar",
@@ -167,6 +171,7 @@ export const WORD_GROUPS: WordGroup[] = [
     severity: "mild",
     category: "insult",
     source: "revo",
+    aimedOnly: true,
     words: "7mar|hmar|7ayawan|kalb|ghabi|8abi",
   },
   {
@@ -175,7 +180,7 @@ export const WORD_GROUPS: WordGroup[] = [
     category: "sexual",
     source: "ldnoobw",
     words:
-      "anilingus|blowjob|blow job|bukkake|camwhore|cumshot|cunnilingus|deepthroat|dildo|fellatio|gangbang|handjob|jizz|creampie|rimjob|titty fuck|cumming|clusterfuck|fuck|fucking|fuckin|motherfucker|bitch|bitches|cunt|twat|whore|slut",
+      "anilingus|blowjob|blow job|bukkake|camwhore|cumshot|cunnilingus|deepthroat|dildo|fellatio|gangbang|handjob|jizz|creampie|rimjob|titty fuck|clusterfuck|fuck|fucking|fuckin|motherfucker|bitch|bitches|cunt|twat|whore|slut",
   },
   {
     lang: "en",
@@ -183,7 +188,7 @@ export const WORD_GROUPS: WordGroup[] = [
     category: "sexual",
     source: "revo",
     words:
-      "fucker|fuckers|fucked|fucks|fck|fuk|fuking|fukin|fcking|fking|fcker|mfer|motherfucking|muthafucka|cunts|whores|sluts|wanker|cocksucker|dickhead|fuckface|fuckhead",
+      "fucker|fuckers|fucked|fucks|fuk|fuking|fukin|fcking|fking|fcker|mfer|motherfucking|muthafucka|cunts|whores|sluts|wanker|cocksucker|dickhead|fuckface|fuckhead",
   },
   {
     lang: "en",
@@ -198,7 +203,7 @@ export const WORD_GROUPS: WordGroup[] = [
     severity: "strong",
     category: "slur",
     source: "ldnoobw",
-    words: "nigger|nigga|faggot|kike|raghead|towelhead|wetback|beaner|spic|shemale|jigaboo",
+    words: "nigger|nigga|faggot|kike|raghead|towelhead|wetback|beaner|shemale|jigaboo",
   },
   {
     lang: "en",
@@ -233,6 +238,7 @@ export const WORD_GROUPS: WordGroup[] = [
     severity: "mild",
     category: "insult",
     source: "ldnoobw",
+    aimedOnly: true,
     words: "bastard|tosser|wank",
   },
   {
@@ -240,7 +246,8 @@ export const WORD_GROUPS: WordGroup[] = [
     severity: "mild",
     category: "insult",
     source: "revo",
-    words: "idiot|moron|stupid|loser|dumb|scumbag|douchebag|douche|prick|jerk",
+    aimedOnly: true,
+    words: "idiot|moron|stupid|loser|dumb|scumbag|douchebag|douche|prick",
   },
   {
     lang: "fr",
@@ -248,7 +255,7 @@ export const WORD_GROUPS: WordGroup[] = [
     category: "sexual",
     source: "ldnoobw",
     words:
-      "branlette|branler|enculé|enculée|enculeur|foutre|nique ta mère|nique ta race|salope|pute|fils de pute|fille de pute|la putain de ta mère",
+      "branlette|branler|enculé|enculée|enculeur|nique ta mère|nique ta race|salope|pute|fils de pute|fille de pute|la putain de ta mère",
   },
   {
     lang: "fr",
@@ -270,7 +277,7 @@ export const WORD_GROUPS: WordGroup[] = [
     severity: "strong",
     category: "insult",
     source: "revo",
-    words: "enfoire|enfoiree|fdp|batard|bâtard",
+    words: "enfoire|enfoiree",
   },
   {
     lang: "fr",
@@ -284,7 +291,7 @@ export const WORD_GROUPS: WordGroup[] = [
     severity: "strong",
     category: "slur",
     source: "revo",
-    words: "pede|negre|sale arabe|bougnoule",
+    words: "negre|sale arabe|bougnoule",
   },
   {
     lang: "fr",
@@ -305,6 +312,7 @@ export const WORD_GROUPS: WordGroup[] = [
     severity: "mild",
     category: "insult",
     source: "ldnoobw",
+    aimedOnly: true,
     words: "salaud|merdeux|conne",
   },
   {
@@ -312,6 +320,7 @@ export const WORD_GROUPS: WordGroup[] = [
     severity: "mild",
     category: "insult",
     source: "revo",
+    aimedOnly: true,
     words: "abruti|crétin|cretin|imbécile|débile",
   },
   {
@@ -319,7 +328,7 @@ export const WORD_GROUPS: WordGroup[] = [
     severity: "strong",
     category: "sexual",
     source: "ldnoobw",
-    words: "fick|ficken|fotze|möse|titten|bumsen|wichsen|schwanzlutscher|arschficker",
+    words: "fick|ficken|fotze|möse|titten|bumsen|schwanzlutscher|arschficker",
   },
   {
     lang: "de",
@@ -368,6 +377,7 @@ export const WORD_GROUPS: WordGroup[] = [
     severity: "mild",
     category: "insult",
     source: "ldnoobw",
+    aimedOnly: true,
     words: "hackfresse|vollpfosten|flittchen|pimmel",
   },
   {
@@ -375,6 +385,7 @@ export const WORD_GROUPS: WordGroup[] = [
     severity: "mild",
     category: "insult",
     source: "revo",
+    aimedOnly: true,
     words: "vollidiot|spast|wichtigtuer",
   },
   {
@@ -389,7 +400,7 @@ export const WORD_GROUPS: WordGroup[] = [
     severity: "strong",
     category: "sexual",
     source: "revo",
-    words: "cono|chinga tu madre|chingar|chingada|me cago en tu madre|puta madre",
+    words: "chinga tu madre|chingar|chingada|me cago en tu madre|puta madre",
   },
   {
     lang: "es",
@@ -403,7 +414,7 @@ export const WORD_GROUPS: WordGroup[] = [
     severity: "strong",
     category: "insult",
     source: "revo",
-    words: "puto|putas|hdp|pendeja|culero|malparido|cabrona",
+    words: "puto|putas|pendeja|culero|malparido|cabrona",
   },
   {
     lang: "es",
@@ -438,6 +449,7 @@ export const WORD_GROUPS: WordGroup[] = [
     severity: "mild",
     category: "insult",
     source: "ldnoobw",
+    aimedOnly: true,
     words: "cabrón|kapullo|gilipichis|soplagaitas",
   },
   {
@@ -445,6 +457,7 @@ export const WORD_GROUPS: WordGroup[] = [
     severity: "mild",
     category: "insult",
     source: "revo",
+    aimedOnly: true,
     words: "cabron|capullo|imbecil|estupido|estúpido|idiota|tonto|marica",
   },
   {
@@ -503,6 +516,7 @@ export const WORD_GROUPS: WordGroup[] = [
     severity: "mild",
     category: "insult",
     source: "revo",
+    aimedOnly: true,
     words: "salak|aptal|gerizekalı|gerizekali|dangalak",
   },
   {
@@ -545,6 +559,7 @@ export const WORD_GROUPS: WordGroup[] = [
     severity: "mild",
     category: "insult",
     source: "revo",
+    aimedOnly: true,
     words: "احمق|خفه شو|گمشو|بيشعور|الاغ|گوساله|كثافت",
   },
   {
@@ -568,6 +583,7 @@ export const WORD_GROUPS: WordGroup[] = [
     severity: "mild",
     category: "insult",
     source: "revo",
+    aimedOnly: true,
     words: "الو كا پٹها|ullu ka pattha|ullu ka patha|beghairat|بيغيرت|bewakoof|بيوقوف|ghatiya|گهٹيا",
   },
   {
@@ -612,6 +628,7 @@ export const WORD_GROUPS: WordGroup[] = [
     severity: "mild",
     category: "insult",
     source: "ldnoobw",
+    aimedOnly: true,
     words: "harami|kamine|kaminey|kanjar|tharki|tatti",
   },
   {
@@ -619,6 +636,7 @@ export const WORD_GROUPS: WordGroup[] = [
     severity: "mild",
     category: "insult",
     source: "revo",
+    aimedOnly: true,
     words: "हरामी|कमीना|कमीने|ठरकी|टट्टी|ullu|gadha|गधा|बेवकूफ|bewakuf",
   },
   {
@@ -677,6 +695,7 @@ export const WORD_GROUPS: WordGroup[] = [
     severity: "mild",
     category: "insult",
     source: "revo",
+    aimedOnly: true,
     words: "дурак|идиот|дебил|придурок|тупой|урод|козел|dolbaeb|debil",
   },
   {
@@ -734,6 +753,7 @@ export const WORD_GROUPS: WordGroup[] = [
     severity: "mild",
     category: "insult",
     source: "ldnoobw",
+    aimedOnly: true,
     words: "cornuto|pirla|imbecille|rompipalle|rompiballe|terrone",
   },
   {
@@ -741,6 +761,7 @@ export const WORD_GROUPS: WordGroup[] = [
     severity: "mild",
     category: "insult",
     source: "revo",
+    aimedOnly: true,
     words: "deficiente|scemo",
   },
   {
@@ -798,6 +819,7 @@ export const WORD_GROUPS: WordGroup[] = [
     severity: "mild",
     category: "insult",
     source: "ldnoobw",
+    aimedOnly: true,
     words: "corno|otário",
   },
   {
@@ -805,6 +827,44 @@ export const WORD_GROUPS: WordGroup[] = [
     severity: "mild",
     category: "insult",
     source: "revo",
+    aimedOnly: true,
     words: "otario|babaca",
+  },
+  {
+    lang: "fr",
+    severity: "mild",
+    category: "insult",
+    source: "revo",
+    aimedOnly: true,
+    words: "batard|bâtard",
+  },
+  {
+    lang: "fr",
+    severity: "mild",
+    category: "profanity",
+    source: "ldnoobw",
+    words: "foutre",
+  },
+  {
+    lang: "ar",
+    severity: "strong",
+    category: "sexual",
+    source: "ldnoobw",
+    aimedOnly: true,
+    words: "نيك",
+  },
+  {
+    lang: "ar",
+    severity: "mild",
+    category: "insult",
+    source: "asammour",
+    words: "يلعن ابوك|ابن كلب",
+  },
+  {
+    lang: "ar",
+    severity: "mild",
+    category: "insult",
+    source: "revo",
+    words: "يلعن امك|ابن الكلب|كلب ابن كلب",
   },
 ];

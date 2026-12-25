@@ -22,7 +22,7 @@ describe("the word lists: what they catch", () => {
     ["arabizi", "kosomak"],
     ["arabizi", "kos omak ya 7mar"],
     ["arabizi", "ya sharmoota"],
-    ["arabizi", "enta manyak"],
+    ["arabizi", "enta manyok"],
     ["arabizi", "ya 3ars"],
     ["en", "you motherfucker"],
     ["en", "what a cunt"],
@@ -66,6 +66,13 @@ describe("the word lists: what they catch", () => {
     ["pt", "filho da puta"],
     ["pt", "vai tomar no cu"],
     ["pt", "caralho"],
+    // Tricks: one hidden letter, invisible characters, Cyrillic letters inside a Latin word.
+    ["en", "f*ck you"],
+    ["en", "c*nt"],
+    ["en", "fu\u200bck off"],
+    ["en", "fu\u00adck off"],
+    ["en", "fuсk off"], // Cyrillic с
+    ["ar", "يا نيك"],
   ])("catches (%s) %s", (_lang, text) => {
     const found = findListedWord(text);
     expect(found).not.toBeNull();
@@ -88,6 +95,22 @@ describe("the word lists: what they catch", () => {
     expect(findListedWord("انت غبي")).toMatchObject({ aimed: true });
     expect(findListedWord("you idiot")).toMatchObject({ aimed: true });
     expect(findListedWord("this shit is fast")).toMatchObject({ severity: "mild", aimed: false });
+  });
+
+  it("catches sh*t as a mild word (a star stands for one letter)", () => {
+    expect(findListedWord("this is sh*t")).toMatchObject({ word: "shit", severity: "mild" });
+  });
+
+  it("counts insults that name the family on their own", () => {
+    for (const text of ["يلعن ابوك", "ابن كلب", "يلعن امك"]) {
+      expect(findListedWord(text), text).toMatchObject({ category: "insult" });
+    }
+  });
+
+  it("only counts a word as aimed when 'you' is right before it", () => {
+    expect(findListedWord("you are an idiot")).toBeNull(); // two words between: not aimed
+    expect(findListedWord("you absolute idiot")).toMatchObject({ aimed: true }); // one word between
+    expect(findListedWord("du bist ein Vollidiot")).toMatchObject({ aimed: true });
   });
 
   it("finds the strongest word when there are several", () => {
@@ -146,6 +169,30 @@ describe("the word lists: what they let through", () => {
     "حرامي سرق الجنط",
     "فرج الله عليك",
     "بنيك يحبون السيارات",
+    // Review of #116: more normal text that must pass.
+    "هیچ کس نمی داند",
+    "هر کس این ماشین را دوست دارد",
+    "یہ کس کی گاڑی ہے",
+    "وكس الصفقة",
+    "محمد البزاز باع السيارة",
+    "نيك لاودا بطل الفورمولا",
+    "pede de frango",
+    "el cono de la luz trasera",
+    "manyak araba",
+    "خول السيارة",
+    "Do you feel a jerk when shifting?",
+    "Did you see that dumb question",
+    "يا جماعة هالسيارة حمار شغل",
+    "تو شفت كلب",
+    "du Idiot von Navi",
+    "ya kalb el sayara",
+    "Cumming, Georgia car meet",
+    "Ayre Racing exhaust",
+    "عرصة المعرض كبيرة",
+    "le bâtard aux céréales est bon",
+    "Auto wichsen am Samstag",
+    "fdp lindo hoje",
+    "Pinto, seu carro é lindo",
     "كما يذهب الكير خبث الحديد",
     // Persian, Turkish, Russian car talk.
     "این ماشین سوپر است",
@@ -161,6 +208,10 @@ describe("the word lists: matching form", () => {
   it("writes Arabic letters one way, like explore topics", () => {
     expect(normalizeForList("أإآ ة ى ی ک ـ")).toBe("ااا ه ي ي ك ");
     expect(normalizeForList("مَنْيُوك")).toBe("منيوك");
+  });
+
+  it("removes invisible characters", () => {
+    expect(normalizeForList("a\u200bb\u00adc\u2060d\ufeffe")).toBe("abcde");
   });
 
   it("lowercases and folds ß, ё and the Turkish dotted I", () => {
@@ -259,6 +310,8 @@ describe("the word lists: the data", () => {
         "murder",
       ],
       ...["كير", "كيري", "كونت", "اغتصاب", "ثدي", "مجنون", "وحش", "قتل"],
+      ...["pede", "cono", "manyak", "خول", "بزاز", "jerk", "fdp", "hdp", "fck", "cumming", "spic", "ayre"],
+      ...["عرصه", "wichsen"],
     ].map((word) => normalizeForList(word));
     const all = new Set(WORD_GROUPS.flatMap((group) => group.words.split("|")));
     for (const word of removed) expect(all.has(word), word).toBe(false);

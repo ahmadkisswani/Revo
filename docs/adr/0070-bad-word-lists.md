@@ -19,7 +19,7 @@ language is normal in another, or is a car word, or is a name.
 matcher, no dependencies). `findListedWord(text)` returns the most serious listed word,
 `{ word, lang, severity, category, aimed }`, or null.
 
-- **12 languages**: ar (with Arabizi), en, fr, de, es, tr, fa, ur, hi, ru, it, pt — about 850
+- **12 languages**: ar (with Arabizi), en, fr, de, es, tr, fa, ur, hi, ru, it, pt — about 840
   entries. These are the languages Revo's people write in (Middle East first, then the big car
   cultures). More languages means more cross-language false positives, so we did not take all
   of LDNOOBW's 30 languages.
@@ -29,16 +29,27 @@ matcher, no dependencies). `findListedWord(text)` returns the most serious liste
   عبدالله or "Scunthorpe" never match.
 - **Matching form** (`normalizeForList`): lowercase; أ إ آ ٱ → ا, ة → ه, ى/ی → ي, ک → ك, Urdu
   ہ ھ → ه, ے → ي (the same Arabic folds as explore topics); vowel marks and the stretching mark
-  (ـ) removed; ß → ss, ё → е, the Turkish dotted İ → i.
+  (ـ) removed; ß → ss, ё → е, the Turkish dotted İ → i; invisible characters (zero-width
+  spaces and joiners, the soft hyphen, direction marks) removed.
 - **Common tricks**: letters held down ("fuuuck", "شرمووووط"); single letters split by spaces,
-  dots, dashes or stars ("f.u.c.k", "ش ر م و ط"); dots or stars inside a word ("sh*t");
-  leetspeak digits in Latin words of 4+ characters ("b1tch"); Arabizi words with 3/7/5/2 are
+  dots, dashes or stars ("f.u.c.k", "ش ر م و ط"); dots inside a word ("ش.رموط"); a star stands
+  for one hidden letter, at most two ("sh*t" → shit, "c*nt"); Cyrillic look-alike letters mixed
+  into a Latin word ("fuсk" with a Cyrillic с), and the other way round; leetspeak digits in Latin words of 4+ characters ("b1tch"); Arabizi words with 3/7/5/2 are
   listed as they are written ("3ars", "a7a"), so a 3 is not read as an "e" there.
 - **Arabic prefixes**: و, يا, ال, وال, يال can be joined to a word of 3+ letters. Two-letter words
-  (كس, زب) only lose و, يا, ال — never ب or ل — because بكس is a pickup truck.
-- **Aimed**: a word right after "يا", "انت", "you", "du", "tu", "sen", "ты", "تو" … (up to three
-  words before) is said to someone. A **mild insult only counts when aimed**: "السيارة حيوان" and
-  "dumb question" are car talk, "يا حيوان" is not.
+  (كس, زب) only lose يا and ال — never و, ب or ل — because بكس is a pickup truck and وكس is a loss.
+- **Persian and Urdu**: there کس means "person" ("هیچ کس", "یہ کس کی گاڑی ہے"), so a bare كس is
+  not counted when the text has Persian or Urdu letters (پ چ ژ گ ک ی ہ ھ ے …). Persian phrases
+  like "کس ننت" still count.
+- **Aimed**: a word is said to someone only when "you" is **right before** it, or with one linking
+  word between ("you absolute idiot", "du bist ein Vollidiot", "eres un cabrón"), or it is joined
+  to يا ("ياحمار"). The "you" words are يا, انت…, enta/inta, you, you're, bist, tu, toi, eres,
+  você, sen, ulan, ты, вы, شما, tum, तू, तुम. Words that are also common in another language are
+  left out: du (French), ya (Spanish), u, sei, seu, sua, تو (Arabic "just now"). So "Did you see
+  that dumb question" and "تو شفت كلب" pass.
+- **Aimed-only words**: a group can be `aimedOnly`. All mild insults are ("السيارة حيوان" is car
+  talk, "يا حيوان" is not), and so is نيك, which is also the name Nick ("نيك لاودا"). Insults that
+  name the person's family count by themselves ("يلعن ابوك", "ابن كلب", "يلعن امك").
 
 **How the moderation check uses it** (in `words.ts` → `wordProblem`, after ADR 0066):
 
@@ -85,8 +96,13 @@ Every removal is in a test (`never lists a word that was removed on purpose`).
   (Malay "like"), hui/huy (Chinese, Vietnamese names), paki (Filipino "please"), Kuss (German
   "kiss"), bc/mc, sega, cul (cul-de-sac), لن ("will not"), كون / كوني (Persian کون folds to the
   Arabic word "to be"), كونت, كير (bellows, in a famous hadith), سوپر ("super"), نكت (jokes).
-- **Names**: Dick, Randi, Lund, Lauda, Amina, Depp, Penner, فرج (Faraj), كيري (Kerry), حلمه ("his
-  dream", also حلمة).
+- **Names**: Dick, Randi, Lund, Lauda, Amina, Depp, Penner, Cumming, Ayre, فرج (Faraj), كيري
+  (Kerry), حلمه ("his dream", also حلمة), بزاز (the family name البزاز).
+- **Removed after review of #116**: pede (Portuguese "asks", Italian "foot"; pédé stays), cono
+  (Spanish "cone"), manyak (Turkish "maniac"), خول (also "gave power to"; the AI still sees it),
+  عرصه (courtyard), wichsen (to polish a car), jerk ("a jerk when shifting"), short forms that are
+  also other things (fdp, hdp, fck, spic). bâtard (also a bread) is a mild insult and foutre is
+  mild.
 - **Ambiguous or news words**: sex, sexy, nude, rape, drugs, Nazi, murder, قواد (also "commanders"),
   حرامي (thief), اغتصاب, ثدي, لحس, مص, زبر, وسخ, mild words like crazy (مجنون) and beast (وحش).
 
@@ -112,9 +128,9 @@ Every removal is in a test (`never lists a word that was removed on purpose`).
 
 ## Results
 
-- **Sizes**: ar 167 (with Arabizi), en 111, fr 60, de 46, es 52, tr 60, fa 39, ur 47, hi 82,
-  ru 109, it 41, pt 36 — 850 entries. Bundle: about 25 kB minified, 6 kB gzip.
-- **Car talk**: 0 of 10,786 clean texts blocked (test fixtures, demo seed, and generated
+- **Sizes**: ar 162 (with Arabizi), en 107, fr 58, de 45, es 50, tr 60, fa 39, ur 47, hi 82,
+  ru 109, it 41, pt 36 — 836 entries. Bundle: about 27 kB minified, 7 kB gzip.
+- **Car talk**: 0 of 10,819 clean texts blocked (test fixtures, demo seed, and generated
   Arabic/English car sentences).
 - **Offensive examples**: all 75 caught (5–15 per language).
 - **Speed**: 10,000 checks well under 1 second (test bound).
@@ -122,9 +138,9 @@ Every removal is in a test (`never lists a word that was removed on purpose`).
 
 | Dataset                   | Old list: recall / precision | New lists: recall / precision | Clean tweets flagged |
 | ------------------------- | ---------------------------- | ----------------------------- | -------------------- |
-| OSACT 2020 Arabic (8,000) | 7.1% / 99.1%                 | 23.5% / 95.9%                 | 16 of 6,411 (0.25%)  |
-| L-HSAB Levantine (5,846)  | 0.9% / 100%                  | 10.6% / 99.1%                 | 2 of 3,650 (0.05%)   |
-| OLID English (13,240)     | 27.0% / 81.2% (obscenity)    | 12.8% / 89.1%                 | 69 of 8,840 (0.78%)  |
+| OSACT 2020 Arabic (8,000) | 7.1% / 99.1%                 | 20.6% / 96.2%                 | 13 of 6,411 (0.20%)  |
+| L-HSAB Levantine (5,846)  | 0.9% / 100%                  | 9.5% / 99.0%                  | 2 of 3,650 (0.05%)   |
+| OLID English (13,240)     | 27.0% / 81.2% (obscenity)    | 12.5% / 89.7%                 | 63 of 8,840 (0.71%)  |
 
 Recall is low on purpose: most "offensive" tweets in these sets have no bad word at all (they are
 rude or hateful in meaning), and those are the AI's job. Almost all Arabic "clean" hits are
