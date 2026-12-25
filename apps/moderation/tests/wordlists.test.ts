@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { findListedWord, listSizes, normalizeForList, WORD_GROUPS } from "../src/wordlists";
+import { findListedWord, listSizes, normalizeForList, WORD_GROUPS, type ListedWord } from "../src/wordlists";
 import { CATEGORIES, LANGUAGES, SEVERITIES } from "../src/wordlists/data";
+
+/** What would stop a post under the planned mapping (ADR 0070). */
+function stops(found: ListedWord | null): boolean {
+  return found !== null && (found.severity === "strong" || (found.category === "insult" && found.aimed));
+}
 
 describe("the word lists: what they catch", () => {
   // Real examples, one or more per language. Strong words are caught whatever is around them.
@@ -101,16 +106,41 @@ describe("the word lists: what they catch", () => {
     expect(findListedWord("this is sh*t")).toMatchObject({ word: "shit", severity: "mild" });
   });
 
-  it("counts insults that name the family on their own", () => {
-    for (const text of ["يلعن ابوك", "ابن كلب", "يلعن امك"]) {
-      expect(findListedWord(text), text).toMatchObject({ category: "insult" });
+  it("reads a starred word as the mildest word it could be", () => {
+    // s**t could be shit or slut: take the milder one.
+    expect(findListedWord("this is s**t")).toMatchObject({ word: "shit", severity: "mild" });
+    // f*ck could be English fuck or German fick: both strong, English first.
+    expect(findListedWord("f*ck this")).toMatchObject({ word: "fuck", lang: "en" });
+    // Only words of 4+ letters are filled in: a*k and n*m are not amk or ntm.
+    expect(findListedWord("a*k me anything")).toBeNull();
+    expect(findListedWord("10 n*m of torque")).toBeNull();
+  });
+
+  it("counts insults that name the family on their own, as said to someone", () => {
+    for (const text of ["يلعن ابوك", "ابن كلب", "يلعن امك", "ابن الكلب"]) {
+      const found = findListedWord(text);
+      expect(found, text).toMatchObject({ category: "insult", aimed: true });
+      expect(stops(found), text).toBe(true);
     }
   });
 
   it("only counts a word as aimed when 'you' is right before it", () => {
-    expect(findListedWord("you are an idiot")).toBeNull(); // two words between: not aimed
-    expect(findListedWord("you absolute idiot")).toMatchObject({ aimed: true }); // one word between
+    // A short verb and one linking word may stand between.
+    expect(findListedWord("you are an idiot")).toMatchObject({ aimed: true });
+    expect(findListedWord("you're a moron")).toMatchObject({ aimed: true });
+    expect(findListedWord("u r an idiot")).toBeNull(); // "u" is not a "you" word
+    expect(findListedWord("you absolute idiot")).toMatchObject({ aimed: true });
     expect(findListedWord("du bist ein Vollidiot")).toMatchObject({ aimed: true });
+    expect(findListedWord("espèce d'idiot")).toMatchObject({ aimed: true });
+    expect(findListedWord("you know the idiot proof way")).toBeNull();
+  });
+
+  it("looks for Persian or Urdu only near كس, not in the whole text", () => {
+    expect(findListedWord("كس امك. ‌گاڑی بہت اچھی ہے")?.severity).toBe("strong"); // phrase
+    expect(findListedWord("يا كس. هذه سيارة جميلة جدا وسريعة على الطريق. گاڑی")).toMatchObject({
+      word: "كس",
+    });
+    expect(findListedWord("هیچ کس نمی داند")).toBeNull();
   });
 
   it("finds the strongest word when there are several", () => {
@@ -173,6 +203,7 @@ describe("the word lists: what they let through", () => {
     "هیچ کس نمی داند",
     "هر کس این ماشین را دوست دارد",
     "یہ کس کی گاڑی ہے",
+    "هر کس",
     "وكس الصفقة",
     "محمد البزاز باع السيارة",
     "نيك لاودا بطل الفورمولا",

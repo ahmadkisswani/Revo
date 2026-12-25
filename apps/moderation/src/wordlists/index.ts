@@ -51,6 +51,7 @@ interface Entry {
   severity: Severity;
   category: Category;
   aimedOnly: boolean;
+  selfAimed: boolean;
 }
 
 /** Every entry, by its words joined with one space. */
@@ -64,6 +65,7 @@ for (const group of WORD_GROUPS) {
       severity: group.severity,
       category: group.category,
       aimedOnly: group.aimedOnly === true,
+      selfAimed: group.selfAimed === true,
     });
     longestPhrase = Math.max(longestPhrase, word.split(" ").length);
   }
@@ -80,10 +82,13 @@ const YOU = new Set([
   ...["ты", "вы", "شما", "tum", "तू", "तुम"],
 ]);
 
-/** One word that may stand between "you" and the insult: "you absolute idiot", "du bist ein …". */
+/** A short verb that may follow "you": "you are an idiot", "tu es un …", "você é um …". */
+const VERBS = new Set(["are", "r", "is", "es", "est", "é"]);
+
+/** One word that may stand before the insult: "you absolute idiot", "du bist ein …", "espèce d'…". */
 const LINKING = new Set([
-  ...["a", "an", "such", "absolute", "total", "complete", "fucking", "big", "little", "de", "ein", "eine"],
-  ...["un", "una", "une", "um", "uma", "bir", "واحد", "يا"],
+  ...["a", "an", "such", "absolute", "total", "complete", "fucking", "big", "little", "de", "d", "ein"],
+  ...["eine", "un", "una", "une", "um", "uma", "bir", "واحد", "يا"],
 ]);
 
 /** Persian and Urdu letters: in those languages کس means "person" ("هیچ کس", "یہ کس کی"). */
@@ -154,15 +159,31 @@ function dropInnerMarks(text: string): string {
   return text.replace(/(?<=[\p{L}\p{N}])[._~]+(?=[\p{L}\p{N}])/gu, "");
 }
 
-/** "sh*t" -> "shat", "shbt" … "shit": each star (at most two) stands for one hidden letter. */
-function fillStars(word: string): string[] {
+const RANK: Record<Severity, number> = { mild: 0, strong: 1 };
+
+/**
+ * "sh*t": each star (at most two) stands for one hidden letter, in words of 4+ letters. When the
+ * letters could make several listed words ("s**t": shit or slut), the mildest one is taken; between
+ * equals, English ("f*ck": fuck, not German fick).
+ */
+function starredEntry(word: string): Entry | undefined {
   const stars = word.split("*").length - 1;
-  if (stars === 0 || stars > 2 || !/^[a-z*]+$/.test(word) || word.length < 3) return [];
-  let out = [word];
+  if (stars === 0 || stars > 2 || !/^[a-z*]+$/.test(word) || word.length < 4) return undefined;
+  let fills = [word];
   for (let n = 0; n < stars; n++) {
-    out = out.flatMap((form) => [...ALPHABET].map((letter) => form.replace("*", letter)));
+    fills = fills.flatMap((form) => [...ALPHABET].map((letter) => form.replace("*", letter)));
   }
-  return out;
+  let pick: Entry | undefined;
+  for (const fill of fills) {
+    const entry = ENTRIES.get(fill);
+    if (!entry) continue;
+    const better =
+      !pick ||
+      RANK[entry.severity] < RANK[pick.severity] ||
+      (RANK[entry.severity] === RANK[pick.severity] && entry.lang === "en" && pick.lang !== "en");
+    if (better) pick = entry;
+  }
+  return pick;
 }
 
 /** A word mixing Latin and Cyrillic letters, written all in one of them. */
@@ -184,7 +205,6 @@ function forms(word: string): string[] {
     const decoded = word.replace(/[0-9@$]/g, (ch) => LEET[ch] ?? ch);
     if (/^[a-z]+$/.test(decoded)) out.push(decoded);
   }
-  out.push(...fillStars(word));
   if (ARABIC_LETTER.test(word)) {
     for (const form of [...out]) {
       for (const prefix of ARABIC_PREFIXES) {
@@ -198,34 +218,37 @@ function forms(word: string): string[] {
   return out;
 }
 
-const RANK: Record<Severity, number> = { mild: 0, strong: 1 };
-
-/** "you idiot", "you absolute idiot": "you" right before, or with one linking word between. */
+/**
+ * "you idiot", "you absolute idiot", "you are an idiot": "you" right before, or with a short verb
+ * and/or one linking word between.
+ */
 function saidToSomeone(list: string[], i: number): boolean {
-  const before = list[i - 1];
-  if (before === undefined) return false;
-  if (YOU.has(before)) return true;
-  const twoBefore = list[i - 2];
-  return LINKING.has(before) && twoBefore !== undefined && YOU.has(twoBefore);
+  const at = (k: number) => list[k] ?? "";
+  let j = i - 1;
+  if (YOU.has(at(j))) return true;
+  if (LINKING.has(at(j)) && YOU.has(at(--j))) return true;
+  return VERBS.has(at(j)) && YOU.has(at(j - 1));
 }
 
-function scan(text: string, persianOrUrdu: boolean, best: ListedWord | null): ListedWord | null {
+function scan(text: string, nearPersianOrUrdu: (i: number) => boolean, best: ListedWord | null) {
   const list = words(text);
   for (const [i, word] of list.entries()) {
     const first = forms(word);
+    const starred = starredEntry(word);
     const toSomeone = saidToSomeone(list, i) || (word.startsWith("يا") && word.length > 2);
     for (let length = 1; length <= longestPhrase && i + length <= list.length; length++) {
       const rest = list.slice(i + 1, i + length).join(" ");
-      for (const form of first) {
-        const entry = ENTRIES.get(length === 1 ? form : `${form} ${rest}`);
+      const found = first.map((form) => ENTRIES.get(length === 1 ? form : `${form} ${rest}`));
+      if (length === 1) found.push(starred);
+      for (const entry of found) {
         if (!entry) continue;
-        if (persianOrUrdu && PERSIAN_PERSON.has(entry.word)) continue;
-        const aimed = toSomeone || YOU.has(entry.word.split(" ")[0] ?? "");
+        if (PERSIAN_PERSON.has(entry.word) && nearPersianOrUrdu(i)) continue;
+        const aimed = entry.selfAimed || toSomeone || YOU.has(entry.word.split(" ")[0] ?? "");
         // A mild insult alone is car talk ("السيارة حيوان", "dumb question"); said to someone, it counts.
         if (entry.aimedOnly && !aimed) continue;
         if (!best || RANK[entry.severity] > RANK[best.severity]) {
-          const { aimedOnly: _aimedOnly, ...found } = entry;
-          best = { ...found, aimed };
+          const { aimedOnly: _aimedOnly, selfAimed: _selfAimed, ...listed } = entry;
+          best = { ...listed, aimed };
           if (entry.severity === "strong") return best;
         }
       }
@@ -237,10 +260,18 @@ function scan(text: string, persianOrUrdu: boolean, best: ListedWord | null): Li
 /** The most serious listed word in the text, or null. Strong words win over mild ones. */
 export function findListedWord(text: string): ListedWord | null {
   const normal = normalizeForList(text);
-  const persianOrUrdu = PERSIAN_URDU.test(text);
+  // The words before the Arabic folds (which turn Persian ک into ك), one for one with `normal`.
+  const original = words(text.replace(INVISIBLE, "").normalize("NFKC").toLowerCase());
+  const aligned = original.length === words(normal).length;
+  const anywhere = PERSIAN_URDU.test(text);
+  /** Persian or Urdu letters within three words of word i (the whole text if words don't line up). */
+  const near = (variant: string) => (i: number) =>
+    variant === normal && aligned
+      ? original.slice(Math.max(0, i - 3), i + 4).some((word) => PERSIAN_URDU.test(word))
+      : anywhere;
   let best: ListedWord | null = null;
   for (const variant of new Set([normal, dropInnerMarks(normal), joinSpacedLetters(normal)])) {
-    best = scan(variant, persianOrUrdu, best);
+    best = scan(variant, near(variant), best);
     if (best?.severity === "strong") return best;
   }
   return best;

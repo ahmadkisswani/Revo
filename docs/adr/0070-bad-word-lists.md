@@ -33,23 +33,28 @@ matcher, no dependencies). `findListedWord(text)` returns the most serious liste
   spaces and joiners, the soft hyphen, direction marks) removed.
 - **Common tricks**: letters held down ("fuuuck", "شرمووووط"); single letters split by spaces,
   dots, dashes or stars ("f.u.c.k", "ش ر م و ط"); dots inside a word ("ش.رموط"); a star stands
-  for one hidden letter, at most two ("sh*t" → shit, "c*nt"); Cyrillic look-alike letters mixed
+  for one hidden letter, at most two, in words of 4+ letters ("sh*t" → shit, "c*nt"); when the
+  letters could make several listed words, the mildest is taken ("s**t" is shit, not slut), and
+  between equals the English one ("f*ck" is fuck, not German fick); "a*k" and "n*m" stay unread; Cyrillic look-alike letters mixed
   into a Latin word ("fuсk" with a Cyrillic с), and the other way round; leetspeak digits in Latin words of 4+ characters ("b1tch"); Arabizi words with 3/7/5/2 are
   listed as they are written ("3ars", "a7a"), so a 3 is not read as an "e" there.
 - **Arabic prefixes**: و, يا, ال, وال, يال can be joined to a word of 3+ letters. Two-letter words
   (كس, زب) only lose يا and ال — never و, ب or ل — because بكس is a pickup truck and وكس is a loss.
 - **Persian and Urdu**: there کس means "person" ("هیچ کس", "یہ کس کی گاڑی ہے"), so a bare كس is
-  not counted when the text has Persian or Urdu letters (پ چ ژ گ ک ی ہ ھ ے …). Persian phrases
+  not counted when a word within three words of it (or the word itself, typed with Persian ک)
+  has Persian or Urdu letters (پ چ ژ گ ک ی ہ ھ ے …). Persian phrases
   like "کس ننت" still count.
-- **Aimed**: a word is said to someone only when "you" is **right before** it, or with one linking
-  word between ("you absolute idiot", "du bist ein Vollidiot", "eres un cabrón"), or it is joined
-  to يا ("ياحمار"). The "you" words are يا, انت…, enta/inta, you, you're, bist, tu, toi, eres,
+- **Aimed**: a word is said to someone only when "you" is **right before** it, or with a short
+  verb (are, r, is, es, est, é) and/or one linking word (a, an, absolute, de, d', ein, un, bir,
+  واحد …) between: "you are an idiot", "you're a moron", "you absolute idiot", "du bist ein
+  Vollidiot", "espèce d'idiot", "eres un cabrón". Or it is joined to يا ("ياحمار"). The "you" words are يا, انت…, enta/inta, you, you're, bist, tu, toi, eres,
   você, sen, ulan, ты, вы, شما, tum, तू, तुम. Words that are also common in another language are
   left out: du (French), ya (Spanish), u, sei, seu, sua, تو (Arabic "just now"). So "Did you see
   that dumb question" and "تو شفت كلب" pass.
 - **Aimed-only words**: a group can be `aimedOnly`. All mild insults are ("السيارة حيوان" is car
   talk, "يا حيوان" is not), and so is نيك, which is also the name Nick ("نيك لاودا"). Insults that
-  name the person's family count by themselves ("يلعن ابوك", "ابن كلب", "يلعن امك").
+  name the person's family (`selfAimed`) are aimed by themselves, so they stop a post: "يلعن ابوك",
+  "ابن كلب", "يلعن امك", "ابن الكلب".
 
 **How the moderation check uses it** (in `words.ts` → `wordProblem`, after ADR 0066):
 
@@ -138,9 +143,9 @@ Every removal is in a test (`never lists a word that was removed on purpose`).
 
 | Dataset                   | Old list: recall / precision | New lists: recall / precision | Clean tweets flagged |
 | ------------------------- | ---------------------------- | ----------------------------- | -------------------- |
-| OSACT 2020 Arabic (8,000) | 7.1% / 99.1%                 | 20.6% / 96.2%                 | 13 of 6,411 (0.20%)  |
-| L-HSAB Levantine (5,846)  | 0.9% / 100%                  | 9.5% / 99.0%                  | 2 of 3,650 (0.05%)   |
-| OLID English (13,240)     | 27.0% / 81.2% (obscenity)    | 12.5% / 89.7%                 | 63 of 8,840 (0.71%)  |
+| OSACT 2020 Arabic (8,000) | 7.1% / 99.1%                 | 21.0% / 96.3%                 | 13 of 6,411 (0.20%)  |
+| L-HSAB Levantine (5,846)  | 0.9% / 100%                  | 9.9% / 99.1%                  | 2 of 3,650 (0.05%)   |
+| OLID English (13,240)     | 27.0% / 81.2% (obscenity)    | 12.5% / 89.6%                 | 64 of 8,840 (0.72%)  |
 
 Recall is low on purpose: most "offensive" tweets in these sets have no bad word at all (they are
 rude or hateful in meaning), and those are the AI's job. Almost all Arabic "clean" hits are

@@ -23,6 +23,8 @@ export interface WordGroup {
   source: Source;
   /** Only counts when said to someone ("يا …", "you …"). */
   aimedOnly?: boolean;
+  /** Said to someone by itself: it names the person's family ("يلعن ابوك"). */
+  selfAimed?: boolean;
   /** Words in matching form, split by "|". */
   words: string;
 }
@@ -858,6 +860,7 @@ export const WORD_GROUPS: WordGroup[] = [
     severity: "mild",
     category: "insult",
     source: "asammour",
+    selfAimed: true,
     words: "يلعن ابوك|ابن كلب",
   },
   {
@@ -865,6 +868,7 @@ export const WORD_GROUPS: WordGroup[] = [
     severity: "mild",
     category: "insult",
     source: "revo",
+    selfAimed: true,
     words: "يلعن امك|ابن الكلب|كلب ابن كلب",
   },
 ];
