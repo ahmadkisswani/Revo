@@ -158,6 +158,8 @@ async function answerOne(
       reporters: 0,
       reportedAt: appeal.created_at,
       by: "ai",
+      // An accepted appeal reverses the report decision that caused it (no Undo left to do).
+      undoes: answer.accept ? (byStrike.get(trigger?.id ?? "")?.id ?? null) : null,
     },
   );
   return written ? { accountId: appeal.account_id, accepted: answer.accept, restore } : null;

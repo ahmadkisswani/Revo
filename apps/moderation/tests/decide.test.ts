@@ -193,6 +193,8 @@ describe("the AI answers appeals (ADR 0067)", () => {
     expect(strikes()).toBe(0);
     const log = await decisionLog(env);
     expect(log.decisions[0]).toMatchObject({ source: "appeal", outcome: "accepted", rule: "A2-mistake" });
+    // The report decision it reversed shows as reversed, with no Undo left.
+    expect(log.decisions[1]).toMatchObject({ source: "report", undone: true, canUndo: false });
     // Answered once only.
     expect(await answerAppeals(env, 10)).toEqual([]);
   });

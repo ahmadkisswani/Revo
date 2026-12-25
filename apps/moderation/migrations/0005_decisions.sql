@@ -33,7 +33,7 @@ CREATE TABLE decisions (
   decided_at   TEXT NOT NULL,
   -- 'ai', or the super admin's account id.
   by           TEXT NOT NULL,
-  -- For an undo: the decision it reverses.
+  -- For an undo, or an accepted appeal: the decision it reverses.
   undoes       TEXT,
   -- The strike and the warning/suspension this decision created (appeals and undo remove them).
   strike_id    TEXT,

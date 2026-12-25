@@ -100,7 +100,7 @@ New table `decisions` in the moderation database (migration 0005, additive), app
 (report, appeal, admin, undo), kind, target, owner, reason, category, outcome (removed, strike,
 warned, suspended, banned, no_action, accepted, rejected, undone), content, account, until, rule,
 why, flags, scores, reporters, reported_at, decided_at, by, undoes, strike_id, action_id. The
-Behaviour page (ADR 0068) reads it for statistics. An undo is a new row pointing at the one it
+Behaviour page (ADR 0068) reads it for statistics. An undo, or an accepted appeal, is a new row pointing at the one it
 reverses.
 
 ### Safe retries
