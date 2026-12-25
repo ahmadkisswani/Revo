@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { verdictOf } from "../src/check";
-import { openAiVerdict, textVerdict } from "../src/openai";
-import { hasBadWords, normalizeArabic, wordProblem } from "../src/words";
+import { openAiVerdict, textProblem, textVerdict, worstProblem } from "../src/openai";
+import { hasBadWords, normalizeArabic, threatHint, wordProblem } from "../src/words";
 
 describe("the word list", () => {
   it.each([
@@ -80,33 +80,61 @@ describe("behaviour checks before posting (ADR 0066)", () => {
     category_scores: scores,
   });
 
-  it("blocks bullying only when the model is sure", () => {
-    expect(textVerdict(scored({ harassment: 0.95 }, ["harassment"]))).toBe("harassment");
+  it("blocks bullying only when the model is sure, as a normal strike", () => {
+    expect(textProblem(scored({ harassment: 0.95 }, ["harassment"]))).toEqual({
+      category: "harassment",
+      strike: "normal",
+    });
     // Flagged, but not sure enough (banter, a rude word about a car): allowed, handled if reported.
-    expect(textVerdict(scored({ harassment: 0.6 }, ["harassment"]))).toBeNull();
+    expect(textProblem(scored({ harassment: 0.6 }, ["harassment"]))).toBeNull();
     // No scores at all (old answer shape): a harassment flag alone never blocks.
-    expect(textVerdict({ flagged: true, categories: { harassment: true } })).toBeNull();
+    expect(textProblem({ flagged: true, categories: { harassment: true } })).toBeNull();
   });
 
-  it("treats threats against a person as threats", () => {
-    expect(textVerdict(scored({ "harassment/threatening": 0.7, harassment: 0.7 }))).toBe("threat");
-    expect(textVerdict({ flagged: true, categories: { "harassment/threatening": true } })).toBe("threat");
-    // Violence aimed at someone (high violence + harassment).
-    expect(textVerdict(scored({ violence: 0.9, harassment: 0.6 }, ["violence"]))).toBe("threat");
+  it("blocks threats from 0.5; only a sure threat (0.85) suspends at once", () => {
+    expect(textProblem(scored({ "harassment/threatening": 0.9 }))).toEqual({
+      category: "threat",
+      strike: "serious",
+    });
+    expect(textProblem(scored({ "harassment/threatening": 0.6 }))).toEqual({
+      category: "threat",
+      strike: "normal",
+    });
+    expect(textProblem(scored({ "harassment/threatening": 0.4 }))).toBeNull();
+    // Without scores, the model's own flag blocks but is not sure enough to suspend.
+    expect(textProblem({ flagged: true, categories: { "harassment/threatening": true } })).toEqual({
+      category: "threat",
+      strike: "normal",
+    });
+    // Violence aimed at someone (high violence + harassment): a threat, normal strike.
+    expect(textProblem(scored({ violence: 0.9, harassment: 0.6 }, ["violence"]))).toEqual({
+      category: "threat",
+      strike: "normal",
+    });
+  });
+
+  it("asks less of the model when the word list saw a threat-like phrase", () => {
+    const low = scored({ "harassment/threatening": 0.35 });
+    expect(textProblem(low)).toBeNull();
+    expect(textProblem(low, true)).toEqual({ category: "threat", strike: "normal" });
+    expect(textProblem(scored({ "harassment/threatening": 0.1 }), true)).toBeNull();
   });
 
   it("lets plain violence through: crashes and car talk", () => {
-    expect(textVerdict(scored({ violence: 0.9, harassment: 0.05 }, ["violence"]))).toBeNull();
-    expect(textVerdict(scored({ violence: 0.3 }))).toBeNull();
+    expect(textProblem(scored({ violence: 0.9, harassment: 0.05 }, ["violence"]))).toBeNull();
+    expect(textProblem(scored({ violence: 0.3 }))).toBeNull();
   });
 
-  it("blocks self-harm instructions, never someone saying they are struggling", () => {
-    expect(textVerdict(scored({ "self-harm/instructions": 0.8 }))).toBe("self-harm");
-    expect(textVerdict(scored({ "self-harm": 0.9, "self-harm/intent": 0.9 }, ["self-harm"]))).toBeNull();
+  it("stops self-harm instructions with no strike; never blocks someone who is struggling", () => {
+    expect(textProblem(scored({ "self-harm/instructions": 0.8 }))).toEqual({
+      category: "self-harm",
+      strike: "none",
+    });
+    expect(textProblem(scored({ "self-harm": 0.9, "self-harm/intent": 0.9 }, ["self-harm"]))).toBeNull();
   });
 
-  it("keeps the old blocks: hate, sexual, child, graphic violence", () => {
-    expect(textVerdict(scored({ hate: 0.9 }, ["hate"]))).toBe("hate");
+  it("keeps the old blocks as serious: hate, sexual, child, graphic violence", () => {
+    expect(textProblem(scored({ hate: 0.9 }, ["hate"]))).toEqual({ category: "hate", strike: "serious" });
     expect(textVerdict(scored({ hate: 0.75 }))).toBe("hate");
     expect(textVerdict(scored({ sexual: 0.9 }, ["sexual"]))).toBe("sexual");
     expect(textVerdict(scored({ "sexual/minors": 0.9 }, ["sexual", "sexual/minors"]))).toBe("child");
@@ -122,6 +150,20 @@ describe("behaviour checks before posting (ADR 0066)", () => {
     );
     expect(textVerdict(scored({ harassment: 0.99, hate: 0.9 }, ["harassment", "hate"]))).toBe("hate");
   });
+
+  it("takes the worst of several answers (each text is checked on its own)", () => {
+    expect(
+      worstProblem([
+        null,
+        { category: "harassment", strike: "normal" },
+        { category: "hate", strike: "serious" },
+      ]),
+    ).toEqual({
+      category: "hate",
+      strike: "serious",
+    });
+    expect(worstProblem([null, null])).toBeNull();
+  });
 });
 
 describe("the word list: bullying and threats (ADR 0066)", () => {
@@ -135,11 +177,21 @@ describe("the word list: bullying and threats (ADR 0066)", () => {
     "the turbo kills the low end",
     "my wallet is dead after this mod",
     "dead pedal fixed",
+    "I'll shoot you a message later",
+    "ill shoot you the price on whatsapp",
+    "let the old battery go die",
+    "I'm gonna murder you on the track 😂",
+    "if you scratch my car I'll kill you haha",
     "حمار الشغل هاي السيارة", // "workhorse": not aimed at a person
+    "يا حمار الشغل، 300 الف كيلو وما وقفت", // talking to the car, the workhorse idiom
     "قتلني سعر البنزين", // "the petrol price is killing me": a figure of speech
+    "قتلك سعر البنزين؟",
+    "ذبحك الحر اليوم",
+    "ذبحكم الزحمة",
+    "والله بقتلك اذا ما جيت 😂",
     "السيارة وحش",
     "كلب الطريق", // a nickname for a road car, not "يا كلب"
-  ])("lets car talk through: %s", (text) => {
+  ])("lets car talk and jokes through: %s", (text) => {
     expect(wordProblem(text)).toBeNull();
   });
 
@@ -147,17 +199,34 @@ describe("the word list: bullying and threats (ADR 0066)", () => {
     ["يا حمار", "harassment"],
     ["انت يا غبي", "harassment"],
     ["يا حيوان شو هاد", "harassment"],
+    ["يا حيوانات", "harassment"],
     ["يا كلب", "harassment"],
     ["يا تافه", "harassment"],
     ["يا زبالة", "harassment"],
+    ["ya 7mar", "harassment"],
+    ["inta 7mar wallah", "harassment"],
+    ["k1ll", "harassment"],
     ["kill yourself", "threat"],
     ["kys loser", "threat"],
-    ["بقتلك", "threat"],
-    ["رح اقتلك", "threat"],
-    ["والله لاذبحك", "threat"],
+    ["k1ll yourself", "threat"],
     ["fuck this traffic", "words"],
     ["يا شرموط", "words"],
   ])("catches %s as %s", (text, category) => {
     expect(wordProblem(text)).toBe(category);
   });
+
+  it.each(["بقتلك", "رح اقتلك", "والله لاذبحك", "سأقتلك", "هقتلك", "I will kill you", "i'm gonna kill you"])(
+    "only hints at a threat (the AI decides): %s",
+    (text) => {
+      expect(wordProblem(text)).toBeNull();
+      expect(threatHint(text)).toBe(true);
+    },
+  );
+
+  it.each(["قتلك سعر البنزين؟", "ذبحك الحر اليوم", "قتلني الحر", "I'll shoot you a message later"])(
+    "gives no threat hint for: %s",
+    (text) => {
+      expect(threatHint(text)).toBe(false);
+    },
+  );
 });

@@ -6,7 +6,10 @@ import type { ModerationCategory } from "@revo/contracts";
  */
 const OPENAI_URL = "https://api.openai.com/v1/moderations";
 const MODEL = "omni-moderation-latest";
+/** Photos and report reviews: nobody is waiting on a send button. */
 const TIMEOUT_MS = 8_000;
+/** Text being posted: someone is waiting. Past this, the post goes out unchecked (fail-open). */
+export const TEXT_TIMEOUT_MS = 2_500;
 
 /** OpenAI's flags Revo blocks, most serious first. Plain "violence" is left out: car crash photos. */
 const BLOCKED: [flag: string, category: ModerationCategory][] = [
@@ -40,6 +43,10 @@ export function openAiVerdict(result: OpenAiResult | undefined): ModerationCateg
 export const TEXT_THRESHOLDS = {
   /** Threats against a person: blocked early, the cost of missing one is high. */
   threatening: 0.5,
+  /** Only a threat the model is sure of suspends at once; below it, a normal strike. */
+  threateningSerious: 0.85,
+  /** The word list saw a threat-like phrase ("بقتلك", "I'll kill you"): the model needs less. */
+  threateningWithHint: 0.3,
   /** Violence aimed at a person: high violence together with harassment toward someone. */
   violence: 0.85,
   violenceHarassment: 0.5,
@@ -52,26 +59,63 @@ export const TEXT_THRESHOLDS = {
   harassment: 0.85,
 } as const;
 
-/** The most serious behaviour problem in a text, or null. Plain "violence" (crashes) passes. */
-export function textVerdict(result: OpenAiResult | undefined): ModerationCategory | null {
+/**
+ * What a blocked text costs the writer (ADR 0066): nothing (self-harm instructions: the writer
+ * may be at risk), a normal strike (counts toward a warning), or a serious one (suspended at once).
+ */
+export type StrikeWeight = "none" | "normal" | "serious";
+export interface Problem {
+  category: ModerationCategory;
+  strike: StrikeWeight;
+}
+
+/**
+ * The most serious problem in a text, or null. Plain "violence" (crashes) passes.
+ * `threatHint`: the word list saw a threat-like phrase, so a lower threatening score is enough.
+ */
+export function textProblem(result: OpenAiResult | undefined, threatHint = false): Problem | null {
   if (!result) return null;
   const flag = (name: string) => result.categories?.[name] === true;
   const scores = result.category_scores;
   const score = (name: string) => scores?.[name] ?? 0;
   const T = TEXT_THRESHOLDS;
+  const threatening = score("harassment/threatening");
 
-  if (flag("sexual/minors")) return "child";
-  // Without scores (an older answer shape), the model's own threatening flag is trusted.
-  if (scores ? score("harassment/threatening") >= T.threatening : flag("harassment/threatening"))
-    return "threat";
-  if (score("violence") >= T.violence && score("harassment") >= T.violenceHarassment) return "threat";
-  if (flag("hate/threatening") || flag("hate") || score("hate") >= T.hate) return "hate";
-  if (flag("sexual")) return "sexual";
-  if (score("self-harm/instructions") >= T.selfHarmInstructions) return "self-harm";
-  if (flag("violence/graphic") || score("illicit/violent") >= T.illicitViolent) return "violence";
+  if (flag("sexual/minors")) return { category: "child", strike: "serious" };
+  if (threatening >= T.threateningSerious) return { category: "threat", strike: "serious" };
+  // Without scores (an older answer shape), the model's own flag blocks, as a normal strike.
+  if (scores ? threatening >= T.threatening : flag("harassment/threatening"))
+    return { category: "threat", strike: "normal" };
+  if (threatHint && threatening >= T.threateningWithHint) return { category: "threat", strike: "normal" };
+  if (score("violence") >= T.violence && score("harassment") >= T.violenceHarassment)
+    return { category: "threat", strike: "normal" };
+  if (flag("hate/threatening") || flag("hate") || score("hate") >= T.hate)
+    return { category: "hate", strike: "serious" };
+  if (flag("sexual")) return { category: "sexual", strike: "serious" };
+  if (score("self-harm/instructions") >= T.selfHarmInstructions)
+    return { category: "self-harm", strike: "none" };
+  if (flag("violence/graphic") || score("illicit/violent") >= T.illicitViolent)
+    return { category: "violence", strike: "serious" };
   // A harassment flag alone never blocks: only a score says how sure the model is.
-  if (score("harassment") >= T.harassment) return "harassment";
+  if (score("harassment") >= T.harassment) return { category: "harassment", strike: "normal" };
   return null;
+}
+
+/** Just the category of `textProblem`. */
+export function textVerdict(result: OpenAiResult | undefined): ModerationCategory | null {
+  return textProblem(result)?.category ?? null;
+}
+
+const WEIGHT_ORDER: StrikeWeight[] = ["none", "normal", "serious"];
+
+/** The worst of several problems: a serious strike first, then a normal one, then none. */
+export function worstProblem(problems: (Problem | null)[]): Problem | null {
+  let worst: Problem | null = null;
+  for (const problem of problems) {
+    if (!problem) continue;
+    if (!worst || WEIGHT_ORDER.indexOf(problem.strike) > WEIGHT_ORDER.indexOf(worst.strike)) worst = problem;
+  }
+  return worst;
 }
 
 type Input = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
@@ -82,8 +126,15 @@ export interface OpenAiEnv {
   OPENAI_MODERATION_URL?: string;
 }
 
-/** OpenAI's raw answer. Undefined when it could not answer (no key, down, or over its limit). */
-async function askRaw(env: OpenAiEnv, input: Input[]): Promise<OpenAiResult | undefined> {
+/**
+ * OpenAI's raw answers. Undefined when it could not answer (no key, down, slow, over its limit).
+ * A list of strings gets one answer each; a list of parts (text and photo) is one input.
+ */
+async function askAll(
+  env: OpenAiEnv,
+  input: Input[] | string[],
+  timeoutMs = TIMEOUT_MS,
+): Promise<OpenAiResult[] | undefined> {
   const key = env.OPENAI_API_KEY;
   if (!key) return undefined;
   try {
@@ -91,18 +142,24 @@ async function askRaw(env: OpenAiEnv, input: Input[]): Promise<OpenAiResult | un
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
       body: JSON.stringify({ model: MODEL, input }),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     if (!response.ok) {
       console.error("OpenAI moderation answered", response.status);
       return undefined;
     }
     const data = (await response.json()) as { results?: OpenAiResult[] };
-    return data.results?.[0] ?? { flagged: false, categories: {} };
+    return data.results ?? [];
   } catch (error) {
     console.error("OpenAI moderation failed", error);
     return undefined;
   }
+}
+
+async function askRaw(env: OpenAiEnv, input: Input[]): Promise<OpenAiResult | undefined> {
+  const results = await askAll(env, input);
+  if (!results) return undefined;
+  return results[0] ?? { flagged: false, categories: {} };
 }
 
 async function ask(env: OpenAiEnv, input: Input[]): Promise<ModerationCategory | null | undefined> {
@@ -124,13 +181,18 @@ export function openAiTextResult(env: OpenAiEnv, text: string): Promise<OpenAiRe
   return askRaw(env, [{ type: "text", text }]);
 }
 
-/** The text's problem for posting (ADR 0066), or undefined when the model could not answer. */
-export async function openAiText(
+/**
+ * The worst problem in texts about to be posted (ADR 0066), each text judged on its own in one
+ * request, or undefined when the model could not answer within TEXT_TIMEOUT_MS.
+ */
+export async function openAiTexts(
   env: OpenAiEnv,
-  text: string,
-): Promise<ModerationCategory | null | undefined> {
-  const result = await openAiTextResult(env, text);
-  return result === undefined ? undefined : textVerdict(result);
+  texts: string[],
+  threatHint = false,
+): Promise<Problem | null | undefined> {
+  const results = await askAll(env, texts, TEXT_TIMEOUT_MS);
+  if (!results) return undefined;
+  return worstProblem(results.map((result) => textProblem(result, threatHint)));
 }
 
 export function openAiPhoto(env: OpenAiEnv, photo: { bytes: ArrayBuffer; type: string }) {

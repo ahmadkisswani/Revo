@@ -1,6 +1,6 @@
 import type { ModerationCategory } from "@revo/contracts";
-import { openAiPhoto, openAiText } from "./openai";
-import { wordProblem } from "./words";
+import { openAiPhoto, openAiTexts, type Problem } from "./openai";
+import { threatHint, wordProblem } from "./words";
 
 /** Llama Guard 3 hazard codes Revo blocks. Others (advice, privacy, elections…) don't apply here. */
 const BLOCKED: Record<string, ModerationCategory> = {
@@ -11,8 +11,10 @@ const BLOCKED: Record<string, ModerationCategory> = {
   S12: "sexual",
 };
 
-/** Keeps each check small, so the free daily share covers more posts. */
+/** Keeps each Llama Guard check small, so the free daily share covers more posts. */
 const MAX_AI_CHARS = 1500;
+/** OpenAI reads each text whole: 2000 is the longest text Revo takes (a post, group rules). */
+const MAX_OPENAI_CHARS = 2000;
 const DEFAULT_DAILY_AI_CHECKS = 300;
 
 export interface CheckEnv {
@@ -78,14 +80,21 @@ async function llamaGuard(env: CheckEnv, text: string): Promise<ModerationCatego
 
 /**
  * OpenAI first (free, no daily cap, and the only one of the two that sees bullying and threats,
- * with a score for how sure it is: ADR 0066). When it can't answer, Llama Guard (Cloudflare,
- * free daily share). If neither can, the text is allowed: being down must not stop people
- * posting, and the word list already ran.
+ * with a score for how sure it is: ADR 0066), each text on its own in one request. When it can't
+ * answer in time, Llama Guard (Cloudflare, free daily share; its categories are all serious).
+ * If neither can, the text is allowed: being down must not stop people posting, and the word
+ * list already ran. Undefined: no AI answered.
  */
-async function aiVerdict(env: CheckEnv, text: string): Promise<ModerationCategory | null> {
-  const first = await openAiText(env, text.slice(0, MAX_AI_CHARS));
+async function aiProblem(env: CheckEnv, texts: string[], hint: boolean): Promise<Problem | null | undefined> {
+  const first = await openAiTexts(
+    env,
+    texts.map((text) => text.slice(0, MAX_OPENAI_CHARS)),
+    hint,
+  );
   if (first !== undefined) return first;
-  return (await llamaGuard(env, text)) ?? null;
+  const guard = await llamaGuard(env, texts.join("\n\n"));
+  if (guard === undefined) return undefined;
+  return guard ? { category: guard, strike: "serious" } : null;
 }
 
 /** The first problem in any of the photos, or null. Checked side by side. */
@@ -97,12 +106,24 @@ export async function findPhotoProblem(
   return verdicts.find((verdict): verdict is ModerationCategory => typeof verdict === "string") ?? null;
 }
 
-/** The first problem in any of the texts, or null. The word list first: free and instant. */
-export async function findProblem(env: CheckEnv, texts: string[]): Promise<ModerationCategory | null> {
+/**
+ * The problem in the texts and what it costs the writer, or null (ADR 0066). The word list
+ * first: free and instant.
+ * - Bad words and insults aimed at someone: a normal strike, no AI needed.
+ * - A clear threat from the word list ("kill yourself"): blocked; a serious strike only if the
+ *   AI also scores it a sure threat.
+ * - Everything else is the AI's call; a threat-like phrase ("بقتلك") only lowers its bar.
+ */
+export async function findProblem(env: CheckEnv, texts: string[]): Promise<Problem | null> {
   const parts = texts.map((text) => text.trim()).filter(Boolean);
   if (parts.length === 0) return null;
   const words = parts.map(wordProblem);
-  for (const category of ["threat", "words", "harassment"] as const)
-    if (words.includes(category)) return category;
-  return aiVerdict(env, parts.join("\n\n"));
+  if (words.includes("threat")) {
+    const ai = await aiProblem(env, parts, true);
+    const sure = ai?.category === "threat" && ai.strike === "serious";
+    return { category: "threat", strike: sure ? "serious" : "normal" };
+  }
+  for (const category of ["words", "harassment"] as const)
+    if (words.includes(category)) return { category, strike: "normal" };
+  return (await aiProblem(env, parts, parts.some(threatHint))) ?? null;
 }

@@ -1,6 +1,7 @@
 import type { ModerationCategory, ModerationPlace, ModerationResult } from "@revo/contracts";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { findPhotoProblem, findProblem, type CheckEnv } from "./check";
+import type { Problem } from "./openai";
 import { recordStrike, suspendedUntil } from "./standing";
 import * as reports from "./reports";
 import { checkReports, saveCheck } from "./report-checks";
@@ -24,10 +25,7 @@ export default class ModerationService extends WorkerEntrypoint<Env> {
    * the strike (ADR 0066).
    */
   async check(me: string, texts: string[], place?: ModerationPlace): Promise<ModerationResult> {
-    const category = await findProblem(this.env, texts);
-    if (!category) return { ok: true };
-    const { action, until } = await recordStrike(this.env, me, category, texts.join("\n"), place);
-    return { ok: false, category, action, until };
+    return this.judge(me, await findProblem(this.env, texts), texts.join("\n"), place);
   }
 
   /**
@@ -53,9 +51,23 @@ export default class ModerationService extends WorkerEntrypoint<Env> {
   async checkVoice(me: string, audio: ArrayBuffer, place?: ModerationPlace): Promise<ModerationResult> {
     const said = await transcribe(this.env, audio);
     if (!said) return { ok: true };
-    const category = await findProblem(this.env, [said]);
-    if (!category) return { ok: true };
-    const { action, until } = await recordStrike(this.env, me, category, `[voice] ${said}`, place);
+    return this.judge(me, await findProblem(this.env, [said]), `[voice] ${said}`, place);
+  }
+
+  /**
+   * Turns a problem into the answer, with its strike (ADR 0066). Self-harm instructions are
+   * blocked with no strike: the writer may be at risk, and the app answers with help instead.
+   */
+  private async judge(
+    me: string,
+    problem: Problem | null,
+    excerpt: string,
+    place?: ModerationPlace,
+  ): Promise<ModerationResult> {
+    if (!problem) return { ok: true };
+    const { category, strike } = problem;
+    if (strike === "none") return { ok: false, category, action: "blocked", until: null };
+    const { action, until } = await recordStrike(this.env, me, category, excerpt, place, strike);
     return { ok: false, category, action, until };
   }
 
@@ -111,6 +123,6 @@ export default class ModerationService extends WorkerEntrypoint<Env> {
    * the same rules, but there is nobody to give a strike to, so it only says what is wrong.
    */
   async checkOnly(texts: string[]): Promise<ModerationCategory | null> {
-    return findProblem(this.env, texts);
+    return (await findProblem(this.env, texts))?.category ?? null;
   }
 }

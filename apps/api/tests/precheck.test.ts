@@ -2,7 +2,10 @@ import { CLIENT_HEADER, CLIENT_HEADER_VALUE } from "@revo/contracts";
 import { readdirSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { readFileSync } from "node:fs";
+import { SignJWT, importJWK, type JWK } from "jose";
 import { describe, expect, it } from "vitest";
+import { TEST_FIREBASE_PROJECT, TEST_KEY_FILE } from "./global-setup";
 import { BASE, Client, eventually, uniqueEmail } from "./helpers";
 
 // Behaviour is checked BEFORE anything goes live (ADR 0066). The fake moderation model
@@ -10,7 +13,10 @@ import { BASE, Client, eventually, uniqueEmail } from "./helpers";
 //   TESTBULLY    harassment 0.95             → blocked, a normal strike
 //   TESTHARASS   harassment 0.6              → below the threshold: allowed
 //   TESTTHREAT   harassment/threatening 0.9  → blocked, a serious strike (suspension)
-//   TESTSELFHARM self-harm/instructions 0.9  → blocked, a serious strike
+//   TESTTHREATMID  threatening 0.6           → blocked, a normal strike
+//   TESTTHREATLOW  threatening 0.35          → allowed, unless the word list saw "بقتلك"
+//   TESTSELFHARM self-harm/instructions 0.9  → blocked, no strike (the writer may be at risk)
+//   TESTSLOW     the fake answers after 4 s  → the check gives up at 2.5 s and lets it through
 //   TESTVIOLENT  plain violence (a crash)    → allowed
 
 async function person(name = "Precheck Driver") {
@@ -138,14 +144,75 @@ describe("behaviour checked before posting (ADR 0066)", () => {
     expect((await angry.client.call("POST", "/posts", { body: "sorry" })).status).toBe(403);
   });
 
-  it("suspends at once for self-harm instructions", async () => {
+  it("blocks a threat the model isn't sure of with a normal strike, not a suspension", async () => {
     const someone = await person();
+    expectBlocked(await someone.client.call("POST", "/posts", { body: "watch out TESTTHREATMID" }), "threat");
+    expect(await strikesOf(someone.id, 1)).toMatchObject([
+      { category: "words", detail: "threat", place: "post" },
+    ]);
+    // A clear threat from the word list, the AI not agreeing: also a normal strike.
+    expectBlocked(await someone.client.call("POST", "/posts", { body: "just kill yourself" }), "threat");
+    expect((await strikesOf(someone.id, 2))[1]).toMatchObject({ category: "words", detail: "threat" });
+    expect((await someone.client.call("POST", "/posts", { body: "Sorry, clean post" })).status).toBe(201);
+  });
+
+  it("stops self-harm instructions with no strike and no punishment", async () => {
+    const someone = await person();
+    const res = await someone.client.call("POST", "/posts", { body: "how to TESTSELFHARM" });
+    expectBlocked(res, "self-harm");
+    expect(res.body.fields.until).toBeUndefined();
+    // Still blocked the second and third time, never a warning or suspension.
+    await someone.client.call("POST", "/posts", { body: "how to TESTSELFHARM" });
+    expectBlocked(await someone.client.call("POST", "/posts", { body: "how to TESTSELFHARM" }), "self-harm");
+    expect((await someone.client.call("POST", "/posts", { body: "Clean post" })).status).toBe(201);
+    const db = moderationDb();
+    try {
+      expect(db.prepare("SELECT COUNT(*) AS n FROM strikes WHERE account_id = ?").get(someone.id)).toEqual({
+        n: 0,
+      });
+    } finally {
+      db.close();
+    }
+  });
+
+  it("lets jokes and everyday phrases through", async () => {
+    const driver = await person();
+    for (const body of [
+      "I'll shoot you a message later",
+      "ill shoot you the price on whatsapp",
+      "let the old battery go die",
+      "I'm gonna murder you on the track 😂",
+      "if you scratch my car I'll kill you haha",
+      "قتلك سعر البنزين؟",
+      "ذبحك الحر اليوم",
+      "ذبحكم الزحمة",
+      "والله بقتلك اذا ما جيت 😂",
+      "يا حمار الشغل، 300 الف كيلو وما وقفت",
+      "a bit TESTTHREATLOW", // too low on its own
+    ]) {
+      expect((await driver.client.call("POST", "/posts", { body })).status, body).toBe(201);
+    }
+  });
+
+  it("gives up on a slow model after 2.5 s and lets the post through", async () => {
+    const driver = await person();
+    const started = Date.now();
+    const res = await driver.client.call("POST", "/posts", { body: "TESTSLOW TESTBULLY" });
+    expect(res.status).toBe(201);
+    expect(Date.now() - started).toBeLessThan(3_900);
+  });
+
+  it("checks each text on its own, up to 2000 characters", async () => {
+    const owner = await person();
+    // Name + rules are longer than one 1500-character check: the end of the rules is still read.
     expectBlocked(
-      await someone.client.call("POST", "/posts", { body: "how to TESTSELFHARM" }),
-      "self-harm",
-      "suspended",
+      await owner.client.call("POST", "/groups", {
+        name: "Long About Club",
+        visibility: "public",
+        rules: `${"Be kind to new members. ".repeat(66)} TESTBULLY`,
+      }),
+      "harassment",
     );
-    expect(await strikesOf(someone.id, 1)).toMatchObject([{ category: "violence", detail: "self-harm" }]);
   });
 
   it("lets car talk through: crashes, rivalry and borderline banter", async () => {
@@ -161,7 +228,7 @@ describe("behaviour checked before posting (ADR 0066)", () => {
     }
   });
 
-  it("catches Arabic insults and threats with the word list (no AI needed)", async () => {
+  it("catches Arabic insults with the word list; threat-like Arabic only lowers the AI's bar", async () => {
     const author = await person();
     const rude = await person();
     const postId = await aPost(author.client);
@@ -169,13 +236,14 @@ describe("behaviour checked before posting (ADR 0066)", () => {
       await rude.client.call("POST", `/posts/${postId}/comments`, { body: "شو هالسيارة يا حمار" }),
       "harassment",
     );
-    const other = await person();
-    expectBlocked(
-      await other.client.call("POST", `/posts/${postId}/comments`, { body: "والله بقتلك" }),
-      "threat",
-      "suspended",
-    );
     expect(await strikesOf(rude.id, 1)).toMatchObject([{ detail: "harassment", place: "comment" }]);
+    const other = await person();
+    // "بقتلك" alone is a joke as often as not; with a (low) threat score from the model it blocks.
+    expectBlocked(
+      await other.client.call("POST", `/posts/${postId}/comments`, { body: "والله بقتلك TESTTHREATLOW" }),
+      "threat",
+    );
+    expect(await strikesOf(other.id, 1)).toMatchObject([{ category: "words", detail: "threat" }]);
   });
 
   it("checks chat messages and the note on a share", async () => {
@@ -326,5 +394,27 @@ describe("behaviour checked before posting (ADR 0066)", () => {
       "warning",
     );
     expect((await strikesOf(owner.id, 3)).map((s) => s.place)).toEqual(["car", "car", "car"]);
+  });
+
+  it("gives a Google sign-up with a rude name a neutral name instead of failing", async () => {
+    const jwk = JSON.parse(readFileSync(TEST_KEY_FILE, "utf8")) as JWK;
+    const now = Math.floor(Date.now() / 1000);
+    const idToken = await new SignJWT({
+      email: uniqueEmail(),
+      email_verified: true,
+      name: "يا حمار",
+      auth_time: now,
+      firebase: { sign_in_provider: "google.com" },
+    })
+      .setProtectedHeader({ alg: "RS256", kid: jwk.kid! })
+      .setIssuer(`https://securetoken.google.com/${TEST_FIREBASE_PROJECT}`)
+      .setAudience(TEST_FIREBASE_PROJECT)
+      .setSubject(`google-${crypto.randomUUID()}`)
+      .setIssuedAt(now)
+      .setExpirationTime("1h")
+      .sign(await importJWK(jwk, "RS256"));
+    const res = await new Client().call("POST", "/auth/google", { idToken });
+    expect(res.status).toBe(201);
+    expect(res.body.displayName).toMatch(/^Revo driver [0-9a-z]{4}$/);
   });
 });

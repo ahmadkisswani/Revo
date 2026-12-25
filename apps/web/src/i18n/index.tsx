@@ -117,17 +117,30 @@ export function I18nProvider({ children, language: forced }: { children: ReactNo
     if (!dictionary) return null;
     const t = (key: MessageKey) => dictionary[key];
     const error = (code: string | undefined) => {
-      const key = `error.${code}` as MessageKey;
+      // "content.<action>.<reason>@<until>" (ADR 0066): why, then what happened and until when.
+      const [base = "", until] = (code ?? "").split("@");
+      const key = `error.${base}` as MessageKey;
       if (key in dictionary) return dictionary[key];
-      // "content.<action>.<reason>" (ADR 0066): why it can't be posted, then what happened.
-      const blocked = /^content\.(blocked|warning|suspended)\.(.+)$/.exec(code ?? "");
-      if (blocked) {
-        const why = `error.content.reason.${blocked[2]}` as MessageKey;
-        const next = `error.content.next.${blocked[1]}` as MessageKey;
-        if (why in dictionary) return `${dictionary[why]} ${dictionary[next]}`;
-        return dictionary[`error.content.${blocked[1]}` as MessageKey];
-      }
-      return dictionary["error.generic"];
+      const blocked = /^content\.(blocked|warning|suspended)\.(.+)$/.exec(base);
+      if (!blocked) return dictionary["error.generic"];
+      const [, action, reason] = blocked;
+      const why = `error.content.reason.${reason}` as MessageKey;
+      if (!(why in dictionary)) return dictionary[`error.content.${action}` as MessageKey];
+      if (action !== "suspended")
+        return `${dictionary[why]} ${dictionary[`error.content.next.${action}` as MessageKey]}`;
+      const end = until ? new Date(until) : null;
+      const next =
+        end && end.getUTCFullYear() >= 9999
+          ? dictionary["error.content.next.banned"]
+          : end && !Number.isNaN(end.getTime())
+            ? dictionary["error.content.next.suspendedUntil"].replace(
+                "{date}",
+                end.toLocaleDateString(language === "ar" ? "ar-JO-u-nu-latn" : "en-US", {
+                  dateStyle: "long",
+                }),
+              )
+            : dictionary["error.content.next.suspended"];
+      return `${dictionary[why]} ${next} ${dictionary["error.content.next.appeal"]}`;
     };
     const rules = new Intl.PluralRules(language === "ar" ? "ar" : "en");
     const tn = (base: string, count: number) => {

@@ -979,12 +979,17 @@ export const en = {
     "This can't be posted: it breaks Revo's rules. It looks like bullying or insulting someone.",
   "error.content.reason.threat":
     "This can't be posted: it breaks Revo's rules. It looks like a threat against someone.",
-  "error.content.reason.self-harm":
-    "This can't be posted: it breaks Revo's rules. It looks like instructions for self-harm. If you are going through a hard time, please talk to someone you trust.",
+  "error.content.reason.self-harm": "We didn't post this because it could hurt someone.",
   "error.content.next.blocked":
     "Please keep it friendly. Breaking the rules again can get your account suspended.",
   "error.content.next.warning": "This is your warning. Next time, your account will be suspended.",
   "error.content.next.suspended": "Your account is now suspended.",
+  "error.content.blocked.self-harm":
+    "We didn't post this because it could hurt someone. If you are going through a hard time, you are not alone: talk to someone you trust. In an emergency in Jordan, call 911.",
+  "error.content.next.suspendedUntil": "Your account is suspended until {date}.",
+  "error.content.next.banned": "Your account is now closed for breaking Revo's rules again.",
+  "error.content.next.appeal":
+    "If you think this is a mistake, tap “Ask for a review” on the banner at the top.",
 } as const;
 
 export type MessageKey = keyof typeof en;

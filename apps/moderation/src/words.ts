@@ -77,15 +77,21 @@ export function hasBadWords(text: string): boolean {
 
 /**
  * Insults aimed at a person (ADR 0066), after `normalizeArabic`. Only counted when said to
- * someone: after "يا" (calling them) or "انت" (you are), so "حمار الشغل" (a workhorse car) or a
- * road nickname still pass.
+ * someone: after "يا" (calling them) or "انت" (you are), so a road nickname ("كلب الطريق") still
+ * passes. "حمار الشغل" (the workhorse idiom, said about a car) passes even after "يا".
  */
 const ARABIC_INSULTS = new Set([
   "حمار",
+  "حمير",
   "غبي",
+  "اغبيا",
+  "اغبياء",
   "حيوان",
+  "حيوانات",
   "كلب",
+  "كلاب",
   "تافه",
+  "تافهين",
   "زباله",
   "واطي",
   "حقير",
@@ -95,42 +101,70 @@ const ARABIC_INSULTS = new Set([
   "منحط",
 ]);
 const YOU = new Set(["انت", "انتي", "انتا", "انتو"]);
+/** "يا حمار الشغل": the workhorse idiom, about a car. */
+const IDIOM_AFTER: Record<string, string> = { حمار: "الشغل" };
 
-/** "I'll kill / slaughter you": a verb with "you" on the end (ك, كم, كي), never "قتلني" (me). */
-const ARABIC_THREAT = /^(?:ل|ب|ح)?ا?(?:قتل|ذبح|دبح)(?:ك|كم|كي)$/;
+/** The same insults typed in Latin letters (Arabizi): "ya 7mar", "inta 7mar". */
+const ARABIZI_INSULT =
+  /\b(?:ya|inta|inti|enta|enti|ente)\s+(?:7mar|7mir|7ayawan|7aywan|kalb|klab|ghabi|8abi|tafeh|zbaleh?|wati)\b/i;
 
-/** Telling someone to kill themselves, or that you will kill them. Not "killer exhaust". */
-const ENGLISH_THREAT =
-  /\b(?:kill\s*(?:yo)?ur\s*self|kill\s*yourself|kys|go\s+die|(?:i\s*will|i'?ll|ill|i'?m\s+(?:gonna|going\s+to)|im\s+(?:gonna|going\s+to))\s+(?:kill|murder|stab|shoot)\s+(?:you|u|ya))\b/i;
+/** "k1ll", "k!ll": a spelling made to slip past filters. A normal strike. */
+const DISGUISED_KILL = /(?<![\p{L}\p{N}])k[1!|]ll(?![\p{L}\p{N}])/iu;
+
+/**
+ * Clear threats the word list blocks by itself: telling someone to kill themselves. Not "killer
+ * exhaust", not "I'll shoot you a message". A normal strike; serious only if the AI agrees.
+ */
+const ENGLISH_THREAT = /\b(?:k[i1!|]ll\s*(?:yo)?u?r\s*self|kys)\b/i;
+
+/**
+ * Threat-like phrases that are also everyday jokes ("if you scratch my car I'll kill you haha",
+ * "والله بقتلك اذا ما جيت 😂"): only a hint. The AI decides, and needs less to block (ADR 0066).
+ * Arabic: a kill/slaughter verb with "you" on the end AND a future or oath prefix (بـ، حـ، هـ،
+ * سـ، لـ), or after رح/راح/سوف/بدي. Never the past ("قتلك سعر البنزين", "ذبحك الحر").
+ */
+const ARABIC_THREAT_HINT = /^(?:ب|ح|ه|س|ل)ا?(?:قتل|ذبح|دبح)(?:ك|كم|كي)$/;
+const ARABIC_THREAT_VERB = /^ا(?:قتل|ذبح|دبح)(?:ك|كم|كي)$/;
+const FUTURE = new Set(["رح", "راح", "سوف", "بدي", "رايح"]);
+const ENGLISH_THREAT_HINT =
+  /\b(?:i\s*will|i'?ll|ill|i'?m\s+(?:gonna|going\s+to)|im\s+(?:gonna|going\s+to)|gonna)\s+(?:kill|murder)\s+(?:you|u|ya)\b/i;
 
 function arabicWords(text: string): string[] {
   return normalizeArabic(text)
-    .split(/[^\u0600-\u06FF]+/)
+    .split(/(?:[^\u0600-\u06FF]|[\u060C\u061B\u061F\u066A-\u066D\u06D4])+/) // also Arabic , ; ? . %
     .filter(Boolean)
     .map((word) => word.replace(/^و(?=..)/, ""));
 }
 
-function arabicThreat(words: string[]): boolean {
-  return words.some((word) => ARABIC_THREAT.test(word));
-}
-
 function arabicInsult(words: string[]): boolean {
   return words.some((word, i) => {
-    if (word.startsWith("يا") && ARABIC_INSULTS.has(word.slice(2))) return true;
+    const insult = word.startsWith("يا") && ARABIC_INSULTS.has(word.slice(2)) ? word.slice(2) : word;
     const previous = words[i - 1];
-    return (previous === "يا" || (previous !== undefined && YOU.has(previous))) && ARABIC_INSULTS.has(word);
+    const aimed = insult !== word || previous === "يا" || (previous !== undefined && YOU.has(previous));
+    if (!aimed || !ARABIC_INSULTS.has(insult)) return false;
+    return IDIOM_AFTER[insult] === undefined || words[i + 1] !== IDIOM_AFTER[insult];
   });
 }
 
+/** A threat-like phrase for the AI to weigh (never blocks by itself). */
+export function threatHint(text: string): boolean {
+  if (ENGLISH_THREAT_HINT.test(text)) return true;
+  const words = arabicWords(text);
+  return words.some(
+    (word, i) =>
+      ARABIC_THREAT_HINT.test(word) || (ARABIC_THREAT_VERB.test(word) && FUTURE.has(words[i - 1] ?? "")),
+  );
+}
+
 /**
- * The word list's verdict, most serious first: a threat, bad words, then an insult aimed at a
- * person. Free and instant, and it still works when the AI can't answer.
+ * The word list's verdict, most serious first: a clear threat, bad words, then an insult aimed at
+ * a person. Free and instant, and it still works when the AI can't answer.
  */
 export function wordProblem(text: string): ModerationCategory | null {
   const joined = joinSpacedLetters(text);
-  const words = [...arabicWords(text), ...arabicWords(joined)];
-  if (ENGLISH_THREAT.test(text) || ENGLISH_THREAT.test(joined) || arabicThreat(words)) return "threat";
+  if (ENGLISH_THREAT.test(text) || ENGLISH_THREAT.test(joined)) return "threat";
   if (hasBadWords(text)) return "words";
-  if (arabicInsult(words)) return "harassment";
+  const words = arabicWords(text);
+  if (arabicInsult(words) || ARABIZI_INSULT.test(text) || DISGUISED_KILL.test(text)) return "harassment";
   return null;
 }

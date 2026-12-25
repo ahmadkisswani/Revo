@@ -110,12 +110,25 @@ export async function signInWithGoogle(
     throw ApiError.conflict("An account with this email already exists", { google: "google.accountExists" });
   }
 
-  const displayName = (google.name || google.email.split("@")[0] || "Driver").slice(0, 50);
+  const displayName = await safeGoogleName(
+    env,
+    (google.name || google.email.split("@")[0] || "Driver").slice(0, 50),
+  );
   return createAccount(
     env,
     { email: google.email, displayName, passwordHash: NO_PASSWORD, emailVerified: true },
     { subject: google.subject, createdAt: now, photo: google.photo },
   );
+}
+
+/**
+ * The name from Google is public from the first moment, so it gets the same checks as a typed
+ * name (ADR 0066). Signing in must not fail over it: a rude name becomes "Revo driver" and a short
+ * random tag, which the person can change on Me. No strike: they didn't type it here.
+ */
+async function safeGoogleName(env: Env, name: string): Promise<string> {
+  if (!(await env.MODERATION.checkOnly([name]))) return name;
+  return `Revo driver ${crypto.randomUUID().replace(/-/g, "").slice(0, 4)}`;
 }
 
 /** Me → Connect Google: the signed-in person adds Google as another way into their account. */

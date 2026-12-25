@@ -956,9 +956,13 @@ export const ar: Record<MessageKey, string> = {
   "error.content.reason.violence": "لا يمكن نشر هذا: إنه يخالف قواعد Revo. يبدو أنه محتوى عنيف.",
   "error.content.reason.harassment": "لا يمكن نشر هذا: إنه يخالف قواعد Revo. يبدو أنه تنمّر أو إهانة لشخص.",
   "error.content.reason.threat": "لا يمكن نشر هذا: إنه يخالف قواعد Revo. يبدو أنه تهديد لشخص.",
-  "error.content.reason.self-harm":
-    "لا يمكن نشر هذا: إنه يخالف قواعد Revo. يبدو أنه إرشادات لإيذاء النفس. إذا كنت تمر بوقت صعب، تحدّث مع شخص تثق به.",
+  "error.content.reason.self-harm": "لم ننشر هذا لأنه قد يؤذي أحدًا.",
   "error.content.next.blocked": "حافظ على أسلوب ودّي. تكرار المخالفة قد يؤدي إلى إيقاف حسابك.",
   "error.content.next.warning": "هذا تحذير لك، وفي المرة القادمة سيتم إيقاف حسابك.",
   "error.content.next.suspended": "تم إيقاف حسابك الآن.",
+  "error.content.blocked.self-harm":
+    "لم ننشر هذا لأنه قد يؤذي أحدًا. إذا كنت تمر بوقت صعب فأنت لست وحدك: تحدّث مع شخص تثق به. في حالة الطوارئ في الأردن اتصل على 911.",
+  "error.content.next.suspendedUntil": "حسابك موقوف حتى {date}.",
+  "error.content.next.banned": "تم إغلاق حسابك بسبب تكرار مخالفة قواعد Revo.",
+  "error.content.next.appeal": "إذا كنت ترى أن هذا خطأ، اضغط على «اطلب المراجعة» في الشريط أعلى الشاشة.",
 };

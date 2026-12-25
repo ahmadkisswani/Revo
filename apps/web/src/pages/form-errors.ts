@@ -19,7 +19,9 @@ export function requestErrors(error: unknown, unauthenticatedCode = "generic"): 
   // Moderation (ADR 0016, 0066): say why and what happened, not which field.
   if (code === "content_blocked") {
     const action = fields.action ?? "blocked";
-    return { form: fields.reason ? `content.${action}.${fields.reason}` : `content.${action}` };
+    const code = fields.reason ? `content.${action}.${fields.reason}` : `content.${action}`;
+    // The end of a suspension rides along, so the message can say until when.
+    return { form: fields.until ? `${code}@${fields.until}` : code };
   }
   if (code === "suspended") return { form: "suspended" };
   if (fields.person === "person.blocked") return { form: "person.blocked" };

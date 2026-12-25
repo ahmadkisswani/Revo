@@ -96,6 +96,43 @@ describe("why something can't be posted (ADR 0066)", () => {
     expect(screen.getByTestId("problem")).toHaveTextContent(en["error.content.blocked"]);
   });
 
+  it("answers self-harm with care and help, never punishment", () => {
+    render(
+      <I18nProvider language="en">
+        <Problem code="content.blocked.self-harm" />
+      </I18nProvider>,
+    );
+    const text = screen.getByTestId("problem").textContent ?? "";
+    expect(text).toContain("911");
+    expect(text).toContain("someone you trust");
+    expect(text).not.toContain("rules");
+    expect(text).not.toContain("suspended");
+    expect(ar["error.content.blocked.self-harm"]).toContain("911");
+  });
+
+  it("says until when the account is suspended, and how to ask for a review", () => {
+    render(
+      <I18nProvider language="en">
+        <Problem code="content.suspended.threat@2027-01-03T10:00:00.000Z" />
+      </I18nProvider>,
+    );
+    const text = screen.getByTestId("problem").textContent ?? "";
+    expect(text).toContain(en["error.content.reason.threat"]);
+    expect(text).toContain("January 3, 2027");
+    expect(text).toContain(en["appeal.open"]);
+  });
+
+  it("says when the account is closed for good", () => {
+    render(
+      <I18nProvider language="en">
+        <Problem code="content.suspended.hate@9999-12-31T00:00:00.000Z" />
+      </I18nProvider>,
+    );
+    const text = screen.getByTestId("problem").textContent ?? "";
+    expect(text).toContain(en["error.content.next.banned"]);
+    expect(text).not.toContain("9999");
+  });
+
   it("has a reason for every kind the server can send", () => {
     for (const reason of [
       "words",
