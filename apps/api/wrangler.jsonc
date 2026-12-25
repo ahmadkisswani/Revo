@@ -94,6 +94,8 @@
   "ratelimits": [
     { "name": "AUTH_LIMITER", "namespace_id": "4101", "simple": { "limit": 1000, "period": 60 } },
     { "name": "WRITE_LIMITER", "namespace_id": "4102", "simple": { "limit": 1000, "period": 60 } },
+    { "name": "PUBLIC_LIMITER", "namespace_id": "4103", "simple": { "limit": 1000, "period": 60 } },
+    { "name": "PREVIEW_LIMITER", "namespace_id": "4104", "simple": { "limit": 1000, "period": 60 } },
   ],
   // Relays outbox events that could not be sent right away.
   "triggers": { "crons": ["*/5 * * * *"] },
@@ -195,6 +197,8 @@
       "ratelimits": [
         { "name": "AUTH_LIMITER", "namespace_id": "4201", "simple": { "limit": 10, "period": 60 } },
         { "name": "WRITE_LIMITER", "namespace_id": "4202", "simple": { "limit": 60, "period": 60 } },
+        { "name": "PUBLIC_LIMITER", "namespace_id": "4203", "simple": { "limit": 300, "period": 60 } },
+        { "name": "PREVIEW_LIMITER", "namespace_id": "4204", "simple": { "limit": 600, "period": 60 } },
       ],
       "triggers": { "crons": ["*/5 * * * *"] },
     },
@@ -293,6 +297,8 @@
       "ratelimits": [
         { "name": "AUTH_LIMITER", "namespace_id": "4301", "simple": { "limit": 10, "period": 60 } },
         { "name": "WRITE_LIMITER", "namespace_id": "4302", "simple": { "limit": 60, "period": 60 } },
+        { "name": "PUBLIC_LIMITER", "namespace_id": "4303", "simple": { "limit": 300, "period": 60 } },
+        { "name": "PREVIEW_LIMITER", "namespace_id": "4304", "simple": { "limit": 600, "period": 60 } },
       ],
       "triggers": { "crons": ["*/5 * * * *"] },
     },
