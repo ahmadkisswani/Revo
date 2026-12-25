@@ -19,7 +19,7 @@ language is normal in another, or is a car word, or is a name.
 matcher, no dependencies). `findListedWord(text)` returns the most serious listed word,
 `{ word, lang, severity, category, aimed }`, or null.
 
-- **12 languages**: ar (with Arabizi), en, fr, de, es, tr, fa, ur, hi, ru, it, pt — about 840
+- **12 languages**: ar (with Arabizi), en, fr, de, es, tr, fa, ur, hi, ru, it, pt — about 830
   entries. These are the languages Revo's people write in (Middle East first, then the big car
   cultures). More languages means more cross-language false positives, so we did not take all
   of LDNOOBW's 30 languages.
@@ -51,12 +51,17 @@ matcher, no dependencies). `findListedWord(text)` returns the most serious liste
   você, sen, ulan, ты, вы, شما, tum, तू, तुम. Words that are also common in another language are
   left out: du (French), ya (Spanish), u, sei, seu, sua, تو (Arabic "just now"). So "Did you see
   that dumb question" and "تو شفت كلب" pass.
-- **Aimed-only words**: a group can be `aimedOnly`. All mild insults are ("السيارة حيوان" is car
-  talk, "يا حيوان" is not), and so is نيك, which is also the name Nick ("نيك لاودا"). Insults that
+- **Aimed-only words**: a group can be `aimedOnly`. All mild insults are ("السيارة غبية" is about
+  a car, "يا غبي" is not), and so is نيك, which is also the name Nick ("نيك لاودا"). Insults that
   name the person's family (`selfAimed`) are aimed by themselves, so they stop a post: "يلعن ابوك",
   "ابن كلب", "يلعن امك", "ابن الكلب".
+- **Soft words stay with the AI** (ADR 0066): حيوان, كلب, واطي (and Arabizi 7ayawan, kalb, wati) are
+  praise among drivers as often as insults ("يا حيوان على هالصوت", "يا كلب شو بتدرفت"), so they
+  are not in the lists; `insultHint` in words.ts passes them to the AI. حمار before الشغل / شغل is
+  the workhorse idiom ("يا حمار الشغل") and does not count; other حمار said to someone does.
 
-**How the moderation check uses it** (in `words.ts` → `wordProblem`, after ADR 0066):
+**How the moderation check uses it** (in `words.ts` → `wordProblem`, after the old list and
+ADR 0066's own Arabic insults; the soft-word hint path is unchanged):
 
 | What matched                                           | Result                                  |
 | ------------------------------------------------------ | --------------------------------------- |
@@ -133,8 +138,8 @@ Every removal is in a test (`never lists a word that was removed on purpose`).
 
 ## Results
 
-- **Sizes**: ar 162 (with Arabizi), en 107, fr 58, de 45, es 50, tr 60, fa 39, ur 47, hi 82,
-  ru 109, it 41, pt 36 — 836 entries. Bundle: about 27 kB minified, 7 kB gzip.
+- **Sizes**: ar 158 (with Arabizi), en 107, fr 58, de 45, es 50, tr 60, fa 39, ur 47, hi 82,
+  ru 109, it 41, pt 36 — 832 entries. Bundle: about 27 kB minified, 7 kB gzip.
 - **Car talk**: 0 of 10,819 clean texts blocked (test fixtures, demo seed, and generated
   Arabic/English car sentences).
 - **Offensive examples**: all 75 caught (5–15 per language).
