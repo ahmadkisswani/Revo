@@ -2,7 +2,7 @@ import { ExpressionSheet } from "./ExpressionSheet";
 import { MessageBar } from "./MessageBar";
 import { insertAtCursor } from "../lib/text";
 import { ReportSheet } from "./ReportSheet";
-import { MAX_COMMENT_CHARS, type PostComment } from "@revo/contracts";
+import { MAX_COMMENT_CHARS, splitTags, type PostComment } from "@revo/contracts";
 import { Fragment, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { usePeopleSearch } from "../api/people";
@@ -16,23 +16,37 @@ import {
   useToggleCommentLike,
 } from "../api/posts";
 import { useI18n } from "../i18n";
+import { textDir } from "../lib/bidi";
 import { timeAgo } from "../lib/time";
 import { requestErrors } from "../pages/form-errors";
 import { Icon } from "./Icon";
 import { Avatar } from "./Avatar";
 
-/** Shows @mentions in a comment as highlighted words. */
-function WithMentions({ text }: { text: string }) {
+/**
+ * Shows @mentions in a comment as highlighted words. Each @mention and #tag is its own island with
+ * the direction of its word (ADR 0071), so Arabic around it can't draw "@ahmad_k" as "ahmad_k@".
+ */
+export function WithMentions({ text }: { text: string }) {
   const parts = text.split(/(@[a-z0-9_.]+)/gi);
   return (
     <>
       {parts.map((part, i) =>
         part.startsWith("@") ? (
-          <span key={i} className="mention">
+          <span key={i} className="mention" dir={textDir(part) ?? "auto"}>
             {part}
           </span>
         ) : (
-          <Fragment key={i}>{part}</Fragment>
+          <Fragment key={i}>
+            {splitTags(part).map((piece, k) =>
+              piece.tag ? (
+                <span key={k} dir={textDir(piece.tag) ?? "auto"}>
+                  {piece.text}
+                </span>
+              ) : (
+                piece.text
+              ),
+            )}
+          </Fragment>
         ),
       )}
     </>

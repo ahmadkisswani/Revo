@@ -26,6 +26,10 @@ import { idbStore } from "./api/idb";
 import { onQueryError } from "./api/live-cache";
 import { persistCache, restoreCache } from "./api/persist";
 import { I18nProvider } from "./i18n";
+import { applyStartTheme } from "./lib/theme";
+
+// Light or dark before the first screen (no dark flash for light-theme users, ADR 0072).
+applyStartTheme(location.pathname);
 
 const queryClient: QueryClient = new QueryClient({
   defaultOptions: {

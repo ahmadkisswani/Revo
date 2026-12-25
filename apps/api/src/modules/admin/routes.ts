@@ -1,4 +1,4 @@
-import { purgeDueAccounts } from "../auth/purge";
+import { purgeNow } from "../auth/purge";
 import { Hono } from "hono";
 import type { AppEnv } from "../../env";
 import { sharedCache } from "../../lib/edge-cache";
@@ -35,7 +35,7 @@ export const adminRoutes = new Hono<AppEnv>()
   .post("/purge-accounts", requireSuper, async (c) => {
     const body = (await c.req.json().catch(() => ({}))) as { force?: unknown };
     const force = typeof body.force === "string" ? body.force : undefined;
-    return c.json({ deleted: await purgeDueAccounts(c.env, force) });
+    return c.json(await purgeNow(c.env, force));
   })
   .get("/overview", async (c) =>
     c.json(

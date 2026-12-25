@@ -33,7 +33,7 @@ export const peopleRoutes = new Hono<AppEnv>()
   .get("/me", async (c) => c.json(await myProfile(c.env, callerOf(c).accountId)))
   .patch("/me", rateLimit("WRITE_LIMITER", "profile"), async (c) => {
     const input = await parseBody(c.req.raw, updateProfileInput);
-    await screen(c, input.displayName, input.bio);
+    await screen(c, "person", input.displayName, input.bio);
     const profile = await updateProfile(c.env, callerOf(c).accountId, input);
     relaySoon(c, "PEOPLE_DB");
     return c.json(profile);
@@ -54,7 +54,7 @@ export const peopleRoutes = new Hono<AppEnv>()
   .get("/notes", async (c) => c.json({ notes: await listNotes(c.env, callerOf(c).accountId) }))
   .put("/me/note", rateLimit("WRITE_LIMITER", "note"), async (c) => {
     const { text } = await parseBody(c.req.raw, noteInput);
-    await screen(c, text);
+    await screen(c, "note", text);
     return c.json(await setNote(c.env, callerOf(c).accountId, text));
   })
   .delete("/me/note", async (c) => {
@@ -65,7 +65,7 @@ export const peopleRoutes = new Hono<AppEnv>()
   .put("/me/details", rateLimit("WRITE_LIMITER", "profile"), async (c) => {
     const input = await parseBody(c.req.raw, updateDetailsInput);
     // The city is the only free text; it goes through the same word checks as a bio.
-    if (input.city) await screen(c, input.city);
+    if (input.city) await screen(c, "person", input.city);
     return c.json(await updateDetails(c.env, callerOf(c).accountId, input, c.req.raw));
   })
   // "Use your Google photo" (ADR 0039): offered, previewed, applied only when asked.
@@ -79,12 +79,12 @@ export const peopleRoutes = new Hono<AppEnv>()
   .post("/me/avatar/google", rateLimit("WRITE_LIMITER", "avatar"), async (c) => {
     const me = callerOf(c).accountId;
     const photo = await downloadGooglePhoto(c.env, me);
-    await screenPhotos(c, [photo]);
+    await screenPhotos(c, "person", [photo]);
     return c.json(await setAvatar(c.env, photoStore(c.env), me, photo));
   })
   .put("/me/avatar", rateLimit("WRITE_LIMITER", "avatar"), async (c) => {
     const photo = await readPhoto(c.req.raw);
-    await screenPhotos(c, [photo]);
+    await screenPhotos(c, "person", [photo]);
     return c.json(await setAvatar(c.env, photoStore(c.env), callerOf(c).accountId, photo));
   })
   .delete("/me/avatar", rateLimit("WRITE_LIMITER", "avatar"), async (c) =>

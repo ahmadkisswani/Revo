@@ -21,6 +21,7 @@ import {
 } from "../../lib/cookies";
 import { allowedOrigins } from "../../middleware/security";
 import { parseBody } from "../../lib/validation";
+import { screenNewName } from "../../lib/moderation";
 import { rateLimit, rateLimitByEmail } from "../../middleware/rate-limit";
 import { SESSION_TTL_MS, callerOf, isSecure, requireCaller } from "../../middleware/session";
 import { relayOutbox } from "../../lib/outbox";
@@ -71,6 +72,8 @@ const CLEAR_CACHE = '"cache"';
 export const authRoutes = new Hono<AppEnv>()
   .post("/sign-up", rateLimit("AUTH_LIMITER", "sign-up"), async (c) => {
     const input = await parseBody(c.req.raw, signUpInput);
+    // The name is public from the first moment, so it is checked like a profile (ADR 0066).
+    await screenNewName(c, input.displayName);
     const { account, eventId } = await signUp(c.env, input);
 
     // Fast path for the event; the cron relay retries it if the queue is briefly unavailable.

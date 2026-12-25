@@ -7,16 +7,11 @@ import {
   EXPLORE_RULE,
   explorePage,
   refillPostTopics,
+  TOPIC_MATCHERS,
   topicsOf,
   wholeWordForms,
 } from "../src/modules/posts/explore";
-import {
-  EXPLORE_TOPICS,
-  normalizeText,
-  TEXT_FOLDS,
-  TOPICS_VERSION,
-  WHOLE_WORD_PREFIXES,
-} from "../src/modules/posts/explore-topics";
+import { EXPLORE_TOPICS, normalizeText, TOPICS_VERSION } from "../src/modules/posts/explore-topics";
 
 /**
  * Explore's order and fallback (ADR 0059), run over Node's SQLite with the posts module's own
@@ -159,6 +154,84 @@ describe("explore order", () => {
   });
 });
 
+/** Texts and the topic they must match (also hashed by the TOPICS_VERSION guard). */
+const MATCHES: [topic: string, body: string][] = [
+  ["mods", "تعديلات جديدة على السيارة"],
+  ["mods", "أول تعديل على المحرك"],
+  ["drift", "دريفت بالليل"],
+  ["drift", "جلسة درفت"],
+  ["track-day", "يوم في الحلبه"],
+  ["classic", "سيارة كلاسيكية جميلة"],
+  ["bmw", "بي إم دبليو الفئة الثالثة"],
+  ["bmw", "بي ام 330"],
+  ["mercedes", "مارسيدس 190"],
+  ["mercedes", "مرسيدس بنز"],
+  ["jdm", "تويوتا سوبرا"],
+  ["jdm", "#نيسان_باترول"],
+  ["jdm", "نيسان جديده للبيع"],
+  ["mods", "ركبت أكزوست جديد"],
+  ["drift", "تخميس على الحلبه"],
+  ["maintenance", "فحص كمبيوتر قبل الشراء"],
+  ["maintenance", "تخمين السياره كم؟"],
+  ["maintenance", "عملت الفحص اليوم"],
+  ["mercedes", "البنز الجديد"],
+  ["electric", "سيارتي كهربا مش بنزين"],
+  ["electric", "الكهربا أوفر من البنزين"],
+  ["electric", "هايبرد ولا بنزين؟"],
+  ["off-road", "رحلة أوف رود"],
+  ["off-road", "جيب رانجلر"],
+  ["detailing", "تلميع كامل"],
+  ["car-meets", "لقاء سيارات يوم الجمعة"],
+  ["car-meets", "تجمع سيارات بعمان"],
+  ["jdm", "My new GT-R"],
+  // Whole words with و / ب / ل / وال / بال / لل joined to the front.
+  ["mercedes", "والبنز أحلى"],
+  ["maintenance", "مريت بالفحص الصبح"],
+  ["maintenance", "رحت للفحص"],
+  ["maintenance", "صيانة وفحص"],
+  ["jdm", "بنيسان باترول"],
+  ["electric", "شغالة بالكهربا"],
+  // Short vowel marks, Persian-keyboard letters and an emoji glued on don't hide a word.
+  ["track-day", "يوم في الحَلبة"],
+  ["mods", "تعديلاتٌ جديدة"],
+  ["bmw", "my m3🔥"],
+  ["electric", "سیارة کهربا"],
+  ["off-road", "Weekend OFF ROAD trip"],
+  // Unicode spaces, marks and invisible direction marks (phones add RLM to RTL text) are
+  // spaces too, so they don't hide a whole word.
+  ["mercedes", "بنز\u00A0جديد"],
+  ["mercedes", "بنز… جديد"],
+  ["mercedes", "بنز\u200F"],
+  ["mercedes", "جديد \u200Fبنز\u200F للبيع"],
+  ["mercedes", "بنز\u2009جديد"],
+  ["bmw", "my\u3000m3"],
+  ["bmw", "m3🇯🇴"],
+  ["bmw", "m3👍🏽"],
+  ["maintenance", "«الفحص»"],
+  ["electric", "محرك كهربائي"],
+  ["electric", "سيارة كهربائية"],
+];
+
+/** Texts that must not match the topic. */
+const NOT_MATCHES: [topic: string, body: string][] = [
+  // Benzine (petrol) is not Mercedes-Benz.
+  ["mercedes", "سعر البنزين ارتفع"],
+  ["mercedes", "والبنزين غالي"],
+  ["mercedes", "بالبنزين ولا بالكهربا؟"],
+  ["mercedes", "للبنزين محطة"],
+  // Petrol alone is not a topic: too common.
+  ["maintenance", "سعر البنزين ارتفع"],
+  ["electric", "سعر البنزين ارتفع"],
+  // "bring" in everyday Jordanian talk, not a Jeep.
+  ["off-road", "بجيب القهوة"],
+  // A rate or average, not a modified car.
+  ["mods", "معدل استهلاك الوقود"],
+  // "Arabic yesterday" holds the letters of "بي ام".
+  ["bmw", "درس عربي امس"],
+  // A no-break space after بنزين is still petrol.
+  ["mercedes", "بنزين\u00A0غالي"],
+];
+
 describe("explore topics", () => {
   const matches = async (topic: string, body: string) => {
     const { env, sqlite } = fakeEnv();
@@ -166,68 +239,11 @@ describe("explore topics", () => {
     return (await ids(env, { topic })).includes("post");
   };
 
-  it.each([
-    ["mods", "تعديلات جديدة على السيارة"],
-    ["mods", "أول تعديل على المحرك"],
-    ["drift", "دريفت بالليل"],
-    ["drift", "جلسة درفت"],
-    ["track-day", "يوم في الحلبه"],
-    ["classic", "سيارة كلاسيكية جميلة"],
-    ["bmw", "بي إم دبليو الفئة الثالثة"],
-    ["bmw", "بي ام 330"],
-    ["mercedes", "مارسيدس 190"],
-    ["mercedes", "مرسيدس بنز"],
-    ["jdm", "تويوتا سوبرا"],
-    ["jdm", "#نيسان_باترول"],
-    ["jdm", "نيسان جديده للبيع"],
-    ["mods", "ركبت أكزوست جديد"],
-    ["drift", "تخميس على الحلبه"],
-    ["maintenance", "فحص كمبيوتر قبل الشراء"],
-    ["maintenance", "تخمين السياره كم؟"],
-    ["maintenance", "عملت الفحص اليوم"],
-    ["mercedes", "البنز الجديد"],
-    ["electric", "سيارتي كهربا مش بنزين"],
-    ["electric", "الكهربا أوفر من البنزين"],
-    ["electric", "هايبرد ولا بنزين؟"],
-    ["off-road", "رحلة أوف رود"],
-    ["off-road", "جيب رانجلر"],
-    ["detailing", "تلميع كامل"],
-    ["car-meets", "لقاء سيارات يوم الجمعة"],
-    ["car-meets", "تجمع سيارات بعمان"],
-    ["jdm", "My new GT-R"],
-    // Whole words with و / ب / ل / وال / بال / لل joined to the front.
-    ["mercedes", "والبنز أحلى"],
-    ["maintenance", "مريت بالفحص الصبح"],
-    ["maintenance", "رحت للفحص"],
-    ["maintenance", "صيانة وفحص"],
-    ["jdm", "بنيسان باترول"],
-    ["electric", "شغالة بالكهربا"],
-    // Short vowel marks, Persian-keyboard letters and an emoji glued on don't hide a word.
-    ["track-day", "يوم في الحَلبة"],
-    ["mods", "تعديلاتٌ جديدة"],
-    ["bmw", "my m3🔥"],
-    ["electric", "سیارة کهربا"],
-    ["off-road", "Weekend OFF ROAD trip"],
-  ])("%s matches %s", async (topic, body) => {
+  it.each(MATCHES)("%s matches %s", async (topic, body) => {
     expect(await matches(topic, body)).toBe(true);
   });
 
-  it.each([
-    // Benzine (petrol) is not Mercedes-Benz.
-    ["mercedes", "سعر البنزين ارتفع"],
-    ["mercedes", "والبنزين غالي"],
-    ["mercedes", "بالبنزين ولا بالكهربا؟"],
-    ["mercedes", "للبنزين محطة"],
-    // Petrol alone is not a topic: too common.
-    ["maintenance", "سعر البنزين ارتفع"],
-    ["electric", "سعر البنزين ارتفع"],
-    // "bring" in everyday Jordanian talk, not a Jeep.
-    ["off-road", "بجيب القهوة"],
-    // A rate or average, not a modified car.
-    ["mods", "معدل استهلاك الوقود"],
-    // "Arabic yesterday" holds the letters of "بي ام".
-    ["bmw", "درس عربي امس"],
-  ])("%s does not match %s", async (topic, body) => {
+  it.each(NOT_MATCHES)("%s does not match %s", async (topic, body) => {
     expect(await matches(topic, body)).toBe(false);
   });
 
@@ -243,6 +259,12 @@ describe("explore topics", () => {
         expect(normalizeText(word)).toBe(word);
         expect(word).not.toMatch(/[%_]/);
       }
+  });
+
+  it("turns every Unicode space and punctuation mark into a space and drops invisible marks", () => {
+    expect(normalizeText("a\u00A0b\u2026c\u200Fd\u200Ce\u2009f\u3000g\u061Fh")).toBe("a b cde f g h");
+    // Symbols are not punctuation: they stay.
+    expect(normalizeText("4x4 + $")).toBe("4x4 + $");
   });
 
   it("adds the joined Arabic prefixes to whole words, from one list", () => {
@@ -330,13 +352,13 @@ describe("explore topic speed (ADR 0060)", () => {
     expect(await ids(env, { topic: "maintenance" })).toEqual([]);
     expect(await ids(env, { topic: "drift" })).toEqual(["old-tagged"]);
 
-    expect(await refillPostTopics(env, 60_000, { batch: 1, maxBatches: 1 })).toBe(1);
+    expect(await refillPostTopics(env, 60_000, { batch: 1, maxBatches: 1, now: NOW })).toBe(1);
     expect(await ids(env, { topic: "maintenance" })).toEqual(["old-new"]);
     expect(await ids(env, { topic: "jdm" })).toEqual([]);
 
-    expect(await refillPostTopics(env, 60_000, { batch: 1, maxBatches: 10 })).toBe(2);
+    expect(await refillPostTopics(env, 60_000, { batch: 1, maxBatches: 10, now: NOW })).toBe(2);
     expect(await ids(env, { topic: "jdm" })).toEqual(["old-older"]);
-    expect(await refillPostTopics(env, 60_000)).toBe(0);
+    expect(await refillPostTopics(env, 60_000, { now: NOW })).toBe(0);
   });
 
   it("does posts again when the rules get a new version, but never writes over newer topics", async () => {
@@ -349,32 +371,99 @@ describe("explore topic speed (ADR 0060)", () => {
     sqlite
       .prepare("UPDATE posts SET topic_ids = ' jdm ', topics_version = ? WHERE id = 'edited'")
       .run(TOPICS_VERSION);
-    expect(await refillPostTopics(env, 60_000)).toBe(1);
+    expect(await refillPostTopics(env, 60_000, { now: NOW })).toBe(1);
     expect((await ids(env, { topic: "jdm" })).sort()).toEqual(["edited", "stale"]);
   });
 
-  it("finds the posts to fill with its own index, without reading every post", async () => {
-    const { env, sqlite, ran } = fakeEnv();
-    await refillPostTopics(env, 60_000);
-    const plan = sqlite
-      .prepare(`EXPLAIN QUERY PLAN ${ran.find((q) => q.sql.includes("topics_version IS NULL"))!.sql}`)
-      .all(50, 1)
-      .map((row) => String(row.detail));
-    // Both halves search the index; none scans the posts table or another index.
-    expect(plan.filter((step) => step.includes("idx_posts_topics_todo"))).toHaveLength(2);
-    expect(plan.filter((step) => /SCAN posts/.test(step))).toEqual([]);
+  it("does not write topics onto a post that was erased while the refill ran", async () => {
+    const { env, sqlite } = fakeEnv();
+    addPost(sqlite, { id: "erased", author: "a", body: "Supra", old: true });
+    // The account is erased after the refill read the post and before its batch runs.
+    const db = env.POSTS_DB as unknown as { batch: (list: unknown[]) => Promise<unknown> };
+    const batch = db.batch;
+    db.batch = async (list) => {
+      sqlite
+        .prepare("UPDATE posts SET body = NULL, topic_ids = NULL, deleted_at = ? WHERE id = 'erased'")
+        .run(NOW.toISOString());
+      return batch(list);
+    };
+    await refillPostTopics(env, 60_000, { now: NOW });
+    expect(sqlite.prepare("SELECT topic_ids, topics_version FROM posts WHERE id = 'erased'").get()).toEqual({
+      topic_ids: null,
+      topics_version: null,
+    });
   });
 
-  it("has a new TOPICS_VERSION whenever the topic rules change", () => {
-    // If this fails you changed a topic word, a fold or a prefix: raise TOPICS_VERSION in
-    // explore-topics.ts so saved posts get their topics again, then put the new hash here.
-    const rules = JSON.stringify({
-      topics: EXPLORE_TOPICS.map(({ id, tags, words, wholeWords }) => ({ id, tags, words, wholeWords })),
-      folds: TEXT_FOLDS,
-      prefixes: WHOLE_WORD_PREFIXES,
-      normalize: normalizeText.toString(),
-    });
-    const hash = createHash("sha256").update(rules).digest("hex").slice(0, 16);
-    expect({ version: TOPICS_VERSION, hash }).toEqual({ version: 1, hash: "ce0c0973da7cb677" });
+  it("only fills posts Explore can still show (the last 30 days)", async () => {
+    const { env, sqlite } = fakeEnv();
+    const days = EXPLORE_RULE.fallbackWindowDays;
+    addPost(sqlite, { id: "inside", author: "a", body: "Supra", old: true, hoursAgo: 24 * days - 1 });
+    addPost(sqlite, { id: "outside", author: "b", body: "Supra", old: true, hoursAgo: 24 * days + 1 });
+    addPost(sqlite, { id: "stale-outside", author: "c", body: "Supra", hoursAgo: 24 * days + 2 });
+    sqlite
+      .prepare("UPDATE posts SET topic_ids = ' ', topics_version = ? WHERE id = 'stale-outside'")
+      .run(TOPICS_VERSION - 1);
+    expect(await refillPostTopics(env, 60_000, { now: NOW })).toBe(1);
+    const row = (id: string) =>
+      sqlite.prepare("SELECT topic_ids, topics_version FROM posts WHERE id = ?").get(id);
+    expect(row("inside")).toEqual({ topic_ids: " jdm ", topics_version: TOPICS_VERSION });
+    expect(row("outside")).toEqual({ topic_ids: null, topics_version: null });
+    expect(row("stale-outside")).toEqual({ topic_ids: " ", topics_version: TOPICS_VERSION - 1 });
+    expect(await refillPostTopics(env, 60_000, { now: NOW })).toBe(0);
+  });
+
+  it("finds the posts to fill with its own index, seeking only the window, without reading every post", async () => {
+    const { env, sqlite, ran } = fakeEnv();
+    await refillPostTopics(env, 60_000, { now: NOW });
+    const query = ran.find((q) => q.sql.includes("topics_version IS NULL"))!;
+    const plan = sqlite
+      .prepare(`EXPLAIN QUERY PLAN ${query.sql}`)
+      .all(50, "[1]", hoursAgo(24 * 30))
+      .map((row) => String(row.detail));
+    // Both halves seek the index by version and by the window's start: posts older than the
+    // window are never read, however many there are. Nothing scans the posts table or sorts.
+    expect(
+      plan.filter((step) => step.includes("idx_posts_topics_todo (topics_version=? AND created_at>?)")),
+    ).toHaveLength(2);
+    expect(plan.filter((step) => /SCAN posts|TEMP B-TREE/.test(step))).toEqual([]);
+  });
+
+  it("has a new TOPICS_VERSION whenever what the topic rules produce changes", () => {
+    // If this fails you changed a topic word, a fold, a prefix or how matching works: raise
+    // TOPICS_VERSION in explore-topics.ts so saved posts get their topics again, then put the new
+    // hash here. It hashes results, not source code, so a change hidden in a helper or a regex
+    // is caught too.
+    const probe: string[] = [];
+    // Blocks fully assigned for many Unicode versions, so a newer Node doesn't change the hash.
+    const ranges: [number, number][] = [
+      [0x0020, 0x007f], // ASCII
+      [0x00a0, 0x0100], // Latin-1: no-break space, « », accents
+      [0x0600, 0x0700], // Arabic: letters, short vowel marks, tatweel, Arabic marks, Persian letters
+      [0x0750, 0x0780], // Arabic Supplement
+      [0x2000, 0x2065], // Unicode spaces, dashes, quotes, …, direction marks (RLM, ZWNJ)
+      [0x3000, 0x3001], // ideographic space
+      [0xfeff, 0xff00], // byte order mark
+    ];
+    for (const [from, to] of ranges)
+      for (let c = from; c < to; c++) probe.push(normalizeText(String.fromCodePoint(c)));
+    for (const emoji of ["🔥", "🚗", "❤️", "👍🏽", "🇯🇴"]) probe.push(normalizeText(`a${emoji}b`));
+    const matchers = TOPIC_MATCHERS.map(({ id, tags, words, wholeWords }) => ({
+      id,
+      tags: [...tags],
+      words,
+      wholeWords,
+    }));
+    const samples = [
+      ...[...MATCHES, ...NOT_MATCHES].map(([, body]) => body),
+      "تعديلاتٌ جديدة 🔥 #Drift",
+      "سیارة کهربا للبيع",
+      "بالفحص والبنز وللكهربا",
+      "My new GT-R and an E46 m3",
+    ].map((body) => [body, topicsOf(body, null).topicIds, topicsOf(null, body).topicIds]);
+    const hash = createHash("sha256")
+      .update(JSON.stringify({ probe, matchers, samples }))
+      .digest("hex")
+      .slice(0, 16);
+    expect({ version: TOPICS_VERSION, hash }).toEqual({ version: 2, hash: "afb2a7ce033445c6" });
   });
 });

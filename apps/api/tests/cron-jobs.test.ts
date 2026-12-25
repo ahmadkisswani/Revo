@@ -36,8 +36,9 @@ const { backfillSearch } = await import("../src/modules/search/indexer");
 const { runRetention } = await import("../src/lib/retention");
 
 const env = {} as Env;
-/** 02:00 UTC is the nightly run; 14:35 UTC is a normal one. */
+/** 02:00 UTC is the nightly run; the rest of hour 02 purges accounts; 14:35 UTC is a normal run. */
 const NIGHT = Date.UTC(2026, 11, 25, 2, 0);
+const PURGE_HOUR = Date.UTC(2026, 11, 25, 2, 35);
 const DAY = Date.UTC(2026, 11, 25, 14, 35);
 
 beforeEach(() => vi.clearAllMocks());
@@ -45,7 +46,7 @@ afterEach(() => vi.restoreAllMocks());
 
 describe("the cron job list", () => {
   it("runs events first, then the AI check, topics and search on a normal run", () => {
-    expect(cronJobs(env, false).map((j) => j.name)).toEqual([
+    expect(cronJobs(env, DAY).map((j) => j.name)).toEqual([
       "outbox relay",
       "AI report check",
       "post topics refill",
@@ -55,7 +56,7 @@ describe("the cron job list", () => {
 
   it("runs retention and account purge right after the events on the nightly run", () => {
     // Before the AI check and the refill, so a slow night can't use up their time (ADR 0064).
-    expect(cronJobs(env, true).map((j) => j.name)).toEqual([
+    expect(cronJobs(env, NIGHT).map((j) => j.name)).toEqual([
       "outbox relay",
       "retention",
       "account purge",
@@ -65,9 +66,24 @@ describe("the cron job list", () => {
     ]);
   });
 
+  it("purges accounts on every run of hour 02, but runs retention only once", () => {
+    // 12 runs of up to 5 accounts each, so the purge keeps up (retention once is enough).
+    for (const minute of [5, 35, 55]) {
+      expect(cronJobs(env, Date.UTC(2026, 11, 25, 2, minute)).map((j) => j.name)).toEqual([
+        "outbox relay",
+        "account purge",
+        "AI report check",
+        "post topics refill",
+        "search backfill",
+      ]);
+    }
+    expect(cronJobs(env, Date.UTC(2026, 11, 25, 3, 0)).map((j) => j.name)).not.toContain("account purge");
+    expect(cronJobs(env, Date.UTC(2026, 11, 25, 1, 55)).map((j) => j.name)).not.toContain("account purge");
+  });
+
   it("gives the deadline to the jobs that can stop early", async () => {
     const deadline = Date.now() + 200_000;
-    for (const job of cronJobs(env, true)) await job.run(deadline);
+    for (const job of cronJobs(env, NIGHT)) await job.run(deadline);
     expect(vi.mocked(checkReported).mock.calls[0]).toEqual([env, deadline]);
     expect(vi.mocked(purgeDueAccounts).mock.calls[0]).toEqual([env, undefined, deadline]);
     expect(vi.mocked(backfillSearch).mock.calls[0]).toEqual([env, { deadline }]);
@@ -75,6 +91,19 @@ describe("the cron job list", () => {
     const refillMs = vi.mocked(refillPostTopics).mock.calls[0]?.[1];
     expect(refillMs).toBe(TOPICS_REFILL_MAX_MS);
     expect(runRetention).toHaveBeenCalledOnce();
+  });
+
+  it("does not retry the AI report check, as a retry could give a second strike", () => {
+    // Only until the moderation check writes the strike and the check together.
+    const retry = Object.fromEntries(cronJobs(env, NIGHT).map((j) => [j.name, j.retry !== false]));
+    expect(retry).toEqual({
+      "outbox relay": true,
+      retention: true,
+      "account purge": true,
+      "AI report check": false,
+      "post topics refill": true,
+      "search backfill": true,
+    });
   });
 
   it("caps the topics refill at a minute, or the time left", () => {
@@ -109,6 +138,13 @@ describe("a cron run", () => {
       ["post topics refill", "ok"],
       ["search backfill", "ok"],
     ]);
+  });
+
+  it("purges but keeps retention for the night run during the rest of hour 02", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+    await runCron(env, PURGE_HOUR);
+    expect(purgeDueAccounts).toHaveBeenCalledOnce();
+    expect(runRetention).not.toHaveBeenCalled();
   });
 
   it("has no nightly jobs on a normal run", async () => {

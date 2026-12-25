@@ -65,11 +65,12 @@ export function CarPage() {
           <section className="page__body">
             <div>
               {car.data.nickname && (
-                <p className="car-card__nickname" dir="auto">
-                  {car.data.nickname}
+                <p className="car-card__nickname">
+                  <bdi>{car.data.nickname}</bdi>
                 </p>
               )}
-              <h1 className="car-page__title" dir="auto">
+              {/* The heading follows the page's side; the name inside is isolated (ADR 0071). */}
+              <h1 className="car-page__title">
                 <CarTitle car={car.data} />
               </h1>
             </div>

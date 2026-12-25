@@ -16,6 +16,7 @@ import { ProfileForm } from "../components/ProfileForm";
 import { prepareAvatar } from "../lib/image";
 import { LANGUAGES, useI18n } from "../i18n";
 import type { MessageKey } from "../i18n/en";
+import { THEMES, useThemeChoice } from "../lib/theme";
 
 type Part =
   | "profile"
@@ -23,6 +24,7 @@ type Part =
   | "security"
   | "notifications"
   | "language"
+  | "appearance"
   | "interests"
   | "blocked"
   | "data"
@@ -35,6 +37,7 @@ const PARTS: { id: Part; icon: IconName; label: MessageKey; group: Group }[] = [
   { id: "security", icon: "key", label: "me.security", group: "account" },
   { id: "notifications", icon: "alerts", label: "push.title", group: "use" },
   { id: "language", icon: "globe", label: "me.language", group: "use" },
+  { id: "appearance", icon: "contrast", label: "theme.title", group: "use" },
   { id: "interests", icon: "heart", label: "interests.title", group: "use" },
   { id: "blocked", icon: "block", label: "blocked.title", group: "visibility" },
   { id: "data", icon: "download", label: "data.title", group: "data" },
@@ -83,6 +86,7 @@ export function Settings() {
           {current === "security" && <PasskeysPanel bare />}
           {current === "notifications" && <NotificationsPanel />}
           {current === "language" && <LanguagePicker />}
+          {current === "appearance" && <ThemePicker />}
           {current === "interests" && <Interests />}
           {current === "blocked" && <BlockedPeople />}
           {current === "data" && <DownloadData />}
@@ -112,12 +116,14 @@ function SettingsList({ current }: { current: Part | null }) {
   const [confirm, setConfirm] = useState(false);
   const [query, setQuery] = useState("");
   const city = details.data?.details.city;
+  const [theme] = useThemeChoice();
   const values: Record<Part, string> = {
     profile: "",
     about: city || (details.data ? t("details.notSay") : ""),
     security: t("me.passkeyCount").replace("{n}", String(passkeys.data?.length ?? 0)),
     notifications: "",
     language: LANGUAGES.find((option) => option.code === language)?.label ?? "",
+    appearance: t(`theme.${theme}`),
     interests: "",
     blocked: blocked.data ? String(blocked.data.length) : "",
     data: "",
@@ -339,6 +345,30 @@ function LanguagePicker() {
             onClick={() => setLanguage(option.code)}
           >
             <span className="row-link__label">{option.label}</span>
+            <span className="radio-dot" aria-hidden="true" />
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Light or dark look (ADR 0072). Dark is Revo's own look; the choice stays on this device. */
+function ThemePicker() {
+  const { t } = useI18n();
+  const [theme, setTheme] = useThemeChoice();
+  return (
+    <ul className="rows" role="radiogroup" aria-label={t("theme.title")}>
+      {THEMES.map((option) => (
+        <li key={option}>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={theme === option}
+            className="row-link"
+            onClick={() => setTheme(option)}
+          >
+            <span className="row-link__label">{t(`theme.${option}`)}</span>
             <span className="radio-dot" aria-hidden="true" />
           </button>
         </li>

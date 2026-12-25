@@ -111,8 +111,8 @@ export const postsRoutes = new Hono<AppEnv>()
   )
   .post("/", rateLimit("WRITE_LIMITER", "post"), async (c) => {
     const { input, files } = await readNewPost(c.req.raw);
-    await screen(c, input.body, input.topic);
-    await screenPhotos(c, files);
+    await screen(c, "post", input.body, input.topic);
+    await screenPhotos(c, "post", files);
     if (input.question && input.groupId) throw ApiError.validation({ question: "post.question.group" });
     const { post, eventId } = await createPost(c.env, photoStore(c.env), callerOf(c), input, files);
     c.executionCtx.waitUntil(relayOutbox(c.env, "POSTS_DB", [eventId]).catch(() => undefined));
@@ -196,7 +196,7 @@ export const postsRoutes = new Hono<AppEnv>()
   })
   .patch("/:id", rateLimit("WRITE_LIMITER", "post"), async (c) => {
     const { body } = await parseBody(c.req.raw, updatePostInput);
-    await screen(c, body);
+    await screen(c, "post", body);
     const post = await updatePost(c.env, callerOf(c).accountId, c.req.param("id"), body);
     relaySoon(c, "POSTS_DB");
     return c.json(post);
@@ -215,7 +215,7 @@ export const postsRoutes = new Hono<AppEnv>()
   )
   .post("/:id/comments", rateLimit("WRITE_LIMITER", "comment"), async (c) => {
     const input = await parseBody(c.req.raw, commentInput);
-    await screen(c, input.body);
+    await screen(c, "comment", input.body);
     // A GIF is checked with GIPHY (id and rating) before it is kept (ADR 0034).
     const gif = input.gif ? await checkGif(c.env, input.gif) : null;
     if (input.gif && !gif) throw ApiError.validation({ gif: "gif.unavailable" });
@@ -225,7 +225,7 @@ export const postsRoutes = new Hono<AppEnv>()
   })
   .patch("/:id/comments/:commentId", rateLimit("WRITE_LIMITER", "comment"), async (c) => {
     const { body } = await parseBody(c.req.raw, updateCommentInput);
-    await screen(c, body);
+    await screen(c, "comment", body);
     return c.json(
       await editComment(c.env, callerOf(c).accountId, c.req.param("id"), c.req.param("commentId"), body),
     );

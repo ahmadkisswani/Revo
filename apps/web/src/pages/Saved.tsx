@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { EmptyState } from "../components/EmptyState";
 import { Link } from "react-router";
 import { useSavedListings } from "../api/market";
 import { useSavedPosts } from "../api/posts";
@@ -53,7 +54,14 @@ function SavedPosts() {
     <>
       {list.isPending && <div className="skeleton post post--skeleton" aria-busy="true" />}
       {list.isError && <p className="notice">{t("error.generic")}</p>}
-      {list.isSuccess && items.length === 0 && <p className="saved__empty">{t("saved.nonePosts")}</p>}
+      {list.isSuccess && items.length === 0 && (
+        <EmptyState
+          icon="bookmark"
+          title={t("empty.savedTitle")}
+          text={t("saved.nonePosts")}
+          action={{ to: "/home", label: t("empty.findPosts") }}
+        />
+      )}
       {items.map((post) => (
         <PostCard key={post.id} post={post} />
       ))}
@@ -74,7 +82,14 @@ function SavedListings() {
     <>
       {list.isPending && <div className="skeleton post post--skeleton" aria-busy="true" />}
       {list.isError && <p className="notice">{t("error.generic")}</p>}
-      {list.isSuccess && items.length === 0 && <p className="saved__empty">{t("saved.noneMarket")}</p>}
+      {list.isSuccess && items.length === 0 && (
+        <EmptyState
+          icon="market"
+          title={t("empty.savedTitle")}
+          text={t("saved.noneMarket")}
+          action={{ to: "/market", label: t("empty.browseMarket") }}
+        />
+      )}
       {items.length > 0 && (
         <div className="listing-grid">
           {items.map((listing) => (

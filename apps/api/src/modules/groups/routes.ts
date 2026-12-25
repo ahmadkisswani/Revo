@@ -47,13 +47,13 @@ export const groupRoutes = new Hono<AppEnv>()
   .post("/", rateLimit("WRITE_LIMITER", "group"), async (c) => {
     const input = await parseBody(c.req.raw, groupInput);
     // The same rules as everywhere: bad words and racism are stopped (ADR 0016).
-    await screen(c, input.name, input.about, input.rules);
+    await screen(c, "group", input.name, input.about, input.rules, input.make, input.model);
     return c.json(await createGroup(c.env, callerOf(c).accountId, input), 201);
   })
   .get("/:id", async (c) => c.json(await getGroup(c.env, callerOf(c).accountId, c.req.param("id"))))
   .patch("/:id", rateLimit("WRITE_LIMITER", "group"), async (c) => {
     const input = await parseBody(c.req.raw, groupUpdateInput);
-    await screen(c, input.name, input.about, input.rules);
+    await screen(c, "group", input.name, input.about, input.rules, input.make, input.model);
     return c.json(await updateGroup(c.env, callerOf(c).accountId, c.req.param("id"), input));
   })
   .put("/:id/photo", rateLimit("WRITE_LIMITER", "group"), async (c) => {
@@ -61,7 +61,7 @@ export const groupRoutes = new Hono<AppEnv>()
     const id = c.req.param("id");
     await updateGroup(c.env, me, id, {}); // moderators only (others: not found)
     const photo = await readPhoto(c.req.raw);
-    await screenPhotos(c, [photo]);
+    await screenPhotos(c, "group", [photo]);
     const photoId = await photoStore(c.env).put(photo.bytes, photo.type);
     return c.json(await updateGroup(c.env, me, id, {}, photoId));
   })
