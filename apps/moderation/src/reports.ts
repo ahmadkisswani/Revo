@@ -1,6 +1,7 @@
 import type { AiDecision, MyStanding, ReportInput } from "@revo/contracts";
 import type { CheckEnv } from "./check";
 import { nextStep, WINDOW_DAYS } from "./rules";
+import { startOfToday } from "./time";
 import { suspendedUntil } from "./standing";
 import {
   BANNED_UNTIL,
@@ -13,6 +14,7 @@ import {
   insertSuspension,
   latestAppealOf,
   latestDecisions,
+  decidedSince,
   applyUndoRows,
   openAppealOf,
   ownerOfReported,
@@ -284,10 +286,20 @@ const undoable = (r: DecisionRow) =>
   (r.source === "report" || r.source === "admin") &&
   (r.strike_id !== null || r.action_id !== null || r.content === "removed");
 
-/** The newest decisions and what still waits for the AI. */
-export async function decisionLog(env: Env, limit = 100) {
-  const [rows, waiting] = await Promise.all([latestDecisions(env, limit), waitingCounts(env)]);
-  return { decisions: rows.map(toDecision), waiting };
+/** The newest decisions and what still waits; "today" is the viewer's own day (their time zone). */
+export async function decisionLog(env: Env, limit = 100, timeZone?: string) {
+  const startOfDay = startOfToday(Date.now(), timeZone);
+  const [rows, waiting, today] = await Promise.all([
+    latestDecisions(env, limit),
+    waitingCounts(env),
+    decidedSince(env, startOfDay),
+  ]);
+  return {
+    decisions: rows.map((r) => ({ ...toDecision(r), excerpt: ownText(r.excerpt) })),
+    waiting: { ...waiting, total: waiting.reports + waiting.appeals },
+    today: { decided: today.decided, removed: today.removed },
+    lastAiAt: today.lastAiAt,
+  };
 }
 
 type Restore = { kind: string; targetId: string; parentId: string | null };

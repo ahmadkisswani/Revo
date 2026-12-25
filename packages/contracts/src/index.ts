@@ -1305,13 +1305,19 @@ export interface AiDecision {
   undone: boolean;
   /** It did something the super admin can reverse. */
   canUndo: boolean;
+  /** The text that was judged, cut to ~120 characters (admins only); null for photos. */
+  excerpt?: string | null;
 }
 
 /** GET /api/v1/admin/reports: the AI's decisions, newest first (ADR 0067). */
 export interface AiDecisionLog {
   decisions: (AiDecision & { ownerName: string })[];
   /** Reported things and appeals the AI hasn't decided yet (the model was down, or they are new). */
-  waiting: { reports: number; appeals: number };
+  waiting: { reports: number; appeals: number; total: number };
+  /** Since the viewer's midnight (X-Revo-TZ): decisions, and how many took something down. */
+  today: { decided: number; removed: number };
+  /** When the AI last decided anything; null when never. */
+  lastAiAt: string | null;
   /** Only the super admin may reverse a decision; the app shows Undo only then. */
   canUndo: boolean;
   /** For the super admin only: appeals a person must answer. Empty for admins. */

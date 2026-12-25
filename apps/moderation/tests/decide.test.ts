@@ -386,3 +386,26 @@ describe("my standing", () => {
     expect(JSON.stringify(me)).not.toContain("reporter-77");
   });
 });
+
+describe("the admin log's summary", () => {
+  it("counts today's decisions and removals, shows the judged text, and when the AI last decided", async () => {
+    model.flag("BULLY", { harassment: 0.92 });
+    await report("t1", "you are a BULLY");
+    await decide("t1");
+    await report("t2", "Selling my exhaust");
+    await decide("t2");
+    const log = await decisionLog(env);
+    expect(log.today).toEqual({ decided: 2, removed: 1 });
+    expect(log.lastAiAt).not.toBeNull();
+    expect(log.decisions.map((d) => d.excerpt)).toEqual(["Selling my exhaust", "you are a BULLY"]);
+  });
+});
+
+describe("the viewer's day", () => {
+  it("starts at local midnight in their time zone", async () => {
+    const { startOfToday } = await import("../src/time");
+    const at = Date.parse("2026-12-26T01:30:00.000Z"); // 04:30 in Amman
+    expect(startOfToday(at, "Asia/Amman")).toBe("2026-12-25T21:00:00.000Z");
+    expect(startOfToday(at)).toBe("2026-12-26T00:00:00.000Z");
+  });
+});
