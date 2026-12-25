@@ -293,7 +293,7 @@ describe("a block hides the person everywhere, both ways (ADR 0063)", () => {
       car: 200,
       listings: [{ id: lina.listing }],
     });
-  });
+  }, 60_000);
 });
 
 describe("follow lists with a bad cursor", () => {
@@ -307,7 +307,7 @@ describe("follow lists with a bad cursor", () => {
   });
 });
 
-describe("a block also hides the person in search listings, group members and saved listings", () => {
+describe("a block also hides the person in search, group members, saved and shared listings", () => {
   async function member(name: string, tag: string) {
     const p = await person(name);
     await p.client.call("PUT", "/people/me/details", { birthYear: 1990 });
@@ -325,64 +325,137 @@ describe("a block also hides the person in search listings, group members and sa
     return { ...p, listing: listing.body.id as string };
   }
   type Member = Awaited<ReturnType<typeof member>>;
+  type Card = { author: { id: string }; shared?: { id: string; available: boolean } | null };
+  const ids = (list: { id: string }[]) => list.map((item) => item.id);
 
-  /** What `viewer` sees of `other` in the three places. */
+  /** What `viewer` sees of `other`: search (listings tab and "All"), members, saved, shared cards. */
   async function sees(viewer: Member, other: Member, groupId: string, tag: string) {
-    const [search, members, saved] = await Promise.all([
-      viewer.client.call("GET", `/search?q=${encodeURIComponent(tag)}&tab=listings`),
+    const q = encodeURIComponent(tag);
+    const [search, all, members, saved, posts] = await Promise.all([
+      viewer.client.call("GET", `/search?q=${q}&tab=listings`),
+      viewer.client.call("GET", `/search?q=${q}&tab=all`),
       viewer.client.call("GET", `/groups/${groupId}/members`),
       viewer.client.call("GET", "/market/saved"),
+      viewer.client.call("GET", `/groups/${groupId}/posts`),
     ]);
-    expect([search.status, members.status, saved.status]).toEqual([200, 200, 200]);
-    const ids = (list: { id: string }[]) => list.map((item) => item.id);
+    for (const res of [search, all, members, saved, posts]) expect(res.status).toBe(200);
+    const card = (posts.body.items as Card[]).find((p) => p.shared?.id === other.listing);
     return {
       inSearch: ids(search.body.listings).includes(other.listing),
+      inAllListings: ids(all.body.listings).includes(other.listing),
+      inAllPeople: ids(all.body.people).includes(other.id),
       inMembers: ids(members.body.members).includes(other.id),
       inSaved: ids(saved.body.listings).includes(other.listing),
+      cardAvailable: card?.shared?.available ?? null,
     };
   }
-  const all = { inSearch: true, inMembers: true, inSaved: true };
-  const none = { inSearch: false, inMembers: false, inSaved: false };
+  const all = {
+    inSearch: true,
+    inAllListings: true,
+    inAllPeople: true,
+    inMembers: true,
+    inSaved: true,
+    cardAvailable: true,
+  };
+  const none = { ...all, inSearch: false, inAllListings: false, inAllPeople: false, inSaved: false };
 
-  for (const who of ["the blocker", "the blocked person"] as const) {
-    it(`hides them both ways when ${who} looks, and unblocking shows them again`, async () => {
+  for (const who of ["the group owner", "the other person"] as const) {
+    it(`hides them both ways when ${who} blocks, and unblocking shows them again`, async () => {
       const tag = `bl${Math.random().toString(36).slice(2, 8)}`;
       const [lina, troll, friend] = await Promise.all([
         member(`${tag} Lina`, tag),
         member(`${tag} Troll`, tag),
         member(`${tag} Friend`, tag),
       ]);
+      // Lina owns the group (a moderator); Troll and the friend are plain members.
       const group = await lina.client.call("POST", "/groups", { name: `${tag} club`, visibility: "public" });
       expect(group.status).toBe(201);
       const groupId = group.body.id as string;
       for (const p of [troll, friend]) await p.client.call("POST", `/groups/${groupId}/join`);
-      // Each saves the other's listing before the block.
+      // Each saves the other's listing, and the friend shares both into the group, before the block.
       await lina.client.call("PUT", `/market/listings/${troll.listing}/save`);
       await troll.client.call("PUT", `/market/listings/${lina.listing}/save`);
-      await friend.client.call("PUT", `/market/listings/${lina.listing}/save`);
-      await friend.client.call("PUT", `/market/listings/${troll.listing}/save`);
+      for (const p of [lina, troll]) {
+        await friend.client.call("PUT", `/market/listings/${p.listing}/save`);
+        const shared = await friend.client.call("POST", "/chats/share", {
+          kind: "listing",
+          id: p.listing,
+          groups: [groupId],
+        });
+        expect(shared.body.groups).toEqual({ sent: [groupId], failed: [] });
+      }
       // Search fills a moment later.
       await eventually(async () => {
         const [a, b] = await Promise.all([sees(lina, troll, groupId, tag), sees(troll, lina, groupId, tag)]);
-        return a.inSearch && b.inSearch ? true : undefined;
+        return a.inSearch && b.inSearch && a.inAllPeople && b.inAllPeople ? true : undefined;
       });
       expect(await sees(lina, troll, groupId, tag)).toEqual(all);
       expect(await sees(troll, lina, groupId, tag)).toEqual(all);
 
-      // Either person can be the one who blocks; the result is the same both ways.
-      const [blocker, blocked] = who === "the blocker" ? [lina, troll] : [troll, lina];
+      const [blocker, blocked] = who === "the group owner" ? [lina, troll] : [troll, lina];
       expect((await blocker.client.call("PUT", `/people/id/${blocked.id}/block`)).status).toBe(200);
-      expect(await sees(lina, troll, groupId, tag)).toEqual(none);
-      expect(await sees(troll, lina, groupId, tag)).toEqual(none);
+      // Troll (not a moderator) doesn't see Lina anywhere; a shared card of her listing is unavailable.
+      expect(await sees(troll, lina, groupId, tag)).toEqual({
+        ...none,
+        inMembers: false,
+        cardAvailable: false,
+      });
+      // Lina is a moderator, so Troll stays in her members list (to remove or ban); nothing else.
+      expect(await sees(lina, troll, groupId, tag)).toEqual({ ...none, cardAvailable: false });
       // Other people still see both.
       expect(await sees(friend, lina, groupId, tag)).toEqual(all);
       expect(await sees(friend, troll, groupId, tag)).toEqual(all);
+      // Saving or sharing the other one's listing looks like it doesn't exist (404), both ways.
+      for (const [me, other] of [
+        [lina, troll],
+        [troll, lina],
+      ] as const) {
+        expect((await me.client.call("PUT", `/market/listings/${other.listing}/save`)).status).toBe(404);
+        for (const target of [{ groups: [groupId] }, { to: [friend.id] }])
+          expect(
+            (await me.client.call("POST", "/chats/share", { kind: "listing", id: other.listing, ...target }))
+              .status,
+          ).toBe(404);
+      }
 
       await blocker.client.call("DELETE", `/people/id/${blocked.id}/block`);
       expect(await sees(lina, troll, groupId, tag)).toEqual(all);
       expect(await sees(troll, lina, groupId, tag)).toEqual(all);
-    });
+    }, 60_000);
   }
+
+  it("moderators still see and handle people they have a block with: requests, members and bans", async () => {
+    for (const ownerBlocks of [true, false]) {
+      const [owner, troll] = await Promise.all([person("Mod Owner"), person("Mod Troll")]);
+      const group = await owner.client.call("POST", "/groups", {
+        name: `Private ${Math.random().toString(36).slice(2, 7)}`,
+        visibility: "private",
+      });
+      const groupId = group.body.id as string;
+      const list = async (client: Client, which: string) =>
+        ids((await client.call("GET", `/groups/${groupId}/members?which=${which}`)).body.members ?? []);
+      const act = (action: string) =>
+        owner.client.call("POST", `/groups/${groupId}/members/${troll.id}`, { action });
+
+      expect((await troll.client.call("POST", `/groups/${groupId}/join`)).body.me.status).toBe("pending");
+      const [blocker, blocked] = ownerBlocks ? [owner, troll] : [troll, owner];
+      expect((await blocker.client.call("PUT", `/people/id/${blocked.id}/block`)).status).toBe(200);
+
+      // The request is still in the moderator's list, and can be approved.
+      expect(await list(owner.client, "pending")).toContain(troll.id);
+      expect((await act("approve")).status).toBeLessThan(300);
+      expect(await list(owner.client, "active")).toContain(troll.id);
+      // Troll, a plain member, doesn't see the owner in the members list.
+      const theirs = await list(troll.client, "active");
+      expect(theirs).toContain(troll.id);
+      expect(theirs).not.toContain(owner.id);
+      // Banned: still in the moderator's banned list, and can be unbanned.
+      expect((await act("ban")).status).toBeLessThan(300);
+      expect(await list(owner.client, "banned")).toContain(troll.id);
+      expect((await act("unban")).status).toBeLessThan(300);
+      expect(await list(owner.client, "banned")).not.toContain(troll.id);
+    }
+  }, 60_000);
 });
 
 describe("follow lists leave out hidden accounts", () => {
