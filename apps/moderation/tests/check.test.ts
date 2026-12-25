@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { verdictOf } from "../src/check";
+import { guardProblem, verdictOf } from "../src/check";
 import { openAiVerdict, textProblem, textVerdict, worstProblem } from "../src/openai";
-import { hasBadWords, normalizeArabic, threatHint, wordProblem } from "../src/words";
+import { hasBadWords, insultHint, normalizeArabic, threatHint, wordProblem } from "../src/words";
 
 describe("the word list", () => {
   it.each([
@@ -38,6 +38,12 @@ describe("the word list", () => {
 });
 
 describe("Llama Guard's answer", () => {
+  it("weighs a fallback 'violent crimes' answer as a normal strike, never a suspension (ADR 0066)", () => {
+    expect(guardProblem("violence")).toEqual({ category: "violence", strike: "normal" });
+    expect(guardProblem("hate")).toEqual({ category: "hate", strike: "serious" });
+    expect(guardProblem("child")).toEqual({ category: "child", strike: "serious" });
+  });
+
   it("reads both answer shapes", () => {
     expect(verdictOf({ response: "safe" })).toBeNull();
     expect(verdictOf({ response: "unsafe\nS10" })).toBe("hate");
@@ -116,8 +122,15 @@ describe("behaviour checks before posting (ADR 0066)", () => {
   it("asks less of the model when the word list saw a threat-like phrase", () => {
     const low = scored({ "harassment/threatening": 0.35 });
     expect(textProblem(low)).toBeNull();
-    expect(textProblem(low, true)).toEqual({ category: "threat", strike: "normal" });
-    expect(textProblem(scored({ "harassment/threatening": 0.1 }), true)).toBeNull();
+    expect(textProblem(low, { threat: true })).toEqual({ category: "threat", strike: "normal" });
+    expect(textProblem(scored({ "harassment/threatening": 0.1 }), { threat: true })).toBeNull();
+  });
+
+  it("asks less of the model when the word list saw a soft insult (يا كلب)", () => {
+    const mid = scored({ harassment: 0.6 }, ["harassment"]);
+    expect(textProblem(mid)).toBeNull();
+    expect(textProblem(mid, { insult: true })).toEqual({ category: "harassment", strike: "normal" });
+    expect(textProblem(scored({ harassment: 0.2 }), { insult: true })).toBeNull();
   });
 
   it("lets plain violence through: crashes and car talk", () => {
@@ -191,6 +204,13 @@ describe("the word list: bullying and threats (ADR 0066)", () => {
     "والله بقتلك اذا ما جيت 😂",
     "السيارة وحش",
     "كلب الطريق", // a nickname for a road car, not "يا كلب"
+    // Soft words that are praise as often as insults: only a hint for the AI.
+    "يا حيوان على هالصوت 🔥",
+    "يا كلب شو بتدرفت",
+    "انت كلب بالدرفت",
+    "ya wati",
+    "انت حمار شغل", // the workhorse idiom without "ال"
+    "k1ll", // no target: a hint only
   ])("lets car talk and jokes through: %s", (text) => {
     expect(wordProblem(text)).toBeNull();
   });
@@ -198,14 +218,14 @@ describe("the word list: bullying and threats (ADR 0066)", () => {
   it.each([
     ["يا حمار", "harassment"],
     ["انت يا غبي", "harassment"],
-    ["يا حيوان شو هاد", "harassment"],
-    ["يا حيوانات", "harassment"],
-    ["يا كلب", "harassment"],
     ["يا تافه", "harassment"],
+    ["يا  ح م ا ر", "harassment"], // letters spaced out to slip past
+    ["انتِ غبية", "harassment"],
+    ["انتي غبية", "harassment"],
+    ["يا حقيرة", "harassment"],
     ["يا زبالة", "harassment"],
     ["ya 7mar", "harassment"],
     ["inta 7mar wallah", "harassment"],
-    ["k1ll", "harassment"],
     ["kill yourself", "threat"],
     ["kys loser", "threat"],
     ["k1ll yourself", "threat"],
@@ -222,6 +242,18 @@ describe("the word list: bullying and threats (ADR 0066)", () => {
       expect(threatHint(text)).toBe(true);
     },
   );
+
+  it.each(["يا حيوان", "يا كلب", "انت كلب", "يا واطي", "ya wati", "ya kalb", "يا حيوانات"])(
+    "only hints at an insult (the AI decides): %s",
+    (text) => {
+      expect(wordProblem(text)).toBeNull();
+      expect(insultHint(text)).toBe(true);
+    },
+  );
+
+  it("treats a bare k1ll as a threat hint", () => {
+    expect(threatHint("k1ll")).toBe(true);
+  });
 
   it.each(["قتلك سعر البنزين؟", "ذبحك الحر اليوم", "قتلني الحر", "I'll shoot you a message later"])(
     "gives no threat hint for: %s",

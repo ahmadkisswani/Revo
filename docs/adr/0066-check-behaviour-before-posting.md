@@ -53,8 +53,13 @@ Not checked, on purpose:
    - clear threats only: "kill yourself", "kys", "k1ll yourself" → `threat`, a normal strike
      (serious only if the AI also scores it a sure threat)
    - bad words (as before) → `words`
-   - an insult aimed at a person: Arabic "يا حمار", "انت غبي", "يا حيوانات"… (only after "يا"
-     or "انت"), Arabizi "ya 7mar", "inta 7mar", and disguised "k1ll" → `harassment`
+   - an insult aimed at a person: Arabic "يا حمار", "انت غبي", "انتي غبية", "يا حقيرة"… (only
+     after "يا" or "انت/انتي", also spelled out "يا ح م ا ر"), Arabizi "ya 7mar", "inta 7mar" →
+     `harassment`
+   - **soft words are only a hint**: حيوان, كلب, واطي (and "ya kalb", "ya wati") are praise among
+     drivers as often as insults ("يا حيوان على هالصوت 🔥", "يا كلب شو بتدرفت"). With this hint the
+     AI needs a harassment score of 0.5 instead of 0.85. A bare "k1ll" (no one named) is a threat
+     hint, not a block.
    - **threat-like phrases are only a hint**, never a block by themselves, because they are
      everyday jokes too ("if you scratch my car I'll kill you haha", "والله بقتلك اذا ما جيت 😂"):
      English "I'll / I'm gonna kill/murder you"; Arabic a kill/slaughter verb with "you" on the
@@ -70,6 +75,9 @@ Not checked, on purpose:
 2. **OpenAI's moderation model** (`omni-moderation-latest`), now the **first** AI check for text:
    it is free with no daily cap, understands Arabic, sees bullying and threats, and says how sure
    it is (`category_scores`, 0–1). **Llama Guard is now the fallback** when OpenAI can't answer.
+   Llama Guard's "violent crimes" (S1) answer is only a **normal** strike, never a suspension:
+   it also fires on car talk, and the fallback runs more often now (every time OpenAI takes
+   longer than 2.5 s). Its hate, sexual and child answers stay serious.
    Each text (for example a group's name, about and rules) is judged on its own, up to 2000
    characters, in one request. The check waits at most **2.5 seconds**; after that the text is
    allowed (fail-open, as before), since someone is waiting on the send button.
@@ -133,6 +141,10 @@ before anyone else sees it. OpenAI's moderation endpoint is used only to score t
 sends no account id, name or email with it. Photos already went to OpenAI (ADR 0016).
 
 **Open item:** the privacy page must say this (who checks messages, and why) before launch.
+
+**Open item:** the lower bars used with a word-list hint (threatening 0.3, harassment 0.5) are a
+first guess. Before launch, check them against the real model with real Arabic and English
+examples (jokes, banter, real threats) and adjust the numbers in `TEXT_THRESHOLDS`.
 
 ## Consequences
 

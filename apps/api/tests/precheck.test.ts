@@ -188,6 +188,12 @@ describe("behaviour checked before posting (ADR 0066)", () => {
       "ذبحكم الزحمة",
       "والله بقتلك اذا ما جيت 😂",
       "يا حمار الشغل، 300 الف كيلو وما وقفت",
+      "يا حيوان على هالصوت 🔥",
+      "يا كلب شو بتدرفت",
+      "انت كلب بالدرفت",
+      "ya wati",
+      "انت حمار شغل",
+      "k1ll",
       "a bit TESTTHREATLOW", // too low on its own
     ]) {
       expect((await driver.client.call("POST", "/posts", { body })).status, body).toBe(201);

@@ -1,6 +1,6 @@
 import type { ModerationCategory } from "@revo/contracts";
-import { openAiPhoto, openAiTexts, type Problem } from "./openai";
-import { threatHint, wordProblem } from "./words";
+import { openAiPhoto, openAiTexts, type Hints, type Problem } from "./openai";
+import { insultHint, threatHint, wordProblem } from "./words";
 
 /** Llama Guard 3 hazard codes Revo blocks. Others (advice, privacy, elections…) don't apply here. */
 const BLOCKED: Record<string, ModerationCategory> = {
@@ -85,16 +85,24 @@ async function llamaGuard(env: CheckEnv, text: string): Promise<ModerationCatego
  * If neither can, the text is allowed: being down must not stop people posting, and the word
  * list already ran. Undefined: no AI answered.
  */
-async function aiProblem(env: CheckEnv, texts: string[], hint: boolean): Promise<Problem | null | undefined> {
+/**
+ * Llama Guard's answer as a problem. Its "violent crimes" (S1) also catches car talk and jokes, and
+ * the fallback runs whenever OpenAI is slow (2.5 s), so it is only a normal strike (ADR 0066).
+ */
+export function guardProblem(category: ModerationCategory): Problem {
+  return { category, strike: category === "violence" ? "normal" : "serious" };
+}
+
+async function aiProblem(env: CheckEnv, texts: string[], hints: Hints): Promise<Problem | null | undefined> {
   const first = await openAiTexts(
     env,
     texts.map((text) => text.slice(0, MAX_OPENAI_CHARS)),
-    hint,
+    hints,
   );
   if (first !== undefined) return first;
   const guard = await llamaGuard(env, texts.join("\n\n"));
   if (guard === undefined) return undefined;
-  return guard ? { category: guard, strike: "serious" } : null;
+  return guard ? guardProblem(guard) : null;
 }
 
 /** The first problem in any of the photos, or null. Checked side by side. */
@@ -112,18 +120,20 @@ export async function findPhotoProblem(
  * - Bad words and insults aimed at someone: a normal strike, no AI needed.
  * - A clear threat from the word list ("kill yourself"): blocked; a serious strike only if the
  *   AI also scores it a sure threat.
- * - Everything else is the AI's call; a threat-like phrase ("بقتلك") only lowers its bar.
+ * - Everything else is the AI's call; a threat-like phrase ("بقتلك") or a soft insult ("يا كلب")
+ *   only lowers its bar.
  */
 export async function findProblem(env: CheckEnv, texts: string[]): Promise<Problem | null> {
   const parts = texts.map((text) => text.trim()).filter(Boolean);
   if (parts.length === 0) return null;
   const words = parts.map(wordProblem);
   if (words.includes("threat")) {
-    const ai = await aiProblem(env, parts, true);
+    const ai = await aiProblem(env, parts, { threat: true });
     const sure = ai?.category === "threat" && ai.strike === "serious";
     return { category: "threat", strike: sure ? "serious" : "normal" };
   }
   for (const category of ["words", "harassment"] as const)
     if (words.includes(category)) return { category, strike: "normal" };
-  return (await aiProblem(env, parts, parts.some(threatHint))) ?? null;
+  const hints = { threat: parts.some(threatHint), insult: parts.some(insultHint) };
+  return (await aiProblem(env, parts, hints)) ?? null;
 }

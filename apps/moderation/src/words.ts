@@ -77,38 +77,46 @@ export function hasBadWords(text: string): boolean {
 
 /**
  * Insults aimed at a person (ADR 0066), after `normalizeArabic`. Only counted when said to
- * someone: after "يا" (calling them) or "انت" (you are), so a road nickname ("كلب الطريق") still
- * passes. "حمار الشغل" (the workhorse idiom, said about a car) passes even after "يا".
+ * someone: after "يا" (calling them) or "انت"/"انتي" (you are), so a road nickname still passes.
+ * "حمار الشغل" / "حمار شغل" (the workhorse idiom, said about a car) passes even after "يا".
  */
 const ARABIC_INSULTS = new Set([
   "حمار",
+  "حماره",
   "حمير",
   "غبي",
+  "غبيه",
   "اغبيا",
   "اغبياء",
-  "حيوان",
-  "حيوانات",
-  "كلب",
-  "كلاب",
   "تافه",
+  "تافهه",
   "تافهين",
   "زباله",
-  "واطي",
   "حقير",
+  "حقيره",
   "جحش",
   "بهيم",
+  "بهيمه",
   "اهبل",
+  "هبله",
   "منحط",
+  "منحطه",
 ]);
+/**
+ * Words that are praise among drivers as often as insults ("يا حيوان على هالصوت", "يا كلب شو
+ * بتدرفت"): even aimed at someone, only a hint. The AI decides, with a lower bar.
+ */
+const ARABIC_SOFT_INSULTS = new Set(["حيوان", "حيوانه", "حيوانات", "كلب", "كلبه", "كلاب", "واطي", "واطيه"]);
 const YOU = new Set(["انت", "انتي", "انتا", "انتو"]);
-/** "يا حمار الشغل": the workhorse idiom, about a car. */
-const IDIOM_AFTER: Record<string, string> = { حمار: "الشغل" };
+/** "يا حمار الشغل", "انت حمار شغل": the workhorse idiom, about a car. */
+const IDIOM_AFTER: Record<string, string[]> = { حمار: ["الشغل", "شغل"] };
 
 /** The same insults typed in Latin letters (Arabizi): "ya 7mar", "inta 7mar". */
 const ARABIZI_INSULT =
-  /\b(?:ya|inta|inti|enta|enti|ente)\s+(?:7mar|7mir|7ayawan|7aywan|kalb|klab|ghabi|8abi|tafeh|zbaleh?|wati)\b/i;
+  /\b(?:ya|inta|inti|enta|enti|ente)\s+(?:7mar|7mir|ghabi|8abi|ghabiyeh|tafeh|zbaleh?)\b/i;
+const ARABIZI_SOFT_INSULT = /\b(?:ya|inta|inti|enta|enti|ente)\s+(?:7ayawan|7aywan|kalb|klab|wati)\b/i;
 
-/** "k1ll", "k!ll": a spelling made to slip past filters. A normal strike. */
+/** "k1ll", "k!ll" with no one named: a spelling made to slip past filters. A threat hint only. */
 const DISGUISED_KILL = /(?<![\p{L}\p{N}])k[1!|]ll(?![\p{L}\p{N}])/iu;
 
 /**
@@ -133,26 +141,42 @@ function arabicWords(text: string): string[] {
   return normalizeArabic(text)
     .split(/(?:[^\u0600-\u06FF]|[\u060C\u061B\u061F\u066A-\u066D\u06D4])+/) // also Arabic , ; ? . %
     .filter(Boolean)
-    .map((word) => word.replace(/^و(?=..)/, ""));
+    // A leading "و" is usually "and", but not in "واطي".
+    .map((word) => (ARABIC_SOFT_INSULTS.has(word) ? word : word.replace(/^و(?=..)/, "")));
 }
 
-function arabicInsult(words: string[]): boolean {
+/** The words of the text and of its spaced-out spelling ("ح م ا ر" -> "حمار"). */
+function wordsOf(text: string): string[][] {
+  const joined = joinSpacedLetters(text);
+  return joined === text ? [arabicWords(text)] : [arabicWords(text), arabicWords(joined)];
+}
+
+/** An insult from `list` said to someone, not the workhorse idiom. */
+function aimedInsult(words: string[], list: Set<string>): boolean {
   return words.some((word, i) => {
-    const insult = word.startsWith("يا") && ARABIC_INSULTS.has(word.slice(2)) ? word.slice(2) : word;
+    const called = word.startsWith("يا") && list.has(word.slice(2));
+    const insult = called ? word.slice(2) : word;
     const previous = words[i - 1];
-    const aimed = insult !== word || previous === "يا" || (previous !== undefined && YOU.has(previous));
-    if (!aimed || !ARABIC_INSULTS.has(insult)) return false;
-    return IDIOM_AFTER[insult] === undefined || words[i + 1] !== IDIOM_AFTER[insult];
+    const aimed = called || previous === "يا" || (previous !== undefined && YOU.has(previous));
+    if (!aimed || !list.has(insult)) return false;
+    return !(IDIOM_AFTER[insult] ?? []).includes(words[i + 1] ?? "");
   });
 }
 
 /** A threat-like phrase for the AI to weigh (never blocks by itself). */
 export function threatHint(text: string): boolean {
-  if (ENGLISH_THREAT_HINT.test(text)) return true;
+  if (ENGLISH_THREAT_HINT.test(text) || DISGUISED_KILL.test(text)) return true;
   const words = arabicWords(text);
   return words.some(
     (word, i) =>
       ARABIC_THREAT_HINT.test(word) || (ARABIC_THREAT_VERB.test(word) && FUTURE.has(words[i - 1] ?? "")),
+  );
+}
+
+/** A soft insult said to someone ("يا كلب", "ya wati") for the AI to weigh (never blocks by itself). */
+export function insultHint(text: string): boolean {
+  return (
+    ARABIZI_SOFT_INSULT.test(text) || wordsOf(text).some((words) => aimedInsult(words, ARABIC_SOFT_INSULTS))
   );
 }
 
@@ -164,7 +188,7 @@ export function wordProblem(text: string): ModerationCategory | null {
   const joined = joinSpacedLetters(text);
   if (ENGLISH_THREAT.test(text) || ENGLISH_THREAT.test(joined)) return "threat";
   if (hasBadWords(text)) return "words";
-  const words = arabicWords(text);
-  if (arabicInsult(words) || ARABIZI_INSULT.test(text) || DISGUISED_KILL.test(text)) return "harassment";
+  if (ARABIZI_INSULT.test(text) || wordsOf(text).some((words) => aimedInsult(words, ARABIC_INSULTS)))
+    return "harassment";
   return null;
 }

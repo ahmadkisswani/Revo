@@ -57,6 +57,8 @@ export const TEXT_THRESHOLDS = {
   illicitViolent: 0.8,
   /** Bullying and insults: only when the model is very sure. */
   harassment: 0.85,
+  /** The word list saw a soft insult said to someone ("يا كلب"): the model needs less. */
+  harassmentWithHint: 0.5,
 } as const;
 
 /**
@@ -71,9 +73,14 @@ export interface Problem {
 
 /**
  * The most serious problem in a text, or null. Plain "violence" (crashes) passes.
- * `threatHint`: the word list saw a threat-like phrase, so a lower threatening score is enough.
+ * `hints`: the word list saw a threat-like phrase or a soft insult, so a lower score is enough.
+ * Both lower bars (0.3 and 0.5) must be checked against the real model before launch.
  */
-export function textProblem(result: OpenAiResult | undefined, threatHint = false): Problem | null {
+export interface Hints {
+  threat?: boolean;
+  insult?: boolean;
+}
+export function textProblem(result: OpenAiResult | undefined, hints: Hints = {}): Problem | null {
   if (!result) return null;
   const flag = (name: string) => result.categories?.[name] === true;
   const scores = result.category_scores;
@@ -86,7 +93,7 @@ export function textProblem(result: OpenAiResult | undefined, threatHint = false
   // Without scores (an older answer shape), the model's own flag blocks, as a normal strike.
   if (scores ? threatening >= T.threatening : flag("harassment/threatening"))
     return { category: "threat", strike: "normal" };
-  if (threatHint && threatening >= T.threateningWithHint) return { category: "threat", strike: "normal" };
+  if (hints.threat && threatening >= T.threateningWithHint) return { category: "threat", strike: "normal" };
   if (score("violence") >= T.violence && score("harassment") >= T.violenceHarassment)
     return { category: "threat", strike: "normal" };
   if (flag("hate/threatening") || flag("hate") || score("hate") >= T.hate)
@@ -97,7 +104,8 @@ export function textProblem(result: OpenAiResult | undefined, threatHint = false
   if (flag("violence/graphic") || score("illicit/violent") >= T.illicitViolent)
     return { category: "violence", strike: "serious" };
   // A harassment flag alone never blocks: only a score says how sure the model is.
-  if (score("harassment") >= T.harassment) return { category: "harassment", strike: "normal" };
+  if (score("harassment") >= (hints.insult ? T.harassmentWithHint : T.harassment))
+    return { category: "harassment", strike: "normal" };
   return null;
 }
 
@@ -188,11 +196,11 @@ export function openAiTextResult(env: OpenAiEnv, text: string): Promise<OpenAiRe
 export async function openAiTexts(
   env: OpenAiEnv,
   texts: string[],
-  threatHint = false,
+  hints: Hints = {},
 ): Promise<Problem | null | undefined> {
   const results = await askAll(env, texts, TEXT_TIMEOUT_MS);
   if (!results) return undefined;
-  return worstProblem(results.map((result) => textProblem(result, threatHint)));
+  return worstProblem(results.map((result) => textProblem(result, hints)));
 }
 
 export function openAiPhoto(env: OpenAiEnv, photo: { bytes: ArrayBuffer; type: string }) {
