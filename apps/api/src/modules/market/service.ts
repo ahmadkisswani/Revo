@@ -533,6 +533,6 @@ export async function listingFor(env: Env, me: string, id: string): Promise<List
 /** Every text of a new listing that others will read (for the word checks). */
 export function listingTexts(input: ListingInput): (string | undefined)[] {
   return input.category === "part"
-    ? [input.title, input.description, input.fitsMake, input.fitsModel]
-    : [input.description];
+    ? [input.title, input.city, input.description, input.fitsMake, input.fitsModel]
+    : [input.city, input.description];
 }
