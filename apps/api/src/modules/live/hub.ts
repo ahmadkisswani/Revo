@@ -1,11 +1,14 @@
 import { DurableObject } from "cloudflare:workers";
+import type { LiveSignal } from "@revo/contracts";
 import type { Env } from "../../env";
 
-/** What the app is told. It then reloads what changed; nothing private travels in the signal. */
-export type LiveSignal =
-  | { type: "alert"; postId?: string }
-  | { type: "message"; conversationId: string }
-  | { type: "chat"; chatId: string };
+/** What the app is told (packages/contracts). It then reloads what changed; nothing private travels. */
+export type { LiveSignal };
+
+/** A window's id from the app (`?tab=`), so a change isn't announced back to the window that made it. */
+const TAB = /^[0-9a-f]{8,32}$/;
+export const tabOf = (value: string | null | undefined): string | null =>
+  value && TAB.test(value) ? value : null;
 
 /**
  * One per person: holds that person's open app windows (WebSockets) and passes signals to them.
@@ -24,15 +27,18 @@ export class LiveHub extends DurableObject<Env> {
       return new Response("Expected WebSocket", { status: 426 });
     const { 0: client, 1: server } = new WebSocketPair();
     this.ctx.acceptWebSocket(server);
+    server.serializeAttachment({ tab: tabOf(new URL(request.url).searchParams.get("tab")) });
     return new Response(null, { status: 101, webSocket: client });
   }
 
-  /** Sends a signal to every open window of this person. */
-  async signal(signal: LiveSignal): Promise<number> {
+  /** Sends a signal to every open window of this person, except the one that caused it. */
+  async signal(signal: LiveSignal, exceptTab: string | null = null): Promise<number> {
     const message = JSON.stringify(signal);
     let sent = 0;
     for (const socket of this.ctx.getWebSockets()) {
       try {
+        if (exceptTab && (socket.deserializeAttachment() as { tab?: string | null } | null)?.tab === exceptTab)
+          continue;
         socket.send(message);
         sent++;
       } catch {
@@ -60,9 +66,14 @@ export class LiveHub extends DurableObject<Env> {
  * Tells someone's open app windows that something changed. Best effort: if it fails, the app still
  * finds out at its next regular check, so this never breaks the action that caused it.
  */
-export async function signal(env: Env, accountId: string, message: LiveSignal): Promise<void> {
+export async function signal(
+  env: Env,
+  accountId: string,
+  message: LiveSignal,
+  exceptTab: string | null = null,
+): Promise<void> {
   try {
-    await env.LIVE.get(env.LIVE.idFromName(accountId)).signal(message);
+    await env.LIVE.get(env.LIVE.idFromName(accountId)).signal(message, exceptTab);
   } catch (error) {
     console.error(JSON.stringify({ level: "warn", message: "live signal failed", error: String(error) }));
   }

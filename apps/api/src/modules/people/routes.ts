@@ -1,6 +1,6 @@
 import { deleteNote, listNotes, setNote } from "./notes";
 import { hideSuggestion, suggestions } from "./suggestions";
-import { noteInput, updateDetailsInput, updateProfileInput } from "@revo/contracts";
+import { noteInput, TAB_HEADER, updateDetailsInput, updateProfileInput } from "@revo/contracts";
 import { Hono, type Context } from "hono";
 import type { AppEnv } from "../../env";
 import { screen, screenPhotos } from "../../lib/moderation";
@@ -24,6 +24,7 @@ import {
   listBlocked,
 } from "./service";
 import { downloadGooglePhoto, googlePhotoUrl } from "../auth/google";
+import { signal, tabOf } from "../live/hub";
 import { getDetails, updateDetails } from "./details";
 import { exportMyData } from "./export";
 
@@ -121,8 +122,14 @@ export const peopleRoutes = new Hono<AppEnv>()
   );
 
 async function block(c: Context<AppEnv>, blocking: boolean) {
-  const eventIds = await setBlock(c.env, callerOf(c).accountId, c.req.param("id")!, blocking);
+  const me = callerOf(c).accountId;
+  const eventIds = await setBlock(c.env, me, c.req.param("id")!, blocking);
   c.executionCtx.waitUntil(relayOutbox(c.env, "PEOPLE_DB", eventIds).catch(() => undefined));
+  // Your other windows and devices remove what they show of this person at once (ADR 0069).
+  if (blocking)
+    c.executionCtx.waitUntil(
+      signal(c.env, me, { type: "blocked", accountId: c.req.param("id")! }, tabOf(c.req.header(TAB_HEADER))),
+    );
   return c.json({ blockedByMe: blocking });
 }
 

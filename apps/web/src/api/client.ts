@@ -1,6 +1,20 @@
 import { askBirthYear } from "../lib/askDetails";
 import { reportNetworkFailure, reportNetworkOk } from "../lib/network";
-import { CLIENT_HEADER, CLIENT_HEADER_VALUE, TIME_ZONE_HEADER, type ApiProblem } from "@revo/contracts";
+import {
+  CLIENT_HEADER,
+  CLIENT_HEADER_VALUE,
+  TAB_HEADER,
+  TIME_ZONE_HEADER,
+  type ApiProblem,
+} from "@revo/contracts";
+
+/**
+ * This window's id, sent with every change and with the live connection, so the server's "you
+ * changed something" signal goes to your other windows and devices, not back to this one.
+ */
+export const TAB_ID = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) =>
+  b.toString(16).padStart(2, "0"),
+).join("");
 
 /** The phone's or computer's time zone, sent on every request: the server counts days in it (ADR 0055). */
 function timeZone(): Record<string, string> {
@@ -48,7 +62,7 @@ export async function api<T>(
         Accept: "application/json",
         ...timeZone(),
         ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
-        ...(method !== "GET" ? { [CLIENT_HEADER]: CLIENT_HEADER_VALUE } : {}),
+        ...(method !== "GET" ? { [CLIENT_HEADER]: CLIENT_HEADER_VALUE, [TAB_HEADER]: TAB_ID } : {}),
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,
       // Never hang on a weak network: give up and show "try again" instead.
@@ -95,6 +109,7 @@ export async function upload<T>(
       credentials: "same-origin",
       headers: {
         [CLIENT_HEADER]: CLIENT_HEADER_VALUE,
+        [TAB_HEADER]: TAB_ID,
         // A form sets its own type (with the boundary); a file says what it is.
         ...(body instanceof Blob ? { "Content-Type": body.type || "image/jpeg" } : {}),
       },
