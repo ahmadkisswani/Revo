@@ -83,10 +83,23 @@ describe("blocking", () => {
       body: "Hello?",
     });
     expect(again.status).toBe(403);
+    // A new message about the listing: it looks like it doesn't exist (404, the same answer as for a
+    // missing listing), not "blocked", both ways.
+    const missing = await buyer.client.call("POST", `/market/listings/${crypto.randomUUID()}/messages`, {
+      body: "Hi",
+    });
     const fresh = await buyer.client.call("POST", `/market/listings/${listing.body.id}/messages`, {
       body: "Hi",
     });
-    expect(fresh.status).toBe(403);
+    expect(fresh.status).toBe(404);
+    const strip = (body: Record<string, unknown>) => ({ ...body, requestId: undefined });
+    expect(strip(fresh.body)).toEqual(strip(missing.body));
+    await seller.client.call("DELETE", `/people/id/${buyer.id}/block`);
+    await buyer.client.call("PUT", `/people/id/${seller.id}/block`);
+    const other = await buyer.client.call("POST", `/market/listings/${listing.body.id}/messages`, {
+      body: "Hi",
+    });
+    expect(other.status).toBe(404);
   });
 
   it("can't block yourself", async () => {
@@ -411,6 +424,8 @@ describe("a block also hides the person in search, group members, saved and shar
         [troll, lina],
       ] as const) {
         expect((await me.client.call("PUT", `/market/listings/${other.listing}/save`)).status).toBe(404);
+        const targets = await me.client.call("GET", `/chats/share/targets?kind=listing&id=${other.listing}`);
+        expect(targets.status).toBe(404);
         for (const target of [{ groups: [groupId] }, { to: [friend.id] }])
           expect(
             (await me.client.call("POST", "/chats/share", { kind: "listing", id: other.listing, ...target }))
@@ -454,6 +469,56 @@ describe("a block also hides the person in search, group members, saved and shar
       expect(await list(owner.client, "banned")).toContain(troll.id);
       expect((await act("unban")).status).toBeLessThan(300);
       expect(await list(owner.client, "banned")).not.toContain(troll.id);
+    }
+  }, 60_000);
+
+  it("co-moderators see them too, and so does a member made moderator later", async () => {
+    for (const modBlocks of [true, false]) {
+      const [owner, comod, later, troll] = await Promise.all([
+        person("Group Owner"),
+        person("Co Moderator"),
+        person("Later Moderator"),
+        person("Group Troll"),
+      ]);
+      const group = await owner.client.call("POST", "/groups", {
+        name: `Private ${Math.random().toString(36).slice(2, 7)}`,
+        visibility: "private",
+      });
+      const groupId = group.body.id as string;
+      const list = async (client: Client, which: string) =>
+        ids((await client.call("GET", `/groups/${groupId}/members?which=${which}`)).body.members ?? []);
+      const act = (client: Client, target: string, action: string) =>
+        client.call("POST", `/groups/${groupId}/members/${target}`, { action });
+      for (const p of [comod, later]) {
+        await p.client.call("POST", `/groups/${groupId}/join`);
+        expect((await act(owner.client, p.id, "approve")).status).toBeLessThan(300);
+      }
+      expect((await act(owner.client, comod.id, "moderator")).status).toBeLessThan(300);
+      await troll.client.call("POST", `/groups/${groupId}/join`);
+      // Both the co-moderator and the later one have a block with the troll (one way or the other).
+      for (const p of [comod, later]) {
+        const [blocker, blocked] = modBlocks ? [p, troll] : [troll, p];
+        expect((await blocker.client.call("PUT", `/people/id/${blocked.id}/block`)).status).toBe(200);
+      }
+
+      // The co-moderator (role moderator, not owner) sees the request and approves it.
+      expect(await list(comod.client, "pending")).toContain(troll.id);
+      expect((await act(comod.client, troll.id, "approve")).status).toBeLessThan(300);
+      expect(await list(comod.client, "active")).toContain(troll.id);
+      // A plain member doesn't see the troll, and the troll sees neither of them.
+      expect(await list(later.client, "active")).not.toContain(troll.id);
+      const trolls = await list(troll.client, "active");
+      expect(trolls).not.toContain(comod.id);
+      expect(trolls).not.toContain(later.id);
+      // Made moderator later: now they see the troll.
+      expect((await act(owner.client, later.id, "moderator")).status).toBeLessThan(300);
+      expect(await list(later.client, "active")).toContain(troll.id);
+      // Banned and unbanned by a co-moderator; both moderators see the ban.
+      expect((await act(comod.client, troll.id, "ban")).status).toBeLessThan(300);
+      expect(await list(comod.client, "banned")).toContain(troll.id);
+      expect(await list(later.client, "banned")).toContain(troll.id);
+      expect((await act(later.client, troll.id, "unban")).status).toBeLessThan(300);
+      expect(await list(comod.client, "banned")).not.toContain(troll.id);
     }
   }, 60_000);
 });
