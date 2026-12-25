@@ -1,4 +1,4 @@
-import { carLabel } from "@revo/contracts";
+import { carLabel, carName } from "@revo/contracts";
 import { describe, expect, it } from "vitest";
 import { quoted, textDir } from "./bidi";
 
@@ -37,6 +37,10 @@ describe("quoted: quote marks that fit the text's direction", () => {
 describe("carLabel: one car name, the same on every screen", () => {
   it("is year, make, model, as one isolated piece of text", () => {
     expect(carLabel({ year: 2022, make: "Toyota", model: "GR86" })).toBe(`${FSI}2022 Toyota GR86${PDI}`);
+  });
+
+  it("has a plain version for drawing inside a <bdi>", () => {
+    expect(carName({ year: 2022, make: " Toyota", model: "GR86 " })).toBe("2022 Toyota GR86");
   });
 
   it("keeps the same order for Arabic names and trims stray spaces", () => {

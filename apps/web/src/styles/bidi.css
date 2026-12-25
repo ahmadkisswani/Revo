@@ -7,7 +7,7 @@
 }
 
 /*
- * A list line with a label and a message in the other script ("أنت: Looks amazing…"): the line
+ * A list line with a label and a message or title in the other script ("أنت: Looks amazing…"): the line
  * follows the page, the message is an island. Without this a long English message in an Arabic
  * row is cut at its start ("…zing, see you there"); here the island gets its own "…" at its end.
  */
@@ -17,7 +17,7 @@
   gap: 0.25em;
   min-width: 0;
 }
-.bidi-line > svg {
+.bidi-line > :not(bdi) {
   flex: none;
 }
 .bidi-line > bdi {

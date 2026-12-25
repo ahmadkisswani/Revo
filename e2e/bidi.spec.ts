@@ -10,9 +10,9 @@ const DEV_CODE = "123456";
 const api = (path: string) => `/api/v1${path}`;
 const headers = { "X-Revo-Client": "web" };
 
-async function signUp(page: Page) {
+async function signUp(page: Page, name = "Nour Khalil") {
   await page.goto("/sign-up");
-  await page.getByLabel("Your name").fill("Nour Khalil");
+  await page.getByLabel("Your name").fill(name);
   await page.getByLabel("Email").fill(`bidi${Date.now()}${Math.floor(Math.random() * 1000)}@example.com`);
   await page.getByLabel("Password", { exact: true }).fill("correct-horse-battery");
   await page.getByRole("button", { name: "Create account" }).click();
@@ -21,6 +21,7 @@ async function signUp(page: Page) {
   await expect(page).toHaveURL(/\/home$/);
   // The profile is made a moment after sign-up.
   await expect.poll(async () => (await page.request.get(api("/people/me"), { headers })).status()).toBe(200);
+  await page.request.put(api("/people/me/details"), { headers, data: { birthYear: 1990 } });
 }
 
 /** The left edge on screen of the character at `index` in the element's text. */
@@ -71,8 +72,8 @@ test("Arabic pages keep #tags and car names in order, and Latin headings on the 
   await page.goto(`/cars/${carId}`);
   const heading = page.getByRole("heading", { level: 1 });
   await expect(heading).toContainText("2022 Toyota GR86");
-  // Index 0 is the invisible isolate mark: "2" (1) is left of "T" (6), so the year stays in front.
-  expect(await leftOf(heading, 1)).toBeLessThan(await leftOf(heading, 6));
+  // "2" (index 0) is left of "T" (index 5), so the year stays in front.
+  expect(await leftOf(heading, 0)).toBeLessThan(await leftOf(heading, 5));
   // The heading follows the Arabic page: its text ends at the right edge, like the buttons under it.
   const box = (await heading.boundingBox())!;
   const lastRight = await heading.evaluate((node) => {
@@ -81,4 +82,46 @@ test("Arabic pages keep #tags and car names in order, and Latin headings on the 
     return range.getBoundingClientRect().right;
   });
   expect(Math.abs(box.x + box.width - lastRight)).toBeLessThan(2);
+});
+
+test("a long Latin listing title in the Arabic inbox is cut at its end, not its start", async ({
+  page,
+  newPersonPage,
+}) => {
+  const seller = await newPersonPage();
+  await signUp(seller, "Laith Haddad");
+  const title = "BBS RS 18 inch forged rims, set of four, with almost new Michelin tyres";
+  const listing = await seller.request.post(api("/market/listings"), {
+    headers,
+    data: {
+      category: "part",
+      title,
+      partType: "wheels",
+      condition: "used",
+      price: 950,
+      currency: "JOD",
+      city: "Amman",
+      description: "5x114.3, straight, no cracks.",
+    },
+  });
+  expect(listing.ok()).toBe(true);
+  const { id: listingId } = (await listing.json()) as { id: string };
+
+  await signUp(page);
+  const message = await page.request.post(api(`/market/listings/${listingId}/messages`), {
+    headers,
+    data: { body: "Is the price negotiable?" },
+  });
+  expect(message.ok()).toBe(true);
+
+  await page.evaluate(() => localStorage.setItem("revo.language", "ar"));
+  await page.goto("/inbox");
+  const line = page.locator(".conversation__listing");
+  const island = line.locator("bdi");
+  await expect(island).toHaveText(title);
+  // The title's first letter is on screen, inside the row (an Arabic row used to cut it off on
+  // the left), and the title is cut at its end with "…".
+  const lineBox = (await line.boundingBox())!;
+  expect(await leftOf(island, 0)).toBeGreaterThanOrEqual(lineBox.x - 1);
+  expect(await island.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(true);
 });

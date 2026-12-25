@@ -133,6 +133,7 @@ export function Alerts() {
             <ul className="conversations">
               {groups.map((group) => {
                 const faces = group.actors.slice(0, 2);
+                const snippet = group.snippet ? quoted(group.snippet) : null;
                 return (
                   <li key={group.key}>
                     <Link
@@ -158,9 +159,9 @@ export function Alerts() {
                           {who(group)} {what(group)}{" "}
                           <span className="conversation__time">{timeAgo(group.latestAt, language)}</span>
                         </span>
-                        {group.snippet && (
+                        {snippet && (
                           <span className="conversation__last bidi-line">
-                            <bdi dir={quoted(group.snippet).dir}>{quoted(group.snippet).text}</bdi>
+                            <bdi dir={snippet.dir}>{snippet.text}</bdi>
                           </span>
                         )}
                       </span>

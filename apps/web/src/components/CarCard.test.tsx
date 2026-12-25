@@ -28,6 +28,18 @@ describe("car names in Arabic pages", () => {
     expect(carTitle(car)).toBe(`${FSI}2022 Toyota GR86${PDI}`);
   });
 
+  it("keeps a long name's words whole, even with extra spaces in the make or model", () => {
+    const { container } = render(
+      <I18nProvider language="en">
+        <MemoryRouter>
+          <CarCard car={{ ...car, make: "Mercedes-Benz", model: "190E  2.3-16" }} />
+        </MemoryRouter>
+      </I18nProvider>,
+    );
+    const words = [...container.querySelectorAll(".car-card__title .nowrap")].map((w) => w.textContent);
+    expect(words).toEqual(["2022", "Mercedes-Benz", "190E", "2.3-16"]);
+  });
+
   it("CarCard lines follow the page direction and isolate the user's text", async () => {
     render(
       <I18nProvider language="ar">
@@ -43,7 +55,9 @@ describe("car names in Arabic pages", () => {
     // dir="auto" on the line would turn a Latin name into a left-aligned line on an Arabic page.
     expect(title.hasAttribute("dir")).toBe(false);
     expect(nickname.hasAttribute("dir")).toBe(false);
-    expect(title.textContent).toBe(`${FSI}2022 Toyota GR86${PDI}`);
+    // On screen the name is a <bdi>, without the invisible marks (copying it gives plain words).
+    expect(title.textContent).toBe("2022 Toyota GR86");
+    expect(title.querySelector("bdi")?.textContent).toBe("2022 Toyota GR86");
     expect(nickname.querySelector("bdi")?.textContent).toBe("الوحش");
   });
 
@@ -65,6 +79,7 @@ describe("car names in Arabic pages", () => {
     );
     const heading = await screen.findByRole("heading", { level: 1 });
     expect(heading.hasAttribute("dir")).toBe(false);
-    expect(heading.textContent).toBe(`${FSI}2022 Toyota GR86${PDI}`);
+    expect(heading.textContent).toBe("2022 Toyota GR86");
+    expect(heading.querySelector("bdi")?.textContent).toBe("2022 Toyota GR86");
   });
 });

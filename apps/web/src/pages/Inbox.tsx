@@ -89,7 +89,7 @@ export function Inbox() {
             <strong dir="auto">{c.with.name || t("chat.deletedAccount")}</strong>
             <span className="conversation__time">{listTime(c.lastMessage.at, language)}</span>
           </span>
-          <span className="conversation__listing">
+          <span className="conversation__listing bidi-line">
             <span className="market-tag">
               <Icon name="market" size={12} />
               {c.myRole === "buyer" ? t("inbox.buying") : t("inbox.selling")}
