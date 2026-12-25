@@ -48,3 +48,15 @@ export function marketPerDay(
 export function personalMarketData(env: Env, me: string) {
   return personalMarketRows(env, me);
 }
+
+// ---------------------------------------------------------------- public links (ADR 0073)
+
+import type { Listing } from "@revo/contracts";
+import { getListing } from "./service";
+
+/** A listing a visitor may see, or null: shown and still for sale or rent. */
+export async function listingForVisitor(env: Env, id: string): Promise<Listing | null> {
+  if (!/^[0-9a-f-]{36}$/.test(id)) return null;
+  const listing = await getListing(env, id, null).catch(() => null);
+  return listing?.status === "active" ? listing : null;
+}

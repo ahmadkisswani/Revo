@@ -37,7 +37,13 @@ const password = z.string().check(z.minLength(8, "password.tooShort"), z.maxLeng
 
 const displayName = text(1, 50, "name.required", "name.tooLong");
 
-export const signUpInput = z.object({ displayName, email, password });
+export const signUpInput = z.object({
+  displayName,
+  email,
+  password,
+  /** "Let people without Revo open my shared links" as ticked at sign-up (ADR 0073). */
+  publicLinks: z.optional(z.boolean()),
+});
 export type SignUpInput = z.infer<typeof signUpInput>;
 
 export const signInInput = z.object({
@@ -1235,3 +1241,81 @@ export interface AlertSectionPage {
    */
   moreHistory: boolean;
 }
+
+// ---------------------------------------------------------------- public links (ADR 0073)
+
+/**
+ * The version of the "let people without Revo open my shared links" text a person agreed to.
+ * Saved with their answer and its time (documented consent, Jordan PDPL). Raise it when the text
+ * changes meaning, so people are asked again.
+ */
+export const PUBLIC_LINKS_VERSION = 1;
+
+/** GET and PUT /api/v1/people/me/public-links. Off until the person says yes. */
+export interface PublicLinksSetting {
+  allowed: boolean;
+  /** False until the person answered once (at sign-up, the one-time card or Settings). */
+  asked: boolean;
+  decidedAt: string | null;
+  /** The version of the text they answered (null: never asked). */
+  version: number | null;
+}
+export const publicLinksInput = z.object({ allowed: z.boolean() });
+export type PublicLinksInput = z.infer<typeof publicLinksInput>;
+
+/** A person as a signed-out visitor sees them: nothing more than this. */
+export interface PublicPerson {
+  id: string;
+  username: string;
+  displayName: string;
+  avatarUrl: string | null;
+}
+
+export interface PublicCar {
+  id: string;
+  /** "2022 Toyota GR86". */
+  title: string;
+  photoUrl: string | null;
+}
+
+/** GET /api/v1/public/posts/:id. Counts only: no comments, no likers, nothing about the viewer. */
+export interface PublicPost {
+  id: string;
+  author: PublicPerson;
+  body: string | null;
+  photoUrls: string[];
+  car: { title: string; photoUrl: string | null } | null;
+  likeCount: number;
+  commentCount: number;
+  createdAt: string;
+}
+
+/** GET /api/v1/public/listings/:id. Active listings only; never the seller's phone. */
+export interface PublicListing {
+  id: string;
+  category: ListingCategory;
+  kind: ListingKind;
+  title: string;
+  price: number;
+  currency: Currency;
+  rentPeriod: RentPeriod | null;
+  city: string;
+  description: string | null;
+  photoUrls: string[];
+  car: PublicCar | null;
+  seller: PublicPerson;
+  createdAt: string;
+}
+
+/** GET /api/v1/public/people/:idOrUsername. Name, cars and posts only (no followers, groups, bio). */
+export interface PublicProfile {
+  person: PublicPerson;
+  cars: PublicCar[];
+  posts: PublicPost[];
+}
+
+/**
+ * Pages a signed-out visitor may open by link, and where the app may send someone back after
+ * signing in. Only these exact shapes, so a "next" link can never leave Revo (no open redirect).
+ */
+export const PUBLIC_PATH = /^\/(posts|market|listings|people)\/([A-Za-z0-9_-]{1,64})$/;

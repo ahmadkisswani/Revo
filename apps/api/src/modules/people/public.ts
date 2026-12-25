@@ -38,3 +38,8 @@ export async function profileForReportOf(env: Env, id: string) {
   const row = await profileForReport(env, id);
   return row && { displayName: row.display_name, username: row.username, bio: row.bio };
 }
+
+// ---------------------------------------------------------------- public links (ADR 0073)
+
+export { publicPerson } from "./public-links";
+export { blockedBetween } from "./service";

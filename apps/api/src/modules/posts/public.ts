@@ -94,3 +94,25 @@ export function postsPerDay(
 export function personalPostsData(env: Env, me: string) {
   return personalPostRows(env, me);
 }
+
+// ---------------------------------------------------------------- public links (ADR 0073)
+
+import type { Post } from "@revo/contracts";
+import { getPost, postsBy } from "./service";
+
+/** No one signed in: the rules every visitor gets (no blocks of their own, no group memberships). */
+const NOBODY = "";
+
+/**
+ * A post as someone who is not signed in may see it, or null: live (not removed, not hidden
+ * with its author's account) and not in a private group. The caller still checks the author.
+ */
+export async function postForVisitor(env: Env, id: string): Promise<Post | null> {
+  if (!/^[0-9a-f-]{36}$/.test(id)) return null;
+  return getPost(env, id, NOBODY).catch(() => null);
+}
+
+/** Someone's newest posts outside groups, as a visitor sees them (their public profile). */
+export async function postsForVisitor(env: Env, authorId: string, limit: number): Promise<Post[]> {
+  return (await postsBy(env, authorId, NOBODY, undefined, limit)).items;
+}

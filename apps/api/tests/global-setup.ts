@@ -16,6 +16,8 @@ let giphy: Server | undefined;
 export const FAKE_GIPHY_PORT = TEST_PORT + 11;
 const MODERATION_VARS = path.resolve(process.cwd(), "../moderation/.dev.vars");
 let wroteModerationVars = false;
+const STUB_PAGE = path.resolve(process.cwd(), "../web/dist/index.html");
+let wroteStubPage = false;
 
 /** A stand-in for GIPHY (ADR 0034): one clean GIF and one adult GIF, so tests never call GIPHY. */
 const FAKE_GIFS: Record<string, { id: string; rating: string; title: string; images: object }> = {
@@ -98,6 +100,15 @@ export async function setup() {
   await startFakeGiphy();
   rmSync(PERSIST_DIR, { recursive: true, force: true });
   mkdirSync(path.resolve(process.cwd(), "../web/dist"), { recursive: true });
+  // Link previews rewrite the app's page (ADR 0073); without a web build there is none, so a
+  // small stand-in is written for the test run (and removed after it).
+  if (!existsSync(STUB_PAGE)) {
+    writeFileSync(
+      STUB_PAGE,
+      '<!doctype html><html lang="en"><head><meta charset="UTF-8" /><meta name="description" content="Revo: the social app for people who love their cars." /><title>Revo</title></head><body><div id="root"></div></body></html>',
+    );
+    wroteStubPage = true;
+  }
   for (const db of [
     "AUTH_DB",
     "PEOPLE_DB",
@@ -211,5 +222,6 @@ export async function setup() {
 export async function teardown() {
   child?.kill();
   if (wroteModerationVars) rmSync(MODERATION_VARS, { force: true });
+  if (wroteStubPage) rmSync(STUB_PAGE, { force: true });
   giphy?.close();
 }

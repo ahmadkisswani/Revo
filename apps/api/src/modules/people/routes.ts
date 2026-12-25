@@ -1,6 +1,6 @@
 import { deleteNote, listNotes, setNote } from "./notes";
 import { hideSuggestion, suggestions } from "./suggestions";
-import { noteInput, updateDetailsInput, updateProfileInput } from "@revo/contracts";
+import { noteInput, publicLinksInput, updateDetailsInput, updateProfileInput } from "@revo/contracts";
 import { Hono, type Context } from "hono";
 import type { AppEnv } from "../../env";
 import { screen, screenPhotos } from "../../lib/moderation";
@@ -26,6 +26,7 @@ import {
 import { downloadGooglePhoto, googlePhotoUrl } from "../auth/google";
 import { getDetails, updateDetails } from "./details";
 import { exportMyData } from "./export";
+import { getPublicLinks, setPublicLinks } from "./public-links";
 
 export const peopleRoutes = new Hono<AppEnv>()
   .use(requireCaller)
@@ -36,6 +37,12 @@ export const peopleRoutes = new Hono<AppEnv>()
     const profile = await updateProfile(c.env, callerOf(c).accountId, input);
     relaySoon(c, "PEOPLE_DB");
     return c.json(profile);
+  })
+  // Public links (ADR 0073): may people without Revo open my shared posts, listings and profile?
+  .get("/me/public-links", async (c) => c.json(await getPublicLinks(c.env, callerOf(c).accountId)))
+  .put("/me/public-links", rateLimit("WRITE_LIMITER", "public-links"), async (c) => {
+    const input = await parseBody(c.req.raw, publicLinksInput);
+    return c.json(await setPublicLinks(c.env, callerOf(c).accountId, input.allowed));
   })
   .get("/me/blocked", async (c) => c.json({ people: await listBlocked(c.env, callerOf(c).accountId) }))
   // Download my data (ADR 0042): one JSON file, only your own, no secrets.
