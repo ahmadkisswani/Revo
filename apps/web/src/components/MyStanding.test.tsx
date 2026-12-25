@@ -21,6 +21,7 @@ const STANDING: Standing = {
       until: null,
       undone: false,
       canAppeal: true,
+      excerpt: "you drive like my grandma, loser",
     },
   ],
   strikes30: 1,
@@ -60,6 +61,8 @@ describe("My account standing (ADR 0067)", () => {
     await screen.findByText("Removed, with a strike.");
     expect(screen.getByText("Strikes in the last 30 days: 1")).toBeTruthy();
     expect(screen.getByText("Bullying")).toBeTruthy();
+    // My own text that was acted on, so I know which one it was.
+    expect(screen.getByText("you drive like my grandma, loser")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Ask for a review" }));
     fireEvent.change(await screen.findByRole("textbox"), {
       target: { value: "It was banter with my friend" },

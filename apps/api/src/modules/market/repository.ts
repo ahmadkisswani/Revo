@@ -452,9 +452,9 @@ export const setSellerListingsHiddenRows = (env: Env, seller: string, at: string
 
 /** A listing's seller and title (any status). */
 export const listingForReport = (env: Env, id: string) =>
-  env.MARKET_DB.prepare("SELECT seller_id, title FROM listings WHERE id = ?")
+  env.MARKET_DB.prepare("SELECT seller_id, title, created_at FROM listings WHERE id = ?")
     .bind(id)
-    .first<{ seller_id: string; title: string }>();
+    .first<{ seller_id: string; title: string; created_at: string }>();
 
 // ---------------------------------------------------------------- admin dashboard and data export (ADR 0057)
 

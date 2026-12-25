@@ -10,7 +10,7 @@ import { adminRemoveGroup, adminRestoreGroup, groupForReport } from "../groups/p
 import { canReadGroup } from "../groups/service";
 import { adminReopenListing, listingForReportOf } from "../market/public";
 import { adminCloseListing } from "../market/service";
-import { profileForReportOf } from "../people/public";
+import { adminClearBio, profileForReportOf } from "../people/public";
 import { commentForReport, postForReport } from "../posts/public";
 import { deleteComment, deletePost } from "../posts/service";
 
@@ -21,6 +21,8 @@ interface Target {
   ownerId: string;
   snippet: string;
   parentId: string | null;
+  /** When the thing was made; null when unknown (a profile). ADR 0067 rules R5 and R12 use it. */
+  targetCreatedAt: string | null;
 }
 
 /**
@@ -36,18 +38,28 @@ async function findTarget(env: Env, me: string, input: ReportInput): Promise<Tar
       const row = await postForReport(env, id);
       if (!row || (row.groupId && !(await canReadGroup(env, me, row.groupId)))) throw missing();
       // A photo-only post has no text (null): the report still works, marked as media.
-      return { ownerId: row.authorId, snippet: row.body || "[media]", parentId: null };
+      return {
+        ownerId: row.authorId,
+        snippet: row.body || "[media]",
+        parentId: null,
+        targetCreatedAt: row.createdAt,
+      };
     }
     case "comment": {
       if (!parent) throw missing();
       const row = await commentForReport(env, id, parent);
       if (!row || (row.groupId && !(await canReadGroup(env, me, row.groupId)))) throw missing();
-      return { ownerId: row.authorId, snippet: row.body || "[media]", parentId: parent };
+      return {
+        ownerId: row.authorId,
+        snippet: row.body || "[media]",
+        parentId: parent,
+        targetCreatedAt: row.createdAt,
+      };
     }
     case "listing": {
       const row = await listingForReportOf(env, id);
       if (!row) throw missing();
-      return { ownerId: row.sellerId, snippet: row.title, parentId: null };
+      return { ownerId: row.sellerId, snippet: row.title, parentId: null, targetCreatedAt: row.createdAt };
     }
     case "person": {
       const row = await profileForReportOf(env, id);
@@ -56,19 +68,30 @@ async function findTarget(env: Env, me: string, input: ReportInput): Promise<Tar
         ownerId: id,
         snippet: `${row.displayName} @${row.username} ${row.bio ?? ""}`.trim(),
         parentId: null,
+        targetCreatedAt: null,
       };
     }
     case "group": {
       const row = await groupForReport(env, id);
       if (!row) throw missing();
-      return { ownerId: row.ownerId, snippet: `${row.name} ${row.about}`.trim(), parentId: null };
+      return {
+        ownerId: row.ownerId,
+        snippet: `${row.name} ${row.about}`.trim(),
+        parentId: null,
+        targetCreatedAt: row.createdAt,
+      };
     }
     case "message": {
       if (!parent) throw missing();
       await chatFor(env, me, parent); // 404 unless the reporter is in this chat
       const row = await messageForReportOf(env, id, parent);
       if (!row) throw missing();
-      return { ownerId: row.senderId, snippet: row.body || "[media]", parentId: parent };
+      return {
+        ownerId: row.senderId,
+        snippet: row.body || "[media]",
+        parentId: parent,
+        targetCreatedAt: row.createdAt,
+      };
     }
   }
 }
@@ -99,7 +122,9 @@ async function removeContent(env: Env, by: string, kind: string, targetId: strin
       await adminReplaceMessage(env, targetId, REMOVED_MESSAGE);
       break;
     case "person":
-      throw ApiError.conflict("Suspend the person instead");
+      // A profile is never removed: its bio is cleared (ADR 0067). The account gets the ladder step.
+      await adminClearBio(env, targetId);
+      break;
     default:
       throw ApiError.notFound("Unknown kind");
   }

@@ -88,8 +88,8 @@ export interface ReportFacts extends TextFacts {
   reasons: string[];
   /** Different people who reported it, counting only accounts at least 7 days old. */
   reporters: number;
-  /** When it was first reported: it was posted before this. */
-  reportedAt: string;
+  /** When the reported thing was made (from the API's lookup); null when unknown. */
+  createdAt: string | null;
   /** It was already decided with an action on the account, and its text has not changed. */
   sameAsBefore: boolean;
 }
@@ -105,6 +105,8 @@ export interface History {
   suspensions: number;
   /** When the latest suspension ended, or ends. */
   lastSuspensionEnd: string | null;
+  /** When the suspension running now began; null when none runs. */
+  runningSuspensionStart: string | null;
   /** Other things of this owner reported as spam or scam (not dismissed) by 2+ trusted people, 30 days. */
   spamItems30: number;
   /** Different trusted people across those other things. */
@@ -139,8 +141,11 @@ const SPAM_REPORTERS = 3;
 const NEW_ACCOUNT_DAYS = 7;
 const SPAM_PATTERN_ITEMS = 3;
 const SPAM_PATTERN_REPORTERS = 5;
-/** Kinds the app can take down; a reported person is never removed, only their account acted on. */
-const REMOVABLE = new Set(["post", "comment", "listing", "group", "message"]);
+/**
+ * Kinds the app can take down. For a reported person, "remove" clears the bio (the account itself
+ * is never removed; the ladder acts on it).
+ */
+const REMOVABLE = new Set(["post", "comment", "listing", "group", "message", "person"]);
 const OUTCOME: Record<AccountAction, Outcome> = {
   none: "no_action",
   strike: "strike",
@@ -185,8 +190,12 @@ export function decideReport(facts: ReportFacts, history: History): ReportDecisi
   });
   const { problem } = facts;
 
+  // Decided before and unchanged: no new strike, but the earlier action stays (taken down again).
   if (facts.sameAsBefore)
-    return keep("R11-already-decided", "Already decided, and the text has not changed since.");
+    return {
+      ...keep("R11-already-decided", "Already decided, and the text has not changed since."),
+      content: removable ? "remove" : "keep",
+    };
   if (problem && history.protected)
     return keep("R0-protected", "The super admin's content is never taken down by the AI.", problem.category);
 
@@ -204,18 +213,23 @@ export function decideReport(facts: ReportFacts, history: History): ReportDecisi
   if (problem) {
     const serious = problem.strike === "serious";
     const end = history.lastSuspensionEnd === null ? NaN : Date.parse(history.lastSuspensionEnd);
-    // Only for something posted after a suspension ended, never while one is running.
+    // Only for something made after a suspension ended (a known time), never while one is running.
     const continued =
       history.suspensions > 0 &&
+      history.runningSuspensionStart === null &&
       end <= history.now &&
       history.now - end < AFTER_SUSPENSION_DAYS * DAY_MS &&
-      Date.parse(facts.reportedAt) > end;
+      createdAt(facts) > end;
     if (continued)
       return act("R5-after-suspension", "Did it again after a suspension ended.", problem.category, "ban");
+    if (madeBeforeRunningSuspension(facts, history))
+      return act(DURING, DURING_WHY, problem.category, "strike");
     const why = serious ? `Serious: ${problem.category}.` : `A normal strike: ${problem.category}.`;
     return fromStep(ladder(history, serious), serious ? "R2-serious" : "R3", why, problem.category, act);
   }
 
+  if (facts.scam && madeBeforeRunningSuspension(facts, history))
+    return act(DURING, DURING_WHY, "scam", "strike");
   if (facts.scam)
     return fromStep(
       ladder(history, false),
@@ -260,6 +274,19 @@ export function decideReport(facts: ReportFacts, history: History): ReportDecisi
   }
   return keep("R8-nothing", "No problem found; reports alone don't take anything down.");
 }
+
+const createdAt = (facts: ReportFacts) => (facts.createdAt === null ? NaN : Date.parse(facts.createdAt));
+
+/**
+ * Made before the suspension running now began (or at an unknown time): the person is already
+ * serving a suspension for that time, so a strike only, never a new or longer suspension.
+ */
+function madeBeforeRunningSuspension(facts: ReportFacts, history: History): boolean {
+  if (history.runningSuspensionStart === null) return false;
+  return !(createdAt(facts) >= Date.parse(history.runningSuspensionStart));
+}
+const DURING = "R12-during-suspension";
+const DURING_WHY = "Made before the current suspension began: a strike only.";
 
 const ladder = (history: History, serious: boolean) =>
   nextStep({

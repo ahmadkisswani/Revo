@@ -1015,7 +1015,7 @@ export const ar: Record<MessageKey, string> = {
   "decision.rule.R3-strike": "حُذف، مع مخالفة.",
   "decision.rule.R3-warning": "ثالث مخالفة خلال 30 يومًا: حُذف، مع تحذير.",
   "decision.rule.R4-suspended": "مخالفة أخرى بعد التحذير: حُذف وأُوقف الحساب.",
-  "decision.rule.R11-already-decided": "تم القرار فيه من قبل ولم يتغير شيء. لا إجراء إضافي.",
+  "decision.rule.R11-already-decided": "تم القرار فيه من قبل ولم يتغير شيء: يبقى محذوفًا، بدون مخالفة جديدة.",
   "decision.rule.A0-nothing": "لم يكن هناك شيء جارٍ لرفعه.",
   "decision.rule.A4-human": "قرار عن صورة أو رسائل مزعجة: سينظر فيه شخص.",
   "decision.rule.A5-human": "إيقاف طويل أو حظر: ينظر فيه شخص قبل الرفض.",
@@ -1037,4 +1037,5 @@ export const ar: Record<MessageKey, string> = {
   "standing.none": "لم يُتخذ أي قرار بشأن محتواك. شكرًا لأنك تحافظ على Revo ودودًا.",
   "standing.note": "تبقى المخالفات 30 يومًا. لن ترى أبدًا من أبلغ عن شيء، ولن يرى هو ما تقرر.",
   "appeal.wait": "يمكنك الطلب مرة أخرى بعد 24 ساعة من آخر رد.",
+  "decision.rule.R12-during-suspension": "كُتب قبل بدء الإيقاف الحالي: مخالفة فقط، بدون إيقاف أطول.",
 };

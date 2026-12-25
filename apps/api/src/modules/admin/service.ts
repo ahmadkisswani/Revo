@@ -83,6 +83,9 @@ export async function decisionLog(env: Env, role: AdminRole): Promise<AiDecision
   };
 }
 
+/** What Revo can bring back after an undo (ADR 0067). */
+const RESTORABLE = new Set(["listing", "group"]);
+
 /**
  * The super admin reverses one AI decision (emergency undo). The content comes back first; only
  * then is the undo written, so a failed restore can simply be tried again.
@@ -92,7 +95,10 @@ export async function undoDecision(env: Env, admin: string, id: string) {
   if (check.result === "missing") throw ApiError.notFound();
   if (check.result === "nothing") throw ApiError.conflict("decision.nothingToUndo");
   if (check.restore) await restoreReported(env, check.restore.kind, check.restore.targetId);
-  const undone = await env.MODERATION.undoDecision(id, admin, check.restore !== null);
+  // Only listings and groups come back; a deleted post or comment, a removed message or a cleared
+  // bio can't, so the log must not say "restored" for them.
+  const restored = check.restore !== null && RESTORABLE.has(check.restore.kind);
+  const undone = await env.MODERATION.undoDecision(id, admin, restored);
   if (undone.result !== "done") throw ApiError.conflict("decision.nothingToUndo");
 }
 

@@ -34,6 +34,8 @@ export async function addReport(
     ownerId: string;
     snippet: string;
     parentId: string | null;
+    /** When the reported thing was made (the API looked it up); null when unknown. */
+    targetCreatedAt?: string | null;
   },
 ) {
   await insertReport(env, {
@@ -45,6 +47,7 @@ export async function addReport(
     reason: input.reason,
     note: (input.note ?? "").slice(0, 500),
     snippet: (input.snippet ?? "").slice(0, 300),
+    targetCreatedAt: input.targetCreatedAt ?? null,
   });
 }
 
@@ -194,6 +197,14 @@ export async function myAppeal(env: Env, accountId: string) {
   return row ? { status: row.status, createdAt: row.created_at } : null;
 }
 
+/** The person's own text a strike kept, without its label, cut short; null for photos. */
+function ownText(excerpt: string | null): string | null {
+  if (!excerpt || excerpt.startsWith("[photo")) return null;
+  const text = excerpt.replace(/^\[(reported profile|reported spam|reported|voice)\]\s*/, "").trim();
+  if (!text) return null;
+  return text.length > 120 ? `${text.slice(0, 120)}…` : text;
+}
+
 /**
  * A person's own standing (ADR 0067): what was decided about their content and account, the
  * rule, and what one more strike would do. Never who reported them.
@@ -223,6 +234,7 @@ export async function standing(env: Env, accountId: string): Promise<MyStanding>
       until: r.until,
       undone: r.undone === 1,
       canAppeal: !open && appealable(r, now),
+      excerpt: ownText(r.excerpt),
     })),
     strikes30: counts.strikes30,
     suspendedUntil: counts.suspendedUntil,

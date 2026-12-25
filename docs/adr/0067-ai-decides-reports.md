@@ -45,28 +45,32 @@ days of the warning suspends; a serious strike suspends at once. Suspensions gro
 days, then a ban. Strikes for text blocked at posting count too, on purpose: it is the same
 behaviour, and the person was told each time.
 
-| Rule                                | When                                                                                                                                                              | Content | Account                   |
-| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ------------------------- |
-| R11-already-decided                 | already acted on, not reversed, and the text has not changed (same hash)                                                                                          | kept    | nothing more              |
-| R0-protected                        | a problem, but the owner is the super admin (ADR 0048)                                                                                                            | kept    | nothing (logged)          |
-| R1-child                            | sexual content with a minor                                                                                                                                       | removed | ban                       |
-| R10-instructions                    | self-harm instructions                                                                                                                                            | removed | nothing (no strike)       |
-| R5-after-suspension                 | a problem in something first reported after a suspension ENDED, within 90 days of the end                                                                         | removed | ban                       |
-| R2-serious                          | serious                                                                                                                                                           | removed | the ladder, serious       |
-| R3-strike, R3-warning, R4-suspended | normal                                                                                                                                                            | removed | the ladder                |
-| R9-care                             | someone struggling                                                                                                                                                | kept    | nothing                   |
-| R6-new-account                      | spam/scam the model can't see, 3+ trusted reporters, owner account younger than 7 days                                                                            | removed | strike; at most a warning |
-| R7-pattern                          | spam/scam, 2+ trusted reporters, and 3+ OTHER things of the owner (reports not dismissed), each reported by 2+ trusted people, 5+ different trusted people in all | removed | strike; at most a warning |
-| R8-nothing                          | nothing found                                                                                                                                                     | kept    | nothing                   |
+| Rule                                | When                                                                                                                                                              | Content       | Account                                       |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- | --------------------------------------------- |
+| R11-already-decided                 | already acted on, not reversed, and the text has not changed (same hash)                                                                                          | removed again | nothing more                                  |
+| R0-protected                        | a problem, but the owner is the super admin (ADR 0048)                                                                                                            | kept          | nothing (logged)                              |
+| R1-child                            | sexual content with a minor                                                                                                                                       | removed       | ban                                           |
+| R10-instructions                    | self-harm instructions                                                                                                                                            | removed       | nothing (no strike)                           |
+| R5-after-suspension                 | a problem in something MADE after a suspension ended (known time), within 90 days of the end, no suspension running                                               | removed       | ban                                           |
+| R12-during-suspension               | a problem in something made before the suspension running now began (or at an unknown time)                                                                       | removed       | strike only, never a new or longer suspension |
+| R2-serious                          | serious                                                                                                                                                           | removed       | the ladder, serious                           |
+| R3-strike, R3-warning, R4-suspended | normal                                                                                                                                                            | removed       | the ladder                                    |
+| R9-care                             | someone struggling                                                                                                                                                | kept          | nothing                                       |
+| R6-new-account                      | spam/scam the model can't see, 3+ trusted reporters, owner account younger than 7 days                                                                            | removed       | strike; at most a warning                     |
+| R7-pattern                          | spam/scam, 2+ trusted reporters, and 3+ OTHER things of the owner (reports not dismissed), each reported by 2+ trusted people, 5+ different trusted people in all | removed       | strike; at most a warning                     |
+| R8-nothing                          | nothing found                                                                                                                                                     | kept          | nothing                                       |
 
 - **Trusted reporter:** an account at least 7 days old. New accounts are not counted at all (they are
   the cheapest to make). This applies to the reported thing and to the owner's other spam reports.
 - **Reports alone never take anything down.** Clean content stays however many people report it.
   The spam rules need a second, independent signal, and a spam strike never suspends (at most a
   warning), at any account age.
-- **R5 is never applied while a suspension runs**, and never to things reported before it ended, so
-  four bad comments from one evening give at most a suspension, not a ban.
-- A reported **person** is never removed; their account gets the ladder step.
+- **When it was made counts, not when it was reported.** The API saves the reported thing's
+  creation time with the report (`reports.target_created_at`). R5 needs a known time after the
+  suspension ended; R12 gives only a strike for things made before the current suspension began. So
+  five bad comments from one evening give at most one suspension, never a ban or a longer one.
+- A reported **person** is never removed: the bio is cleared (name and username stay) and the
+  account gets the ladder step. R11 clears it again if the same text comes back.
 
 ### Appeals
 
@@ -89,6 +93,8 @@ automated decisions with real effects, and DSA Art. 20(6) asks that complaint de
 taken solely by automated means. Normal admins still do no case work: only the super admin sees
 these appeals (a count in `waiting.appeals`, the list in the Emergency section) and answers with
 `POST /admin/appeals/:id`. An appeal against a suspension the super admin made by hand is theirs too.
+Accepting an appeal about one decision reverses only that decision (its strike and its warning or
+suspension), never other suspensions; an appeal can be answered once.
 
 A2 is honest about its limit: it is the same model and the same thresholds, so it mostly catches
 changed thresholds, a word-list mistake, or a reason that made a weak case look strong. The
@@ -99,8 +105,10 @@ person's text is only used to reject abusive appeals; serious cases always get a
 - After every decision that does something, the owner gets a phone notice (kind `moderation`, in
   the always-on "account" group). It never says who reported.
 - `GET /api/v1/people/me/standing`: the person's own decisions (outcome, rule shown as a plain
-  sentence, date, end of a suspension), strikes in 30 days, what one more strike would do, and which
-  decisions can still be appealed. Settings › My account standing shows it.
+  sentence, their own text that was acted on cut to about 120 characters, date, end of a
+  suspension), strikes in 30 days, what one more strike would do, and which decisions can still be
+  appealed (DSA Art. 17, a statement of reasons). Settings › My account standing shows it. It never
+  shows who reported.
 
 ### No manual case work
 
@@ -108,7 +116,9 @@ person's text is only used to reject abusive appeals; serious cases always get a
   many trusted people reported, and who. The person and the content are separate links.
 - `POST /admin/reports/decide`, `/admin/suspend`, `/admin/appeals/:id` and
   `POST /admin/decisions/:id/undo` are super admin only (403 for admins). Undo brings the content
-  back first and only then writes the undo, so a failed restore can be tried again. An undo or an
+  back first and only then writes the undo, so a failed restore can be tried again. Only listings
+  and groups can come back; for a deleted post or comment, a removed message or a cleared bio the
+  log does not say "restored". An undo or an
   accepted appeal does not re-check later decisions that counted the removed strike (a later
   warning stays); the super admin can undo those too.
 - Everything the super admin does by hand is written in the same log (rules E1–E3, U1).

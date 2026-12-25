@@ -32,7 +32,7 @@ export async function leaveAllGroups(env: Env, me: string): Promise<void> {
 /** A live group someone reports: its owner, name and about text (null if gone). */
 export async function groupForReport(env: Env, id: string) {
   const row = await liveGroupForReport(env, id);
-  return row && { ownerId: row.owner_id, name: row.name, about: row.about };
+  return row && { ownerId: row.owner_id, name: row.name, about: row.about, createdAt: row.created_at };
 }
 
 /** An admin takes a reported group down (ADR 0031). */

@@ -19,6 +19,7 @@ const clean: History = {
   warned30: false,
   suspensions: 0,
   lastSuspensionEnd: null,
+  runningSuspensionStart: null,
   spamItems30: 0,
   spamReporters30: 0,
   accountAgeDays: 400,
@@ -39,7 +40,7 @@ function facts(text: string, scores: Record<string, number>, over: Partial<Repor
     kind: "post",
     reasons,
     reporters: 1,
-    reportedAt: iso(NOW - DAY),
+    createdAt: iso(NOW - DAY),
     sameAsBefore: false,
     ...judgeText(text, model(scores), reasons),
     ...over,
@@ -126,13 +127,44 @@ describe("the AI's report table (ADR 0067)", () => {
   it("continued after a suspension ended (within 90 days, posted after it): a ban", () => {
     const ended = iso(NOW - 20 * DAY);
     const history = { ...clean, suspensions: 1, lastSuspensionEnd: ended };
-    expect(decideReport({ ...bullying, reportedAt: iso(NOW - DAY) }, history)).toMatchObject({
+    expect(decideReport({ ...bullying, createdAt: iso(NOW - DAY) }, history)).toMatchObject({
       rule: "R5-after-suspension",
       account: "ban",
     });
-    // Reported before the suspension ended: it was posted before; the normal ladder.
-    expect(decideReport({ ...bullying, reportedAt: iso(NOW - 30 * DAY) }, history)).toMatchObject({
+    // Written before the suspension ended, even if first reported after it: the normal ladder.
+    expect(decideReport({ ...bullying, createdAt: iso(NOW - 30 * DAY) }, history)).toMatchObject({
       rule: "R3-strike",
+    });
+    // When it was written is unknown: never R5.
+    expect(decideReport({ ...bullying, createdAt: null }, history)).toMatchObject({ rule: "R3-strike" });
+  });
+
+  it("an old comment first reported after the suspension ended: no ban", () => {
+    const history = { ...clean, suspensions: 1, lastSuspensionEnd: iso(NOW - 2 * DAY) };
+    expect(decideReport({ ...bullying, createdAt: iso(NOW - 21 * DAY) }, history)).not.toMatchObject({
+      account: "ban",
+    });
+  });
+
+  it("content made before the current suspension began: a strike only, never a longer suspension", () => {
+    const running = {
+      ...clean,
+      strikes30: 4,
+      warned30: true,
+      suspensions: 1,
+      lastSuspensionEnd: iso(NOW + 2 * DAY),
+      runningSuspensionStart: iso(NOW - DAY),
+    };
+    expect(decideReport({ ...bullying, createdAt: iso(NOW - 2 * DAY) }, running)).toMatchObject({
+      rule: "R12-during-suspension",
+      content: "remove",
+      account: "strike",
+    });
+    expect(decideReport({ ...bullying, createdAt: null }, running)).toMatchObject({ account: "strike" });
+    // Made during the suspension (it came back): the ladder goes on.
+    expect(decideReport({ ...bullying, createdAt: iso(NOW - 1000) }, running)).toMatchObject({
+      rule: "R4-suspended",
+      days: 30,
     });
   });
 
@@ -143,18 +175,19 @@ describe("the AI's report table (ADR 0067)", () => {
       warned30: true,
       suspensions: 1,
       lastSuspensionEnd: iso(NOW + 2 * DAY),
+      runningSuspensionStart: iso(NOW - DAY),
     };
-    expect(decideReport(bullying, running)).toMatchObject({
+    expect(decideReport({ ...bullying, createdAt: iso(NOW - 1000) }, running)).toMatchObject({
       rule: "R4-suspended",
       account: "suspension",
       days: 30,
     });
   });
 
-  it("4 bad comments from one evening, decided one after another: never a ban", () => {
+  it("5 bad comments from one evening, decided one after another: never a ban or a longer suspension", () => {
     let history: History = { ...clean };
     const outcomes: string[] = [];
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 5; i++) {
       const d = decideReport(bullying, history);
       outcomes.push(d.account);
       history = {
@@ -164,9 +197,10 @@ describe("the AI's report table (ADR 0067)", () => {
         suspensions: history.suspensions + (d.account === "suspension" ? 1 : 0),
         lastSuspensionEnd:
           d.account === "suspension" ? iso(NOW + (d.days ?? 0) * DAY) : history.lastSuspensionEnd,
+        runningSuspensionStart: d.account === "suspension" ? iso(NOW) : history.runningSuspensionStart,
       };
     }
-    expect(outcomes).toEqual(["strike", "strike", "warning", "suspension"]);
+    expect(outcomes).toEqual(["strike", "strike", "warning", "suspension", "strike"]);
     expect(outcomes).not.toContain("ban");
   });
 
@@ -194,19 +228,18 @@ describe("the AI's report table (ADR 0067)", () => {
     });
   });
 
-  it("a reported profile is never removed; the account still gets the step", () => {
+  it("a reported profile: the bio is cleared (the account is never removed) and the account gets the step", () => {
     expect(decideReport({ ...bullying, kind: "person" }, clean)).toMatchObject({
-      content: "keep",
+      content: "remove",
       account: "strike",
-      outcome: "strike",
     });
   });
 
-  it("the same unchanged thing is not punished twice", () => {
-    expect(decideReport({ ...bullying, sameAsBefore: true }, clean)).toMatchObject({
+  it("the same unchanged thing is not punished twice, but the earlier action stays", () => {
+    expect(decideReport({ ...bullying, kind: "person", sameAsBefore: true }, clean)).toMatchObject({
       rule: "R11-already-decided",
       account: "none",
-      content: "keep",
+      content: "remove",
     });
   });
 

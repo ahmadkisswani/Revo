@@ -50,3 +50,6 @@ CREATE INDEX idx_decisions_target ON decisions (kind, target_id);
 ALTER TABLE appeals ADD COLUMN decision_id TEXT;
 -- Set when the AI handed the appeal to the super admin (a person must look): A4-human, A5-human.
 ALTER TABLE appeals ADD COLUMN ai_rule TEXT;
+-- When the reported thing was made (from the API's lookup): "did it again after a suspension"
+-- must look at when it was written, not when it was first reported. NULL when unknown.
+ALTER TABLE reports ADD COLUMN target_created_at TEXT;

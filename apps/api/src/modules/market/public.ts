@@ -35,7 +35,7 @@ export function setAccountListingsHidden(env: Env, accountId: string, at: string
 /** A listing someone reports: its seller and title (null if there is none). */
 export async function listingForReportOf(env: Env, id: string) {
   const row = await listingForReport(env, id);
-  return row && { sellerId: row.seller_id, title: row.title };
+  return row && { sellerId: row.seller_id, title: row.title, createdAt: row.created_at };
 }
 
 /** Listings or market messages made per day since that day (YYYY-MM-DD), for the admin dashboard. */

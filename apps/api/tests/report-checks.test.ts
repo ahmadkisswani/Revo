@@ -199,6 +199,23 @@ describe("the AI answers appeals (ADR 0067)", () => {
   });
 });
 
+describe("a reported profile (ADR 0067)", () => {
+  it("clears the bio (the account stays), and the person sees their own text and why", async () => {
+    const owner = await person("Bio Owner");
+    const reporter = await person("Bio Reporter");
+    const admin = await person("Admin", "admin@test.revo");
+    const w = word();
+    expect((await owner.client.call("PATCH", "/people/me", { bio: `I hate ${w} people` })).status).toBe(200);
+    await arm(w, { hate: 0.9 });
+    await reporter.client.call("POST", "/reports", { kind: "person", targetId: owner.id, reason: "hate" });
+    expect(await decided(admin.client, owner.id)).toMatchObject({ rule: "R2-serious", content: "removed" });
+    const profile = (await reporter.client.call("GET", `/people/${owner.id}`)).body as { bio: string | null };
+    expect(profile.bio ?? "").toBe("");
+    const standing = (await owner.client.call("GET", "/people/me/standing")).body as MyStanding;
+    expect(standing.decisions[0]!.excerpt).toContain(`I hate ${w}`);
+  });
+});
+
 describe("appeals a person must answer (ADR 0067)", () => {
   it("a ban is not rejected by the AI alone: the super admin sees and answers it", async () => {
     const owner = await person("Banned Person");

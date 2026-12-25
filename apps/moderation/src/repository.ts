@@ -23,11 +23,13 @@ export async function insertReport(
     reason: string;
     note: string;
     snippet: string;
+    targetCreatedAt: string | null;
   },
 ) {
   await env.MODERATION_DB.prepare(
-    `INSERT INTO reports (id, reporter_id, kind, target_id, parent_id, owner_id, reason, note, snippet, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (reporter_id, kind, target_id) DO NOTHING`,
+    `INSERT INTO reports (id, reporter_id, kind, target_id, parent_id, owner_id, reason, note, snippet, created_at,
+       target_created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (reporter_id, kind, target_id) DO NOTHING`,
   )
     .bind(
       newId(),
@@ -40,6 +42,7 @@ export async function insertReport(
       r.note,
       r.snippet,
       nowIso(),
+      r.targetCreatedAt,
     )
     .run();
 }
@@ -83,6 +86,7 @@ export interface ReportCaseRow {
   snippet: string;
   reasons: string;
   first_at: string;
+  target_created_at: string | null;
   reporters: number;
 }
 
@@ -94,6 +98,7 @@ export function reportCaseRow(env: Env, kind: string, targetId: string, untruste
   return env.MODERATION_DB.prepare(
     `SELECT MAX(parent_id) AS parent_id, MAX(owner_id) AS owner_id, MAX(snippet) AS snippet,
             GROUP_CONCAT(DISTINCT reason) AS reasons, MIN(created_at) AS first_at,
+            MAX(target_created_at) AS target_created_at,
             (SELECT COUNT(DISTINCT reporter_id) FROM reports a WHERE a.kind = ?1 AND a.target_id = ?2
                AND a.reporter_id NOT IN (SELECT value FROM json_each(?3))) AS reporters
        FROM reports WHERE kind = ?1 AND target_id = ?2 AND status = 'open' HAVING COUNT(*) > 0`,
@@ -123,6 +128,7 @@ export interface HistoryRow {
   warned30: boolean;
   suspensions: number;
   last_until: string | null;
+  running_start: string | null;
   spam_items: number;
   spam_reporters: number;
 }
@@ -150,9 +156,10 @@ export async function historyRow(
       .bind(accountId, since),
     db
       .prepare(
-        "SELECT COUNT(*) AS n, MAX(until) AS last_until FROM actions WHERE account_id = ? AND kind = 'suspension'",
+        `SELECT COUNT(*) AS n, MAX(until) AS last_until, MAX(CASE WHEN until > ?2 THEN created_at END) AS running_start
+           FROM actions WHERE account_id = ?1 AND kind = 'suspension'`,
       )
-      .bind(accountId),
+      .bind(accountId, nowIso()),
     db
       .prepare(
         `WITH spam AS (
@@ -166,13 +173,14 @@ export async function historyRow(
       )
       .bind(accountId, since, exclude.kind, exclude.targetId, JSON.stringify(untrusted)),
   ]);
-  const s = suspensions!.results[0] as { n: number; last_until: string | null };
+  const s = suspensions!.results[0] as { n: number; last_until: string | null; running_start: string | null };
   const p = spam!.results[0] as { n: number; people: number };
   return {
     strikes30: (strikes!.results[0] as { n: number }).n,
     warned30: (warning!.results[0] as { n: number }).n > 0,
     suspensions: s.n,
     last_until: s.last_until,
+    running_start: s.running_start,
     spam_items: p.n,
     spam_reporters: p.people,
   };
@@ -354,15 +362,19 @@ export async function latestDecisions(env: Env, limit: number): Promise<Decision
   return results;
 }
 
-/** One person's own decisions, newest first (their standing page). */
-export async function decisionsOf(env: Env, ownerId: string, limit: number): Promise<DecisionRow[]> {
+/** One person's own decisions, newest first, with their own text that was acted on (their standing page). */
+export async function decisionsOf(
+  env: Env,
+  ownerId: string,
+  limit: number,
+): Promise<(DecisionRow & { excerpt: string | null })[]> {
   const { results } = await env.MODERATION_DB.prepare(
-    `SELECT ${DECISION_COLUMNS} FROM decisions d
+    `SELECT ${DECISION_COLUMNS}, s.excerpt FROM decisions d LEFT JOIN strikes s ON s.id = d.strike_id
       WHERE d.owner_id = ? AND d.outcome NOT IN ('no_action', 'referred')
       ORDER BY d.decided_at DESC, d.rowid DESC LIMIT ?`,
   )
     .bind(ownerId, limit)
-    .all<DecisionRow>();
+    .all<DecisionRow & { excerpt: string | null }>();
   return results;
 }
 
@@ -658,12 +670,16 @@ export async function decideAppealRow(env: Env, id: string, accept: boolean, by:
     .bind(id)
     .first<{ account_id: string; decision_id: string | null }>();
   if (!row) return null;
-  await env.MODERATION_DB.prepare(
-    "UPDATE appeals SET status = ?, decided_at = ?, decided_by = ? WHERE id = ?",
+  // Only while open: two clicks at once answer once.
+  const updated = await env.MODERATION_DB.prepare(
+    "UPDATE appeals SET status = ?, decided_at = ?, decided_by = ? WHERE id = ? AND status = 'open'",
   )
     .bind(accept ? "accepted" : "rejected", nowIso(), by, id)
     .run();
-  if (accept) await endSuspensionRows(env, row.account_id);
+  if ((updated.meta.changes ?? 0) === 0) return null;
+  // An appeal about one decision only reverses that decision (its strike and action), never
+  // other suspensions; an appeal about the suspension lifts it.
+  if (accept && row.decision_id === null) await endSuspensionRows(env, row.account_id);
   return { accountId: row.account_id, decisionId: row.decision_id };
 }
 

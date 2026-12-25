@@ -41,6 +41,7 @@ async function report(
   reason = "harassment",
   reporter = `r${++n}`,
   kind: "post" | "listing" | "person" = "post",
+  targetCreatedAt: string | null = null,
 ) {
   await addReport(env, {
     reporterId: reporter,
@@ -50,6 +51,7 @@ async function report(
     ownerId: "owner",
     snippet: body,
     reason,
+    targetCreatedAt,
   });
 }
 
@@ -106,16 +108,22 @@ describe("the AI decides reports (ADR 0067)", () => {
     expect(accounts.slice(0, 4)).toEqual(["strike", "strike", "warning", "suspension"]);
   });
 
-  it("continued after a suspension ended: a ban (only for things reported after it ended)", async () => {
+  it("continued after a suspension ended: a ban, only for things written after it ended", async () => {
     model.flag("BULLY", { harassment: 0.92 });
-    const ended = new Date(Date.now() - 10 * DAY).toISOString();
+    const ago = (days: number) => new Date(Date.now() - days * DAY).toISOString();
     d1.sqlite
       .prepare(
         "INSERT INTO actions (id, account_id, kind, until, created_at) VALUES ('a0', 'owner', 'suspension', ?, ?)",
       )
-      .run(ended, ended);
-    await report("p1", "BULLY");
-    expect(await decide("p1")).toMatchObject({ rule: "R5-after-suspension", account: "ban" });
+      .run(ago(10), ago(13));
+    // Written weeks ago, first reported now: no ban.
+    await report("old", "BULLY old", "harassment", "r", "post", ago(30));
+    expect(await decide("old")).toMatchObject({ rule: "R3-strike" });
+    // Unknown time: no ban.
+    await report("unknown", "BULLY unknown");
+    expect(await decide("unknown")).toMatchObject({ rule: "R3-strike" });
+    await report("new", "BULLY new", "harassment", "r", "post", ago(1));
+    expect(await decide("new")).toMatchObject({ rule: "R5-after-suspension", account: "ban" });
   });
 
   it("a sure threat suspends at once; child abuse bans at once", async () => {
@@ -214,6 +222,7 @@ describe("the AI decides reports (ADR 0067)", () => {
     expect(await decide("owner", OLD, "person")).toMatchObject({
       rule: "R11-already-decided",
       account: "none",
+      content: "remove",
     });
     expect(strikes()).toBe(1);
   });
@@ -347,5 +356,33 @@ describe("the super admin's emergency undo (ADR 0067)", () => {
     const log = (await decisionLog(env)).decisions;
     expect(log[0]).toMatchObject({ source: "undo", outcome: "undone", content: "restored", by: "boss" });
     expect(log[1]).toMatchObject({ undone: true, canUndo: false });
+  });
+});
+
+describe("the super admin answering one strike's appeal", () => {
+  it("doesn't lift an unrelated suspension, and can't answer twice", async () => {
+    model.flag("BULLY", { harassment: 0.92 });
+    await report("t1", "BULLY");
+    await decide("t1");
+    const [strike] = (await standing(env, "owner")).decisions;
+    await suspend(env, "owner", 7, "boss");
+    expect(await addAppeal(env, "owner", "This one was banter, please look", strike!.id)).toBe("ok");
+    const [open] = await humanAppeals(env); // against the super admin's own suspension: theirs
+    expect(await decideAppeal(env, open!.id, true, "boss")).toMatchObject({ accountId: "owner" });
+    expect(strikes()).toBe(0);
+    expect(suspendedUntil()).not.toBeNull();
+    expect(await decideAppeal(env, open!.id, true, "boss")).toBeNull();
+  });
+});
+
+describe("my standing", () => {
+  it("shows my own text that was acted on (short, no label), never who reported", async () => {
+    model.flag("BULLY", { harassment: 0.92 });
+    await report("t1", `you are a BULLY ${"x".repeat(200)}`, "harassment", "reporter-77");
+    await decide("t1");
+    const me = await standing(env, "owner");
+    expect(me.decisions[0]!.excerpt!.startsWith("you are a BULLY")).toBe(true);
+    expect(me.decisions[0]!.excerpt!.length).toBeLessThanOrEqual(121);
+    expect(JSON.stringify(me)).not.toContain("reporter-77");
   });
 });

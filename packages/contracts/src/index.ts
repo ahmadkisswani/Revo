@@ -1327,6 +1327,8 @@ export interface MyStanding {
     undone: boolean;
     /** The person can ask for a review of this one. */
     canAppeal: boolean;
+    /** My own text that was acted on (cut to ~120 characters); null for photos. Never who reported. */
+    excerpt: string | null;
   }[];
   /** Strikes in the last 30 days. */
   strikes30: number;

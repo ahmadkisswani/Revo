@@ -44,6 +44,11 @@ export function MyStanding() {
               <span className="decision__time">{date(d.decidedAt)}</span>
             </p>
             <p className="decision__rule">{t(`decision.rule.${d.rule}` as MessageKey)}</p>
+            {d.excerpt && (
+              <blockquote className="standing__excerpt" dir="auto">
+                {d.excerpt}
+              </blockquote>
+            )}
             {d.category && (
               <p className="queue__meta">{t(`decision.category.${d.category}` as MessageKey)}</p>
             )}

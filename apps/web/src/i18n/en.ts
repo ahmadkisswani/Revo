@@ -1043,7 +1043,8 @@ export const en = {
   "decision.rule.R3-strike": "Removed, with a strike.",
   "decision.rule.R3-warning": "Third strike in 30 days: removed, with a warning.",
   "decision.rule.R4-suspended": "Another strike after a warning: removed and suspended.",
-  "decision.rule.R11-already-decided": "Already decided, and nothing changed since. Nothing more is done.",
+  "decision.rule.R11-already-decided":
+    "Already decided, and nothing changed since: it stays down, with no new strike.",
   "decision.rule.A0-nothing": "There was nothing running to lift.",
   "decision.rule.A4-human": "A photo or spam decision: a person will look at it.",
   "decision.rule.A5-human": "A long suspension or a ban: a person looks before it is rejected.",
@@ -1066,6 +1067,8 @@ export const en = {
   "standing.note":
     "Strikes count for 30 days. You never see who reported something, and they never see what was decided.",
   "appeal.wait": "You can ask again 24 hours after the last answer.",
+  "decision.rule.R12-during-suspension":
+    "Made before the current suspension began: a strike only, no longer suspension.",
 } as const;
 
 export type MessageKey = keyof typeof en;
