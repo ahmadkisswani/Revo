@@ -376,7 +376,7 @@ export const deletePasskeyRow = async (env: Env, id: string, accountId: string) 
 export async function saveDeletionRequest(env: Env, id: string, deleteAfter: string, now: string) {
   const db = env.AUTH_DB;
   await db.batch([
-    db.prepare("UPDATE accounts SET delete_after = ? WHERE id = ?").bind(deleteAfter, id),
+    db.prepare("UPDATE accounts SET delete_after = ?, purge_attempts = 0 WHERE id = ?").bind(deleteAfter, id),
     db
       .prepare("UPDATE sessions SET revoked_at = ? WHERE account_id = ? AND revoked_at IS NULL")
       .bind(now, id),
@@ -392,16 +392,20 @@ export const clearDeletionRow = async (env: Env, id: string) =>
     .bind(id)
     .first()) !== null;
 
-/** Accounts whose wait ended by `now` (or `force`), oldest first. */
+/** Accounts whose wait ended by `now` (or `force`): fewest failed purges first, then oldest. */
 export const dueAccountIds = (env: Env, now: string, force: string | null, limit: number) =>
   env.AUTH_DB.prepare(
     `SELECT id FROM accounts
       WHERE delete_after IS NOT NULL AND (delete_after <= ?1 OR id = ?2)
-      ORDER BY delete_after LIMIT ?3`,
+      ORDER BY purge_attempts, delete_after LIMIT ?3`,
   )
     .bind(now, force, limit)
     .all<{ id: string }>()
     .then((r) => r.results.map((row) => row.id));
+
+/** One more failed purge for this account; it moves behind the accounts that failed less. */
+export const recordPurgeFailure = (env: Env, id: string) =>
+  env.AUTH_DB.prepare("UPDATE accounts SET purge_attempts = purge_attempts + 1 WHERE id = ?").bind(id).run();
 
 /** Deletes the account and everything of it in the auth database, in one batch. */
 export async function deleteAccountRows(env: Env, id: string) {

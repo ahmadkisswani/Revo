@@ -50,13 +50,18 @@ export function wholeWordForms(word: string): string[] {
   return [...WHOLE_WORD_PREFIXES.bare, ...WHOLE_WORD_PREFIXES.withThe].map((prefix) => prefix + folded);
 }
 
-/** A topic's words in matching form, built once: words anywhere, whole words in every form. */
-const TOPIC_MATCHERS = EXPLORE_TOPICS.filter((topic) => topic.id !== ALL_TOPIC).map((topic: TopicRule) => ({
-  id: topic.id,
-  tags: new Set(topic.tags),
-  words: topic.words.map(normalizeText),
-  wholeWords: topic.wholeWords.flatMap(wholeWordForms).map((word) => ` ${word} `),
-}));
+/**
+ * A topic's words in matching form, built once: words anywhere, whole words in every form. The
+ * TOPICS_VERSION guard test hashes these.
+ */
+export const TOPIC_MATCHERS = EXPLORE_TOPICS.filter((topic) => topic.id !== ALL_TOPIC).map(
+  (topic: TopicRule) => ({
+    id: topic.id,
+    tags: new Set(topic.tags),
+    words: topic.words.map(normalizeText),
+    wholeWords: topic.wholeWords.flatMap(wholeWordForms).map((word) => ` ${word} `),
+  }),
+);
 
 /** What is saved with a post for Explore (posts.topic_ids and posts.topics_version). */
 export interface PostTopics {
@@ -90,19 +95,27 @@ export const TOPIC_REFILL = { batch: 50, maxBatches: 20 } as const;
 /**
  * Gives topics to posts that have none yet (made before ADR 0060) or got them from older rules
  * (TOPICS_VERSION was raised), newest first, in small batches (TOPIC_REFILL) until `budgetMs`
- * is used up, the batch cap is reached or none are left. Meant for the 5-minute cron; until a
- * post is done it still matches by its tags. It never writes over topics an edit saved meanwhile.
- * Returns how many posts it did.
+ * is used up, the batch cap is reached or none are left. Only posts Explore can still show are
+ * done (the last `fallbackWindowDays`): nothing else reads topic_ids (ADR 0060). Meant for the
+ * 5-minute cron; until a post is done it still matches by its tags. It never writes over topics
+ * an edit saved meanwhile, nor onto a deleted post. Returns how many posts it did.
  */
 export async function refillPostTopics(
   env: Env,
   budgetMs: number,
-  { batch, maxBatches }: { batch: number; maxBatches: number } = TOPIC_REFILL,
+  {
+    batch = TOPIC_REFILL.batch,
+    maxBatches = TOPIC_REFILL.maxBatches,
+    now = new Date(),
+  }: { batch?: number; maxBatches?: number; /** For tests. */ now?: Date } = {},
 ): Promise<number> {
   const until = Date.now() + budgetMs;
+  const since = new Date(now.getTime() - EXPLORE_RULE.fallbackWindowDays * 86_400_000).toISOString();
+  // Versions are 1, 2, 3, ...: the older ones are every number below TOPICS_VERSION.
+  const olderVersions = Array.from({ length: TOPICS_VERSION - 1 }, (_, i) => i + 1);
   let done = 0;
   for (let round = 0; round < maxBatches && Date.now() < until; round++) {
-    const rows = await postsWithOldTopics(env, TOPICS_VERSION, batch);
+    const rows = await postsWithOldTopics(env, { olderVersions, since, limit: batch });
     if (rows.length === 0) break;
     await saveTopics(
       env,

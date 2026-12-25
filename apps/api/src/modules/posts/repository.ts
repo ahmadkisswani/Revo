@@ -100,28 +100,35 @@ export async function exploreRows(env: Env, args: ExploreQueryArgs): Promise<Exp
 }
 
 /**
- * Live posts with no topics saved (newest first), then ones with topics from rules older than
- * `version`. Two index searches on idx_posts_topics_todo, so when nothing waits it reads nothing.
+ * Live posts made since `since` with no topics saved (newest first), then ones with topics from
+ * one of `olderVersions`. Each half seeks idx_posts_topics_todo by version and by
+ * created_at >= since, so posts older than `since` are never read and when nothing waits it reads
+ * nothing. The older versions come as one JSON list (one bound value).
  */
-export async function postsWithOldTopics(env: Env, version: number, limit: number) {
+export async function postsWithOldTopics(
+  env: Env,
+  query: { olderVersions: number[]; since: string; limit: number },
+) {
   const { results } = await env.POSTS_DB.prepare(
     `SELECT * FROM (SELECT id, body, car_title FROM posts
-                     WHERE deleted_at IS NULL AND topics_version IS NULL
+                     WHERE deleted_at IS NULL AND topics_version IS NULL AND created_at >= ?3
                      ORDER BY created_at DESC LIMIT ?1)
      UNION ALL
      SELECT * FROM (SELECT id, body, car_title FROM posts
-                     WHERE deleted_at IS NULL AND topics_version < ?2
+                     WHERE deleted_at IS NULL AND created_at >= ?3
+                       AND topics_version IN (SELECT value FROM json_each(?2))
                      ORDER BY topics_version, created_at DESC LIMIT ?1)
      LIMIT ?1`,
   )
-    .bind(limit, version)
+    .bind(query.limit, JSON.stringify(query.olderVersions), query.since)
     .all<{ id: string; body: string | null; car_title: string | null }>();
   return results;
 }
 
 /**
  * Saves topics in one batch. A row that already has topics from these rules or newer ones (an
- * edit saved meanwhile) is left alone.
+ * edit saved meanwhile) is left alone, and so is a deleted one (an account erased meanwhile:
+ * its topics stay cleared with its text).
  */
 export async function saveTopics(
   env: Env,
@@ -133,7 +140,7 @@ export async function saveTopics(
       db
         .prepare(
           `UPDATE posts SET topic_ids = ?, topics_version = ?
-            WHERE id = ? AND (topics_version IS NULL OR topics_version < ?)`,
+            WHERE id = ? AND deleted_at IS NULL AND (topics_version IS NULL OR topics_version < ?)`,
         )
         .bind(row.topicIds, row.version, row.id, row.version),
     ),
