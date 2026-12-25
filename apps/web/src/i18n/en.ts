@@ -986,7 +986,7 @@ export const en = {
   "error.content.next.suspended": "Your account is now suspended.",
   "error.content.blocked.self-harm":
     "We didn't post this because it could hurt someone. If you are going through a hard time, you are not alone: talk to someone you trust. In an emergency in Jordan, call 911.",
-  "error.content.next.suspendedUntil": "Your account is suspended until {date}.",
+  "error.content.next.suspendedUntil": "Your account is now suspended until {date}.",
   "error.content.next.banned": "Your account is now closed for breaking Revo's rules again.",
   "error.content.next.appeal":
     "If you think this is a mistake, tap “Ask for a review” on the banner at the top.",
