@@ -1110,6 +1110,7 @@ export const en = {
   "links.since": "Your choice was saved on {date}.",
   "comments.deleteSure": "Delete this comment?",
   "posts.deleteSure": "Delete this post? This can't be undone.",
+  "comments.more": "More options for {name}'s comment",
 } as const;
 
 export type MessageKey = keyof typeof en;

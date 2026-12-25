@@ -1078,4 +1078,5 @@ export const ar: Record<MessageKey, string> = {
   "links.since": "حُفظ اختيارك في {date}.",
   "comments.deleteSure": "حذف هذا التعليق؟",
   "posts.deleteSure": "حذف هذا المنشور؟ لا يمكن التراجع عن ذلك.",
+  "comments.more": "خيارات أخرى لتعليق {name}",
 };

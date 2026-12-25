@@ -189,7 +189,7 @@ function CommentItem({ comment, postId, canPin, question, onReply }: { comment: 
           {/* Less common actions in the "⋯" menu: edit, pin, report, delete (asks first). */}
           <span className="comment__more">
             <MoreMenu
-              label={t("profile.more")}
+              label={t("comments.more").replace("{name}", comment.author.name)}
               items={[
                 ...(comment.canEdit && !editing
                   ? [{ label: t("comments.edit"), onSelect: () => setEditing(true) }]

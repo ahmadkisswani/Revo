@@ -306,10 +306,16 @@ a.avatar {
 .comment__more {
   margin-inline-start: auto;
 }
+/* A 44×44 tap area (the dots stay small). */
 .comment__more .icon-button {
-  width: 36px;
-  height: 32px;
+  width: 44px;
+  height: 44px;
+  margin-block: -6px;
   color: var(--muted);
+}
+/* Room under the last comment, so its Like / Reply row is never under the comment box. */
+.comments > .comment-list {
+  padding-bottom: var(--space-7);
 }
 .comment__actions button {
   padding: 4px 0;
