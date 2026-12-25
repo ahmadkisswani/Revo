@@ -91,9 +91,13 @@ input::placeholder {
 .tabbar__link {
   color: var(--muted);
 }
+/* The current tab: orange words in the readable orange (--signal-ink), the icon in signal. */
 .tabbar__link[aria-current="page"] {
-  color: var(--signal);
+  color: var(--signal-ink);
   box-shadow: none;
+}
+.tabbar__link[aria-current="page"] .tabbar__icon {
+  color: var(--signal);
 }
 
 /* Cards: raised, rounded, a hairline edge. */
@@ -135,7 +139,7 @@ input::placeholder {
 }
 .avatar {
   background: var(--paper-high);
-  color: var(--signal);
+  color: var(--signal-ink);
 }
 .stripe {
   background: linear-gradient(to right, var(--signal) 0 70%, transparent 70% 74%, var(--signal) 74% 100%);

@@ -36,35 +36,47 @@ action.
   17 → 18, 20/24 → 22, 10 → 8, 14/18/20/24/28 px corners → 12 or 16). Orange badges now use dark
   text (`--on-signal`, as ADR 0065 planned). The QR screen is flat orange (no gradient). Hover washes
   that were black on a dark page (invisible) are `--tint`.
-- **A guard**: `styles/tokens.test.ts` (a web unit test, no new dependency) fails if any style file
-  other than tokens.css has a hex colour, `rgb()`/`hsl()`, a named colour, a px/rem text size or a px
-  corner size. We chose a vitest test over stylelint: same result, no new packages, runs in the web
-  tests that CI already runs.
+- **A guard**: `styles/tokens.test.ts` (web unit tests, no new dependency). In style files other
+  than tokens.css it fails on hex colours, colour functions (`rgb()`, `hsl()`, `hwb()`, `lab()`,
+  `lch()`, `oklab()`, `oklch()`, `color()`), any CSS colour name, text sizes that are not a
+  `--text-*` token, px/rem/em sizes in the `font` shorthand and px/rem/em corner sizes. In code
+  (`.ts`/`.tsx` under `apps/web/src`, not tests) it fails on colour literals; code reads a token with
+  `lib/tokens.ts` (`tokenValue("--signal")`, used by the QR card drawing and the browser bar colour)
+  or uses a class. Only `GoogleLogo.tsx` keeps colours (Google's brand rules). We chose a vitest test
+  over stylelint: same result, no new packages, runs in the web tests that CI already runs.
+- **Contrast is tested**: `styles/contrast.test.ts` reads tokens.css and checks both themes: text
+  tokens on every surface 4.5:1, orange icons 3:1. Orange _words_ (hashtags, the current tab's name,
+  the current desktop menu item, avatar initials) use `--signal-ink`; `--signal` is for fills, bars
+  and icons. In the light theme the orange is a little deeper (`#ef4a10`, `--signal-ink` `#b23b0a`)
+  so it passes on light grey.
 - **Solid tab bar on phones**: full width, `--bar` background with a top hairline, icon + short
   name under it, the current tab orange with a short bar on top. No blur anywhere except the
   backdrops of full-screen sheets (message actions, peek). The landing top bar is solid too.
-- **The tab bar hides on form screens and in conversations** (`layouts/tabs.ts`): any path ending in
-  `/new` or `/edit` (new post, new listing, add car, new/edit group), edit profile, about you, and
-  chats. The computer side menu stays.
+- **The tab bar hides on form screens and in conversations** (`layouts/tabs.ts`): new post, new
+  listing, add car, new group, edit group, edit profile, about you, and chats. They are listed one by
+  one, so a page like `/tags/new` keeps its tab bar. The computer side menu stays.
 - **Light theme**: the same token names with light values (`:root[data-theme="light"]`). Dark stays
   the default (it is Revo's look). Settings → Appearance: Dark / Light / Same as my phone. The choice
   is a screen preference kept on the device (`revo.theme`, like the language), set by
   `lib/theme.ts`. Only the signed-in app follows it; the landing and sign-in pages stay dark (they
-  sit on night photos).
+  sit on night photos). `main.tsx` sets the theme before the first screen on app pages, so there is
+  no dark flash while the session loads (inline scripts are blocked by the page rule). Other open
+  tabs follow a change (`storage` event).
 - **One empty state**: `components/EmptyState.tsx` (orange icon in a round badge, title, a line, at
   most one action), used on Saved, Questions and Groups. The `.empty` style is shared with Garage,
   Market, Inbox and Alerts, which now look the same (centred).
 
 ## Results
 
-|                                | before                      | after                            |
-| ------------------------------ | --------------------------- | -------------------------------- |
-| text sizes in style files      | 23                          | 8 (+4 landing headline sizes)    |
-| corner sizes                   | 15                          | 4                                |
-| hex colours outside tokens.css | 68                          | 0 (test-enforced)                |
-| `rgb()/rgba()` outside tokens  | 42                          | 0 (test-enforced)                |
-| `backdrop-filter`              | 4                           | 2 (sheet backdrops only)         |
-| tab bar                        | glass, icons only, on forms | solid, labelled, hidden on forms |
+|                                | before                      | after                               |
+| ------------------------------ | --------------------------- | ----------------------------------- |
+| text sizes in style files      | 23                          | 8 (+4 landing headline sizes)       |
+| corner sizes                   | 15                          | 4                                   |
+| hex colours outside tokens.css | 68                          | 0 (test-enforced)                   |
+| `rgb()/rgba()` outside tokens  | 42                          | 0 (test-enforced)                   |
+| colours in .ts/.tsx code       | 17 hex + 1 rgb()            | 4 (Google logo only, test-enforced) |
+| `backdrop-filter`              | 4                           | 2 (sheet backdrops only)            |
+| tab bar                        | glass, icons only, on forms | solid, labelled, hidden on forms    |
 
 ## Consequences
 

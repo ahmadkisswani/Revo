@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { applyTheme, readTheme, saveTheme, resolveTheme } from "./theme";
+import { renderHook, act } from "@testing-library/react";
+import { applyStartTheme, applyTheme, readTheme, saveTheme, resolveTheme, useThemeChoice } from "./theme";
 
 function mockDevice(light: boolean) {
   vi.stubGlobal(
@@ -49,5 +50,25 @@ describe("theme", () => {
     expect(document.documentElement.dataset.theme).toBe("light");
     applyTheme("dark");
     expect(document.documentElement.dataset.theme).toBeUndefined();
+  });
+
+  it("starts light on app pages before the first screen, never on the landing or sign-in", () => {
+    localStorage.setItem("revo.theme", "light");
+    applyStartTheme("/");
+    expect(document.documentElement.dataset.theme).toBeUndefined();
+    applyStartTheme("/sign-in");
+    expect(document.documentElement.dataset.theme).toBeUndefined();
+    applyStartTheme("/home");
+    expect(document.documentElement.dataset.theme).toBe("light");
+  });
+
+  it("follows a change made in another tab", () => {
+    const { result } = renderHook(() => useThemeChoice());
+    expect(result.current[0]).toBe("dark");
+    act(() => {
+      localStorage.setItem("revo.theme", "light");
+      window.dispatchEvent(new StorageEvent("storage", { key: "revo.theme" }));
+    });
+    expect(result.current[0]).toBe("light");
   });
 });

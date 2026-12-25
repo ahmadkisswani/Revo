@@ -156,7 +156,7 @@ a.post__action:hover {
 .comment-form {
   position: sticky;
   bottom: var(--tabbar-space);
-  padding-block: var(--space-3);
+  padding-block: var(--space-2);
   background: var(--paper);
 }
 .post-composer__text {
@@ -2248,7 +2248,9 @@ img.msg__media {
 }
 
 /* Photo viewer: full screen, close with ✕, swipe down, Escape or back. */
+/* The photo viewer's black fades as the photo is dragged away (--viewer-fade, PhotoViewer.tsx). */
 .viewer {
+  background-color: color-mix(in srgb, var(--photo-bg) calc(var(--viewer-fade, 1) * 100%), transparent);
   position: fixed;
   inset: 0;
   z-index: 120;
@@ -2297,7 +2299,7 @@ button.msg__media:focus-visible {
 
 /* Hashtags (ADR 0038): tags in posts read as links; Trending is a scrolling row of tag cards. */
 .tag-link {
-  color: var(--signal);
+  color: var(--signal-ink);
   font-weight: 600;
   text-decoration: none;
 }

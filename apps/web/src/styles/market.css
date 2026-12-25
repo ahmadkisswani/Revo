@@ -446,7 +446,7 @@
   height: 48px;
   border-radius: var(--radius-pill);
   background: var(--ink);
-  color: var(--signal);
+  color: var(--signal-ink);
   font-weight: 800;
   font-size: var(--text-xl);
 }

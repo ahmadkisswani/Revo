@@ -1,4 +1,5 @@
 import { useLayoutEffect, useSyncExternalStore } from "react";
+import { tokenValue } from "./tokens";
 
 /**
  * Light or dark look (ADR 0072). Dark is Revo's own look and the default; "device" follows the
@@ -10,8 +11,8 @@ export const THEMES: ThemeChoice[] = ["dark", "light", "device"];
 
 const KEY = "revo.theme";
 const LIGHT_QUERY = "(prefers-color-scheme: light)";
-// The browser's top bar matches the page: --paper in each theme.
-const BAR_COLOUR = { dark: "#0e0f11", light: "#f2f0ec" } as const;
+/** Pages outside the signed-in app: they stay dark (they sit on night photos). */
+const OUTSIDE_APP = /^\/(sign-in|sign-up|forgot-password|verify-email)?\/?$/;
 
 const listeners = new Set<() => void>();
 
@@ -42,7 +43,25 @@ export function applyTheme(theme: "dark" | "light") {
   const root = document.documentElement;
   if (theme === "light") root.dataset.theme = "light";
   else delete root.dataset.theme;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", BAR_COLOUR[theme]);
+  // The browser's top bar matches the page: --paper, read from the tokens.
+  const paper = tokenValue("--paper");
+  if (paper) document.querySelector('meta[name="theme-color"]')?.setAttribute("content", paper);
+}
+
+/**
+ * Called once in main.tsx before the first screen, so a light-theme user never sees a dark flash
+ * while the session loads. Only app pages; the landing and sign-in pages stay dark.
+ */
+export function applyStartTheme(pathname: string) {
+  if (OUTSIDE_APP.test(pathname)) return;
+  applyTheme(resolveTheme(readTheme()));
+}
+
+// Another open tab changed the choice: follow it.
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (event) => {
+    if (event.key === KEY) listeners.forEach((listener) => listener());
+  });
 }
 
 function subscribe(listener: () => void) {

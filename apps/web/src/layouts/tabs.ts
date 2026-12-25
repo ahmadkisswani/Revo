@@ -1,9 +1,15 @@
 /**
  * Where the phone tab bar is hidden (ADR 0072): inside a conversation (the message box gets the
- * whole bottom) and on form screens (new post, new listing, add car, new or edit group, edit
- * profile), so the form gets the whole screen and nothing covers its buttons.
+ * whole bottom) and on the form screens: new post, new listing, add car, new or edit group, edit
+ * profile. They are listed one by one, so a page like /tags/new keeps its tab bar. The form gets
+ * the whole screen and nothing covers its buttons.
  */
-const NO_TABS = [/^\/(chats|inbox)\/[^/]+$/, /\/new$/, /\/edit$/, /^\/settings\/(profile|about)$/];
+const NO_TABS = [
+  /^\/(chats|inbox)\/[^/]+$/,
+  /^\/(post|market|garage|groups)\/new$/,
+  /^\/groups\/[^/]+\/edit$/,
+  /^\/settings\/(profile|about)$/,
+];
 
 export function showsTabs(pathname: string): boolean {
   const path = pathname.replace(/\/+$/, "") || "/";

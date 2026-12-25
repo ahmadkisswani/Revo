@@ -2,10 +2,18 @@ import { describe, expect, it } from "vitest";
 import { showsTabs } from "./tabs";
 
 describe("showsTabs", () => {
-  it.each(["/home", "/market", "/market/abc", "/inbox", "/me", "/settings", "/posts/1", "/groups/g1"])(
-    "shows the tab bar on %s",
-    (path) => expect(showsTabs(path)).toBe(true),
-  );
+  it.each([
+    "/home",
+    "/market",
+    "/market/abc",
+    "/inbox",
+    "/me",
+    "/settings",
+    "/posts/1",
+    "/groups/g1",
+    "/tags/new",
+    "/tags/edit",
+  ])("shows the tab bar on %s", (path) => expect(showsTabs(path)).toBe(true));
   it.each([
     "/post/new",
     "/market/new",

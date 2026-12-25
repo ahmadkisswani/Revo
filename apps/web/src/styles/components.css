@@ -731,7 +731,7 @@ body::before {
     line-height: var(--leading-tight);
   }
   .shell .tabbar__link[aria-current="page"] {
-    color: var(--signal);
+    color: var(--signal-ink);
     font-weight: 800;
   }
   .shell .tabbar__link[aria-current="page"]::before {
@@ -843,6 +843,12 @@ body::before {
 .qr__hint {
   color: var(--fixed-grey);
   font-size: var(--text-m);
+}
+.qr__code rect {
+  fill: var(--fixed-white);
+}
+.qr__code path {
+  fill: var(--fixed-black);
 }
 .qr__code {
   width: 100%;

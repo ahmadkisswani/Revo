@@ -137,9 +137,13 @@
   --muted: #5f636b;
   --line: #dcd8d1;
   --line-strong: #b4b0a8;
-  --signal-hover: #f04a0f;
-  /* Orange text on white needs to be darker to be readable (5.2:1). */
-  --signal-ink: #c2410c;
+  /* A slightly deeper orange on light pages, so orange icons reach 3:1 on --paper (3.3:1);
+     dark text on it is still 5.2:1. contrast.test.ts checks every pair. */
+  --signal: #ef4a10;
+  --signal-hover: #d9420c;
+  --signal-ring: rgb(239 74 16 / 0.25);
+  /* Orange words: darker, 4.7:1 or more on every light surface. */
+  --signal-ink: #b23b0a;
   --danger: #c0352b;
   --danger-strong: #c0352b;
   --danger-soft: rgb(192 53 43 / 0.1);
