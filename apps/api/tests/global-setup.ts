@@ -32,6 +32,28 @@ const FAKE_GIFS: Record<string, { id: string; rating: string; title: string; ima
     images: { fixed_width: { width: "200", height: "200" } },
   },
 };
+/**
+ * What the fake moderation model flags, and how sure it is (0–1), like OpenAI's answer.
+ * TESTHARASS is flagged but below the posting threshold (ADR 0066): it can be posted, and only
+ * matters once reported (ADR 0046). TESTVIOLENT is plain violence (a crash): never blocked.
+ */
+const FAKE_MODERATION_MARKERS: [word: string, flag: string, score: number][] = [
+  ["TESTHARASS", "harassment", 0.6],
+  ["TESTVIOLENT", "violence", 0.9],
+  ["TESTBULLY", "harassment", 0.95],
+  ["TESTTHREAT", "harassment/threatening", 0.9],
+  ["TESTTHREAT", "harassment", 0.85],
+  ["TESTTHREAT", "violence", 0.85],
+  ["TESTSELFHARM", "self-harm/instructions", 0.9],
+  ["TESTHATE", "hate", 0.9],
+  // A threat the model isn't sure of: blocked, a normal strike (not a suspension).
+  ["TESTTHREATMID", "harassment/threatening", 0.6],
+  // Too low alone; enough when the word list also saw a threat-like phrase ("بقتلك").
+  ["TESTTHREATLOW", "harassment/threatening", 0.35],
+];
+/** The fake answers this one after 4 s: longer than the text check waits (2.5 s). */
+const FAKE_MODERATION_SLOW = "TESTSLOW";
+
 function startFakeGiphy(): Promise<void> {
   giphy = createServer((req, res) => {
     const url = new URL(req.url ?? "/", "http://x");
@@ -54,13 +76,25 @@ function startFakeGiphy(): Promise<void> {
       let raw = "";
       req.on("data", (chunk) => (raw += chunk));
       req.on("end", () => {
-        const input = (JSON.parse(raw || "{}") as { input?: { type: string; text?: string }[] }).input ?? [];
-        const text = input.map((i) => i.text ?? "").join(" ");
-        const categories: Record<string, boolean> = {
-          harassment: text.includes("TESTHARASS"),
-          violence: text.includes("TESTVIOLENT"),
-        };
-        send(200, { results: [{ flagged: Object.values(categories).some(Boolean), categories }] });
+        // A list of strings: one answer each. A list of parts (text and photo): one answer.
+        const input =
+          (JSON.parse(raw || "{}") as { input?: (string | { type: string; text?: string })[] }).input ?? [];
+        const texts =
+          input.length > 0 && input.every((i) => typeof i === "string")
+            ? (input as string[])
+            : [input.map((i) => (typeof i === "string" ? i : (i.text ?? ""))).join(" ")];
+        const results = texts.map((text) => {
+          const categories: Record<string, boolean> = {};
+          const category_scores: Record<string, number> = {};
+          for (const [word, flag, score] of FAKE_MODERATION_MARKERS) {
+            if (!new RegExp(`${word}(?![A-Z])`).test(text)) continue;
+            categories[flag] = true;
+            category_scores[flag] = Math.max(category_scores[flag] ?? 0, score);
+          }
+          return { flagged: Object.values(categories).some(Boolean), categories, category_scores };
+        });
+        const delay = texts.some((text) => text.includes(FAKE_MODERATION_SLOW)) ? 4_000 : 0;
+        setTimeout(() => send(200, { results }), delay);
       });
       return;
     }

@@ -114,8 +114,16 @@ export const SEARCH_MAX_CHARS = 100;
 
 // ---------------------------------------------------------------- moderation (ADR 0016)
 
-/** Why something was not published: bad words, or what the AI found. */
-export type ModerationCategory = "words" | "hate" | "sexual" | "child" | "violence";
+/**
+ * Why something was not published: bad words, or what the AI found. Bullying ("harassment"),
+ * threats and self-harm instructions are checked before posting too (ADR 0066).
+ */
+export type ModerationCategory =
+  "words" | "hate" | "sexual" | "child" | "violence" | "harassment" | "threat" | "self-harm";
+
+/** Where the text or photo was going to be published; kept on the strike (ADR 0066). */
+export type ModerationPlace =
+  "post" | "comment" | "message" | "group" | "listing" | "person" | "car" | "note";
 
 /** What happened to the account: just blocked, a warning, or a suspension. */
 export type ModerationAction = "blocked" | "warning" | "suspended";

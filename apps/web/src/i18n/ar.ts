@@ -947,5 +947,23 @@ export const ar: Record<MessageKey, string> = {
   "explore.open.few": "افتح المنشور، {n} إعجابات",
   "explore.open.many": "افتح المنشور، {n} إعجابًا",
   "explore.open.other": "افتح المنشور، {n} إعجاب",
+
+  // سبب عدم النشر، ثم ما حدث للحساب (ADR 0066).
+  "error.content.reason.words": "لا يمكن نشر هذا: إنه يخالف قواعد Revo. فيه كلمات مسيئة.",
+  "error.content.reason.hate": "لا يمكن نشر هذا: إنه يخالف قواعد Revo. يبدو أنه خطاب كراهية ضد أشخاص.",
+  "error.content.reason.sexual": "لا يمكن نشر هذا: إنه يخالف قواعد Revo. يبدو أنه محتوى جنسي.",
+  "error.content.reason.child": "لا يمكن نشر هذا: إنه يخالف قواعد Revo. يبدو أنه محتوى يؤذي الأطفال.",
+  "error.content.reason.violence": "لا يمكن نشر هذا: إنه يخالف قواعد Revo. يبدو أنه محتوى عنيف.",
+  "error.content.reason.harassment": "لا يمكن نشر هذا: إنه يخالف قواعد Revo. يبدو أنه تنمّر أو إهانة لشخص.",
+  "error.content.reason.threat": "لا يمكن نشر هذا: إنه يخالف قواعد Revo. يبدو أنه تهديد لشخص.",
+  "error.content.reason.self-harm": "لم ننشر هذا لأنه قد يؤذي أحدًا.",
+  "error.content.next.blocked": "حافظ على أسلوب ودّي. تكرار المخالفة قد يؤدي إلى إيقاف حسابك.",
+  "error.content.next.warning": "هذا تحذير لك، وفي المرة القادمة سيتم إيقاف حسابك.",
+  "error.content.next.suspended": "تم إيقاف حسابك الآن.",
+  "error.content.blocked.self-harm":
+    "لم ننشر هذا لأنه قد يؤذي أحدًا. إذا كنت تمر بوقت صعب فأنت لست وحدك: تحدّث مع شخص تثق به. في حالة الطوارئ في الأردن اتصل على 911.",
+  "error.content.next.suspendedUntil": "تم إيقاف حسابك الآن حتى {date}.",
+  "error.content.next.banned": "تم إغلاق حسابك بسبب تكرار مخالفة قواعد Revo.",
+  "error.content.next.appeal": "إذا كنت ترى أن هذا خطأ، اضغط على «اطلب المراجعة» في الشريط أعلى الشاشة.",
   "alerts.comma": "،",
 };

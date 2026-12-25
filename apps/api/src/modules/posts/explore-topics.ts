@@ -28,7 +28,7 @@ import type { ExploreTopic } from "@revo/contracts";
  * change a word, a fold or a prefix, raise TOPICS_VERSION: the cron then works out the topics of
  * saved posts again (a test reminds you).
  */
-export const TOPICS_VERSION = 1;
+export const TOPICS_VERSION = 2;
 
 export interface TopicRule extends ExploreTopic {
   tags: string[];
@@ -37,38 +37,16 @@ export interface TopicRule extends ExploreTopic {
 }
 
 /**
- * How text is folded before matching, applied in this order the same way to post text (when it is
- * saved) and to topic words: marks become spaces, Arabic letter forms that people swap become one
- * form (Persian-keyboard ی / ک too), and Arabic stretching (tatweel) goes away. English case
- * doesn't matter (normalizeText lowercases; SQLite LIKE also ignores it).
+ * How text is folded before matching, applied the same way to post text (when it is saved) and to
+ * topic words: invisible format marks (RLM, ZWNJ, ...) go away, every Unicode space, punctuation
+ * mark and emoji becomes a space, Arabic short vowel marks go away, Arabic letter forms that
+ * people swap become one form (Persian-keyboard ی / ک too), and Arabic stretching (tatweel) goes
+ * away. English case doesn't matter (normalizeText lowercases).
  *
- * If you change these, raise TOPICS_VERSION.
+ * If you change these, raise TOPICS_VERSION (a test hashes what normalizeText gives for every
+ * Arabic, Latin and space character, so it notices).
  */
 export const TEXT_FOLDS: [from: string, to: string][] = [
-  ...[
-    "\n",
-    "\r",
-    "\t",
-    ".",
-    ",",
-    "!",
-    "?",
-    "#",
-    "_",
-    "-",
-    "/",
-    "(",
-    ")",
-    ":",
-    ";",
-    '"',
-    "'",
-    "،",
-    "؟",
-    "؛",
-    "«",
-    "»",
-  ].map((mark): [string, string] => [mark, " "]),
   ["أ", "ا"],
   ["إ", "ا"],
   ["آ", "ا"],
@@ -79,13 +57,20 @@ export const TEXT_FOLDS: [from: string, to: string][] = [
   ["\u0640", ""],
 ];
 
-/** Arabic short vowel marks (tashkeel, U+064B–U+0652) go away; emoji become a space. */
+/** Invisible format marks (\p{Cf}): RLM / LRM that phones add to RTL text, ZWNJ, ZWJ, BOM. */
+const INVISIBLE = /\p{Cf}/gu;
+/**
+ * Spaces (\p{Z}: also no-break and thin spaces), line breaks and tabs, punctuation (\p{P}:
+ * . , … « » ، ؟ # _ - and the rest) and emoji, with their flags, skin tones and variation marks.
+ */
+const SEPARATORS =
+  /[\p{Z}\p{P}\s\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}\uFE0E\uFE0F]/gu;
+/** Arabic short vowel marks (tashkeel, U+064B–U+0652). */
 const SHORT_VOWELS = /[\u064B-\u0652]/g;
-const EMOJI = /\p{Extended_Pictographic}/gu;
 
 /** A text in matching form (see TEXT_FOLDS). */
 export function normalizeText(text: string): string {
-  let folded = text.toLowerCase().replace(SHORT_VOWELS, "").replace(EMOJI, " ");
+  let folded = text.toLowerCase().replace(INVISIBLE, "").replace(SEPARATORS, " ").replace(SHORT_VOWELS, "");
   for (const [from, to] of TEXT_FOLDS) folded = folded.split(from).join(to);
   return folded;
 }
@@ -318,6 +303,7 @@ export const EXPLORE_TOPICS: TopicRule[] = [
       "tesla",
       "سياره كهربا",
       "سياره كهرباء",
+      "كهربائي",
       "كهربائيه",
       "هايبرد",
       "هايبريد",
