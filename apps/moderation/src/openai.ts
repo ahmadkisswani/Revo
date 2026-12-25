@@ -220,20 +220,29 @@ function toBase64(bytes: ArrayBuffer): string {
 }
 
 /**
- * The model's flags and its scores (0–1) on a text, for report and appeal decisions (ADR 0067).
- * Undefined when it could not answer. Scores are kept for the flags and the three highest others.
+ * The model's whole answer on a text, for report and appeal decisions (ADR 0067). Undefined when it
+ * could not answer, or the answer was broken (no result): a decision then waits for the next run,
+ * it is never taken as "clean".
  */
-export async function openAiReview(
-  env: OpenAiEnv,
-  text: string,
-): Promise<{ flags: string[]; scores: Record<string, number> } | undefined> {
-  const result = await askRaw(env, [{ type: "text", text }]);
-  if (!result) return undefined;
+export async function openAiReview(env: OpenAiEnv, text: string): Promise<OpenAiResult | undefined> {
+  const results = await askAll(env, [{ type: "text", text }]);
+  const result = results?.[0];
+  return result && (result.categories || result.category_scores) ? result : undefined;
+}
+
+/** What a decision keeps of the model's answer: its flags, and the scores of the flags and the 3 highest. */
+export function reviewSummary(result: OpenAiResult | null): {
+  flags: string[];
+  scores: Record<string, number>;
+} {
+  if (!result) return { flags: [], scores: {} };
   const flags = Object.entries(result.categories ?? {})
     .filter(([, on]) => on)
     .map(([flag]) => flag);
   const all = Object.entries(result.category_scores ?? {}).sort((a, b) => b[1] - a[1]);
   const kept = all.filter(([flag], i) => flags.includes(flag) || i < 3);
-  const scores = Object.fromEntries(kept.map(([flag, score]) => [flag, Math.round(score * 1000) / 1000]));
-  return { flags, scores };
+  return {
+    flags,
+    scores: Object.fromEntries(kept.map(([flag, score]) => [flag, Math.round(score * 1000) / 1000])),
+  };
 }

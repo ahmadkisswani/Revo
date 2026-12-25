@@ -86,8 +86,8 @@ export default class ModerationService extends WorkerEntrypoint<Env> {
     return reportsToDecide(this.env, limit);
   }
   /** The AI decides one reported thing (ADR 0067); writes nothing. Null: wait for the next run. */
-  planReport(kind: string, targetId: string, owner: OwnerFacts) {
-    return planReport(this.env, kind, targetId, owner);
+  planReport(kind: string, targetId: string, owner: OwnerFacts, untrusted: string[]) {
+    return planReport(this.env, kind, targetId, owner, untrusted);
   }
   /** Writes the decision after the API took the content down (when the plan says so). */
   applyReport(plan: ReportPlan) {
@@ -101,9 +101,21 @@ export default class ModerationService extends WorkerEntrypoint<Env> {
   decisionLog(limit?: number) {
     return reports.decisionLog(this.env, limit);
   }
-  /** The super admin reverses a decision (emergency undo). */
-  undoDecision(id: string, by: string) {
-    return reports.undoDecision(this.env, id, by);
+  /** Can this decision be reversed, and what would come back (writes nothing). */
+  undoCheck(id: string) {
+    return reports.undoCheck(this.env, id);
+  }
+  /** The super admin reverses a decision (emergency undo), after the API brought content back. */
+  undoDecision(id: string, by: string, restored: boolean) {
+    return reports.undoDecision(this.env, id, by, restored);
+  }
+  /** Appeals a person must answer (the super admin). */
+  humanAppeals() {
+    return reports.humanAppeals(this.env);
+  }
+  /** Someone's own decisions and standing (ADR 0067). */
+  standing(accountId: string) {
+    return reports.standing(this.env, accountId);
   }
   // ---- The super admin's emergency actions (ADR 0067); every one is written in the log.
   closeReports(kind: string, targetId: string, status: "dismissed" | "removed", by: string) {
@@ -112,8 +124,8 @@ export default class ModerationService extends WorkerEntrypoint<Env> {
   suspend(accountId: string, days: number, by?: string) {
     return reports.suspend(this.env, accountId, days, by);
   }
-  appeal(accountId: string, text: string) {
-    return reports.addAppeal(this.env, accountId, text);
+  appeal(accountId: string, text: string, decisionId?: string | null) {
+    return reports.addAppeal(this.env, accountId, text, decisionId ?? null);
   }
   myAppeal(accountId: string) {
     return reports.myAppeal(this.env, accountId);

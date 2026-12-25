@@ -55,6 +55,28 @@ export async function openTargets(env: Env, limit: number) {
   return results;
 }
 
+/**
+ * Everyone who reported this thing, and the owner's other things as spam or scam in the window:
+ * the API looks up their account ages so new accounts don't count (ADR 0067).
+ */
+export async function reporterIdsFor(
+  env: Env,
+  kind: string,
+  targetId: string,
+  ownerId: string,
+  since: string,
+) {
+  const { results } = await env.MODERATION_DB.prepare(
+    `SELECT DISTINCT reporter_id FROM reports
+      WHERE (kind = ?1 AND target_id = ?2)
+         OR (owner_id = ?3 AND reason IN ('spam', 'scam') AND created_at > ?4)
+      LIMIT 300`,
+  )
+    .bind(kind, targetId, ownerId, since)
+    .all<{ reporter_id: string }>();
+  return results.map((r) => r.reporter_id);
+}
+
 export interface ReportCaseRow {
   parent_id: string | null;
   owner_id: string;
@@ -64,31 +86,67 @@ export interface ReportCaseRow {
   reporters: number;
 }
 
-/** One reported thing: its open reports together, and how many different people ever reported it. */
-export function reportCaseRow(env: Env, kind: string, targetId: string) {
+/**
+ * One reported thing: its open reports together, and how many different people ever reported it,
+ * not counting `untrusted` reporters (new accounts).
+ */
+export function reportCaseRow(env: Env, kind: string, targetId: string, untrusted: string[]) {
   return env.MODERATION_DB.prepare(
     `SELECT MAX(parent_id) AS parent_id, MAX(owner_id) AS owner_id, MAX(snippet) AS snippet,
             GROUP_CONCAT(DISTINCT reason) AS reasons, MIN(created_at) AS first_at,
-            (SELECT COUNT(DISTINCT reporter_id) FROM reports a WHERE a.kind = ?1 AND a.target_id = ?2) AS reporters
+            (SELECT COUNT(DISTINCT reporter_id) FROM reports a WHERE a.kind = ?1 AND a.target_id = ?2
+               AND a.reporter_id NOT IN (SELECT value FROM json_each(?3))) AS reporters
        FROM reports WHERE kind = ?1 AND target_id = ?2 AND status = 'open' HAVING COUNT(*) > 0`,
   )
-    .bind(kind, targetId)
+    .bind(kind, targetId, JSON.stringify(untrusted))
     .first<ReportCaseRow>();
+}
+
+/**
+ * The text hash of the latest decision on this thing that acted on the account and was not
+ * reversed (an undo or an accepted appeal), or null.
+ */
+export async function lastActedHash(env: Env, kind: string, targetId: string): Promise<string | null> {
+  const row = await env.MODERATION_DB.prepare(
+    `SELECT d.text_hash FROM decisions d
+      WHERE d.kind = ? AND d.target_id = ? AND d.source = 'report' AND d.account IN ('strike', 'warning', 'suspension', 'ban')
+        AND NOT EXISTS (SELECT 1 FROM decisions u WHERE u.undoes = d.id)
+      ORDER BY d.decided_at DESC LIMIT 1`,
+  )
+    .bind(kind, targetId)
+    .first<{ text_hash: string | null }>();
+  return row?.text_hash ?? null;
 }
 
 export interface HistoryRow {
   strikes30: number;
+  warned30: boolean;
   suspensions: number;
   last_until: string | null;
   spam_items: number;
+  spam_reporters: number;
 }
 
-/** What the rules need to know about an account's past. */
-export async function historyRow(env: Env, accountId: string, since: string): Promise<HistoryRow> {
+/**
+ * What the rules need to know about an account's past. The spam pattern counts only the owner's
+ * OTHER things, reports that were not dismissed, and reporters not in `untrusted`.
+ */
+export async function historyRow(
+  env: Env,
+  accountId: string,
+  since: string,
+  exclude: { kind: string; targetId: string },
+  untrusted: string[],
+): Promise<HistoryRow> {
   const db = env.MODERATION_DB;
-  const [strikes, suspensions, spam] = await db.batch([
+  const [strikes, warning, suspensions, spam] = await db.batch([
     db
       .prepare("SELECT COUNT(*) AS n FROM strikes WHERE account_id = ? AND created_at > ?")
+      .bind(accountId, since),
+    db
+      .prepare(
+        "SELECT COUNT(*) AS n FROM actions WHERE account_id = ? AND kind = 'warning' AND created_at > ?",
+      )
       .bind(accountId, since),
     db
       .prepare(
@@ -97,18 +155,26 @@ export async function historyRow(env: Env, accountId: string, since: string): Pr
       .bind(accountId),
     db
       .prepare(
-        `SELECT COUNT(*) AS n FROM (SELECT 1 FROM reports
-          WHERE owner_id = ? AND reason IN ('spam', 'scam') AND created_at > ?
-          GROUP BY kind, target_id HAVING COUNT(DISTINCT reporter_id) >= 2)`,
+        `WITH spam AS (
+           SELECT kind, target_id, reporter_id FROM reports
+            WHERE owner_id = ?1 AND reason IN ('spam', 'scam') AND created_at > ?2 AND status != 'dismissed'
+              AND NOT (kind = ?3 AND target_id = ?4)
+              AND reporter_id NOT IN (SELECT value FROM json_each(?5))),
+         items AS (SELECT kind, target_id FROM spam GROUP BY kind, target_id HAVING COUNT(DISTINCT reporter_id) >= 2)
+         SELECT (SELECT COUNT(*) FROM items) AS n,
+                (SELECT COUNT(DISTINCT s.reporter_id) FROM spam s JOIN items i ON i.kind = s.kind AND i.target_id = s.target_id) AS people`,
       )
-      .bind(accountId, since),
+      .bind(accountId, since, exclude.kind, exclude.targetId, JSON.stringify(untrusted)),
   ]);
   const s = suspensions!.results[0] as { n: number; last_until: string | null };
+  const p = spam!.results[0] as { n: number; people: number };
   return {
     strikes30: (strikes!.results[0] as { n: number }).n,
+    warned30: (warning!.results[0] as { n: number }).n > 0,
     suspensions: s.n,
     last_until: s.last_until,
-    spam_items: (spam!.results[0] as { n: number }).n,
+    spam_items: p.n,
+    spam_reporters: p.people,
   };
 }
 
@@ -136,6 +202,7 @@ export interface DecisionInsert {
   undoes?: string | null;
   strikeId?: string | null;
   actionId?: string | null;
+  textHash?: string | null;
 }
 
 /** The decision row; `where` makes it conditional (… WHERE <where>), with its own values. */
@@ -143,8 +210,8 @@ function decisionStatement(env: Env, d: DecisionInsert, where = "1", values: unk
   return env.MODERATION_DB.prepare(
     `INSERT INTO decisions (id, source, kind, target_id, parent_id, owner_id, reason, category, outcome,
        content, account, until, rule, why, flags, scores, reporters, reported_at, decided_at, by, undoes,
-       strike_id, action_id)
-     SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${where}`,
+       strike_id, action_id, text_hash)
+     SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${where}`,
   ).bind(
     newId(),
     d.source,
@@ -169,6 +236,7 @@ function decisionStatement(env: Env, d: DecisionInsert, where = "1", values: unk
     d.undoes ?? null,
     d.strikeId ?? null,
     d.actionId ?? null,
+    d.textHash ?? null,
     ...values,
   );
 }
@@ -177,11 +245,14 @@ export async function insertDecision(env: Env, d: DecisionInsert) {
   await decisionStatement(env, d).run();
 }
 
-/** The strikes table keeps its first five categories (ADR 0016); the decision keeps the real one. */
-function strikeCategory(category: string): string {
-  if (["hate", "sexual", "child", "violence"].includes(category)) return category;
-  if (category === "threat" || category === "self-harm") return "violence";
-  return "words";
+/**
+ * strikes.category keeps its first five kinds and says how much a strike weighs (ADR 0066): an
+ * old kind stays as it is; a newer kind (harassment, threat, spam, scam) is "words" (normal) or
+ * "violence" (serious), with the real kind in `detail`.
+ */
+function strikeColumns(category: string, serious: boolean): [string, string | null] {
+  if (["words", "hate", "sexual", "child", "violence"].includes(category)) return [category, null];
+  return [serious ? "violence" : "words", category];
 }
 
 const OPEN_REPORTS = "EXISTS (SELECT 1 FROM reports WHERE kind = ? AND target_id = ? AND status = 'open')";
@@ -193,7 +264,10 @@ const OPEN_REPORTS = "EXISTS (SELECT 1 FROM reports WHERE kind = ? AND target_id
  */
 export async function applyReportRows(
   env: Env,
-  d: DecisionInsert & { strike: { excerpt: string } | null; action: "warning" | "suspension" | null },
+  d: DecisionInsert & {
+    strike: { excerpt: string; serious: boolean } | null;
+    action: "warning" | "suspension" | null;
+  },
   status: "removed" | "dismissed",
 ): Promise<boolean> {
   const db = env.MODERATION_DB;
@@ -212,9 +286,8 @@ export async function applyReportRows(
         .bind(
           strikeId,
           d.ownerId,
-          strikeCategory(d.category),
-          // The real kind when the old column can't hold it (ADR 0066), and where it was.
-          strikeCategory(d.category) === d.category ? null : d.category,
+          // The weight, the real kind when the old column can't hold it (ADR 0066), and where it was.
+          ...strikeColumns(d.category, d.strike.serious),
           d.kind,
           d.strike.excerpt.slice(0, 280),
           at,
@@ -281,6 +354,18 @@ export async function latestDecisions(env: Env, limit: number): Promise<Decision
   return results;
 }
 
+/** One person's own decisions, newest first (their standing page). */
+export async function decisionsOf(env: Env, ownerId: string, limit: number): Promise<DecisionRow[]> {
+  const { results } = await env.MODERATION_DB.prepare(
+    `SELECT ${DECISION_COLUMNS} FROM decisions d
+      WHERE d.owner_id = ? AND d.outcome NOT IN ('no_action', 'referred')
+      ORDER BY d.decided_at DESC, d.rowid DESC LIMIT ?`,
+  )
+    .bind(ownerId, limit)
+    .all<DecisionRow>();
+  return results;
+}
+
 export function decisionRow(env: Env, id: string) {
   return env.MODERATION_DB.prepare(`SELECT ${DECISION_COLUMNS} FROM decisions d WHERE d.id = ?`)
     .bind(id)
@@ -312,6 +397,33 @@ export async function applyUndoRows(env: Env, original: DecisionRow, undo: Decis
     decisionStatement(env, { ...undo, undoes: original.id }, notYet, [original.id]),
   ]);
   return (results[2]!.meta.changes ?? 0) > 0;
+}
+
+/** Someone's strikes and warning in the window, and their suspensions (their standing page). */
+export async function standingRow(env: Env, accountId: string, since: string) {
+  const db = env.MODERATION_DB;
+  const [strikes, warning, suspensions] = await db.batch([
+    db
+      .prepare("SELECT COUNT(*) AS n FROM strikes WHERE account_id = ? AND created_at > ?")
+      .bind(accountId, since),
+    db
+      .prepare(
+        "SELECT COUNT(*) AS n FROM actions WHERE account_id = ? AND kind = 'warning' AND created_at > ?",
+      )
+      .bind(accountId, since),
+    db
+      .prepare(
+        "SELECT COUNT(*) AS n, MAX(CASE WHEN until > ?2 THEN until END) AS running FROM actions WHERE account_id = ?1 AND kind = 'suspension'",
+      )
+      .bind(accountId, nowIso()),
+  ]);
+  const s = suspensions!.results[0] as { n: number; running: string | null };
+  return {
+    strikes30: (strikes!.results[0] as { n: number }).n,
+    warned30: (warning!.results[0] as { n: number }).n > 0,
+    suspensions: s.n,
+    suspendedUntil: s.running,
+  };
 }
 
 /** How many reported things and appeals still wait for the AI. */
@@ -367,20 +479,27 @@ export function openAppealOf(env: Env, accountId: string) {
     .first<{ id: string }>();
 }
 
-export async function insertAppeal(env: Env, accountId: string, text: string) {
+export async function insertAppeal(env: Env, accountId: string, text: string, decisionId: string | null) {
   await env.MODERATION_DB.prepare(
-    "INSERT INTO appeals (id, account_id, text, created_at) VALUES (?, ?, ?, ?)",
+    "INSERT INTO appeals (id, account_id, text, created_at, decision_id) VALUES (?, ?, ?, ?, ?)",
   )
-    .bind(newId(), accountId, text, nowIso())
+    .bind(newId(), accountId, text, nowIso(), decisionId)
     .run();
 }
 
 export function latestAppealOf(env: Env, accountId: string) {
   return env.MODERATION_DB.prepare(
-    "SELECT status, created_at FROM appeals WHERE account_id = ? ORDER BY created_at DESC LIMIT 1",
+    `SELECT status, created_at, decided_at, decision_id, ai_rule FROM appeals WHERE account_id = ?
+      ORDER BY created_at DESC LIMIT 1`,
   )
     .bind(accountId)
-    .first<{ status: string; created_at: string }>();
+    .first<{
+      status: string;
+      created_at: string;
+      decided_at: string | null;
+      decision_id: string | null;
+      ai_rule: string | null;
+    }>();
 }
 
 export interface AppealRow {
@@ -388,16 +507,18 @@ export interface AppealRow {
   account_id: string;
   text: string;
   created_at: string;
+  decision_id: string | null;
+  ai_rule: string | null;
 }
 
 /**
- * Open appeals, oldest first; one account's only when `accountId` is given. Not those against a
- * suspension the super admin made by hand: those are theirs to answer.
+ * Open appeals for the AI, oldest first; one account's only when `accountId` is given. Not those
+ * already handed to the super admin, nor those against a suspension the super admin made by hand.
  */
 export async function openAppealRows(env: Env, limit: number, accountId?: string): Promise<AppealRow[]> {
   const { results } = await env.MODERATION_DB.prepare(
-    `SELECT id, account_id, text, created_at FROM appeals p
-      WHERE status = 'open' AND (?1 IS NULL OR account_id = ?1)
+    `SELECT id, account_id, text, created_at, decision_id, ai_rule FROM appeals p
+      WHERE status = 'open' AND ai_rule IS NULL AND (?1 IS NULL OR account_id = ?1)
         AND NOT EXISTS (SELECT 1 FROM actions a JOIN decisions d ON d.action_id = a.id AND d.source = 'admin'
                          WHERE a.account_id = p.account_id AND a.kind = 'suspension' AND a.until > ?3)
       ORDER BY created_at LIMIT ?2`,
@@ -407,75 +528,135 @@ export async function openAppealRows(env: Env, limit: number, accountId?: string
   return results;
 }
 
+/** Open appeals a person must answer (the super admin): handed over by the AI, or against their own suspension. */
+export async function humanAppealRows(env: Env, limit: number): Promise<AppealRow[]> {
+  const { results } = await env.MODERATION_DB.prepare(
+    `SELECT id, account_id, text, created_at, decision_id, ai_rule FROM appeals p
+      WHERE status = 'open' AND (ai_rule IS NOT NULL
+        OR EXISTS (SELECT 1 FROM actions a JOIN decisions d ON d.action_id = a.id AND d.source = 'admin'
+                    WHERE a.account_id = p.account_id AND a.kind = 'suspension' AND a.until > ?2))
+      ORDER BY created_at LIMIT ?1`,
+  )
+    .bind(limit, nowIso())
+    .all<AppealRow>();
+  return results;
+}
+
 export interface CauseRows {
   suspension: { id: string; created_at: string; until: string } | null;
+  /** The warning the appealed decision gave, to remove with it. */
+  warningId: string | null;
   strikes: { id: string; category: string; excerpt: string; created_at: string }[];
 }
 
 /**
- * What an appeal is about: the account's running suspension (the newest), and the strikes in
- * the 30 days up to it, newest first (the first one is the one that caused it).
+ * What an appeal is about. About one decision: its strike (and its warning or suspension). Else:
+ * the running suspension (the newest), and the strikes in the window up to it, newest first (the
+ * first one caused it).
  */
-export async function appealCauseRows(env: Env, accountId: string, windowMs: number): Promise<CauseRows> {
-  const suspension = await env.MODERATION_DB.prepare(
-    `SELECT id, created_at, until FROM actions WHERE account_id = ? AND kind = 'suspension' AND until > ?
-      ORDER BY created_at DESC LIMIT 1`,
-  )
+export async function appealCauseRows(
+  env: Env,
+  accountId: string,
+  windowMs: number,
+  decisionId: string | null,
+): Promise<CauseRows> {
+  const db = env.MODERATION_DB;
+  if (decisionId) {
+    const d = await db
+      .prepare(
+        `SELECT d.strike_id, d.action_id, a.kind AS action_kind, a.created_at AS action_at, a.until AS action_until,
+                s.id AS sid, COALESCE(s.detail, s.category) AS scat, s.excerpt, s.created_at AS sat
+           FROM decisions d LEFT JOIN actions a ON a.id = d.action_id LEFT JOIN strikes s ON s.id = d.strike_id
+          WHERE d.id = ? AND d.owner_id = ?`,
+      )
+      .bind(decisionId, accountId)
+      .first<{
+        action_id: string | null;
+        action_kind: string | null;
+        action_at: string | null;
+        action_until: string | null;
+        sid: string | null;
+        scat: string;
+        excerpt: string;
+        sat: string;
+      }>();
+    if (!d) return { suspension: null, warningId: null, strikes: [] };
+    const running = d.action_kind === "suspension" && (d.action_until ?? "") > nowIso();
+    return {
+      suspension: running ? { id: d.action_id!, created_at: d.action_at!, until: d.action_until! } : null,
+      warningId: d.action_kind === "warning" ? d.action_id : null,
+      strikes: d.sid ? [{ id: d.sid, category: d.scat, excerpt: d.excerpt, created_at: d.sat }] : [],
+    };
+  }
+  const suspension = await db
+    .prepare(
+      `SELECT id, created_at, until FROM actions WHERE account_id = ? AND kind = 'suspension' AND until > ?
+        ORDER BY created_at DESC LIMIT 1`,
+    )
     .bind(accountId, nowIso())
     .first<{ id: string; created_at: string; until: string }>();
-  if (!suspension) return { suspension: null, strikes: [] };
+  if (!suspension) return { suspension: null, warningId: null, strikes: [] };
   const since = new Date(Date.parse(suspension.created_at) - windowMs).toISOString();
-  const { results } = await env.MODERATION_DB.prepare(
-    `SELECT id, COALESCE(detail, category) AS category, excerpt, created_at FROM strikes
-      WHERE account_id = ? AND created_at <= ? AND created_at > ? ORDER BY created_at DESC LIMIT 10`,
-  )
+  const { results } = await db
+    .prepare(
+      `SELECT id, COALESCE(detail, category) AS category, excerpt, created_at FROM strikes
+        WHERE account_id = ? AND created_at <= ? AND created_at > ? ORDER BY created_at DESC LIMIT 10`,
+    )
     .bind(accountId, suspension.created_at, since)
     .all<{ id: string; category: string; excerpt: string; created_at: string }>();
-  return { suspension, strikes: results };
+  return { suspension, warningId: null, strikes: results };
 }
 
 /**
- * Answers an appeal in one go. Accepted: the mistaken strikes and the suspension are removed
- * (the account is as if they never happened; the decision log keeps the history). Only while
- * the appeal is open: true when it was answered now.
+ * Answers an appeal in one go, only while it is open and not handed over: true when written now.
+ * accept: the mistaken strikes and actions go (the decision log keeps the history), and each
+ * reversed report decision gets a row pointing at it. human: it stays open for the super admin.
  */
 export async function answerAppealRows(
   env: Env,
   appealId: string,
-  accept: boolean,
-  remove: { strikeIds: string[]; suspensionId: string | null },
+  answer: "accept" | "reject" | "human",
+  remove: { strikeIds: string[]; actionIds: string[] },
   decision: DecisionInsert,
+  reversed: DecisionInsert[],
 ): Promise<boolean> {
   const db = env.MODERATION_DB;
-  const open = "EXISTS (SELECT 1 FROM appeals WHERE id = ? AND status = 'open')";
+  const open = "EXISTS (SELECT 1 FROM appeals WHERE id = ? AND status = 'open' AND ai_rule IS NULL)";
   const statements: D1PreparedStatement[] = [];
-  if (accept) {
+  if (answer === "accept") {
     statements.push(
       db
         .prepare(`DELETE FROM strikes WHERE id IN (SELECT value FROM json_each(?)) AND ${open}`)
         .bind(JSON.stringify(remove.strikeIds), appealId),
-      db.prepare(`DELETE FROM actions WHERE id = ? AND ${open}`).bind(remove.suspensionId ?? "", appealId),
+      db
+        .prepare(`DELETE FROM actions WHERE id IN (SELECT value FROM json_each(?)) AND ${open}`)
+        .bind(JSON.stringify(remove.actionIds), appealId),
+      ...reversed.map((r) => decisionStatement(env, r, open, [appealId])),
     );
   }
   statements.push(decisionStatement(env, decision, open, [appealId]));
   statements.push(
-    db
-      .prepare(
-        "UPDATE appeals SET status = ?, decided_at = ?, decided_by = ? WHERE id = ? AND status = 'open'",
-      )
-      .bind(accept ? "accepted" : "rejected", nowIso(), decision.by, appealId),
+    answer === "human"
+      ? db
+          .prepare("UPDATE appeals SET ai_rule = ? WHERE id = ? AND status = 'open' AND ai_rule IS NULL")
+          .bind(decision.rule, appealId)
+      : db
+          .prepare(
+            "UPDATE appeals SET status = ?, decided_at = ?, decided_by = ? WHERE id = ? AND status = 'open' AND ai_rule IS NULL",
+          )
+          .bind(answer === "accept" ? "accepted" : "rejected", nowIso(), decision.by, appealId),
   );
   const results = await db.batch(statements);
   return (results[results.length - 1]!.meta.changes ?? 0) > 0;
 }
 
-/** The super admin's emergency answer: lifts every running suspension when accepted. */
+/** The super admin answers an open appeal: accepted lifts every running suspension. */
 export async function decideAppealRow(env: Env, id: string, accept: boolean, by: string) {
   const row = await env.MODERATION_DB.prepare(
-    "SELECT account_id FROM appeals WHERE id = ? AND status = 'open'",
+    "SELECT account_id, decision_id FROM appeals WHERE id = ? AND status = 'open'",
   )
     .bind(id)
-    .first<{ account_id: string }>();
+    .first<{ account_id: string; decision_id: string | null }>();
   if (!row) return null;
   await env.MODERATION_DB.prepare(
     "UPDATE appeals SET status = ?, decided_at = ?, decided_by = ? WHERE id = ?",
@@ -483,7 +664,7 @@ export async function decideAppealRow(env: Env, id: string, accept: boolean, by:
     .bind(accept ? "accepted" : "rejected", nowIso(), by, id)
     .run();
   if (accept) await endSuspensionRows(env, row.account_id);
-  return row.account_id;
+  return { accountId: row.account_id, decisionId: row.decision_id };
 }
 
 /** Whose reported thing this is (from its reports), or "". */

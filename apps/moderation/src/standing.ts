@@ -1,5 +1,6 @@
 import type { ModerationAction, ModerationCategory, ModerationPlace } from "@revo/contracts";
 import { DAY_MS, newId, nowIso } from "@revo/server-kit";
+import { nextStep, WINDOW_DAYS } from "./rules";
 
 /**
  * The rules, like other big apps:
@@ -12,9 +13,7 @@ import { DAY_MS, newId, nowIso } from "@revo/server-kit";
  *   never reach this.
  * - Suspensions grow: 3 days, then 30 days, then a ban.
  */
-const WINDOW_MS = 30 * DAY_MS;
-const STRIKES_FOR_WARNING = 3;
-const SUSPENSIONS_MS = [3 * DAY_MS, 30 * DAY_MS];
+const WINDOW_MS = WINDOW_DAYS * DAY_MS;
 export const BANNED_UNTIL = "9999-12-31T00:00:00.000Z";
 /** Serious when the caller doesn't say: report removals (ADR 0046) and older callers. */
 const SEVERE = new Set<ModerationCategory>(["hate", "sexual", "child", "violence", "threat"]);
@@ -71,15 +70,16 @@ export async function recordStrike(
   const warned = warning!.results.length > 0;
   const suspendedBefore = (suspensions!.results[0] as { n: number }).n;
 
-  let action: ModerationAction = "blocked";
-  if (serious || (warned && strikes > STRIKES_FOR_WARNING)) action = "suspended";
-  else if (!warned && strikes >= STRIKES_FOR_WARNING) action = "warning";
-
-  let until: string | null = null;
-  if (action === "suspended") {
-    const length = SUSPENSIONS_MS[suspendedBefore];
-    until = length === undefined ? BANNED_UNTIL : new Date(now + length).toISOString();
-  }
+  // The same ladder as report decisions (rules.ts, ADR 0067).
+  const step = nextStep({ serious, strikes30: strikes, warned30: warned, suspensions: suspendedBefore });
+  const action: ModerationAction =
+    step.action === "strike" ? "blocked" : step.action === "warning" ? "warning" : "suspended";
+  const until =
+    step.action === "ban"
+      ? BANNED_UNTIL
+      : step.action === "suspension"
+        ? new Date(now + step.days * DAY_MS).toISOString()
+        : null;
   if (action !== "blocked") {
     await env.MODERATION_DB.prepare(
       "INSERT INTO actions (id, account_id, kind, until, created_at) VALUES (?, ?, ?, ?, ?)",

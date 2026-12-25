@@ -1,5 +1,7 @@
-import type { AiDecision, ReportInput } from "@revo/contracts";
+import type { AiDecision, MyStanding, ReportInput } from "@revo/contracts";
 import type { CheckEnv } from "./check";
+import { nextStep, WINDOW_DAYS } from "./rules";
+import { suspendedUntil } from "./standing";
 import {
   BANNED_UNTIL,
   closeReportRows,
@@ -14,6 +16,9 @@ import {
   applyUndoRows,
   openAppealOf,
   ownerOfReported,
+  decisionsOf,
+  humanAppealRows,
+  standingRow,
   waitingCounts,
   type DecisionInsert,
   type DecisionRow,
@@ -117,38 +122,113 @@ export async function suspend(env: Env, accountId: string, days: number, by = "a
   });
 }
 
-/** Accept (the suspension ends now) or reject an appeal. Whose it was, or null. */
+/**
+ * The super admin answers an open appeal (those the AI handed over, ADR 0067). Accepted: the
+ * suspension ends, and an appeal about one decision also removes its strike and warning.
+ * Whose it was and what to bring back, or null when there is no open appeal with this id.
+ */
 export async function decideAppeal(env: Env, id: string, accept: boolean, by: string) {
-  const accountId = await decideAppealRow(env, id, accept, by);
-  if (accountId)
-    await insertDecision(
-      env,
-      emergency({
-        kind: "person",
-        targetId: id,
-        ownerId: accountId,
-        outcome: accept ? "accepted" : "rejected",
-        account: accept ? "lifted" : "none",
-        rule: "E3-manual",
-        why: "The super admin answered the appeal.",
-        by,
-      }),
-    );
-  return accountId;
+  const row = await decideAppealRow(env, id, accept, by);
+  if (!row) return null;
+  let restore: Restore | null = null;
+  if (accept && row.decisionId) {
+    const undone = await undoDecision(env, row.decisionId, by, true);
+    restore = undone.result === "done" ? undone.restore : null;
+  }
+  await insertDecision(
+    env,
+    emergency({
+      kind: "person",
+      targetId: id,
+      ownerId: row.accountId,
+      outcome: accept ? "accepted" : "rejected",
+      account: accept ? "lifted" : "none",
+      rule: "E3-manual",
+      why: "The super admin answered the appeal.",
+      by,
+    }),
+  );
+  return { accountId: row.accountId, restore };
 }
 
 // ---------------------------------------------------------------- appeals
 
-/** A suspended person explains why the decision is wrong; one open appeal at a time. */
-export async function addAppeal(env: Env, accountId: string, text: string): Promise<"ok" | "open"> {
+/** After a rejected appeal, the next one can come this much later (each costs model calls). */
+const APPEAL_COOLDOWN_MS = 24 * 3_600_000;
+const WINDOW_MS = WINDOW_DAYS * 86_400_000;
+
+/** A decision the person may still appeal: from a report, it acted on the account, not reversed, recent. */
+const appealable = (r: DecisionRow, now: number) =>
+  r.source === "report" &&
+  (r.strike_id !== null || r.action_id !== null) &&
+  r.undone !== 1 &&
+  now - Date.parse(r.decided_at) < WINDOW_MS;
+
+/**
+ * Someone asks for a review: of their running suspension, or of one decision (a strike or a
+ * warning). One open appeal at a time, and a day's wait after a rejection.
+ */
+export async function addAppeal(
+  env: Env,
+  accountId: string,
+  text: string,
+  decisionId: string | null = null,
+): Promise<"ok" | "open" | "wait" | "notSuspended" | "notAppealable"> {
   if (await openAppealOf(env, accountId)) return "open";
-  await insertAppeal(env, accountId, text.slice(0, 1000));
+  const last = await latestAppealOf(env, accountId);
+  if (
+    last?.status === "rejected" &&
+    Date.now() - Date.parse(last.decided_at ?? last.created_at) < APPEAL_COOLDOWN_MS
+  )
+    return "wait";
+  if (decisionId) {
+    const row = await decisionRow(env, decisionId);
+    if (!row || row.owner_id !== accountId || !appealable(row, Date.now())) return "notAppealable";
+  } else if (!(await suspendedUntil(env, accountId))) return "notSuspended";
+  await insertAppeal(env, accountId, text.slice(0, 1000), decisionId);
   return "ok";
 }
 
 export async function myAppeal(env: Env, accountId: string) {
   const row = await latestAppealOf(env, accountId);
   return row ? { status: row.status, createdAt: row.created_at } : null;
+}
+
+/**
+ * A person's own standing (ADR 0067): what was decided about their content and account, the
+ * rule, and what one more strike would do. Never who reported them.
+ */
+export async function standing(env: Env, accountId: string): Promise<MyStanding> {
+  const now = Date.now();
+  const [rows, counts, open] = await Promise.all([
+    decisionsOf(env, accountId, 50),
+    standingRow(env, accountId, new Date(now - WINDOW_MS).toISOString()),
+    openAppealOf(env, accountId),
+  ]);
+  const next = nextStep({
+    serious: false,
+    strikes30: counts.strikes30 + 1,
+    warned30: counts.warned30,
+    suspensions: counts.suspensions,
+  }).action;
+  return {
+    decisions: rows.map((r) => ({
+      id: r.id,
+      source: r.source as MyStanding["decisions"][number]["source"],
+      kind: r.kind as MyStanding["decisions"][number]["kind"],
+      outcome: r.outcome as MyStanding["decisions"][number]["outcome"],
+      rule: r.rule,
+      category: r.category,
+      decidedAt: r.decided_at,
+      until: r.until,
+      undone: r.undone === 1,
+      canAppeal: !open && appealable(r, now),
+    })),
+    strikes30: counts.strikes30,
+    suspendedUntil: counts.suspendedUntil,
+    next,
+    appealOpen: open !== null,
+  };
 }
 
 // ---------------------------------------------------------------- the decision log (ADR 0067)
@@ -198,19 +278,37 @@ export async function decisionLog(env: Env, limit = 100) {
   return { decisions: rows.map(toDecision), waiting };
 }
 
+type Restore = { kind: string; targetId: string; parentId: string | null };
+
 /**
- * The super admin reverses one decision (emergency undo): its strike and its warning or
- * suspension go. The answer tells the API what to bring back. "missing": no such decision;
- * "nothing": it did nothing that can be reversed, or it was already undone.
+ * Can this decision be reversed, and what would come back? Writes nothing: the API brings the
+ * content back first, then calls undoDecision, so a failed restore can simply be tried again.
+ */
+export async function undoCheck(
+  env: Env,
+  id: string,
+): Promise<{ result: "ok" | "missing" | "nothing"; restore: Restore | null }> {
+  const row = await decisionRow(env, id);
+  if (!row) return { result: "missing", restore: null };
+  if (row.undone === 1 || !undoable(row)) return { result: "nothing", restore: null };
+  return {
+    result: "ok",
+    restore:
+      row.content === "removed" ? { kind: row.kind, targetId: row.target_id, parentId: row.parent_id } : null,
+  };
+}
+
+/**
+ * Reverses one decision (the super admin's emergency undo, or an accepted appeal about it): its
+ * strike and its warning or suspension go, and the undo is written once. `restored`: the API
+ * brought the content back. "missing": no such decision; "nothing": nothing to reverse, or done.
  */
 export async function undoDecision(
   env: Env,
   id: string,
   by: string,
-): Promise<{
-  result: "done" | "missing" | "nothing";
-  restore: { kind: string; targetId: string; parentId: string | null } | null;
-}> {
+  restored: boolean,
+): Promise<{ result: "done" | "missing" | "nothing"; restore: Restore | null }> {
   const row = await decisionRow(env, id);
   if (!row) return { result: "missing", restore: null };
   if (row.undone === 1 || !undoable(row)) return { result: "nothing", restore: null };
@@ -223,11 +321,11 @@ export async function undoDecision(
     reason: row.reason,
     category: row.category,
     outcome: "undone",
-    content: row.content === "removed" ? "restored" : null,
+    content: row.content === "removed" && restored ? "restored" : null,
     account: row.strike_id || row.action_id ? "lifted" : "none",
     until: null,
     rule: "U1-undo",
-    why: `The super admin reversed ${row.rule}.`,
+    why: `The super admin reversed ${row.rule}. Later decisions that counted its strike are not changed.`,
     flags: [],
     scores: {},
     reporters: row.reporters,
@@ -240,4 +338,16 @@ export async function undoDecision(
     restore:
       row.content === "removed" ? { kind: row.kind, targetId: row.target_id, parentId: row.parent_id } : null,
   };
+}
+
+/** Appeals a person must answer (the super admin), for the Emergency section. */
+export async function humanAppeals(env: Env) {
+  const rows = await humanAppealRows(env, 50);
+  return rows.map((r) => ({
+    id: r.id,
+    accountId: r.account_id,
+    text: r.text,
+    createdAt: r.created_at,
+    rule: r.ai_rule ?? "E2-manual",
+  }));
 }

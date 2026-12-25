@@ -1242,6 +1242,7 @@ export interface AiDecision {
     | "no_action"
     | "accepted"
     | "rejected"
+    | "referred"
     | "undone";
   content: "removed" | "kept" | "restored" | null;
   account: "none" | "strike" | "warning" | "suspension" | "ban" | "lifted" | null;
@@ -1267,4 +1268,40 @@ export interface AiDecisionLog {
   waiting: { reports: number; appeals: number };
   /** Only the super admin may reverse a decision; the app shows Undo only then. */
   canUndo: boolean;
+  /** For the super admin only: appeals a person must answer. Empty for admins. */
+  humanAppeals: HumanAppeal[];
+}
+
+/** GET /api/v1/people/me/standing: what was decided about my content and account (ADR 0067). */
+export interface MyStanding {
+  decisions: {
+    id: string;
+    source: "report" | "appeal" | "admin" | "undo";
+    kind: (typeof REPORT_KINDS)[number];
+    outcome: AiDecision["outcome"];
+    /** The rule from ADR 0067; the app shows its plain sentence. */
+    rule: string;
+    category: string | null;
+    decidedAt: string;
+    until: string | null;
+    undone: boolean;
+    /** The person can ask for a review of this one. */
+    canAppeal: boolean;
+  }[];
+  /** Strikes in the last 30 days. */
+  strikes30: number;
+  suspendedUntil: string | null;
+  /** What one more strike would do. */
+  next: "strike" | "warning" | "suspension" | "ban";
+  appealOpen: boolean;
+}
+
+/** An appeal a person must answer (the super admin): the AI can't check it, or it is serious. */
+export interface HumanAppeal {
+  id: string;
+  accountId: string;
+  name: string;
+  text: string;
+  createdAt: string;
+  rule: string;
 }

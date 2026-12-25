@@ -79,14 +79,15 @@ export function fakeD1() {
 
 /**
  * A stand-in for OpenAI's moderation model: `flag(word, {flag: score})` makes it flag texts that
- * contain the word; `down = true` makes it fail.
+ * contain the word; `down = true` makes it fail; `broken = true` answers with no result.
  */
 export function fakeModel() {
   const words = new Map<string, Record<string, number>>();
-  const state = { down: false, calls: 0 };
+  const state = { down: false, broken: false, calls: 0 };
   const fetcher = async (_url: string, init: { body: string }) => {
     state.calls++;
     if (state.down) return new Response("down", { status: 503 });
+    if (state.broken) return Response.json({});
     const input = (JSON.parse(init.body) as { input: { text?: string }[] }).input;
     const text = input.map((i) => i.text ?? "").join(" ");
     const categories: Record<string, boolean> = {};

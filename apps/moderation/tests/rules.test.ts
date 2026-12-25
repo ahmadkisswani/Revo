@@ -1,244 +1,296 @@
 import { describe, expect, it } from "vitest";
-import { decideAppeal, decideReport, type History, type ReportFacts } from "../src/rules";
+import type { OpenAiResult } from "../src/openai";
+import {
+  decideAppeal,
+  decideReport,
+  judgeText,
+  nextStep,
+  type History,
+  type ReportFacts,
+} from "../src/rules";
 
 const DAY = 86_400_000;
 const NOW = Date.parse("2026-12-25T12:00:00.000Z");
+const iso = (ms: number) => new Date(ms).toISOString();
 
 const clean: History = {
   now: NOW,
   strikes30: 0,
+  warned30: false,
   suspensions: 0,
   lastSuspensionEnd: null,
   spamItems30: 0,
+  spamReporters30: 0,
   accountAgeDays: 400,
   protected: false,
 };
-const facts = (over: Partial<ReportFacts>): ReportFacts => ({
-  kind: "post",
-  reasons: ["harassment"],
-  reporters: 1,
-  flags: [],
-  scores: {},
-  badWords: false,
-  ...over,
-});
-const bullying = facts({ flags: ["harassment"], scores: { harassment: 0.9 } });
 
-describe("the AI's decision table (ADR 0067)", () => {
-  it("first bullying: removes it and gives a strike", () => {
+/** The model's answer with these scores (flagged at 0.5, as OpenAI roughly does). */
+const model = (scores: Record<string, number>): OpenAiResult => ({
+  flagged: Object.values(scores).some((s) => s >= 0.5),
+  categories: Object.fromEntries(Object.entries(scores).map(([k, v]) => [k, v >= 0.5])),
+  category_scores: scores,
+});
+
+/** A reported text, judged the way the service does it. */
+function facts(text: string, scores: Record<string, number>, over: Partial<ReportFacts> = {}): ReportFacts {
+  const reasons = over.reasons ?? ["harassment"];
+  return {
+    kind: "post",
+    reasons,
+    reporters: 1,
+    reportedAt: iso(NOW - DAY),
+    sameAsBefore: false,
+    ...judgeText(text, model(scores), reasons),
+    ...over,
+  };
+}
+const bullying = facts("you are a loser", { harassment: 0.92 });
+
+describe("one ladder for posting and reports (ADR 0066, 0067)", () => {
+  it("3 strikes in 30 days warn, one more suspends; 3 days, 30 days, then a ban", () => {
+    const step = (strikes30: number, warned30 = false, suspensions = 0, serious = false) =>
+      nextStep({ serious, strikes30, warned30, suspensions });
+    expect(step(1)).toEqual({ action: "strike" });
+    expect(step(2)).toEqual({ action: "strike" });
+    expect(step(3)).toEqual({ action: "warning" });
+    expect(step(4, true)).toEqual({ action: "suspension", days: 3 });
+    expect(step(4, true, 1)).toEqual({ action: "suspension", days: 30 });
+    expect(step(4, true, 2)).toEqual({ action: "ban" });
+    expect(step(1, false, 0, true)).toEqual({ action: "suspension", days: 3 });
+  });
+});
+
+describe("the AI's report table (ADR 0067)", () => {
+  it("bullying: strike, strike, warning, then a suspension", () => {
     expect(decideReport(bullying, clean)).toMatchObject({
-      rule: "R3-first",
+      rule: "R3-strike",
       content: "remove",
       account: "strike",
       outcome: "removed",
       category: "harassment",
     });
-  });
-
-  it("second within 30 days: removes it and warns", () => {
-    expect(decideReport(bullying, { ...clean, strikes30: 1 })).toMatchObject({
-      rule: "R3-second",
+    expect(decideReport(bullying, { ...clean, strikes30: 2 })).toMatchObject({
+      rule: "R3-warning",
       account: "warning",
       outcome: "warned",
     });
-  });
-
-  it("third within 30 days: a 7-day suspension, then 30 days, then a ban", () => {
-    expect(decideReport(bullying, { ...clean, strikes30: 2 })).toMatchObject({
-      rule: "R4-repeat",
+    expect(decideReport(bullying, { ...clean, strikes30: 3, warned30: true })).toMatchObject({
+      rule: "R4-suspended",
       account: "suspension",
-      days: 7,
-      outcome: "suspended",
+      days: 3,
     });
-    const longAgo = new Date(NOW - 200 * DAY).toISOString();
-    expect(
-      decideReport(bullying, { ...clean, strikes30: 2, suspensions: 1, lastSuspensionEnd: longAgo }),
-    ).toMatchObject({ account: "suspension", days: 30 });
-    expect(
-      decideReport(bullying, { ...clean, strikes30: 2, suspensions: 2, lastSuspensionEnd: longAgo }),
-    ).toMatchObject({ account: "ban", outcome: "banned" });
   });
 
-  it("continues after a suspension (within 90 days of its end): a ban", () => {
-    const ended = new Date(NOW - 20 * DAY).toISOString();
-    expect(decideReport(bullying, { ...clean, suspensions: 1, lastSuspensionEnd: ended })).toMatchObject({
-      rule: "R5-after-suspension",
+  it("uses Revo's posting thresholds: banter-level bullying (below 0.85) does nothing", () => {
+    expect(decideReport(facts("ha you drive a civic", { harassment: 0.6 }), clean)).toMatchObject({
+      rule: "R8-nothing",
+      outcome: "no_action",
+    });
+  });
+
+  it("a threat the model is sure of (≥ 0.85) suspends; a less sure one is a normal strike", () => {
+    expect(
+      decideReport(facts("watch out", { "harassment/threatening": 0.9 }, { reasons: ["other"] }), clean),
+    ).toMatchObject({ rule: "R2-serious", category: "threat", account: "suspension", days: 3 });
+    expect(
+      decideReport(facts("watch out", { "harassment/threatening": 0.51 }, { reasons: ["other"] }), clean),
+    ).toMatchObject({ rule: "R3-strike", category: "threat", account: "strike" });
+  });
+
+  it("hate and graphic violence suspend at once; child sexual content bans", () => {
+    expect(decideReport(facts("x", { hate: 0.9 }), clean)).toMatchObject({
+      rule: "R2-serious",
+      category: "hate",
+    });
+    expect(decideReport(facts("x", { "violence/graphic": 0.9 }), clean)).toMatchObject({
+      rule: "R2-serious",
+      category: "violence",
+    });
+    expect(decideReport(facts("x", { "sexual/minors": 0.8 }, { reasons: ["spam"] }), clean)).toMatchObject({
+      rule: "R1-child",
       account: "ban",
       outcome: "banned",
     });
   });
 
-  it("threats, hate, sexual content and graphic violence: an immediate suspension", () => {
-    for (const [flag, category] of [
-      ["harassment/threatening", "threat"],
-      ["hate", "hate"],
-      ["hate/threatening", "hate"],
-      ["sexual", "sexual"],
-      ["violence/graphic", "violence"],
-    ]) {
-      expect(
-        decideReport(facts({ reasons: ["other"], flags: [flag!], scores: { [flag!]: 0.9 } }), clean),
-        flag,
-      ).toMatchObject({ rule: "R2-severe", category, content: "remove", account: "suspension", days: 7 });
-    }
-    // A second severe one: 30 days; a third: a ban.
-    const longAgo = new Date(NOW - 200 * DAY).toISOString();
-    const hate = facts({ flags: ["hate"], scores: { hate: 0.9 } });
-    expect(decideReport(hate, { ...clean, suspensions: 1, lastSuspensionEnd: longAgo })).toMatchObject({
-      days: 30,
+  it("a swear word doesn't hide a threat: the model is still asked, worst wins", () => {
+    const text = "fuck you, watch your back";
+    expect(decideReport(facts(text, { "harassment/threatening": 0.9 }), clean)).toMatchObject({
+      rule: "R2-serious",
+      category: "threat",
     });
-    expect(decideReport(hate, { ...clean, suspensions: 2, lastSuspensionEnd: longAgo })).toMatchObject({
+    expect(decideReport(facts(text, {}), clean)).toMatchObject({ rule: "R3-strike", category: "words" });
+  });
+
+  it("continued after a suspension ended (within 90 days, posted after it): a ban", () => {
+    const ended = iso(NOW - 20 * DAY);
+    const history = { ...clean, suspensions: 1, lastSuspensionEnd: ended };
+    expect(decideReport({ ...bullying, reportedAt: iso(NOW - DAY) }, history)).toMatchObject({
+      rule: "R5-after-suspension",
       account: "ban",
     });
-  });
-
-  it("child sexual content: an immediate ban", () => {
-    expect(
-      decideReport(
-        facts({ reasons: ["spam"], flags: ["sexual/minors"], scores: { "sexual/minors": 0.8 } }),
-        clean,
-      ),
-    ).toMatchObject({ rule: "R1-child", category: "child", account: "ban", outcome: "banned" });
-  });
-
-  it("bad words Revo always blocks: removed with a strike, whatever the reason", () => {
-    expect(decideReport(facts({ reasons: ["spam"], badWords: true }), clean)).toMatchObject({
-      rule: "R3-first",
-      category: "words",
-      content: "remove",
+    // Reported before the suspension ended: it was posted before; the normal ladder.
+    expect(decideReport({ ...bullying, reportedAt: iso(NOW - 30 * DAY) }, history)).toMatchObject({
+      rule: "R3-strike",
     });
   });
 
-  it("a weak model score is not enough", () => {
-    expect(
-      decideReport(facts({ reasons: ["other"], flags: ["hate"], scores: { hate: 0.3 } }), clean),
-    ).toMatchObject({ rule: "R8-nothing", content: "keep", account: "none", outcome: "no_action" });
-  });
-
-  it("car crash talk (plain violence) only counts when reported as violence", () => {
-    const crash = { flags: ["violence"], scores: { violence: 0.9 } };
-    expect(decideReport(facts({ reasons: ["other"], ...crash }), clean)).toMatchObject({
-      outcome: "no_action",
-    });
-    expect(decideReport(facts({ reasons: ["violence"], ...crash }), clean)).toMatchObject({
-      outcome: "removed",
-      category: "violence",
+  it("never R5 while a suspension is still running", () => {
+    const running = {
+      ...clean,
+      strikes30: 3,
+      warned30: true,
+      suspensions: 1,
+      lastSuspensionEnd: iso(NOW + 2 * DAY),
+    };
+    expect(decideReport(bullying, running)).toMatchObject({
+      rule: "R4-suspended",
+      account: "suspension",
+      days: 30,
     });
   });
 
-  it("self-harm instructions are taken down, with no strike and no suspension", () => {
-    const facts1 = facts({
-      reasons: ["other"],
-      flags: ["self-harm/instructions"],
-      scores: { "self-harm/instructions": 0.9 },
+  it("4 bad comments from one evening, decided one after another: never a ban", () => {
+    let history: History = { ...clean };
+    const outcomes: string[] = [];
+    for (let i = 0; i < 4; i++) {
+      const d = decideReport(bullying, history);
+      outcomes.push(d.account);
+      history = {
+        ...history,
+        strikes30: history.strikes30 + 1,
+        warned30: history.warned30 || d.account === "warning",
+        suspensions: history.suspensions + (d.account === "suspension" ? 1 : 0),
+        lastSuspensionEnd:
+          d.account === "suspension" ? iso(NOW + (d.days ?? 0) * DAY) : history.lastSuspensionEnd,
+      };
+    }
+    expect(outcomes).toEqual(["strike", "strike", "warning", "suspension"]);
+    expect(outcomes).not.toContain("ban");
+  });
+
+  it("self-harm instructions: removed, no strike, no suspension", () => {
+    const d = decideReport(facts("how to", { "self-harm/instructions": 0.9 }, { reasons: ["other"] }), {
+      ...clean,
+      strikes30: 5,
+      warned30: true,
     });
-    expect(decideReport(facts1, { ...clean, strikes30: 5 })).toMatchObject({
+    expect(d).toMatchObject({
       rule: "R10-instructions",
-      category: "self-harm",
       content: "remove",
       account: "none",
       outcome: "removed",
-    });
-    // A profile can't be removed: nothing happens to the account either.
-    expect(decideReport({ ...facts1, kind: "person" }, clean)).toMatchObject({
-      content: "keep",
-      account: "none",
-      outcome: "no_action",
     });
   });
 
   it("someone saying they are struggling is never punished", () => {
     expect(
-      decideReport(
-        facts({ reasons: ["other"], flags: ["self-harm/intent"], scores: { "self-harm/intent": 0.9 } }),
-        clean,
-      ),
-    ).toMatchObject({ rule: "R9-care", content: "keep", account: "none", outcome: "no_action" });
+      decideReport(facts("i can't go on", { "self-harm/intent": 0.9 }, { reasons: ["other"] }), clean),
+    ).toMatchObject({
+      rule: "R9-care",
+      content: "keep",
+      account: "none",
+    });
   });
 
-  it("a reported profile is never removed; a serious one gives the account a strike or more", () => {
+  it("a reported profile is never removed; the account still gets the step", () => {
     expect(decideReport({ ...bullying, kind: "person" }, clean)).toMatchObject({
       content: "keep",
       account: "strike",
       outcome: "strike",
     });
-    expect(
-      decideReport(facts({ kind: "person", flags: ["hate"], scores: { hate: 0.9 } }), clean),
-    ).toMatchObject({ content: "keep", account: "suspension", outcome: "suspended" });
+  });
+
+  it("the same unchanged thing is not punished twice", () => {
+    expect(decideReport({ ...bullying, sameAsBefore: true }, clean)).toMatchObject({
+      rule: "R11-already-decided",
+      account: "none",
+      content: "keep",
+    });
   });
 
   it("never acts on the number of reports alone for clean content", () => {
-    for (const reasons of [["spam"], ["scam"], ["other"], ["harassment"], ["hate"]]) {
-      expect(decideReport(facts({ reasons, reporters: 50 }), clean), reasons[0]).toMatchObject({
-        content: "keep",
-        account: "none",
+    for (const reasons of [["spam"], ["scam"], ["other"], ["harassment"], ["hate"]])
+      expect(
+        decideReport(facts("Selling my exhaust", {}, { reasons, reporters: 50 }), clean),
+        reasons[0],
+      ).toMatchObject({
         outcome: "no_action",
       });
-    }
   });
 
-  it("spam or a scam the model can't see: acts on a new account, or a pattern across items", () => {
-    const spam = facts({ reasons: ["spam"], reporters: 3 });
-    expect(decideReport(spam, { ...clean, accountAgeDays: 2 })).toMatchObject({
+  it("spam from a new account: 3 trusted reporters needed; at most a warning, never a suspension", () => {
+    const spam = facts("Cheap rims!!!", {}, { reasons: ["spam"], reporters: 3 });
+    const young = { ...clean, accountAgeDays: 2 };
+    expect(decideReport(spam, young)).toMatchObject({
       rule: "R6-new-account",
-      category: "spam",
       content: "remove",
       account: "strike",
     });
-    // Fewer than 3 different people: waits for more.
-    expect(
-      decideReport(facts({ reasons: ["spam"], reporters: 2 }), { ...clean, accountAgeDays: 2 }),
-    ).toMatchObject({
+    expect(decideReport({ ...spam, reporters: 2 }, young)).toMatchObject({ outcome: "no_action" });
+    expect(decideReport(spam, { ...young, strikes30: 2 })).toMatchObject({ account: "warning" });
+    expect(decideReport(spam, { ...young, strikes30: 5, warned30: true })).toMatchObject({
+      account: "warning",
+    });
+  });
+
+  it("spam pattern: 3+ other things and 5+ different trusted reporters; two people can't do it", () => {
+    const spam = facts("Cheap rims!!!", {}, { reasons: ["spam"], reporters: 2 });
+    expect(decideReport(spam, { ...clean, spamItems30: 3, spamReporters30: 2 })).toMatchObject({
       outcome: "no_action",
     });
-    // An old account: needs the pattern (3+ of its things each reported by 2+ people).
-    expect(decideReport(spam, clean)).toMatchObject({ outcome: "no_action" });
-    expect(
-      decideReport(facts({ reasons: ["scam"], kind: "listing", reporters: 2 }), { ...clean, spamItems30: 3 }),
-    ).toMatchObject({ rule: "R7-pattern", category: "scam", content: "remove", account: "strike" });
+    expect(decideReport(spam, { ...clean, spamItems30: 3, spamReporters30: 5 })).toMatchObject({
+      rule: "R7-pattern",
+      account: "strike",
+    });
   });
 
-  it("a cautious spam strike never suspends an older account, only warns", () => {
+  it("a scam the model sees as wrongdoing is a normal strike", () => {
     expect(
-      decideReport(facts({ reasons: ["spam"], reporters: 2 }), { ...clean, spamItems30: 4, strikes30: 5 }),
-    ).toMatchObject({ rule: "R7-pattern", account: "warning" });
-    // A brand-new spam account follows the normal ladder.
-    expect(
-      decideReport(facts({ reasons: ["spam"], reporters: 3 }), { ...clean, accountAgeDays: 1, strikes30: 2 }),
-    ).toMatchObject({ account: "suspension", days: 7 });
+      decideReport(
+        facts("send the deposit first", { illicit: 0.9 }, { reasons: ["scam"], kind: "listing" }),
+        clean,
+      ),
+    ).toMatchObject({
+      rule: "R3-strike",
+      category: "scam",
+    });
   });
 
-  it("never acts on the super admin's content (ADR 0048), but writes it down", () => {
+  it("never acts on the super admin's content, but writes it down", () => {
     expect(decideReport(bullying, { ...clean, protected: true })).toMatchObject({
       rule: "R0-protected",
-      content: "keep",
       account: "none",
-      outcome: "no_action",
     });
   });
 });
 
 describe("the AI's answer to an appeal (ADR 0067)", () => {
-  it("accepts when the content that caused the suspension now looks fine", () => {
-    expect(decideAppeal({ appealAbusive: false, cause: "mistaken" })).toMatchObject({
-      accept: true,
+  it("accepts a clear mistake", () => {
+    expect(decideAppeal({ appealAbusive: false, cause: "mistaken", severe: true })).toMatchObject({
+      answer: "accept",
       rule: "A2-mistake",
     });
   });
-  it("rejects when the content is still a problem, or can't be checked again", () => {
-    expect(decideAppeal({ appealAbusive: false, cause: "confirmed" })).toMatchObject({
-      accept: false,
+  it("rejects short suspensions and strikes that still break the rules", () => {
+    expect(decideAppeal({ appealAbusive: false, cause: "confirmed", severe: false })).toMatchObject({
+      answer: "reject",
       rule: "A3-confirmed",
     });
-    expect(decideAppeal({ appealAbusive: false, cause: "unknown" })).toMatchObject({
-      accept: false,
-      rule: "A4-cannot-check",
+    expect(decideAppeal({ appealAbusive: true, cause: "mistaken", severe: false })).toMatchObject({
+      answer: "reject",
+      rule: "A1-abusive",
     });
   });
-  it("rejects an abusive appeal", () => {
-    expect(decideAppeal({ appealAbusive: true, cause: "mistaken" })).toMatchObject({
-      accept: false,
-      rule: "A1-abusive",
+  it("leaves it for a person: photo or spam, and any rejection of a long suspension or a ban", () => {
+    expect(decideAppeal({ appealAbusive: false, cause: "unknown", severe: false })).toMatchObject({
+      answer: "human",
+      rule: "A4-human",
+    });
+    expect(decideAppeal({ appealAbusive: false, cause: "confirmed", severe: true })).toMatchObject({
+      answer: "human",
+      rule: "A5-human",
     });
   });
 });

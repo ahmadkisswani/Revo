@@ -17,7 +17,7 @@ CREATE TABLE decisions (
   -- scam; NULL when nothing was found.
   category     TEXT,
   outcome      TEXT NOT NULL CHECK (outcome IN ('removed', 'strike', 'warned', 'suspended', 'banned',
-                 'no_action', 'accepted', 'rejected', 'undone')),
+                 'no_action', 'accepted', 'rejected', 'referred', 'undone')),
   content      TEXT CHECK (content IN ('removed', 'kept', 'restored')),
   account      TEXT CHECK (account IN ('none', 'strike', 'warning', 'suspension', 'ban', 'lifted')),
   until        TEXT,
@@ -37,8 +37,16 @@ CREATE TABLE decisions (
   undoes       TEXT,
   -- The strike and the warning/suspension this decision created (appeals and undo remove them).
   strike_id    TEXT,
-  action_id    TEXT
+  action_id    TEXT,
+  -- SHA-256 of the reported text when decided: the same unchanged text is not punished twice.
+  text_hash    TEXT
 );
 CREATE INDEX idx_decisions_decided ON decisions (decided_at);
 CREATE INDEX idx_decisions_owner ON decisions (owner_id, decided_at);
 CREATE INDEX idx_decisions_undoes ON decisions (undoes) WHERE undoes IS NOT NULL;
+CREATE INDEX idx_decisions_target ON decisions (kind, target_id);
+
+-- Appeals (ADR 0031) can be about one decision (a strike or a warning), not only a suspension.
+ALTER TABLE appeals ADD COLUMN decision_id TEXT;
+-- Set when the AI handed the appeal to the super admin (a person must look): A4-human, A5-human.
+ALTER TABLE appeals ADD COLUMN ai_rule TEXT;

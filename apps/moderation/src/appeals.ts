@@ -1,31 +1,34 @@
 import type { CheckEnv } from "./check";
-import { openAiReview } from "./openai";
+import { openAiReview, reviewSummary } from "./openai";
 import {
   answerAppealRows,
   appealCauseRows,
   decisionsByStrikes,
   openAppealRows,
+  type AppealRow,
+  type DecisionInsert,
   type DecisionRow,
 } from "./repository";
-import { decideAppeal, decideReport, RULE_WINDOW_DAYS, type CauseCheck } from "./rules";
-import { hasBadWords } from "./words";
+import { decideAppeal, judgeText, WINDOW_DAYS, type CauseCheck } from "./rules";
 
 /**
- * The AI answers appeals (ADR 0067). It checks the content that caused the suspension again,
- * with the current rules and the reason people gave, and reads the person's own text. It
- * accepts clear mistakes only: the suspension ends, the mistaken strikes go, and the API brings
- * back what it can (listings and groups). Everything else is rejected with the reason written down.
+ * The AI answers appeals (ADR 0067), against a suspension or one decision (a strike or warning).
+ * It checks the content that caused it again with the same rules as for reports, and reads the
+ * person's own text. It accepts clear mistakes at once: the mistaken strikes and the suspension or
+ * warning go, and the API brings back what it can (listings and groups). A person (the super
+ * admin) must look when the AI can't check again, and before any rejection of a 30-day suspension
+ * or a ban; those stay open for them. Everything else is rejected, with the reason written down.
  */
 
 const DAY_MS = 86_400_000;
 /** Strikes checked again per appeal (each is one model call). */
 const MAX_STRIKES_CHECKED = 5;
-/** An appeal that bullies or threatens is rejected. */
-const ABUSIVE = ["harassment", "harassment/threatening", "hate", "hate/threatening", "violence"];
+/** An appeal that bullies, threatens or hates, or uses Revo's bad words, is abusive. */
+const ABUSIVE = new Set(["harassment", "threat", "hate", "words"]);
 
 export interface AppealAnswer {
   accountId: string;
-  accepted: boolean;
+  answer: "accept" | "reject" | "human";
   /** Things the API should bring back. */
   restore: { kind: string; targetId: string; parentId: string | null }[];
 }
@@ -36,48 +39,34 @@ function strikeText(excerpt: string): string | null {
   return excerpt.replace(/^\[(reported profile|reported|voice)\]\s*/, "").trim() || null;
 }
 
-const NEUTRAL = {
-  strikes30: 0,
-  suspensions: 0,
-  lastSuspensionEnd: null,
-  spamItems30: 0,
-  accountAgeDays: null,
-  protected: false,
-};
+interface Check {
+  id: string;
+  check: CauseCheck;
+  flags: string[];
+  scores: Record<string, number>;
+}
 
 /** Checks one strike again: still a problem, fine now, or can't tell. Undefined: the model is down. */
 async function recheck(
   env: CheckEnv,
-  strike: { category: string; excerpt: string },
+  strike: { id: string; excerpt: string },
   decision: DecisionRow | undefined,
-): Promise<{ check: CauseCheck; flags: string[]; scores: Record<string, number> } | undefined> {
+): Promise<Check | undefined> {
   const text = strikeText(strike.excerpt);
-  if (text === null) return { check: "unknown", flags: [], scores: {} };
-  if (hasBadWords(text)) return { check: "confirmed", flags: ["words"], scores: {} };
-  const review = await openAiReview(env, text.slice(0, 2000));
-  if (!review) return undefined;
-  // Same table as for reports, with what people reported, and no history: is the content itself a problem?
-  const found = decideReport(
-    {
-      kind: decision?.kind ?? "post",
-      reasons: decision ? [decision.reason] : [],
-      reporters: decision?.reporters ?? 0,
-      flags: review.flags,
-      scores: review.scores,
-      badWords: false,
-    },
-    { ...NEUTRAL, now: Date.now() },
-  );
-  // Never-punished rules (care, self-harm instructions) don't count against the person.
-  const problem = found.category !== null && found.rule !== "R9-care" && found.rule !== "R10-instructions";
-  return { check: problem ? "confirmed" : "mistaken", ...review };
+  if (text === null) return { id: strike.id, check: "unknown", flags: [], scores: {} };
+  const result = await openAiReview(env, text.slice(0, 2000));
+  if (!result) return undefined;
+  const judged = judgeText(text, result, decision ? [decision.reason] : []);
+  // Self-harm instructions never give a strike, so they never count against the person.
+  const problem = (judged.problem !== null && judged.problem.strike !== "none") || judged.scam;
+  return { id: strike.id, check: problem ? "confirmed" : "mistaken", ...reviewSummary(result) };
 }
 
 async function isAbusive(env: CheckEnv, text: string): Promise<boolean | undefined> {
-  if (hasBadWords(text)) return true;
-  const review = await openAiReview(env, text);
-  if (!review) return undefined;
-  return ABUSIVE.some((flag) => review.flags.includes(flag) && (review.scores[flag] ?? 1) >= 0.5);
+  const result = await openAiReview(env, text);
+  if (!result) return undefined;
+  const problem = judgeText(text, result, []).problem;
+  return problem !== null && ABUSIVE.has(problem.category);
 }
 
 /**
@@ -103,13 +92,10 @@ export async function answerAppeals(
   return answers;
 }
 
-async function answerOne(
-  env: CheckEnv,
-  appeal: { id: string; account_id: string; text: string; created_at: string },
-): Promise<AppealAnswer | null> {
+async function answerOne(env: CheckEnv, appeal: AppealRow): Promise<AppealAnswer | null> {
   const abusive = await isAbusive(env, appeal.text);
   if (abusive === undefined) return null;
-  const cause = await appealCauseRows(env, appeal.account_id, RULE_WINDOW_DAYS * DAY_MS);
+  const cause = await appealCauseRows(env, appeal.account_id, WINDOW_DAYS * DAY_MS, appeal.decision_id);
   const strikes = cause.strikes.slice(0, MAX_STRIKES_CHECKED);
   const decisions = await decisionsByStrikes(
     env,
@@ -117,51 +103,87 @@ async function answerOne(
   );
   const byStrike = new Map(decisions.map((d) => [d.strike_id, d]));
 
-  const checks: { id: string; check: CauseCheck; flags: string[]; scores: Record<string, number> }[] = [];
-  if (!abusive) {
-    for (const strike of strikes) {
-      const result = await recheck(env, strike, byStrike.get(strike.id));
-      if (!result) return null;
-      checks.push({ id: strike.id, ...result });
-    }
+  const checks: Check[] = [];
+  for (const strike of strikes) {
+    const result = await recheck(env, strike, byStrike.get(strike.id));
+    if (!result) return null;
+    checks.push(result);
   }
   const trigger = checks[0];
-  const answer = cause.suspension
-    ? decideAppeal({ appealAbusive: abusive, cause: trigger?.check ?? "unknown" })
-    : { accept: false, rule: "A0-ended", why: "There is no running suspension to lift." };
-  const mistaken = answer.accept ? checks.filter((c) => c.check === "mistaken").map((c) => c.id) : [];
-  const restore = mistaken
-    .map((id) => byStrike.get(id))
-    .filter((d): d is DecisionRow => d !== undefined && d.content === "removed")
-    .map((d) => ({ kind: d.kind, targetId: d.target_id, parentId: d.parent_id }));
+  const until = cause.suspension?.until ?? null;
+  const severe =
+    cause.suspension !== null &&
+    (until!.startsWith("9999") ||
+      Date.parse(until!) - Date.parse(cause.suspension.created_at) >= 30 * DAY_MS);
+  const nothing = cause.suspension === null && cause.warningId === null && strikes.length === 0;
+  const answer = nothing
+    ? { answer: "reject" as const, rule: "A0-nothing", why: "There is nothing running to lift." }
+    : decideAppeal({ appealAbusive: abusive, cause: trigger?.check ?? "unknown", severe });
 
+  const accepted = answer.answer === "accept";
+  const mistaken = accepted ? checks.filter((c) => c.check === "mistaken").map((c) => c.id) : [];
+  const reversed = mistaken
+    .map((id) => byStrike.get(id))
+    .filter((d): d is DecisionRow => d !== undefined && d.undone !== 1);
+  const restore = reversed
+    .filter((d) => d.content === "removed")
+    .map((d) => ({ kind: d.kind, targetId: d.target_id, parentId: d.parent_id }));
+  const actionIds = accepted
+    ? [cause.suspension?.id, cause.warningId, ...reversed.map((d) => d.action_id)].filter(
+        (id): id is string => typeof id === "string",
+      )
+    : [];
+  const triggerDecision = byStrike.get(trigger?.id ?? "");
+  const base = {
+    kind: "person",
+    targetId: appeal.id,
+    parentId: null,
+    ownerId: appeal.account_id,
+    reason: "appeal",
+    reporters: 0,
+    reportedAt: appeal.created_at,
+    by: "ai",
+  };
   const written = await answerAppealRows(
     env,
     appeal.id,
-    answer.accept,
-    { strikeIds: mistaken, suspensionId: cause.suspension?.id ?? null },
+    answer.answer,
+    { strikeIds: mistaken, actionIds },
     {
+      ...base,
       source: "appeal",
-      kind: "person",
-      targetId: appeal.id,
-      parentId: null,
-      ownerId: appeal.account_id,
-      reason: "appeal",
-      category: byStrike.get(trigger?.id ?? "")?.category ?? strikes[0]?.category ?? null,
-      outcome: answer.accept ? "accepted" : "rejected",
+      category: triggerDecision?.category ?? strikes[0]?.category ?? null,
+      outcome: accepted ? "accepted" : answer.answer === "human" ? "referred" : "rejected",
       content: restore.length > 0 ? "restored" : null,
-      account: answer.accept ? "lifted" : "none",
-      until: cause.suspension?.until ?? null,
+      account: accepted ? "lifted" : "none",
+      until,
       rule: answer.rule,
       why: answer.why,
       flags: trigger?.flags ?? [],
       scores: trigger?.scores ?? {},
-      reporters: 0,
-      reportedAt: appeal.created_at,
-      by: "ai",
-      // An accepted appeal reverses the report decision that caused it (no Undo left to do).
-      undoes: answer.accept ? (byStrike.get(trigger?.id ?? "")?.id ?? null) : null,
+      // An accepted appeal reverses the report decision that caused it.
+      undoes: accepted ? (triggerDecision?.id ?? null) : null,
     },
+    // Every other report decision it reversed gets its own row, so none keeps an Undo button.
+    reversed
+      .filter((d) => d.id !== triggerDecision?.id)
+      .map((d): DecisionInsert => ({
+        ...base,
+        source: "appeal",
+        kind: d.kind,
+        targetId: d.target_id,
+        parentId: d.parent_id,
+        category: d.category,
+        outcome: "undone",
+        content: d.content === "removed" ? "restored" : null,
+        account: "lifted",
+        until: null,
+        rule: "A2-mistake",
+        why: "Reversed with an accepted appeal.",
+        flags: [],
+        scores: {},
+        undoes: d.id,
+      })),
   );
-  return written ? { accountId: appeal.account_id, accepted: answer.accept, restore } : null;
+  return written ? { accountId: appeal.account_id, answer: answer.answer, restore } : null;
 }

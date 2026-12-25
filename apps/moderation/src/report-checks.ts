@@ -1,8 +1,15 @@
 import type { CheckEnv } from "./check";
-import { openAiReview } from "./openai";
-import { applyReportRows, BANNED_UNTIL, historyRow, openTargets, reportCaseRow } from "./repository";
-import { decideReport, RULE_WINDOW_DAYS, type ReportDecision } from "./rules";
-import { hasBadWords } from "./words";
+import { openAiReview, reviewSummary } from "./openai";
+import {
+  applyReportRows,
+  BANNED_UNTIL,
+  historyRow,
+  lastActedHash,
+  openTargets,
+  reportCaseRow,
+  reporterIdsFor,
+} from "./repository";
+import { decideReport, judgeText, WINDOW_DAYS, type ReportDecision } from "./rules";
 
 /**
  * The AI decides every report (ADR 0067; it replaces the admin queue of ADR 0031/0046).
@@ -23,6 +30,9 @@ export interface ReportPlan extends ReportDecision {
   ownerId: string;
   reason: string;
   snippet: string;
+  textHash: string;
+  /** The strike weighs as a serious one. */
+  serious: boolean;
   flags: string[];
   scores: Record<string, number>;
   reporters: number;
@@ -35,52 +45,71 @@ export interface OwnerFacts {
   protected: boolean;
 }
 
-/** Reported things waiting for a decision, most reported first. */
+const since = () => new Date(Date.now() - WINDOW_DAYS * DAY_MS).toISOString();
+
+/**
+ * Reported things waiting for a decision, most reported first, with everyone whose account age
+ * matters (the reporters of this thing and of the owner's other spam reports).
+ */
 export async function reportsToDecide(env: CheckEnv, limit: number) {
   const rows = await openTargets(env, limit);
-  return rows.map((r) => ({ kind: r.kind, targetId: r.target_id, ownerId: r.owner_id }));
+  return Promise.all(
+    rows.map(async (r) => ({
+      kind: r.kind,
+      targetId: r.target_id,
+      ownerId: r.owner_id,
+      reporterIds: await reporterIdsFor(env, r.kind, r.target_id, r.owner_id, since()),
+    })),
+  );
+}
+
+async function sha256(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 /**
- * Decides one reported thing; writes nothing. Null when there is nothing open any more, or the
- * model can't answer now (it waits for the next run).
+ * Decides one reported thing; writes nothing. `untrusted`: reporters whose accounts are new (they
+ * don't count). Null when there is nothing open any more, or the model can't answer now.
  */
 export async function planReport(
   env: CheckEnv,
   kind: string,
   targetId: string,
   owner: OwnerFacts,
+  untrusted: string[] = [],
 ): Promise<ReportPlan | null> {
-  const row = await reportCaseRow(env, kind, targetId);
+  const row = await reportCaseRow(env, kind, targetId, untrusted);
   if (!row) return null;
-  const text = row.snippet.trim();
-  let flags: string[] = [];
-  let scores: Record<string, number> = {};
-  let badWords = false;
   // Photos and voice were checked when sent; media-only things have no text to read.
-  if (text && text !== "[media]") {
-    badWords = hasBadWords(text);
-    if (!badWords) {
-      const review = await openAiReview(env, text.slice(0, 2000));
-      if (!review) return null;
-      ({ flags, scores } = review);
-    }
-  }
-  const now = Date.now();
-  const history = await historyRow(
-    env,
-    row.owner_id,
-    new Date(now - RULE_WINDOW_DAYS * DAY_MS).toISOString(),
-  );
+  const text = row.snippet.trim() === "[media]" ? "" : row.snippet.trim();
   const reasons = row.reasons.split(",");
+  // The model is always asked, also when the word list matched (a swear word can hide a threat).
+  const result = text ? await openAiReview(env, text.slice(0, 2000)) : null;
+  if (result === undefined) return null;
+  const [history, textHash, actedHash] = await Promise.all([
+    historyRow(env, row.owner_id, since(), { kind, targetId }, untrusted),
+    sha256(text),
+    lastActedHash(env, kind, targetId),
+  ]);
+  const judged = judgeText(text, result, reasons);
   const decision = decideReport(
-    { kind, reasons, reporters: row.reporters, flags, scores, badWords },
     {
-      now,
+      kind,
+      reasons,
+      reporters: row.reporters,
+      reportedAt: row.first_at,
+      sameAsBefore: actedHash === textHash,
+      ...judged,
+    },
+    {
+      now: Date.now(),
       strikes30: history.strikes30,
+      warned30: history.warned30,
       suspensions: history.suspensions,
       lastSuspensionEnd: history.last_until,
       spamItems30: history.spam_items,
+      spamReporters30: history.spam_reporters,
       accountAgeDays: owner.ageDays,
       protected: owner.protected,
     },
@@ -93,8 +122,9 @@ export async function planReport(
     ownerId: row.owner_id,
     reason: REASON_ORDER.find((r) => reasons.includes(r)) ?? reasons[0] ?? "other",
     snippet: text,
-    flags: badWords ? ["words"] : flags,
-    scores,
+    textHash,
+    serious: judged.problem?.strike === "serious",
+    ...reviewSummary(result),
     reporters: row.reporters,
     reportedAt: row.first_at,
   };
@@ -109,7 +139,7 @@ export async function applyReport(env: CheckEnv, plan: ReportPlan): Promise<{ ap
     plan.account === "ban"
       ? BANNED_UNTIL
       : plan.account === "suspension"
-        ? new Date(Date.now() + (plan.days ?? 7) * DAY_MS).toISOString()
+        ? new Date(Date.now() + (plan.days ?? 3) * DAY_MS).toISOString()
         : null;
   const prefix =
     plan.kind === "person"
@@ -139,7 +169,8 @@ export async function applyReport(env: CheckEnv, plan: ReportPlan): Promise<{ ap
       reporters: plan.reporters,
       reportedAt: plan.reportedAt,
       by: "ai",
-      strike: acted ? { excerpt: `${prefix} ${plan.snippet}` } : null,
+      textHash: plan.textHash,
+      strike: acted ? { excerpt: `${prefix} ${plan.snippet}`, serious: plan.serious } : null,
       action:
         plan.account === "warning"
           ? "warning"
