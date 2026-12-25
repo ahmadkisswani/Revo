@@ -20,7 +20,7 @@ const decision = (over: Partial<AiDecision> = {}): AiDecision & { ownerName: str
   content: "removed",
   account: "suspension",
   until: "2027-01-01T00:00:00.000Z",
-  rule: "R4-repeat",
+  rule: "R4-suspended",
   why: "Reported as harassment, and the model agrees.",
   flags: ["harassment"],
   scores: { harassment: 0.92 },
@@ -58,8 +58,8 @@ function show(log: AiDecisionLog) {
 
 describe("Admin reports: the AI's decision log (ADR 0067)", () => {
   it("shows what the AI decided and why, with no buttons to act on cases", async () => {
-    show({ decisions: [decision()], waiting: { reports: 2, appeals: 1 }, canUndo: false });
-    await screen.findByText("Third offence in 30 days: removed and suspended.");
+    show({ decisions: [decision()], waiting: { reports: 2, appeals: 1 }, canUndo: false, humanAppeals: [] });
+    await screen.findByText("Another strike after a warning: removed and suspended.");
     expect(screen.getByText("Suspended")).toBeTruthy();
     expect(screen.getByText("harassment 0.92")).toBeTruthy();
     expect(screen.getByText(/Reported by 3/)).toBeTruthy();
@@ -75,6 +75,7 @@ describe("Admin reports: the AI's decision log (ADR 0067)", () => {
       decisions: [decision({ canUndo: true })],
       waiting: { reports: 0, appeals: 0 },
       canUndo: true,
+      humanAppeals: [],
     });
     await screen.findByText("Emergency undo");
     expect(screen.queryByRole("button", { name: "Undo this decision" })).toBeNull();
@@ -83,5 +84,35 @@ describe("Admin reports: the AI's decision log (ADR 0067)", () => {
     await waitFor(() =>
       expect(asked).toContainEqual({ url: "/api/v1/admin/decisions/d1/undo", method: "POST" }),
     );
+  });
+
+  it("links the person and the content separately", async () => {
+    show({ decisions: [decision()], waiting: { reports: 0, appeals: 0 }, canUndo: false, humanAppeals: [] });
+    expect((await screen.findByRole("link", { name: "Rami" })).getAttribute("href")).toBe("/people/o1");
+    expect(screen.getByRole("link", { name: "Open" }).getAttribute("href")).toBe("/posts/p1");
+  });
+
+  it("shows the super admin the appeals a person must answer", async () => {
+    const asked = show({
+      decisions: [],
+      waiting: { reports: 0, appeals: 1 },
+      canUndo: true,
+      humanAppeals: [
+        {
+          id: "ap1",
+          accountId: "o2",
+          name: "Lina",
+          text: "Please look again",
+          createdAt: new Date().toISOString(),
+          rule: "A5-human",
+        },
+      ],
+    });
+    await screen.findByText("Please look again");
+    expect(
+      screen.getByText("A long suspension or a ban: a person looks before it is rejected."),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Accept (lift)" }));
+    await waitFor(() => expect(asked).toContainEqual({ url: "/api/v1/admin/appeals/ap1", method: "POST" }));
   });
 });

@@ -228,7 +228,9 @@ export async function checkReported(
 /** Brings content back; a failure is logged, the rest goes on. */
 async function restoreAll(env: Env, items: { kind: string; targetId: string }[]) {
   for (const r of items)
-    await restoreReported(env, r.kind, r.targetId).catch((error) => logError("Restore failed", error, r.kind));
+    await restoreReported(env, r.kind, r.targetId).catch((error) =>
+      logError("Restore failed", error, r.kind),
+    );
 }
 
 /**

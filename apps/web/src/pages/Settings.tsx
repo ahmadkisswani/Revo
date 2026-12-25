@@ -6,6 +6,7 @@ import { useState, type ReactNode, useEffect, useRef } from "react";
 import { Link, NavLink, useNavigate, useParams } from "react-router";
 import { useBlocked, useDetails, useMyProfile, useSetAvatar } from "../api/people";
 import { BlockedPeople } from "../components/BlockedPeople";
+import { MyStanding } from "../components/MyStanding";
 import { usePasskeys } from "../api/easy-sign-in";
 import { useSession, useSignOut } from "../api/session";
 import { Avatar } from "../components/Avatar";
@@ -25,6 +26,7 @@ type Part =
   | "language"
   | "interests"
   | "blocked"
+  | "standing"
   | "data"
   | "delete";
 type Group = "account" | "use" | "visibility" | "data";
@@ -37,6 +39,7 @@ const PARTS: { id: Part; icon: IconName; label: MessageKey; group: Group }[] = [
   { id: "language", icon: "globe", label: "me.language", group: "use" },
   { id: "interests", icon: "heart", label: "interests.title", group: "use" },
   { id: "blocked", icon: "block", label: "blocked.title", group: "visibility" },
+  { id: "standing", icon: "shield", label: "standing.title", group: "visibility" },
   { id: "data", icon: "download", label: "data.title", group: "data" },
   { id: "delete", icon: "trash", label: "deleteAccount.title", group: "data" },
 ];
@@ -85,6 +88,7 @@ export function Settings() {
           {current === "language" && <LanguagePicker />}
           {current === "interests" && <Interests />}
           {current === "blocked" && <BlockedPeople />}
+          {current === "standing" && <MyStanding />}
           {current === "data" && <DownloadData />}
           {current === "delete" && <DeleteAccount />}
           {!current && <p className="field__hint settings__pick">{t("settings.pick")}</p>}
@@ -120,6 +124,7 @@ function SettingsList({ current }: { current: Part | null }) {
     language: LANGUAGES.find((option) => option.code === language)?.label ?? "",
     interests: "",
     blocked: blocked.data ? String(blocked.data.length) : "",
+    standing: "",
     data: "",
     delete: "",
   };

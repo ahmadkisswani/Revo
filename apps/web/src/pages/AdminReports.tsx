@@ -1,7 +1,7 @@
 import type { AiDecision } from "@revo/contracts";
 import { useState } from "react";
 import { Link } from "react-router";
-import { useCheckReportsNow, useDecisionLog, useUndoDecision } from "../api/reports";
+import { useAnswerAppeal, useCheckReportsNow, useDecisionLog, useUndoDecision } from "../api/reports";
 import { Icon } from "../components/Icon";
 import { useI18n } from "../i18n";
 import type { MessageKey } from "../i18n/en";
@@ -9,7 +9,7 @@ import { timeAgo } from "../lib/time";
 
 /** Where a decided thing lives in the app (removed things show "not found"). */
 function linkTo(d: AiDecision): string | null {
-  if (d.source === "appeal") return `/people/${d.ownerId}`;
+  if (d.source === "appeal") return null;
   switch (d.kind) {
     case "post":
       return `/posts/${d.targetId}`;
@@ -35,6 +35,7 @@ export function AdminReports() {
   const log = useDecisionLog();
   const check = useCheckReportsNow();
   const undo = useUndoDecision();
+  const answer = useAnswerAppeal();
   const [emergency, setEmergency] = useState(false);
   const decisions = log.data?.decisions ?? [];
   const waiting = log.data?.waiting;
@@ -119,8 +120,9 @@ export function AdminReports() {
                       ))}
                     </p>
                   )}
-                  <p className="queue__meta">
-                    {href ? <Link to={href}>{d.ownerName || d.ownerId}</Link> : d.ownerName || d.ownerId}
+                  <p className="queue__meta decision__links">
+                    {d.ownerId && <Link to={`/people/${d.ownerId}`}>{d.ownerName || d.ownerId}</Link>}
+                    {href && <Link to={href}>{t("decision.open")}</Link>}
                   </p>
                   {emergency && d.canUndo && (
                     <button
@@ -149,6 +151,41 @@ export function AdminReports() {
               {t("decision.emergencyOn")}
             </label>
             {undo.isError && <p className="notice">{t("admin.failed")}</p>}
+            <h3>{t("decision.humanAppeals")}</h3>
+            <p className="muted">{t("decision.humanAppealsText")}</p>
+            {(log.data?.humanAppeals ?? []).length === 0 && (
+              <p className="muted">{t("decision.humanNone")}</p>
+            )}
+            <ul className="queue">
+              {(log.data?.humanAppeals ?? []).map((a) => (
+                <li key={a.id} className="queue__item">
+                  <p className="queue__meta decision__head">
+                    <Link to={`/people/${a.accountId}`}>{a.name || a.accountId}</Link>
+                    <span className="decision__time">{timeAgo(a.createdAt, language)}</span>
+                  </p>
+                  <p className="decision__rule">{t(`decision.rule.${a.rule}` as MessageKey)}</p>
+                  <p dir="auto">{a.text}</p>
+                  <div className="row">
+                    <button
+                      type="button"
+                      className="button button--signal button--small"
+                      disabled={answer.isPending}
+                      onClick={() => answer.mutate({ id: a.id, accept: true })}
+                    >
+                      {t("decision.humanAccept")}
+                    </button>
+                    <button
+                      type="button"
+                      className="button button--small"
+                      disabled={answer.isPending}
+                      onClick={() => answer.mutate({ id: a.id, accept: false })}
+                    >
+                      {t("decision.humanReject")}
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
           </section>
         )}
       </section>

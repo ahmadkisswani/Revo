@@ -1004,11 +1004,6 @@ export const en = {
   "decision.rule.R0-protected":
     "Found a problem, but the super admin's content is never taken down by the AI.",
   "decision.rule.R1-child": "Sexual content involving a minor: removed and the account banned.",
-  "decision.rule.R2-severe":
-    "Serious content (threat, hate, sexual, graphic violence): removed and suspended at once.",
-  "decision.rule.R3-first": "First offence: removed, with a strike.",
-  "decision.rule.R3-second": "Second offence in 30 days: removed, with a warning.",
-  "decision.rule.R4-repeat": "Third offence in 30 days: removed and suspended.",
   "decision.rule.R5-after-suspension": "Did it again soon after a suspension: banned.",
   "decision.rule.R6-new-account":
     "Spam or a scam from a new account, reported by 3+ people: removed, with a strike.",
@@ -1016,11 +1011,9 @@ export const en = {
     "Many of this account's things reported as spam by different people: removed, with a strike.",
   "decision.rule.R8-nothing": "No problem found. Reports alone never take anything down.",
   "decision.rule.R9-care": "Someone may be struggling. Revo doesn't punish that.",
-  "decision.rule.A0-ended": "The suspension had already ended.",
   "decision.rule.A1-abusive": "The appeal itself broke the rules.",
   "decision.rule.A2-mistake": "Checked again: it was a mistake. Suspension lifted, strike removed.",
   "decision.rule.A3-confirmed": "Checked again: the content still breaks the rules.",
-  "decision.rule.A4-cannot-check": "A photo or spam decision, which the AI can't check again.",
   "decision.rule.E1-manual": "The super admin acted on the reports by hand (emergency).",
   "decision.rule.E2-manual": "The super admin suspended the account by hand (emergency).",
   "decision.rule.E3-manual": "The super admin answered the appeal by hand (emergency).",
@@ -1037,6 +1030,34 @@ export const en = {
   "decision.category.scam": "Scam",
   "decision.rule.R10-instructions":
     "Self-harm instructions: taken down so nobody follows them. No strike: the person needs help, not punishment.",
+  "decision.rule.R2-serious":
+    "Serious content (a sure threat, hate, sexual, graphic violence): removed and suspended at once.",
+  "decision.rule.R3-strike": "Removed, with a strike.",
+  "decision.rule.R3-warning": "Third strike in 30 days: removed, with a warning.",
+  "decision.rule.R4-suspended": "Another strike after a warning: removed and suspended.",
+  "decision.rule.R11-already-decided": "Already decided, and nothing changed since. Nothing more is done.",
+  "decision.rule.A0-nothing": "There was nothing running to lift.",
+  "decision.rule.A4-human": "A photo or spam decision: a person will look at it.",
+  "decision.rule.A5-human": "A long suspension or a ban: a person looks before it is rejected.",
+  "decision.outcome.referred": "Sent to a person",
+  "decision.open": "Open",
+  "decision.humanAppeals": "Appeals waiting for you",
+  "decision.humanAppealsText":
+    "The AI can't check these alone, or they are about a long suspension or a ban. The law asks that a person looks.",
+  "decision.humanAccept": "Accept (lift)",
+  "decision.humanReject": "Reject",
+  "decision.humanNone": "No appeals waiting for you.",
+  "standing.title": "My account standing",
+  "standing.strikes": "Strikes in the last 30 days: {n}",
+  "standing.suspendedUntil": "Your account is suspended until {date}.",
+  "standing.next.strike": "Your account is in good standing.",
+  "standing.next.warning": "One more strike gives you a warning.",
+  "standing.next.suspension": "One more strike suspends your account.",
+  "standing.next.ban": "One more strike closes your account.",
+  "standing.none": "Nothing has been decided about your content. Thank you for keeping Revo friendly.",
+  "standing.note":
+    "Strikes count for 30 days. You never see who reported something, and they never see what was decided.",
+  "appeal.wait": "You can ask again 24 hours after the last answer.",
 } as const;
 
 export type MessageKey = keyof typeof en;

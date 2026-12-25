@@ -96,7 +96,12 @@ describe("the AI decides reports (ADR 0067)", () => {
     const standing = (await owner.client.call("GET", "/people/me/standing")).body as MyStanding;
     expect(standing).toMatchObject({ strikes30: 4, appealOpen: false });
     expect(standing.suspendedUntil).not.toBeNull();
-    expect(standing.decisions.map((d) => d.rule)).toEqual(["R4-suspended", "R3-warning", "R3-strike", "R3-strike"]);
+    expect(standing.decisions.map((d) => d.rule)).toEqual([
+      "R4-suspended",
+      "R3-warning",
+      "R3-strike",
+      "R3-strike",
+    ]);
     expect(JSON.stringify(standing)).not.toContain(reporter.id);
   });
 
@@ -205,17 +210,23 @@ describe("appeals a person must answer (ADR 0067)", () => {
     await arm(w, { "sexual/minors": 0.9 });
     await reporter.client.call("POST", "/reports", { kind: "post", targetId: p, reason: "sexual" });
     expect(await decided(boss.client, p)).toMatchObject({ rule: "R1-child", outcome: "banned" });
-    expect((await owner.client.call("POST", "/appeals", { text: "Please look again at my account" })).status).toBe(
-      204,
-    );
+    expect(
+      (await owner.client.call("POST", "/appeals", { text: "Please look again at my account" })).status,
+    ).toBe(204);
     const referred = await eventually(async () => {
       const log = (await boss.client.call("GET", "/admin/reports")).body as AiDecisionLog;
       return log.humanAppeals.find((a) => a.accountId === owner.id);
     });
     expect(referred).toMatchObject({ rule: "A5-human", name: "Banned Person" });
-    expect(((await helper.client.call("GET", "/admin/reports")).body as AiDecisionLog).humanAppeals).toEqual([]);
-    expect((await owner.client.call("GET", "/appeals/mine")).body).toMatchObject({ appeal: { status: "open" } });
-    expect((await boss.client.call("POST", `/admin/appeals/${referred.id}`, { accept: true })).status).toBe(204);
+    expect(((await helper.client.call("GET", "/admin/reports")).body as AiDecisionLog).humanAppeals).toEqual(
+      [],
+    );
+    expect((await owner.client.call("GET", "/appeals/mine")).body).toMatchObject({
+      appeal: { status: "open" },
+    });
+    expect((await boss.client.call("POST", `/admin/appeals/${referred.id}`, { accept: true })).status).toBe(
+      204,
+    );
     expect(await suspendedUntil(owner.client)).toBeNull();
   });
 
@@ -232,18 +243,27 @@ describe("appeals a person must answer (ADR 0067)", () => {
     const strike = standing.decisions[0]!;
     expect(strike).toMatchObject({ rule: "R3-strike", canAppeal: true });
     // Not suspended: an appeal without a decision has nothing to look at.
-    expect((await owner.client.call("POST", "/appeals", { text: "I did nothing wrong at all" })).status).toBe(409);
+    expect((await owner.client.call("POST", "/appeals", { text: "I did nothing wrong at all" })).status).toBe(
+      409,
+    );
     expect(
-      (await owner.client.call("POST", "/appeals", { text: "It was banter with a friend", decisionId: strike.id }))
-        .status,
+      (
+        await owner.client.call("POST", "/appeals", {
+          text: "It was banter with a friend",
+          decisionId: strike.id,
+        })
+      ).status,
     ).toBe(204);
     await eventually(async () =>
-      ((await owner.client.call("GET", "/appeals/mine")).body as { appeal: { status: string } }).appeal.status ===
-      "rejected"
+      ((await owner.client.call("GET", "/appeals/mine")).body as { appeal: { status: string } }).appeal
+        .status === "rejected"
         ? true
         : undefined,
     );
-    const again = await owner.client.call("POST", "/appeals", { text: "Please look again, really", decisionId: strike.id });
+    const again = await owner.client.call("POST", "/appeals", {
+      text: "Please look again, really",
+      decisionId: strike.id,
+    });
     expect(again).toMatchObject({ status: 409 });
   });
 });

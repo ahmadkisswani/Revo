@@ -1,13 +1,17 @@
 import { useState } from "react";
+import { ApiRequestError } from "../api/client";
 import { useAppeal, useMyAppeal } from "../api/reports";
 import { useI18n } from "../i18n";
 
-/** Under the suspension banner: ask an admin to look again (ADR 0031). */
-export function AppealForm() {
+/**
+ * Ask for a review (ADR 0031, 0067): under the suspension banner, or of one decision (a strike or
+ * a warning) on the standing page.
+ */
+export function AppealForm({ decisionId, startOpen = false }: { decisionId?: string; startOpen?: boolean }) {
   const { t } = useI18n();
   const mine = useMyAppeal(true);
   const send = useAppeal();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   const [text, setText] = useState("");
   const status = mine.data?.appeal?.status;
 
@@ -23,7 +27,7 @@ export function AppealForm() {
       className="appeal"
       onSubmit={(event) => {
         event.preventDefault();
-        send.mutate(text.trim());
+        send.mutate({ text: text.trim(), decisionId });
       }}
     >
       <label className="field">
@@ -38,7 +42,13 @@ export function AppealForm() {
           required
         />
       </label>
-      {send.isError && <p className="notice">{t("appeal.failed")}</p>}
+      {send.isError && (
+        <p className="notice">
+          {send.error instanceof ApiRequestError && send.error.message === "appeal.wait"
+            ? t("appeal.wait")
+            : t("appeal.failed")}
+        </p>
+      )}
       <div className="row">
         <button
           type="submit"

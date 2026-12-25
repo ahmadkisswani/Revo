@@ -92,6 +92,7 @@ const WORDS = {
     appeal_rejected: "Your review was answered",
     best_answer: "{a} chose your answer as the best",
     admin: "You're now an admin on Revo",
+    moderation: "Revo took action on something you posted. Tap to see why.",
     other: "Something new on Revo",
   },
   ar: {
@@ -108,6 +109,7 @@ const WORDS = {
     appeal_rejected: "تم الرد على طلب المراجعة",
     best_answer: "اختار {a} إجابتك كأفضل إجابة",
     admin: "أصبحت مشرفًا في Revo",
+    moderation: "اتخذ Revo إجراءً بخصوص شيء نشرته. اضغط لترى السبب.",
     other: "شيء جديد على Revo",
   },
 };

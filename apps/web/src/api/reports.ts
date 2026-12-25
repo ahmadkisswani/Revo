@@ -1,4 +1,4 @@
-import type { AiDecisionLog, ReportInput } from "@revo/contracts";
+import type { AiDecisionLog, MyStanding, ReportInput } from "@revo/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
 
@@ -32,11 +32,33 @@ export function useMyAppeal(enabled: boolean) {
   });
 }
 
+/** Ask for a review: of my suspension, or of one decision (a strike or warning) from my standing page. */
 export function useAppeal() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (text: string) => api<void>("POST", "/appeals", { text }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["appeal"] }),
+    mutationFn: (input: { text: string; decisionId?: string }) => api<void>("POST", "/appeals", input),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["appeal"] });
+      void queryClient.invalidateQueries({ queryKey: ["standing"] });
+    },
+  });
+}
+
+/** What was decided about my content and account, and why (ADR 0067). */
+export function useMyStanding() {
+  return useQuery({
+    queryKey: ["standing"],
+    queryFn: () => api<MyStanding>("GET", "/people/me/standing"),
+  });
+}
+
+/** Super admin only: answers an appeal the AI handed over. */
+export function useAnswerAppeal() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { id: string; accept: boolean }) =>
+      api<void>("POST", `/admin/appeals/${encodeURIComponent(input.id)}`, { accept: input.accept }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin", "reports"] }),
   });
 }
 
