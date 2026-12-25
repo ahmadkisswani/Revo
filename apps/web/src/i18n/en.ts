@@ -756,7 +756,7 @@ export const en = {
   "tags.trending": "Trending",
   "tags.see": "See posts with this tag",
   "tags.none": "No posts with this tag yet. Be the first.",
-  "tags.postWith": "Post with {tag}",
+  "tags.postWith": "Post with \u2068{tag}\u2069",
   "error.tag.invalid": "That isn't a hashtag. Use letters, like #E46.",
   "tags.people.zero": "No one yet",
   "tags.people.one": "1 person",
@@ -964,6 +964,7 @@ export const en = {
   "explore.open.few": "Open post, {n} likes",
   "explore.open.many": "Open post, {n} likes",
   "explore.open.other": "Open post, {n} likes",
+  "alerts.comma": ",",
 } as const;
 
 export type MessageKey = keyof typeof en;

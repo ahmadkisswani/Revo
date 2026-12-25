@@ -7,7 +7,9 @@ import { Icon, type IconName } from "../components/Icon";
 import { LoadMore } from "../components/LoadMore";
 import { useI18n } from "../i18n";
 import type { MessageKey } from "../i18n/en";
+import { quoted } from "../lib/bidi";
 import { timeAgo } from "../lib/time";
+import "../styles/bidi.css";
 
 const TEXT: Record<AlertKind, MessageKey> = {
   like: "alerts.liked",
@@ -85,10 +87,25 @@ export function Alerts() {
       );
     return (
       <>
-        <strong dir="auto">{names[0]}</strong>, <strong dir="auto">{names[1]}</strong>{" "}
+        <strong dir="auto">{names[0]}</strong>
+        {t("alerts.comma")} <strong dir="auto">{names[1]}</strong>{" "}
         {group.count === 3
           ? t("alerts.otherOne")
           : t("alerts.others").replace("{n}", String(group.count - 2))}
+      </>
+    );
+  };
+
+  // The group's name is what people wrote: its own island inside the sentence (ADR 0071).
+  const what = (group: AlertGroup) => {
+    const text = t(TEXT[group.kind]);
+    if (!text.includes("{group}")) return text;
+    const [before, after] = text.split("{group}");
+    return (
+      <>
+        {before}
+        <bdi>{group.group?.name ?? ""}</bdi>
+        {after}
       </>
     );
   };
@@ -138,12 +155,12 @@ export function Alerts() {
                       </span>
                       <span className="conversation__text">
                         <span className="alert-row__text">
-                          {who(group)} {t(TEXT[group.kind]).replace("{group}", group.group?.name ?? "")}{" "}
+                          {who(group)} {what(group)}{" "}
                           <span className="conversation__time">{timeAgo(group.latestAt, language)}</span>
                         </span>
                         {group.snippet && (
-                          <span className="conversation__last" dir="auto">
-                            “{group.snippet}”
+                          <span className="conversation__last bidi-line">
+                            <bdi dir={quoted(group.snippet).dir}>{quoted(group.snippet).text}</bdi>
                           </span>
                         )}
                       </span>

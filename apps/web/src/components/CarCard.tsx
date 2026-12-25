@@ -1,14 +1,21 @@
-import type { Car } from "@revo/contracts";
+import { carLabel, type Car } from "@revo/contracts";
 import { Fragment } from "react";
 import { Link } from "react-router";
 import { Icon } from "./Icon";
 import { SIZES, photoSources } from "../lib/photos";
 
+/**
+ * The car's name as plain text, e.g. for a `<select>` option: the shared `carLabel`, one order
+ * everywhere and isolated, so Arabic pages can't move the year to the end (ADR 0071).
+ */
 export function carTitle(car: Pick<Car, "year" | "make" | "model">) {
-  return `${car.year} ${car.make} ${car.model}`;
+  return carLabel(car);
 }
 
-/** Keeps names like "MX-5" or "Mercedes-Benz" whole when the title wraps. */
+/**
+ * Keeps names like "MX-5" or "Mercedes-Benz" whole when the title wraps. The isolate marks of the
+ * label sit on the first and last word, so the whole name is still one island.
+ */
 export function CarTitle({ car }: { car: Pick<Car, "year" | "make" | "model"> }) {
   const words = carTitle(car).split(" ");
   // Spaces stay outside the no-break spans, so lines can still break between words.
@@ -36,11 +43,11 @@ export function CarCard({ car }: { car: Car }) {
       </div>
       <div className="car-card__body">
         {car.nickname && (
-          <p className="car-card__nickname" dir="auto">
-            {car.nickname}
+          <p className="car-card__nickname">
+            <bdi>{car.nickname}</bdi>
           </p>
         )}
-        <p className="car-card__title" dir="auto">
+        <p className="car-card__title">
           <CarTitle car={car} />
         </p>
       </div>

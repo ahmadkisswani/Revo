@@ -745,7 +745,7 @@ export const ar: Record<MessageKey, string> = {
   "tags.trending": "الأكثر تداولاً",
   "tags.see": "شوف المنشورات بهذا الوسم",
   "tags.none": "لا توجد منشورات بهذا الوسم بعد. كن الأول.",
-  "tags.postWith": "انشر مع {tag}",
+  "tags.postWith": "انشر مع \u2068{tag}\u2069",
   "error.tag.invalid": "هذا ليس وسماً. استخدم حروفاً، مثل ‎#E46.",
   "tags.people.zero": "لا أحد بعد",
   "tags.people.one": "شخص واحد",
@@ -947,4 +947,5 @@ export const ar: Record<MessageKey, string> = {
   "explore.open.few": "افتح المنشور، {n} إعجابات",
   "explore.open.many": "افتح المنشور، {n} إعجابًا",
   "explore.open.other": "افتح المنشور، {n} إعجاب",
+  "alerts.comma": "،",
 };
