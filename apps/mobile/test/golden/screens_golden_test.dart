@@ -8,12 +8,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:revo/features/auth/ui/sign_in_screen.dart';
 import 'package:revo/features/auth/ui/sign_up_screen.dart';
+import 'package:revo/features/chats/ui/thread_screen.dart';
 import 'package:revo/features/market/ui/listing_screen.dart';
 import 'package:revo/features/post/ui/post_screen.dart';
 import 'package:revo/features/shell/ui/tab_shell.dart';
 
+import '../support/chat_fixtures.dart';
 import '../support/fake_api.dart';
-import '../support/market_fixtures.dart';
 import '../support/test_app.dart';
 
 /// Screenshots of every screen in English and Arabic, dark and light, on a 390x844 phone.
@@ -31,6 +32,9 @@ void main() {
     'market': () => const TabShell(initialTab: 1),
     'listing': () => const ListingScreen(listingId: 'l1'),
     'listing-part': () => const ListingScreen(listingId: 'l3'),
+    'inbox': () => const TabShell(initialTab: 3),
+    'thread': () => const ThreadScreen.chat(chatId: 'c1'),
+    'thread-market': () => const ThreadScreen.market(conversationId: 'cv1'),
   };
 
   for (final language in ['en', 'ar']) {
@@ -115,7 +119,7 @@ FakeApi fixtureApi() {
     'nextCursor': null,
   };
   return FakeApi({
-    ...marketRoutes(),
+    ...chatRoutes(),
     'GET /posts/feed': (_, __) => FakeResponse(200, feed),
     'GET /posts/p1': (_, __) => FakeResponse(200, (feed['items']! as List).first),
     'GET /posts/p1/comments': (_, __) => FakeResponse(200, {

@@ -12,6 +12,100 @@
   "@appRetry": {
     "description": "app.retry"
   },
+  "chatAccept": "Accept",
+  "@chatAccept": {
+    "description": "chat.accept"
+  },
+  "chatAddPhotos": "Add photos",
+  "@chatAddPhotos": {
+    "description": "chat.addPhotos"
+  },
+  "chatClosed": "This chat was closed.",
+  "@chatClosed": {
+    "description": "chat.closed"
+  },
+  "chatDecline": "Decline",
+  "@chatDecline": {
+    "description": "chat.decline"
+  },
+  "chatDeletedAccount": "Deleted account",
+  "@chatDeletedAccount": {
+    "description": "chat.deletedAccount"
+  },
+  "chatOpenPhoto": "Open photo",
+  "@chatOpenPhoto": {
+    "description": "chat.openPhoto"
+  },
+  "chatPhoto": "Photo",
+  "@chatPhoto": {
+    "description": "chat.photo"
+  },
+  "chatPhotosReady": "{n} photo(s) ready to send",
+  "@chatPhotosReady": {
+    "description": "chat.photosReady",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "chatRemoved": "Message removed by an admin",
+  "@chatRemoved": {
+    "description": "chat.removed"
+  },
+  "chatRequestText": "{name} wants to message you. You don't follow them yet.",
+  "@chatRequestText": {
+    "description": "chat.requestText",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "chatRequestTitle": "Message request",
+  "@chatRequestTitle": {
+    "description": "chat.requestTitle"
+  },
+  "chatRequests": "Requests",
+  "@chatRequests": {
+    "description": "chat.requests"
+  },
+  "chatRequestsEmpty": "No message requests.",
+  "@chatRequestsEmpty": {
+    "description": "chat.requestsEmpty"
+  },
+  "chatSeen": "Seen",
+  "@chatSeen": {
+    "description": "chat.seen"
+  },
+  "chatVoice": "Voice note",
+  "@chatVoice": {
+    "description": "chat.voice"
+  },
+  "chatYesterday": "Yesterday",
+  "@chatYesterday": {
+    "description": "chat.yesterday"
+  },
+  "errorChatEmpty": "Write something, add a photo or record a voice note.",
+  "@errorChatEmpty": {
+    "description": "error.chat.empty"
+  },
+  "errorChatMinor": "For safety, you can't start a chat with someone under 18 unless they follow you.",
+  "@errorChatMinor": {
+    "description": "error.chat.minor"
+  },
+  "errorChatTooBig": "That message is too big.",
+  "@errorChatTooBig": {
+    "description": "error.chat.tooBig"
+  },
+  "errorChatTooLong": "That message is too long.",
+  "@errorChatTooLong": {
+    "description": "error.chat.tooLong"
+  },
+  "errorChatTooManyPhotos": "Up to 4 photos in one message.",
+  "@errorChatTooManyPhotos": {
+    "description": "error.chat.tooManyPhotos"
+  },
   "errorCodeExpired": "This code has expired. Ask for a new one.",
   "@errorCodeExpired": {
     "description": "error.code.expired"
@@ -96,6 +190,18 @@
   "@errorPasswordTooShort": {
     "description": "error.password.tooShort"
   },
+  "errorPersonBlocked": "You can't do this with this person.",
+  "@errorPersonBlocked": {
+    "description": "error.person.blocked"
+  },
+  "errorPhotoTooBig": "This photo is too big",
+  "@errorPhotoTooBig": {
+    "description": "error.photo.tooBig"
+  },
+  "errorPhotoType": "Use a JPEG, PNG or WebP photo",
+  "@errorPhotoType": {
+    "description": "error.photo.type"
+  },
   "errorRateLimited": "Too many tries. Wait a minute and try again.",
   "@errorRateLimited": {
     "description": "error.rate_limited"
@@ -128,13 +234,58 @@
   "@fieldPassword": {
     "description": "field.password"
   },
+  "inboxBuying": "Buying",
+  "@inboxBuying": {
+    "description": "inbox.buying"
+  },
+  "inboxEmpty": "No messages yet",
+  "@inboxEmpty": {
+    "description": "inbox.empty"
+  },
+  "inboxEmptyText": "Message someone from their profile, or ask a seller about a listing. Your chats show up here.",
+  "@inboxEmptyText": {
+    "description": "inbox.emptyText"
+  },
+  "inboxNotFound": "This chat is not here any more.",
+  "@inboxNotFound": {
+    "description": "inbox.notFound"
+  },
+  "inboxRequestsHint": "People you don't follow. They won't know you've seen it until you answer.",
+  "@inboxRequestsHint": {
+    "description": "inbox.requestsHint"
+  },
+  "inboxRequestsMany": "{n} people want to message you",
+  "@inboxRequestsMany": {
+    "description": "inbox.requestsMany",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "inboxRequestsOne": "1 person wants to message you",
+  "@inboxRequestsOne": {
+    "description": "inbox.requestsOne"
+  },
+  "inboxSelling": "Selling",
+  "@inboxSelling": {
+    "description": "inbox.selling"
+  },
   "inboxTitle": "Inbox",
   "@inboxTitle": {
     "description": "inbox.title"
   },
+  "inboxUnread": "Unread",
+  "@inboxUnread": {
+    "description": "inbox.unread"
+  },
   "inboxWrite": "Write a message",
   "@inboxWrite": {
     "description": "inbox.write"
+  },
+  "inboxYou": "You:",
+  "@inboxYou": {
+    "description": "inbox.you"
   },
   "linksSignUp": "Let people without Revo open the posts and listings I share (name, cars and posts only), until I turn it off in Settings.",
   "@linksSignUp": {
@@ -276,6 +427,10 @@
   "@meTitle": {
     "description": "me.title"
   },
+  "mobileChatUnavailable": "This person isn't available.",
+  "@mobileChatUnavailable": {
+    "description": "mobile.chatUnavailable"
+  },
   "mobileDays": "{n} d",
   "@mobileDays": {
     "description": "mobile.days",
@@ -315,6 +470,10 @@
       }
     }
   },
+  "mobilePauseVoice": "Pause voice note",
+  "@mobilePauseVoice": {
+    "description": "mobile.pauseVoice"
+  },
   "mobilePhotoCount": "{n} of {total}",
   "@mobilePhotoCount": {
     "description": "mobile.photoCount",
@@ -327,9 +486,17 @@
       }
     }
   },
+  "mobilePlayVoice": "Play voice note",
+  "@mobilePlayVoice": {
+    "description": "mobile.playVoice"
+  },
   "mobilePost": "Post",
   "@mobilePost": {
     "description": "mobile.post"
+  },
+  "mobileRemovePhoto": "Remove photo",
+  "@mobileRemovePhoto": {
+    "description": "mobile.removePhoto"
   },
   "mobileSearchClear": "Clear search",
   "@mobileSearchClear": {
@@ -338,6 +505,19 @@
   "mobileSoon": "This part of Revo is coming to the app soon. Until then, use revo in your browser.",
   "@mobileSoon": {
     "description": "mobile.soon"
+  },
+  "mobileToday": "Today",
+  "@mobileToday": {
+    "description": "mobile.today"
+  },
+  "mobileUnreadCount": "{n} unread",
+  "@mobileUnreadCount": {
+    "description": "mobile.unreadCount",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
   },
   "partBody": "Body",
   "@partBody": {
@@ -434,6 +614,22 @@
   "savedUnsave": "Unsave",
   "@savedUnsave": {
     "description": "saved.unsave"
+  },
+  "shareAListing": "Shared a listing",
+  "@shareAListing": {
+    "description": "share.aListing"
+  },
+  "shareAPost": "Shared a post",
+  "@shareAPost": {
+    "description": "share.aPost"
+  },
+  "shareListingGone": "This listing isn't available",
+  "@shareListingGone": {
+    "description": "share.listingGone"
+  },
+  "sharePostGone": "This post isn't available",
+  "@sharePostGone": {
+    "description": "share.postGone"
   },
   "signInCreateLink": "Create an account",
   "@signInCreateLink": {

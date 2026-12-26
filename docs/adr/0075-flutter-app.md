@@ -90,3 +90,19 @@ Apple Developer account yet. ADR 0074 gave phone apps sign-in tokens on the same
   an older commit, and an .ipa goes only onto the release of its own commit. A closed PR's
   `mobile-pr-N` release and tag are deleted. The iPhone job runs on Intel macOS (the arm64 pool
   often had no runner). All actions are pinned to commit SHAs.
+- **Inbox and chats** (`lib/features/chats`): the Inbox tab draws `GET /inbox` as the server sends
+  it (chats and Market conversations merged, unread counted, requests apart); the number on the
+  tab is the server's `unreadCount`. One thread screen for chats and Market conversations (Market
+  "Message seller" opens it too): day headings, bubbles at the end side for mine (RTL-correct),
+  people's words isolated like `<bdi>` (U+2068/U+2069), photos (`image_picker`, made JPEG and at
+  most 1600 px on the phone; at most 4, 5 MB each, the server checks again), voice notes play only
+  (`just_audio`, downloaded with the sign-in first), shared listings and the conversation's listing
+  as a card, Seen, message requests (Accept / Decline). A block (`person.blocked`) shows "not
+  available" instead of the reply box; any other server error is shown in words. No API change.
+- **Live updates** (`lib/api/live.dart`): one WebSocket to `/api/v1/live` with the access token
+  (Bearer, no Origin) while signed in. Drops reconnect after 2, 4, 8 … 30 s, and at once when the
+  app comes back to the front; after a reconnect the shown screens reload. Close code 4401 asks
+  the single shared refresh for new tokens and reconnects at once; a refused refresh ends the
+  sign-in (the client signs out), an offline one waits like a drop. Tests cover all of these.
+- **App name:** `CFBundleName` is now `Revo` too, and the .ipa holds `Revo.app` (install tools
+  showed the folder name "Runner"). Android's label was already Revo.

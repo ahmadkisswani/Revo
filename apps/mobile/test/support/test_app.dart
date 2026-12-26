@@ -1,11 +1,15 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:revo/api/api_client.dart';
 import 'package:revo/api/device.dart';
+import 'package:revo/api/live.dart';
 import 'package:revo/api/models.dart';
 import 'package:revo/api/storage.dart';
 import 'package:revo/app.dart';
 import 'package:revo/app_scope.dart';
+import 'package:revo/features/chats/data/photo_picker.dart';
 import 'package:revo/features/settings/data/settings_controller.dart';
 
 import 'fake_api.dart';
@@ -19,6 +23,8 @@ Future<AppServices> makeServices(
   String language = 'en',
   ThemeMode theme = ThemeMode.dark,
   bool signedIn = true,
+  LiveConnector? liveConnector,
+  PhotoPicker? pickPhotos,
 }) async {
   final store = MemoryStore();
   final tokens = TokenStore(store);
@@ -34,7 +40,14 @@ Future<AppServices> makeServices(
     language: () => settings.language,
   );
   await client.load();
-  return AppServices(client: client, settings: settings, now: () => testNow);
+  return AppServices(
+    client: client,
+    settings: settings,
+    now: () => testNow,
+    // No network in tests: the live connection never opens unless a test gives a fake one.
+    liveConnector: liveConnector ?? (_, __) => Completer<LiveSocket>().future,
+    pickPhotos: pickPhotos ?? (_) async => const [],
+  );
 }
 
 Future<void> pumpApp(WidgetTester tester, AppServices services, {Widget? home}) async {

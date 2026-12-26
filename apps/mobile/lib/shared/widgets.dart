@@ -193,3 +193,7 @@ class UserText extends StatelessWidget {
         textDirection: autoDirection(text) ?? Directionality.of(context),
       );
 }
+
+/// Like `<bdi>` on the website: someone's words as their own island inside a line in the app's
+/// language ("You: مرحبا" keeps "You:" first). Unicode first-strong isolate ... pop isolate.
+String bdi(String text) => '\u2068$text\u2069';

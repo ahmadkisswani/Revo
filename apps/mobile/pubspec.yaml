@@ -17,6 +17,9 @@ dependencies:
   cupertino_ui: ^1.1.8
   dio: ^5.7.0
   flutter_secure_storage: ^9.2.2
+  # Chats: pick photos to send, play voice notes.
+  image_picker: ^1.1.2
+  just_audio: ^0.10.4
 
 dev_dependencies:
   flutter_test:

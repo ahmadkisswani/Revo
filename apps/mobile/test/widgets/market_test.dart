@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:revo/features/market/ui/listing_screen.dart';
 import 'package:revo/features/market/ui/market_screen.dart';
-import 'package:revo/features/market/ui/thread_screen.dart';
+import 'package:revo/features/chats/ui/thread_screen.dart';
 
 import '../support/fake_api.dart';
 import '../support/market_fixtures.dart';

@@ -9,7 +9,9 @@ Sign in, sign up (with the unticked shared-links box), email code, Home feed (Fo
 Following, like), a post with its comments (read, add), Me (my profile and posts, appearance,
 language, sign out), Market (search, the same filters as the website: all, cars for sale, cars
 for rent, parts; a listing with swipeable photos, the seller, save/unsave, "Message seller" and
-a simple conversation screen). Alerts and Inbox tabs are placeholders. English and Arabic
+the same conversation screen as the Inbox). Inbox: chats and Market conversations in one list
+(unread, requests), a thread with day headings, photos, voice notes (play), shared listings, live
+updates. The Alerts tab is a placeholder. English and Arabic
 (right-to-left); dark (default), light, or same as the phone.
 
 ## Run it

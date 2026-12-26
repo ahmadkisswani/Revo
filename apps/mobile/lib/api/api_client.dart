@@ -61,6 +61,30 @@ class ApiClient {
 
   bool get hasTokens => _tokens != null;
 
+  /// Headers for loading private files (chat photos, voice notes) outside dio, e.g. Image.network.
+  Map<String, String> mediaHeaders() => {
+        ..._baseHeaders(),
+        if (_tokens != null) 'Authorization': 'Bearer ${_tokens!.accessToken}',
+      };
+
+  /// An access token good for at least [margin] more, for the live connection and uploads.
+  /// Uses the single shared refresh. Null when signed out. Offline: the current token.
+  Future<String?> freshAccessToken({Duration margin = const Duration(seconds: 60)}) async {
+    final tokens = _tokens;
+    if (tokens == null) return null;
+    if (!tokens.accessExpiresAt.isBefore(_clock().add(margin))) return tokens.accessToken;
+    try {
+      return (await refreshFor(tokens.accessToken)).accessToken;
+    } on SignedOutException {
+      return null;
+    } on ApiException {
+      return tokens.accessToken;
+    }
+  }
+
+  /// The headers a live connection (WebSocket) sends.
+  Map<String, String> liveHeaders(String accessToken) => {..._baseHeaders(), 'Authorization': 'Bearer $accessToken'};
+
   /// Reads saved tokens. Call once at start.
   Future<void> load() async => _tokens = await _tokenStore.read();
 
