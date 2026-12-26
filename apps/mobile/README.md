@@ -57,8 +57,9 @@ font size or corner.
 
 Every change to the app that lands on `main` puts new builds (Android APK and iPhone .ipa) on
 one GitHub Release: **Revo mobile (latest)** (Releases → `mobile-latest`). Every pull request
-that changes the app also gets a pre-release, **Revo mobile (PR #N)** (tag `mobile-pr-N`), made
-again on each push, so you can try a change before merging it. Both builds talk to the staging API, so
+that changes the app also gets a pre-release, **Revo mobile (PR #N)** (tag `mobile-pr-N`),
+updated on each push, so you can try a change before merging it. It is deleted when the PR is
+closed. The APK comes first (about 8 minutes); the iPhone .ipa follows when it is ready. Both builds talk to the staging API, so
 sign in with a staging account.
 
 ### Android
