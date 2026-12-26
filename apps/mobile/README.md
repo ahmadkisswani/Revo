@@ -55,8 +55,10 @@ font size or corner.
 
 ## Get the app
 
-Every change to the app that lands on `main` puts a new Android build on one GitHub Release:
-**Revo mobile (latest)** (Releases → `mobile-latest`). Both builds talk to the staging API, so
+Every change to the app that lands on `main` puts new builds (Android APK and iPhone .ipa) on
+one GitHub Release: **Revo mobile (latest)** (Releases → `mobile-latest`). Every pull request
+that changes the app also gets a pre-release, **Revo mobile (PR #N)** (tag `mobile-pr-N`), made
+again on each push, so you can try a change before merging it. Both builds talk to the staging API, so
 sign in with a staging account.
 
 ### Android
@@ -67,8 +69,7 @@ sign in with a staging account.
    Files): allow it once, then tap **Install**.
 3. To update, install the newer APK over the old one. If Android refuses, uninstall the old one.
 
-Each pull request also has the APK: **Checks** → **Mobile** → **Summary** → **Artifacts** →
-**revo-debug-apk** (a zip with `app-debug.apk`). Screenshots of every screen (EN/AR, dark/light)
+The same APK is also in each run's **Artifacts** as **revo-debug-apk** (a zip). Screenshots of every screen (EN/AR, dark/light)
 are in **revo-mobile-screenshots** in the same place.
 
 This is a test build (debug key), not a Play Store build.
@@ -79,13 +80,14 @@ There is no paid Apple Developer account yet, so CI makes an **unsigned** app,
 `revo-unsigned.ipa`. Your computer signs it with your own Apple ID when it puts it on your
 iPhone. No Apple password or certificate is ever stored in this repository.
 
-Make the .ipa (macOS minutes are expensive, so only when you ask):
+Where the .ipa comes from:
 
-1. GitHub → **Actions** → **Mobile** → **Run workflow**, branch `main`, tick **Also build the
-   iPhone app**, then **Run workflow**.
-2. After about 15 minutes the file is on **Revo mobile (latest)** as **revo-unsigned.ipa**
-   (and in the run's **Artifacts** as **revo-unsigned-ipa**, a zip). A pull request with the
-   `ios` label builds it too (artifact only).
+- Every app change on `main`: **revo-unsigned.ipa** on **Revo mobile (latest)**, about 15
+  minutes after the merge.
+- A pull request: add the `ios` label (macOS minutes are expensive, so only when you ask); the
+  .ipa is added to that PR's pre-release.
+- Any time: GitHub → **Actions** → **Mobile** → **Run workflow**, branch `main`, tick **Also
+  build the iPhone app**.
 
 Install it with **Sideloadly** (easiest; Windows or Mac):
 
@@ -110,6 +112,6 @@ year) removes the 7-day limit and later lets us use TestFlight and the App Store
 
 ## iOS in CI
 
-The **iPhone app (unsigned .ipa)** job runs only when you start the **Mobile** workflow by hand
-with "iOS" ticked, or on a PR with the `ios` label. It builds `flutter build ios --release
+The **iPhone app (unsigned .ipa)** job runs on pushes to `main`, when you start the **Mobile**
+workflow by hand with "iOS" ticked, or on a PR with the `ios` label. It builds `flutter build ios --release
 --no-codesign` and packs `Runner.app` into `Payload/` as `revo-unsigned.ipa`.

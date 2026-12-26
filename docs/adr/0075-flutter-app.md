@@ -70,9 +70,12 @@ Apple Developer account yet. ADR 0074 gave phone apps sign-in tokens on the same
   it on one GitHub Release, "Revo mobile (latest)" (tag `mobile-latest`), as `revo-staging.apk`,
   replacing the old file. Only that job has `contents: write`; it uses the built-in token and no
   other secret. PRs keep the `revo-debug-apk` artifact.
-- **iPhone without a paid account:** a manual or `ios`-label job builds
+- **PR pre-releases:** each PR that changes the app gets a pre-release "Revo mobile (PR #N)"
+  (tag `mobile-pr-N`), deleted and made again on each push with the newest APK (and the .ipa
+  when the PR has the `ios` label).
+- **iPhone without a paid account:** a job (main pushes, by hand, or the `ios` label) builds
   `flutter build ios --release --no-codesign` and zips `Runner.app` into `Payload/` as
-  `revo-unsigned.ipa` (artifact; from `main` also on the release). Ahmad signs it on his own
+  `revo-unsigned.ipa` (artifact, and on the release). Ahmad signs it on his own
   computer with a free Apple ID (Sideloadly or AltStore; 7 days, then re-sign). No Apple
   credentials in CI or the repo. A paid account later replaces this with TestFlight.
 - **Review follow-ups:** debug-only plain http to 10.0.2.2/localhost (network security config in
