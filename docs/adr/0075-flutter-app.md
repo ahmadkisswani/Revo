@@ -85,3 +85,8 @@ Apple Developer account yet. ADR 0074 gave phone apps sign-in tokens on the same
   (swipe gallery, seller, save, closed state, "Message seller" → a simple thread). A 404 from the
   server (gone or blocked) shows "not here any more". Saved state comes from `/market/saved`, like
   the website. All rules stay in the API.
+- **Release rules (#138):** `mobile-latest` is a full release marked Latest, and its tag follows
+  main. The APK is published without waiting for the iPhone build. A release never moves back to
+  an older commit, and an .ipa goes only onto the release of its own commit. A closed PR's
+  `mobile-pr-N` release and tag are deleted. The iPhone job runs on Intel macOS (the arm64 pool
+  often had no runner). All actions are pinned to commit SHAs.

@@ -25,9 +25,10 @@ on:
         default: false
 
 concurrency:
-  # A new push to a PR cancels that PR's older run. Runs on main are never cancelled (each one
-  # publishes a release). Adding the `ios` label has its own group, so the next push's normal run
-  # does not cancel the iPhone build.
+  # A new push to a PR cancels that PR's older run. A running main run is never cancelled (each
+  # one publishes a release), but a main run still waiting to start may be replaced by a newer
+  # one. Adding the `ios` label has its own group, so the next push's normal run does not cancel
+  # the iPhone build.
   group: mobile-${{ github.ref }}-${{ github.event.action == 'labeled' && 'label' || 'run' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action != 'labeled' }}
 
@@ -124,8 +125,10 @@ jobs:
     if: >-
       github.event_name == 'push' ||
       (github.event_name == 'workflow_dispatch' && inputs.ios) ||
-      (github.event_name == 'pull_request' && github.event.action != 'closed' &&
-       contains(github.event.pull_request.labels.*.name, 'ios'))
+      (github.event_name == 'pull_request' &&
+       ((github.event.action == 'labeled' && github.event.label.name == 'ios') ||
+        (github.event.action != 'labeled' && github.event.action != 'closed' &&
+         contains(github.event.pull_request.labels.*.name, 'ios'))))
     # Intel macOS: the arm64 (macos-latest) pool often had no free runner, and a job that never
     # gets a runner ends the whole run as failed.
     runs-on: macos-15-intel
@@ -202,6 +205,13 @@ jobs:
             flags=(--prerelease=false --latest)
           fi
           if gh release view "$tag" >/dev/null 2>&1; then
+            # Never move the release back to an older commit (an old run finishing late).
+            current=$(gh api "repos/$GH_REPO/git/ref/tags/$tag" --jq .object.sha)
+            if [ "$current" != "$SHA" ] &&
+              [ "$(gh api "repos/$GH_REPO/compare/$SHA...$current" --jq .status)" = ahead ]; then
+              echo "Skipped: $tag is already at a newer commit (${current::7}) than this build (${SHA::7})."
+              exit 0
+            fi
             # Point the tag at this commit, so the release's source matches the files.
             gh api -X PATCH "repos/$GH_REPO/git/refs/tags/$tag" -f sha="$SHA" -F force=true >/dev/null
             gh release edit "$tag" --title "$title" --notes "$notes" "${flags[@]}"
@@ -251,6 +261,13 @@ jobs:
             tag=mobile-latest
             gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --target "$SHA" --latest \
               --title "Revo mobile (latest)" --notes "Test build of the Revo phone app from main, commit ${SHA::7}."
+          fi
+          # Only onto the release of the same commit (an old label run must not put an older .ipa
+          # on a newer release).
+          current=$(gh api "repos/$GH_REPO/git/ref/tags/$tag" --jq .object.sha)
+          if [ "$current" != "$SHA" ]; then
+            echo "Skipped: $tag is at ${current::7}, this .ipa is from ${SHA::7}."
+            exit 0
           fi
           gh release upload "$tag" revo-unsigned.ipa --clobber
           echo "iPhone .ipa: $(gh release view "$tag" --json url --jq .url)" >> "$GITHUB_STEP_SUMMARY"
