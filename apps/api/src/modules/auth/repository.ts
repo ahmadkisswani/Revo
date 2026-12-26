@@ -508,7 +508,7 @@ const insertToken = (db: D1Database, sessionId: string, token: TokenRow, now: st
     )
     .bind(token.hash, sessionId, token.kind, now, token.expiresAt);
 
-/** Ends this account's earlier sign-ins on the same phone, then opens the new one with its tokens. */
+/** Ends this account's earlier sign-ins on the same phone (returns their ids), then opens the new one. */
 export async function insertAppSessionRows(
   env: Env,
   row: {
@@ -522,12 +522,12 @@ export async function insertAppSessionRows(
     deviceName: string;
   },
   tokens: TokenRow[],
-) {
+): Promise<string[]> {
   const db = env.AUTH_DB;
-  await db.batch([
+  const [replaced] = await db.batch<{ id: string }>([
     db
       .prepare(
-        "UPDATE sessions SET revoked_at = ? WHERE account_id = ? AND device_id = ? AND revoked_at IS NULL",
+        "UPDATE sessions SET revoked_at = ? WHERE account_id = ? AND device_id = ? AND revoked_at IS NULL RETURNING id",
       )
       .bind(row.now, row.accountId, row.deviceId),
     db
@@ -548,6 +548,7 @@ export async function insertAppSessionRows(
       ),
     ...tokens.map((token) => insertToken(db, row.id, token, row.now)),
   ]);
+  return replaced!.results.map((r) => r.id);
 }
 
 /** The session of an access token that has not run out, when the session was not signed out. */
@@ -567,6 +568,8 @@ export interface RefreshTokenRow {
   session_id: string;
   expires_at: string;
   used_at: string | null;
+  /** When its one resend was allowed (two refreshes at once); a second resend is a copy. */
+  grace_at: string | null;
   device_id: string | null;
   revoked_at: string | null;
   /** When the phone signed in (the 365-day end counts from here). */
@@ -577,7 +580,7 @@ export interface RefreshTokenRow {
 /** A refresh token with its session, used or not. */
 export const refreshTokenRow = (env: Env, tokenHash: string) =>
   env.AUTH_DB.prepare(
-    `SELECT t.session_id, t.expires_at, t.used_at, s.device_id, s.revoked_at, s.created_at AS session_created_at,
+    `SELECT t.session_id, t.expires_at, t.used_at, t.grace_at, s.device_id, s.revoked_at, s.created_at AS session_created_at,
             s.account_id
        FROM session_tokens t JOIN sessions s ON s.id = t.session_id
       WHERE t.token_hash = ? AND t.kind = 'refresh'`,
@@ -633,6 +636,32 @@ export async function revokeOwnSessionRow(env: Env, accountId: string, id: strin
   return result.meta.changes === 1;
 }
 
+/** The new pair and the session's new end, saved only if `claimId` just claimed the old token. */
+function pairIfClaimed(
+  db: D1Database,
+  oldHash: string,
+  claimId: string,
+  sessionId: string,
+  tokens: TokenRow[],
+  now: string,
+  expiresAt: string,
+) {
+  const claimed = "EXISTS (SELECT 1 FROM session_tokens WHERE token_hash = ? AND claim_id = ?)";
+  return [
+    ...tokens.map((token) =>
+      db
+        .prepare(
+          `INSERT INTO session_tokens (token_hash, session_id, kind, created_at, expires_at)
+           SELECT ?, ?, ?, ?, ? WHERE ${claimed}`,
+        )
+        .bind(token.hash, sessionId, token.kind, now, token.expiresAt, oldHash, claimId),
+    ),
+    db
+      .prepare(`UPDATE sessions SET last_seen_at = ?, expires_at = ? WHERE id = ? AND ${claimed}`)
+      .bind(now, expiresAt, sessionId, oldHash, claimId),
+  ];
+}
+
 /**
  * In one batch: marks the refresh token used (only if it was not), and only then saves the new pair
  * and moves the session's end. False when another request used the token first (nothing saved).
@@ -640,30 +669,43 @@ export async function revokeOwnSessionRow(env: Env, accountId: string, id: strin
 export async function rotateRefreshTokenRows(
   env: Env,
   oldHash: string,
+  claimId: string,
   sessionId: string,
   tokens: TokenRow[],
   now: string,
   expiresAt: string,
 ): Promise<boolean> {
   const db = env.AUTH_DB;
-  const claimed = "EXISTS (SELECT 1 FROM session_tokens WHERE token_hash = ? AND used_at = ?)";
   const [claim] = await db.batch([
     db
       .prepare(
-        "UPDATE session_tokens SET used_at = ? WHERE token_hash = ? AND kind = 'refresh' AND used_at IS NULL",
+        "UPDATE session_tokens SET used_at = ?, claim_id = ? WHERE token_hash = ? AND kind = 'refresh' AND used_at IS NULL",
       )
-      .bind(now, oldHash),
-    ...tokens.map((token) =>
-      db
-        .prepare(
-          `INSERT INTO session_tokens (token_hash, session_id, kind, created_at, expires_at)
-           SELECT ?, ?, ?, ?, ? WHERE ${claimed}`,
-        )
-        .bind(token.hash, sessionId, token.kind, now, token.expiresAt, oldHash, now),
-    ),
+      .bind(now, claimId, oldHash),
+    ...pairIfClaimed(db, oldHash, claimId, sessionId, tokens, now, expiresAt),
+  ]);
+  return claim!.meta.changes === 1;
+}
+
+/** The same for the one allowed resend of a used token: false when its grace was already taken. */
+export async function graceRefreshTokenRows(
+  env: Env,
+  oldHash: string,
+  claimId: string,
+  sessionId: string,
+  tokens: TokenRow[],
+  now: string,
+  expiresAt: string,
+): Promise<boolean> {
+  const db = env.AUTH_DB;
+  const [claim] = await db.batch([
     db
-      .prepare(`UPDATE sessions SET last_seen_at = ?, expires_at = ? WHERE id = ? AND ${claimed}`)
-      .bind(now, expiresAt, sessionId, oldHash, now),
+      .prepare(
+        `UPDATE session_tokens SET grace_at = ?, claim_id = ?
+          WHERE token_hash = ? AND kind = 'refresh' AND used_at IS NOT NULL AND grace_at IS NULL`,
+      )
+      .bind(now, claimId, oldHash),
+    ...pairIfClaimed(db, oldHash, claimId, sessionId, tokens, now, expiresAt),
   ]);
   return claim!.meta.changes === 1;
 }

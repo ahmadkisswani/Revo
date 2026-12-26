@@ -133,10 +133,29 @@ describe("phone app sign-in tokens", () => {
     expect([a.status, b.status]).toEqual([200, 200]);
     expect((await session(a.body.accessToken)).status).toBe(200);
     expect((await session(b.body.accessToken)).status).toBe(200);
-    // Soon after, the same phone may send the just-swapped token once more (an answer got lost).
-    const late = await refresh(device, tokens.refreshToken);
-    expect(late.status).toBe(200);
-    expect((await refresh(device, late.body.refreshToken)).status).toBe(200);
+    // The parallel request used the one grace of that token: a third send is a copy. Sign-in ended.
+    expect((await refresh(device, tokens.refreshToken)).status).toBe(401);
+    expect((await session(a.body.accessToken)).status).toBe(401);
+    expect((await refresh(device, b.body.refreshToken)).status).toBe(401);
+  });
+
+  it("allows one resend of a just-swapped token, not two", async () => {
+    const { tokens, device } = await appSignUp();
+    const first = (await refresh(device, tokens.refreshToken)).body as Tokens;
+    const lost = await refresh(device, tokens.refreshToken); // the first answer got lost
+    expect(lost.status).toBe(200);
+    expect((await session(first.accessToken)).status).toBe(200);
+    expect((await refresh(device, lost.body.refreshToken)).status).toBe(200);
+    expect((await refresh(device, tokens.refreshToken)).status).toBe(401);
+    expect((await refresh(device, first.refreshToken)).status).toBe(401);
+  });
+
+  it("closes the old live connection when the same phone signs in again", async () => {
+    const { tokens, device, email } = await appSignUp();
+    const { closed } = await openLive(tokens.accessToken);
+    const again = await call("POST", "/auth/sign-in", appHeaders(device), { email, password: PASSWORD });
+    expect(again.status).toBe(200);
+    expect(await closed).toBe(4401);
   });
 
   it("still ends the sign-in when another device reuses a just-swapped token", async () => {
@@ -172,11 +191,14 @@ describe("phone app sign-in tokens", () => {
       device_id: "phone-1",
       revoked_at: null,
       used_at: null,
+      grace_at: null,
       expires_at: new Date(now + day).toISOString(),
       session_created_at: new Date(now - 10 * day).toISOString(),
     };
     expect(refreshDecision(row, "phone-1", now)).toBe("rotate");
     expect(refreshDecision(row, "phone-2", now)).toBe("stolen");
+    const used = new Date(now - 5_000).toISOString();
+    expect(refreshDecision({ ...row, used_at: used, grace_at: used }, "phone-1", now)).toBe("stolen");
     expect(refreshDecision({ ...row, used_at: new Date(now - 5_000).toISOString() }, "phone-1", now)).toBe(
       "grace",
     );

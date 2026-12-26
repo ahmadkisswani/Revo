@@ -32,16 +32,24 @@ leaks (logs, backups, a debug proxy).
 - **Reuse:** an old refresh token sent again **from the same device within 30 seconds** of its swap
   (two requests that both saw a 401, or a lost answer) gets another fresh pair of the same sign-in,
   not an error, so the app needs no special case. We can't return "the same pair" because only
-  hashes are stored. Later than 30 seconds, or from another device id, it means a copy exists:
-  the whole session (all its tokens) ends, and the app must sign in again. The app should still
-  run one refresh at a time.
-- **Rate limit:** refresh is limited per refresh token (its hash), not per IP: many phones on mobile
-  data share one IP. A 429 is "wait and retry", never "signed out"; only a 401 means sign in again.
+  hashes are stored. **Only one such resend per token** (`session_tokens.grace_at`, claimed in the
+  same batch as the new pair, AUTH_DB migration 0010): a second resend, a resend after 30 seconds,
+  or one from another device id means a copy exists, and the whole session (all its tokens) ends.
+  After a grace, the session has two valid chains (the pair from the swap and the grace pair) until
+  one of them is used again wrongly; a thief who copied the token and the device id gets at most
+  that one extra chain, only within 30 seconds, and only until either chain reuses an old token.
+  The app should still run one refresh at a time.
+- Each claim (swap or grace) writes a random `claim_id`; the new pair is inserted only where that
+  exact claim id is found, so two requests in the same millisecond can't both save a pair.
+- **Rate limit:** refresh is limited per refresh token (its hash) and, more loosely, per IP (60 a
+  minute in production), so many phones on mobile data behind one IP are fine and random tokens
+  can't hammer the database. A 429 is "wait and retry", never "signed out"; only a 401 means sign
+  in again.
 - **Storage:** a phone sign-in is a normal row in `sessions` (with `device_id`, `device_name`);
   its tokens are in the new `session_tokens` table as SHA-256 hashes only (AUTH_DB migration 0009,
   additive). So everything that already ends sessions ends phone tokens too: sign-out, password
   reset, account deletion, the nightly clean-up. Signing in again on the same phone ends the
-  phone's older session.
+  phone's older session and closes its live connection.
 - **Suspension** works as for the website: the account can read but not write (`suspended`
   problem). Tokens are not ended, so the person can still see why and appeal.
 - **CSRF:** a bearer request with no cookie skips the CSRF check (another site can't add the
