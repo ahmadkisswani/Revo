@@ -2,7 +2,8 @@ name: Mobile
 
 # The Flutter app (apps/mobile, ADR 0075). Runs only when the app or its generator changes.
 # Light on minutes: Flutter SDK, pub and Gradle are cached; the APK is built only after the
-# tests pass; the iOS build (macOS minutes cost 10x) runs only by hand or with the `ios` label.
+# tests pass; the iOS build (macOS minutes cost 10x) runs on main pushes, by hand, or with the
+# `ios` label. Builds are published to GitHub Releases (job `publish`).
 on:
   pull_request:
     types: [opened, synchronize, reopened, labeled]
@@ -113,45 +114,13 @@ jobs:
           path: apps/mobile/build/app/outputs/flutter-apk/app-debug.apk
           retention-days: 14
 
-  release:
-    # Every change to the app that lands on main: the APK goes to one GitHub Release that is
-    # always up to date ("Revo mobile (latest)", tag mobile-latest). Only this job can write.
-    name: Publish the APK to "Revo mobile (latest)"
-    needs: android
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: write
-    defaults:
-      run:
-        working-directory: .
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: revo-debug-apk
-
-      - name: Upload (replaces the old APK)
-        run: |
-          mv app-debug.apk revo-staging.apk
-          gh release view mobile-latest >/dev/null 2>&1 || gh release create mobile-latest \
-            --title "Revo mobile (latest)" --prerelease --target "$GITHUB_SHA" \
-            --notes "Test build of the Revo phone app. It talks to the staging API."
-          gh release upload mobile-latest revo-staging.apk --clobber
-          gh release edit mobile-latest --notes "Test build of the Revo phone app from main, commit ${GITHUB_SHA::7} ($(date -u +%Y-%m-%d)). It talks to the staging API.
-
-          - Android: download revo-staging.apk on the phone and open it.
-          - iPhone: revo-unsigned.ipa (when there is one) is installed from a computer with Sideloadly or AltStore. See apps/mobile/README.md."
-
   ios:
-    # macOS minutes cost 10x, so only by hand (Actions -> Mobile -> Run workflow, tick iOS)
-    # or on a PR with the `ios` label. No Apple account: the app is built unsigned and signed
+    # macOS minutes cost 10x: on pushes to main (for the release), by hand (Actions -> Mobile ->
+    # Run workflow, tick iOS), or on a PR with the `ios` label. No Apple account: the app is built unsigned and signed
     # on Ahmad's computer with his own Apple ID (Sideloadly or AltStore, see the README).
     name: iPhone app (unsigned .ipa)
     if: >-
+      github.event_name == 'push' ||
       (github.event_name == 'workflow_dispatch' && inputs.ios) ||
       (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'ios'))
     runs-on: macos-latest
@@ -182,11 +151,19 @@ jobs:
           path: apps/mobile/build/ios/iphoneos/revo-unsigned.ipa
           retention-days: 14
 
-  ios-release:
-    # A build made by hand from main also goes to "Revo mobile (latest)".
-    name: Publish the .ipa to "Revo mobile (latest)"
-    needs: ios
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+  publish:
+    # Every installable build goes to GitHub Releases (Ahmad installs from there):
+    # - main: "Revo mobile (latest)", tag mobile-latest; files replaced on each push.
+    # - a PR: pre-release "Revo mobile (PR #N)", tag mobile-pr-N; made again on each push, so it
+    #   always has the newest build of that PR. Adding the `ios` label only adds the .ipa.
+    # Only this job can write; it uses the built-in token and no other secret.
+    name: Publish to GitHub Releases
+    needs: [android, ios]
+    if: >-
+      always() &&
+      (needs.android.result == 'success' || needs.ios.result == 'success') &&
+      (github.ref == 'refs/heads/main' ||
+       (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -197,14 +174,44 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+      SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      ACTION: ${{ github.event.action }}
     steps:
       - uses: actions/download-artifact@v4
+        if: needs.android.result == 'success'
+        with:
+          name: revo-debug-apk
+
+      - uses: actions/download-artifact@v4
+        if: needs.ios.result == 'success'
         with:
           name: revo-unsigned-ipa
 
-      - name: Upload (replaces the old .ipa)
+      - name: Upload
         run: |
-          gh release view mobile-latest >/dev/null 2>&1 || gh release create mobile-latest \
-            --title "Revo mobile (latest)" --prerelease --target "$GITHUB_SHA" \
-            --notes "Test build of the Revo phone app. It talks to the staging API."
-          gh release upload mobile-latest revo-unsigned.ipa --clobber
+          files=()
+          if [ -f app-debug.apk ]; then mv app-debug.apk revo-staging.apk; files+=(revo-staging.apk); fi
+          if [ -f revo-unsigned.ipa ]; then files+=(revo-unsigned.ipa); fi
+          short=${SHA::7}
+          how="- Android: open revo-staging.apk on the phone.
+          - iPhone: revo-unsigned.ipa (when there is one) is installed from a computer with Sideloadly or AltStore; see apps/mobile/README.md.
+          Both talk to the staging API."
+          if [ -n "$PR" ]; then
+            tag="mobile-pr-$PR"
+            if [ "$ACTION" != labeled ]; then
+              gh release delete "$tag" --cleanup-tag --yes 2>/dev/null || true
+            fi
+            gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --prerelease --target "$SHA" \
+              --title "Revo mobile (PR #$PR)" \
+              --notes "Test build of pull request #$PR, commit $short. Made again on every push to the PR.
+          $how"
+          else
+            tag=mobile-latest
+            gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --target "$SHA" \
+              --title "Revo mobile (latest)" --notes "Test build of the Revo phone app."
+            gh release edit "$tag" --notes "Test build of the Revo phone app from main, commit $short ($(date -u +%Y-%m-%d)).
+          $how"
+          fi
+          gh release upload "$tag" "${files[@]}" --clobber
+          echo "Published ${files[*]} to $(gh release view "$tag" --json url --jq .url)" >> "$GITHUB_STEP_SUMMARY"
