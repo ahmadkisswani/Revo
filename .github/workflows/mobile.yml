@@ -150,7 +150,8 @@ jobs:
           cd build/ios/iphoneos
           rm -rf Payload revo-unsigned.ipa
           mkdir Payload
-          cp -R Runner.app Payload/
+          # Revo.app, not Runner.app: install tools show the folder name.
+          cp -R Runner.app Payload/Revo.app
           zip -qr revo-unsigned.ipa Payload
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

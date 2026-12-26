@@ -12,7 +12,7 @@ import '../../../theme/app_theme.dart';
 import '../../../theme/tokens.g.dart';
 import 'listing_card.dart';
 import 'listing_format.dart';
-import 'thread_screen.dart';
+import '../../chats/ui/thread_screen.dart';
 
 /// One listing: swipeable photos, price, details, the seller, save, and "Message seller".
 /// Gone, or hidden by a block: the server answers 404 and the app says "not here any more".
@@ -83,7 +83,7 @@ class _ListingScreenState extends State<ListingScreen> {
     );
     if (conversation == null || !mounted) return;
     await Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => ThreadScreen(conversationId: conversation.id, initial: conversation)),
+      MaterialPageRoute<void>(builder: (_) => ThreadScreen.market(conversationId: conversation.id, initialOther: conversation.other, listingTitle: conversation.listingTitle)),
     );
   }
 

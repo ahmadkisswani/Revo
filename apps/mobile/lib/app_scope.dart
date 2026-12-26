@@ -1,8 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 
 import 'api/api_client.dart';
+import 'api/live.dart';
 import 'features/auth/data/auth_repository.dart';
 import 'features/auth/data/session_controller.dart';
+import 'features/chats/data/chats_repository.dart';
+import 'features/chats/data/inbox_controller.dart';
+import 'features/chats/data/photo_picker.dart';
 import 'features/feed/data/feed_repository.dart';
 import 'features/market/data/market_controller.dart';
 import 'features/market/data/market_repository.dart';
@@ -12,15 +18,37 @@ import 'features/settings/data/settings_controller.dart';
 
 /// Everything screens need, made once in main() (or by a test with a fake API).
 class AppServices {
-  AppServices({required this.client, required this.settings, DateTime Function()? now})
-      : now = now ?? DateTime.now,
+  AppServices({
+    required this.client,
+    required this.settings,
+    DateTime Function()? now,
+    LiveConnector? liveConnector,
+    LiveScheduler? liveSchedule,
+    PhotoPicker? pickPhotos,
+  })  : now = now ?? DateTime.now,
+        pickPhotos = pickPhotos ?? pickChatPhotos,
         auth = AuthRepository(client),
         feed = FeedRepository(client),
         posts = PostRepository(client),
         market = MarketRepository(client),
-        profile = ProfileRepository(client) {
+        chats = ChatsRepository(client),
+        profile = ProfileRepository(client),
+        live = LiveConnection(client: client, connector: liveConnector, schedule: liveSchedule) {
     session = SessionController(client, auth);
     saved = SavedListings(market);
+    inbox = InboxController(chats, live.signals);
+    session.addListener(_sessionChanged);
+  }
+
+  /// Signed in: the live connection opens and the Inbox loads. Signed out: both stop.
+  void _sessionChanged() {
+    if (session.status == SessionStatus.signedIn) {
+      live.start();
+      unawaited(inbox.load());
+    } else if (session.status == SessionStatus.signedOut) {
+      unawaited(live.stop());
+      inbox.clear();
+    }
   }
 
   final ApiClient client;
@@ -31,6 +59,16 @@ class AppServices {
   final PostRepository posts;
   final ProfileRepository profile;
   final MarketRepository market;
+  final ChatsRepository chats;
+
+  /// The live connection (GET /api/v1/live) while signed in.
+  final LiveConnection live;
+
+  /// The photo picker for chats.
+  final PhotoPicker pickPhotos;
+
+  /// The Inbox list and the number on its tab.
+  late final InboxController inbox;
 
   /// Which listings I saved (one list for the feed and the listing page).
   late final SavedListings saved;

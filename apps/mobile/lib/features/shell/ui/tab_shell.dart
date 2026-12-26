@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import '../../../app_scope.dart';
 import '../../../shared/widgets.dart';
+import '../../chats/ui/inbox_screen.dart';
 import '../../feed/ui/home_screen.dart';
 import '../../market/ui/market_screen.dart';
 import '../../profile/ui/me_screen.dart';
@@ -22,6 +24,14 @@ class _TabShellState extends State<TabShell> {
 
   @override
   Widget build(BuildContext context) {
+    final inbox = AppScope.of(context).inbox;
+    return ListenableBuilder(
+      listenable: inbox,
+      builder: (context, _) => _scaffold(context, inbox.unreadCount),
+    );
+  }
+
+  Widget _scaffold(BuildContext context, int unread) {
     final l = context.l;
     return Scaffold(
       body: IndexedStack(
@@ -30,7 +40,7 @@ class _TabShellState extends State<TabShell> {
           const HomeScreen(),
           const MarketScreen(),
           PlaceholderScreen(title: l.tabsAlerts, icon: Icons.notifications_none),
-          PlaceholderScreen(title: l.tabsInbox, icon: Icons.chat_bubble_outline),
+          const InboxScreen(),
           const MeScreen(),
         ],
       ),
@@ -49,7 +59,10 @@ class _TabShellState extends State<TabShell> {
             NavigationDestination(
                 icon: const Icon(Icons.notifications_none), selectedIcon: const Icon(Icons.notifications), label: l.tabsAlerts),
             NavigationDestination(
-                icon: const Icon(Icons.chat_bubble_outline), selectedIcon: const Icon(Icons.chat_bubble), label: l.tabsInbox),
+              icon: Badge(isLabelVisible: unread > 0, label: Text('$unread'), child: const Icon(Icons.chat_bubble_outline)),
+              selectedIcon: Badge(isLabelVisible: unread > 0, label: Text('$unread'), child: const Icon(Icons.chat_bubble)),
+              label: l.tabsInbox,
+            ),
             NavigationDestination(icon: const Icon(Icons.person_outline), selectedIcon: const Icon(Icons.person), label: l.tabsMe),
           ],
         ),

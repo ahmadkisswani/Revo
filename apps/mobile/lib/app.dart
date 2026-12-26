@@ -26,15 +26,19 @@ class RevoApp extends StatefulWidget {
 class _RevoAppState extends State<RevoApp> {
   final _navigator = GlobalKey<NavigatorState>();
   late SessionStatus _status = widget.services.session.status;
+  late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
     super.initState();
     widget.services.session.addListener(_sessionChanged);
+    // Back in front: the live connection reconnects now instead of waiting.
+    _lifecycle = AppLifecycleListener(onResume: widget.services.live.wake);
   }
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     widget.services.session.removeListener(_sessionChanged);
     super.dispose();
   }

@@ -8,5 +8,11 @@
   "mobile.langEn": "English",
   "mobile.langAr": "العربية",
   "mobile.searchClear": "مسح البحث",
-  "mobile.photoCount": "{n} من {total}"
+  "mobile.photoCount": "{n} من {total}",
+  "mobile.today": "اليوم",
+  "mobile.chatUnavailable": "هذا الشخص غير متاح.",
+  "mobile.playVoice": "تشغيل الرسالة الصوتية",
+  "mobile.pauseVoice": "إيقاف الرسالة الصوتية مؤقتًا",
+  "mobile.removePhoto": "إزالة الصورة",
+  "mobile.unreadCount": "{n} غير مقروءة"
 }
