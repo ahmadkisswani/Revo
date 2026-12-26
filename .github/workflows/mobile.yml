@@ -64,22 +64,7 @@ jobs:
 
       - run: flutter --version
 
-      # First run only: make the android/ and ios/ folders. They are committed afterwards.
-      - name: Create platform folders if missing
-        id: create
-        if: hashFiles('apps/mobile/android/app/build.gradle*') == ''
-        run: |
-          flutter create --platforms=android,ios --org app.revo --project-name revo .
-          rm -f test/widget_test.dart
-
       - run: flutter pub get
-
-      # Printed (not uploaded) so they can be copied into the repo from the log once.
-      - name: Print the created platform folders
-        if: steps.create.outcome == 'success'
-        run: |
-          tar czf /tmp/platform.tgz android ios .metadata pubspec.lock
-          echo "PLATFORM-BEGIN"; base64 -w0 /tmp/platform.tgz; echo; echo "PLATFORM-END"
 
       - run: flutter analyze --no-fatal-infos
 
@@ -88,6 +73,9 @@ jobs:
 
       - name: Screenshots (golden tests, every screen in EN/AR, dark/light)
         run: flutter test --tags golden --update-goldens
+
+      - name: TEMP print a few screenshots for review
+        run: for f in home-en-dark home-ar-light post-en-dark me-en-dark sign-up-ar-dark; do echo "SHOT $f $(base64 -w0 test/golden/goldens/$f.png)"; done
 
       - uses: actions/upload-artifact@v4
         with:
@@ -116,12 +104,6 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
 
-      - name: Create platform folders if missing
-        if: hashFiles('apps/mobile/android/app/build.gradle*') == ''
-        run: |
-          flutter create --platforms=android,ios --org app.revo --project-name revo .
-          rm -f test/widget_test.dart
-
       - name: Build (staging API)
         run: flutter build apk --debug --dart-define=REVO_API=https://revo-staging.ahmadkisswanisite.workers.dev
 
@@ -146,12 +128,6 @@ jobs:
           channel: ${{ env.FLUTTER_CHANNEL }}
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
-
-      - name: Create platform folders if missing
-        if: hashFiles('apps/mobile/ios/Runner.xcodeproj/project.pbxproj') == ''
-        run: |
-          flutter create --platforms=android,ios --org app.revo --project-name revo .
-          rm -f test/widget_test.dart
 
       - name: Build for the simulator
         run: flutter build ios --simulator --debug --no-codesign
