@@ -197,7 +197,12 @@ class _ListingBody extends StatelessWidget {
                           children: [
                             Expanded(child: Text(label, style: theme.textTheme.bodyMedium?.copyWith(color: c.muted))),
                             const SizedBox(width: RevoSpace.s3),
-                            Flexible(child: UserText(value, style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600))),
+                            Flexible(
+                              child: Align(
+                                alignment: AlignmentDirectional.centerEnd,
+                                child: UserText(value, style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600)),
+                              ),
+                            ),
                           ],
                         ),
                       ),

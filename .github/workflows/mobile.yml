@@ -77,22 +77,6 @@ jobs:
       - name: Screenshots (golden tests, every screen in EN/AR, dark/light)
         run: flutter test --tags golden --update-goldens
 
-      - name: TEMP contact sheet in the log
-        run: |
-          pip install -q pillow
-          python3 - <<'PY'
-          import base64, io
-          from PIL import Image
-          names = ['market-en-dark', 'market-ar-light', 'listing-en-dark', 'listing-ar-light', 'listing-part-ar-dark', 'listing-part-en-light']
-          ims = [Image.open(f'test/golden/goldens/{n}.png').convert('RGB').resize((260, 563)) for n in names]
-          sheet = Image.new('RGB', (260 * 3, 563 * 2), 'white')
-          for i, im in enumerate(ims):
-              sheet.paste(im, ((i % 3) * 260, (i // 3) * 563))
-          out = io.BytesIO()
-          sheet.save(out, 'JPEG', quality=70)
-          print('SHEET-BEGIN' + base64.b64encode(out.getvalue()).decode() + 'SHEET-END')
-          PY
-
       - uses: actions/upload-artifact@v4
         with:
           name: revo-mobile-screenshots

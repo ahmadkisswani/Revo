@@ -5,10 +5,10 @@ import '../../../l10n/gen/app_localizations.dart';
 
 // Only words and number formats for what the server sent; no rules here.
 
-/// "JOD 12,000" or "JOD 35 / day", in the reader's language (Latin digits, like the website).
+/// "JOD 12,000" or "JOD 35 / day" (Arabic: "12,000 JOD"), Latin digits like the website.
 String priceText(AppLocalizations l, Listing listing) {
-  final amount = NumberFormat.simpleCurrency(locale: l.localeName, name: listing.currency, decimalDigits: 0)
-      .format(listing.price);
+  final number = NumberFormat.decimalPattern('en').format(listing.price);
+  final amount = l.localeName.startsWith('ar') ? '$number ${listing.currency}' : '${listing.currency} $number';
   if (listing.kind != 'rent') return amount;
   final per = switch (listing.rentPeriod) {
     'day' => l.marketPerDay,
