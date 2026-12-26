@@ -4,10 +4,15 @@ import { BASE, uniqueEmail } from "./helpers";
 const json = { "Content-Type": "application/json" };
 
 describe("mobile apps: sign-in tokens instead of cookies", () => {
-  it("gets a token, uses it without cookies or the web header, and signs out", async () => {
+  it("gets tokens, uses the access token without cookies or the web header, and signs out", async () => {
     const signUp = await fetch(`${BASE}/auth/sign-up`, {
       method: "POST",
-      headers: { ...json, "X-Revo-Client": "web", "X-Revo-Session": "token" },
+      headers: {
+        ...json,
+        "X-Revo-Client": "web",
+        "X-Revo-Session": "token",
+        "X-Revo-Device-Id": "phone-12345678",
+      },
       body: JSON.stringify({
         displayName: "Phone User",
         email: uniqueEmail(),
@@ -15,7 +20,7 @@ describe("mobile apps: sign-in tokens instead of cookies", () => {
       }),
     });
     expect(signUp.status).toBe(201);
-    const token = signUp.headers.get("X-Revo-Session-Token");
+    const token = ((await signUp.json()) as { tokens: { accessToken: string } }).tokens.accessToken;
     expect(token).toBeTruthy();
     expect(signUp.headers.get("Set-Cookie") ?? "").not.toContain("revo_session");
 

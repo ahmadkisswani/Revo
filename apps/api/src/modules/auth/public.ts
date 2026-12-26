@@ -13,6 +13,7 @@ import {
 } from "./repository";
 import { sessionByTokenHashRow, slideSessionRow, type SessionRow } from "./repository";
 import { accountAgeRowsByIds } from "./repository";
+export { sessionByAccessToken } from "./app-tokens";
 
 /** A session not signed out, found by its token's hash, with its account (the session middleware). */
 export function sessionByTokenHash(env: Env, tokenHash: string): Promise<SessionRow | null> {

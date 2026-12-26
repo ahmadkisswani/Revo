@@ -38,6 +38,12 @@ export function retentionPlan(now: number): Cleanup[] {
     })),
     {
       db: "AUTH_DB",
+      what: "run-out phone tokens (ADR 0074)",
+      sql: upTo("session_tokens", "expires_at < ?1"),
+      cutoff: before(now, 1),
+    },
+    {
+      db: "AUTH_DB",
       what: "ended sessions (30 days after)",
       sql: upTo("sessions", "(revoked_at IS NOT NULL AND revoked_at < ?1) OR expires_at < ?1"),
       cutoff: before(now, 30),

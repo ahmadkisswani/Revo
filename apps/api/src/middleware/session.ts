@@ -5,7 +5,7 @@ import { SESSION_COOKIE, readCookie, serializeSessionCookie } from "../lib/cooki
 import { sha256Hex } from "../lib/crypto";
 import { ApiError } from "../lib/errors";
 import { DAY_MS, nowIso } from "../lib/time";
-import { sessionByTokenHash, slideSession } from "../modules/auth/public";
+import { sessionByAccessToken, sessionByTokenHash, slideSession } from "../modules/auth/public";
 
 export const SESSION_TTL_MS = 30 * DAY_MS;
 /** However often it is used, a session ends this long after sign-in; then you sign in again. */
@@ -34,7 +34,10 @@ export const loadCaller: MiddlewareHandler<AppEnv> = async (c, next) => {
     bearer ??
     (c.req.header("authorization") ? undefined : readCookie(c.req.header("cookie"), SESSION_COOKIE));
   if (token) {
-    const row = await sessionByTokenHash(c.env, await sha256Hex(token));
+    // A bearer token is a phone's 15-minute access token (ADR 0074); the cookie is the browser's session.
+    const row = bearer
+      ? await sessionByAccessToken(c.env, bearer)
+      : await sessionByTokenHash(c.env, await sha256Hex(token));
 
     const now = Date.now();
     if (row && Date.parse(row.expires_at) > now) {
@@ -58,7 +61,9 @@ export const loadCaller: MiddlewareHandler<AppEnv> = async (c, next) => {
         row.last_seen_at.slice(0, 10) !== new Date(now).toISOString().slice(0, 10);
       if (firstToday) c.executionCtx.waitUntil(recordActive(c.env, caller, c.req.raw).catch(() => undefined));
       if (firstToday || now - Date.parse(row.last_seen_at) > DAY_MS) {
-        const end = slidExpiry(Date.parse(row.created_at), now);
+        // A phone session's end moves only when it refreshes its tokens (60 days after the last one).
+        const end =
+          via === "token" ? Date.parse(row.expires_at) : slidExpiry(Date.parse(row.created_at), now);
         const expiresAt = new Date(end).toISOString();
         c.executionCtx.waitUntil(slideSession(c.env, row.session_id, nowIso(), expiresAt));
         if (via === "cookie")
