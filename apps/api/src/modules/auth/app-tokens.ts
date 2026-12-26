@@ -59,7 +59,7 @@ export async function createAppSession(
 ): Promise<AppTokens> {
   const now = Date.now();
   const { tokens, rows } = await newPair(now, refreshEnd(now, now)!);
-  await repo.insertAppSessionRows(
+  const replaced = await repo.insertAppSessionRows(
     env,
     {
       id: newId(),
@@ -74,6 +74,8 @@ export async function createAppSession(
     },
     rows,
   );
+  // The phone's old sign-in ended: so does its live connection.
+  for (const id of replaced) await closeLive(env, accountId, id);
   return tokens;
 }
 
@@ -87,7 +89,7 @@ export type RefreshDecision = "rotate" | "grace" | "stolen" | "ended";
 export function refreshDecision(row: repo.RefreshTokenRow, deviceId: string, now: number): RefreshDecision {
   if (row.revoked_at) return "ended";
   if (row.device_id !== deviceId) return "stolen";
-  if (row.used_at && reuseVerdict(row.used_at, now, true) === "stolen") return "stolen";
+  if (row.used_at && (row.grace_at || reuseVerdict(row.used_at, now, true) === "stolen")) return "stolen";
   if (Date.parse(row.expires_at) <= now || refreshEnd(Date.parse(row.session_created_at), now) === null)
     return "ended";
   return row.used_at ? "grace" : "rotate";
@@ -109,14 +111,19 @@ export async function refreshAppTokens(env: Env, refreshToken: string, deviceId:
       break;
     }
     const { tokens, rows } = await newPair(now, refreshEnd(Date.parse(row.session_created_at), now)!);
-    if (decision === "grace") {
-      await repo.insertTokenPairRows(env, row.session_id, rows, stamp, tokens.refreshExpiresAt);
-      return tokens;
+    const claimId = newId();
+    const args = [env, hash, claimId, row.session_id, rows, stamp, tokens.refreshExpiresAt] as const;
+    if (decision === "rotate") {
+      // Marking the old token used and saving the new pair is one batch: if it fails, nothing
+      // changed and the app can try again. Lost to a parallel request: look again (now "grace").
+      if (await repo.rotateRefreshTokenRows(...args)) return tokens;
+      continue;
     }
-    // Marking the old token used and saving the new pair is one batch: if it fails, nothing changed
-    // and the app can simply try again. Lost to a parallel request: look again (now "grace").
-    if (await repo.rotateRefreshTokenRows(env, hash, row.session_id, rows, stamp, tokens.refreshExpiresAt))
-      return tokens;
+    // One resend per token: if a parallel request took the grace first, this one is a copy.
+    if (await repo.graceRefreshTokenRows(...args)) return tokens;
+    await repo.revokeSessionRow(env, row.session_id, stamp);
+    await closeLive(env, row.account_id, row.session_id);
+    break;
   }
   throw ApiError.unauthenticated(SIGN_IN_AGAIN);
 }

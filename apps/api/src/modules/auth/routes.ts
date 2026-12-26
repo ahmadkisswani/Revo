@@ -212,12 +212,19 @@ export const authRoutes = new Hono<AppEnv>()
   })
   .get("/session", requireCaller, async (c) => c.json(await currentSessionUser(c.env, callerOf(c))))
   // Phone apps (ADR 0074): a new token pair for a refresh token, sent from the same phone.
-  .post("/token/refresh", rateLimitByRefreshToken("AUTH_LIMITER", "token-refresh"), async (c) => {
-    const { refreshToken } = await parseBody(c.req.raw, refreshTokenInput);
-    const deviceId = c.req.header(DEVICE_ID_HEADER) ?? "";
-    c.header("Cache-Control", "no-store");
-    return c.json(await refreshAppTokens(c.env, refreshToken, deviceId));
-  })
+  .post(
+    "/token/refresh",
+    // Per IP, looser (60 a minute in production) so phones behind one carrier IP are fine, and
+    // per refresh token (10 a minute) so one phone can't loop (ADR 0074).
+    rateLimit("WRITE_LIMITER", "token-refresh-ip"),
+    rateLimitByRefreshToken("AUTH_LIMITER", "token-refresh"),
+    async (c) => {
+      const { refreshToken } = await parseBody(c.req.raw, refreshTokenInput);
+      const deviceId = c.req.header(DEVICE_ID_HEADER) ?? "";
+      c.header("Cache-Control", "no-store");
+      return c.json(await refreshAppTokens(c.env, refreshToken, deviceId));
+    },
+  )
   // Where I am signed in (browsers and phones), and signing one of them out.
   .get("/devices", requireCaller, async (c) => {
     const caller = callerOf(c);
