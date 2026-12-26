@@ -1,0 +1,65 @@
+# 0075 — The phone app is Flutter, in the same repo, on the same API
+
+Date: 2026-12-26 · Status: accepted
+
+## Context
+
+Revo is mobile-first: the website already works like a phone app. Ahmad wants real Android and
+iOS apps without a second set of business rules, a second design or a second team. There is no
+Apple Developer account yet. ADR 0074 gave phone apps sign-in tokens on the same `/api/v1`.
+
+## Decision
+
+- **Flutter (stable, Dart 3, null-safe)** for Android and iOS from one code base, in
+  `apps/mobile` of this repo. Chosen over React Native (we would share some web code, but not the
+  screens, and it needs more native glue for each platform) and over two native apps (two code
+  bases, two languages). Flutter draws its own widgets, so Arabic right-to-left, our dark and
+  light themes and the screenshots look the same on every phone.
+- **The server keeps every rule.** The app only shows what `/api/v1` returns and calls it:
+  ranking, likes, counts, permissions, moderation and error codes all come from the API. The app
+  translates error codes, it never makes its own decisions.
+- **One source of design and words.** `scripts/mobile-gen.mjs` makes
+  `lib/theme/tokens.g.dart` from `apps/web/src/styles/tokens.css` (colours for dark and light,
+  text sizes, line heights incl. Arabic, spacing, corners, tap size) and the ARB files from
+  `apps/web/src/i18n/en.ts` and `ar.ts` (only the keys in `apps/mobile/l10n/keys.json`, plus a few
+  phone-only texts in `l10n/extra.*.json`). CI fails if they are out of date (the main CI job
+  checks it on every PR, so a web change to a shared text or token updates the app in the same
+  PR). A test (`test/design_guard_test.dart`) fails on any hand-typed colour, font size or corner
+  in `lib/`, like `tokens.test.ts` on the web.
+- **Look:** the web's phone screens are the reference, adapted to native: Material 3 widgets
+  themed only with our tokens, the iOS back swipe (the default page transition on iOS), a light
+  haptic on like, safe areas, pull-to-refresh, 48 px tap targets (`--tap`). Dark is the default;
+  light and "same as my phone" are in Me.
+- **Structure, to keep PRs small and apart:** `lib/api` (client, models, storage), `lib/theme`,
+  `lib/l10n`, `lib/shared`, and one folder per feature, `lib/features/<feature>/{data,ui}`. One
+  feature per future PR (market, alerts, inbox, posting, ...).
+- **API client** (dio): `X-Revo-Client: web` and `X-Revo-Device-Id` on every request; sign-in with
+  `X-Revo-Session: token` and the URI-encoded device name; `Authorization: Bearer` after that;
+  tokens only in the Keychain / Keystore (flutter_secure_storage). **One refresh at a time**,
+  shared by every request (ADR 0074); a 401 refreshes and retries once; a refused refresh (401)
+  signs out; 429 and offline keep the sign-in. Unit tests cover each case.
+- **CI** (`.github/workflows/mobile.yml`) runs only when the app changes: analyze, tests, golden
+  screenshots of each screen in EN/AR and dark/light (uploaded as an artifact to compare with the
+  web), then a debug APK (artifact). Flutter, pub and Gradle are cached. The iOS simulator build
+  (no signing) runs only by hand or with the `ios` PR label, because macOS minutes cost 10x.
+- **No signing keys, store accounts or secrets in the repo**, ever. Release signing comes later
+  from GitHub secrets.
+
+## Monitoring (plan, not in this PR)
+
+- **Crash reports:** Firebase Crashlytics, only after the person says yes (opt-in, asked once,
+  saved like the shared-links consent of ADR 0073, Jordan PDPL). No personal data: no names,
+  emails, post text or tokens; only the app version, phone model, OS and the stack trace. A
+  request id from the API's problem details may be attached so a crash can be matched to server
+  logs.
+- **Product numbers:** our own `/api/v1` analytics (the same events the website sends), not a
+  third-party SDK, so the data stays with us and follows the same retention rules.
+- Both come in their own PR, with a privacy text in English and Arabic.
+
+## Consequences
+
+- A text or token change on the web reaches the app by running one script; nobody copies colours
+  or words by hand.
+- The app needs a Flutter SDK to build; CI has it, so a developer without one can still review
+  the screenshots and install the APK from the CI artifact.
+- Until there is an Apple Developer account, iOS is only checked as a simulator build.

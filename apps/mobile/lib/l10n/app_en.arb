@@ -1,0 +1,354 @@
+{
+  "@@locale": "en",
+  "appBack": "Back",
+  "@appBack": {
+    "description": "app.back"
+  },
+  "appLoading": "Loading",
+  "@appLoading": {
+    "description": "app.loading"
+  },
+  "appRetry": "Try again",
+  "@appRetry": {
+    "description": "app.retry"
+  },
+  "errorCodeExpired": "This code has expired. Ask for a new one.",
+  "@errorCodeExpired": {
+    "description": "error.code.expired"
+  },
+  "errorCodeInvalid": "Enter the 6 digits from the email",
+  "@errorCodeInvalid": {
+    "description": "error.code.invalid"
+  },
+  "errorCodeTooMany": "Too many wrong tries. Ask for a new code.",
+  "@errorCodeTooMany": {
+    "description": "error.code.tooMany"
+  },
+  "errorCodeWait": "Wait a minute before asking for a new code.",
+  "@errorCodeWait": {
+    "description": "error.code.wait"
+  },
+  "errorCodeWrong": "That code isn't right. Check the email and try again.",
+  "@errorCodeWrong": {
+    "description": "error.code.wrong"
+  },
+  "errorCommentRequired": "Write something or add a GIF",
+  "@errorCommentRequired": {
+    "description": "error.comment.required"
+  },
+  "errorCommentTooLong": "Keep it under 1000 characters",
+  "@errorCommentTooLong": {
+    "description": "error.comment.tooLong"
+  },
+  "errorEmailInvalid": "Enter a valid email address",
+  "@errorEmailInvalid": {
+    "description": "error.email.invalid"
+  },
+  "errorEmailTaken": "This email already has an account. Try signing in.",
+  "@errorEmailTaken": {
+    "description": "error.email.taken"
+  },
+  "errorEmailTooLong": "This email is too long",
+  "@errorEmailTooLong": {
+    "description": "error.email.tooLong"
+  },
+  "errorGeneric": "Something went wrong on our side. Please try again.",
+  "@errorGeneric": {
+    "description": "error.generic"
+  },
+  "errorNameRequired": "Enter your name",
+  "@errorNameRequired": {
+    "description": "error.name.required"
+  },
+  "errorNameTooLong": "Keep your name under 50 characters",
+  "@errorNameTooLong": {
+    "description": "error.name.tooLong"
+  },
+  "errorOffline": "You seem to be offline. Check your connection and try again.",
+  "@errorOffline": {
+    "description": "error.offline"
+  },
+  "errorPasswordRequired": "Enter your password",
+  "@errorPasswordRequired": {
+    "description": "error.password.required"
+  },
+  "errorPasswordTooLong": "Use at most 72 characters",
+  "@errorPasswordTooLong": {
+    "description": "error.password.tooLong"
+  },
+  "errorPasswordTooShort": "Use at least 8 characters",
+  "@errorPasswordTooShort": {
+    "description": "error.password.tooShort"
+  },
+  "errorRateLimited": "Too many tries. Wait a minute and try again.",
+  "@errorRateLimited": {
+    "description": "error.rate_limited"
+  },
+  "errorSuspended": "Your account is suspended. You can't post or change anything until it ends.",
+  "@errorSuspended": {
+    "description": "error.suspended"
+  },
+  "feedFollowing": "Following",
+  "@feedFollowing": {
+    "description": "feed.following"
+  },
+  "feedFollowingEmpty": "Nothing from people you follow yet",
+  "@feedFollowingEmpty": {
+    "description": "feed.followingEmpty"
+  },
+  "feedFollowingEmptyText": "Follow people from their posts or profile, and their posts show up here.",
+  "@feedFollowingEmptyText": {
+    "description": "feed.followingEmptyText"
+  },
+  "feedForyou": "For you",
+  "@feedForyou": {
+    "description": "feed.foryou"
+  },
+  "fieldEmail": "Email",
+  "@fieldEmail": {
+    "description": "field.email"
+  },
+  "fieldPassword": "Password",
+  "@fieldPassword": {
+    "description": "field.password"
+  },
+  "linksSignUp": "Let people without Revo open the posts and listings I share (name, cars and posts only), until I turn it off in Settings.",
+  "@linksSignUp": {
+    "description": "links.signUp"
+  },
+  "marketSend": "Send",
+  "@marketSend": {
+    "description": "market.send"
+  },
+  "meLanguage": "Language",
+  "@meLanguage": {
+    "description": "me.language"
+  },
+  "meSignOut": "Sign out",
+  "@meSignOut": {
+    "description": "me.signOut"
+  },
+  "meTitle": "Me",
+  "@meTitle": {
+    "description": "me.title"
+  },
+  "mobileDays": "{n} d",
+  "@mobileDays": {
+    "description": "mobile.days",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "mobileHours": "{n} h",
+  "@mobileHours": {
+    "description": "mobile.hours",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "mobileJustNow": "now",
+  "@mobileJustNow": {
+    "description": "mobile.justNow"
+  },
+  "mobileLangAr": "العربية",
+  "@mobileLangAr": {
+    "description": "mobile.langAr"
+  },
+  "mobileLangEn": "English",
+  "@mobileLangEn": {
+    "description": "mobile.langEn"
+  },
+  "mobileMinutes": "{n} min",
+  "@mobileMinutes": {
+    "description": "mobile.minutes",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "mobilePost": "Post",
+  "@mobilePost": {
+    "description": "mobile.post"
+  },
+  "mobileSoon": "This part of Revo is coming to the app soon. Until then, use revo in your browser.",
+  "@mobileSoon": {
+    "description": "mobile.soon"
+  },
+  "postsCarAdded": "added a car to their garage:",
+  "@postsCarAdded": {
+    "description": "posts.carAdded"
+  },
+  "postsComments": "Comments",
+  "@postsComments": {
+    "description": "posts.comments"
+  },
+  "postsEdited": "edited",
+  "@postsEdited": {
+    "description": "posts.edited"
+  },
+  "postsEmpty": "No posts yet",
+  "@postsEmpty": {
+    "description": "posts.empty"
+  },
+  "postsEmptyText": "Share a photo of your car or ask the community something.",
+  "@postsEmptyText": {
+    "description": "posts.emptyText"
+  },
+  "postsLike": "Like",
+  "@postsLike": {
+    "description": "posts.like"
+  },
+  "postsNoComments": "No comments yet. Be the first.",
+  "@postsNoComments": {
+    "description": "posts.noComments"
+  },
+  "postsNotFound": "This post is not here any more.",
+  "@postsNotFound": {
+    "description": "posts.notFound"
+  },
+  "postsUnlike": "Unlike",
+  "@postsUnlike": {
+    "description": "posts.unlike"
+  },
+  "postsWriteComment": "Write a comment",
+  "@postsWriteComment": {
+    "description": "posts.writeComment"
+  },
+  "profileFollowers": "followers",
+  "@profileFollowers": {
+    "description": "profile.followers"
+  },
+  "profileFollowing": "following",
+  "@profileFollowing": {
+    "description": "profile.following"
+  },
+  "profileNoPosts": "No posts yet.",
+  "@profileNoPosts": {
+    "description": "profile.noPosts"
+  },
+  "profilePosts": "Posts",
+  "@profilePosts": {
+    "description": "profile.posts"
+  },
+  "signInCreateLink": "Create an account",
+  "@signInCreateLink": {
+    "description": "signIn.createLink"
+  },
+  "signInNew": "New here?",
+  "@signInNew": {
+    "description": "signIn.new"
+  },
+  "signInSubmit": "Sign in",
+  "@signInSubmit": {
+    "description": "signIn.submit"
+  },
+  "signInSubmitting": "Signing in…",
+  "@signInSubmitting": {
+    "description": "signIn.submitting"
+  },
+  "signInTitle": "Welcome back",
+  "@signInTitle": {
+    "description": "signIn.title"
+  },
+  "signInWrong": "Email or password is wrong. Check both and try again.",
+  "@signInWrong": {
+    "description": "signIn.wrong"
+  },
+  "signUpHaveAccount": "Already on Revo?",
+  "@signUpHaveAccount": {
+    "description": "signUp.haveAccount"
+  },
+  "signUpName": "Your name",
+  "@signUpName": {
+    "description": "signUp.name"
+  },
+  "signUpPasswordHint": "At least 8 characters.",
+  "@signUpPasswordHint": {
+    "description": "signUp.passwordHint"
+  },
+  "signUpSignInLink": "Sign in",
+  "@signUpSignInLink": {
+    "description": "signUp.signInLink"
+  },
+  "signUpSubmit": "Create account",
+  "@signUpSubmit": {
+    "description": "signUp.submit"
+  },
+  "signUpSubmitting": "Creating your account…",
+  "@signUpSubmitting": {
+    "description": "signUp.submitting"
+  },
+  "signUpTitle": "Join Revo",
+  "@signUpTitle": {
+    "description": "signUp.title"
+  },
+  "tabsAlerts": "Alerts",
+  "@tabsAlerts": {
+    "description": "tabs.alerts"
+  },
+  "tabsHome": "Home",
+  "@tabsHome": {
+    "description": "tabs.home"
+  },
+  "tabsInbox": "Inbox",
+  "@tabsInbox": {
+    "description": "tabs.inbox"
+  },
+  "tabsMarket": "Market",
+  "@tabsMarket": {
+    "description": "tabs.market"
+  },
+  "tabsMe": "Me",
+  "@tabsMe": {
+    "description": "tabs.me"
+  },
+  "themeDark": "Dark",
+  "@themeDark": {
+    "description": "theme.dark"
+  },
+  "themeDevice": "Same as my phone",
+  "@themeDevice": {
+    "description": "theme.device"
+  },
+  "themeLight": "Light",
+  "@themeLight": {
+    "description": "theme.light"
+  },
+  "themeTitle": "Appearance",
+  "@themeTitle": {
+    "description": "theme.title"
+  },
+  "verifyCode": "6-digit code",
+  "@verifyCode": {
+    "description": "verify.code"
+  },
+  "verifyResend": "Send a new code",
+  "@verifyResend": {
+    "description": "verify.resend"
+  },
+  "verifySentAgain": "We sent a new code.",
+  "@verifySentAgain": {
+    "description": "verify.sentAgain"
+  },
+  "verifySentTo": "We sent a 6-digit code to",
+  "@verifySentTo": {
+    "description": "verify.sentTo"
+  },
+  "verifySubmit": "Confirm",
+  "@verifySubmit": {
+    "description": "verify.submit"
+  },
+  "verifySubmitting": "Checking…",
+  "@verifySubmitting": {
+    "description": "verify.submitting"
+  },
+  "verifyTitle": "Check your email",
+  "@verifyTitle": {
+    "description": "verify.title"
+  }
+}

@@ -1,0 +1,18 @@
+# Flutter / Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+build/
+lib/l10n/gen/
+*.iml
+.idea/
+# Golden screenshots are made in CI and uploaded as an artifact, not committed.
+test/golden/goldens/
+test/golden/failures/
+# Never commit signing material (ADR 0075).
+*.jks
+*.keystore
+key.properties
+*.p12
+*.mobileprovision

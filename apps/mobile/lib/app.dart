@@ -1,0 +1,117 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+
+import 'app_scope.dart';
+import 'features/auth/data/session_controller.dart';
+import 'features/auth/ui/sign_in_screen.dart';
+import 'features/auth/ui/verify_screen.dart';
+import 'features/shell/ui/tab_shell.dart';
+import 'l10n/gen/app_localizations.dart';
+import 'shared/widgets.dart';
+import 'theme/app_theme.dart';
+
+class RevoApp extends StatefulWidget {
+  const RevoApp({super.key, required this.services, this.home});
+
+  final AppServices services;
+
+  /// Tests and golden screenshots can show one screen directly.
+  final Widget? home;
+
+  @override
+  State<RevoApp> createState() => _RevoAppState();
+}
+
+class _RevoAppState extends State<RevoApp> {
+  final _navigator = GlobalKey<NavigatorState>();
+  late SessionStatus _status = widget.services.session.status;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.services.session.addListener(_sessionChanged);
+  }
+
+  @override
+  void dispose() {
+    widget.services.session.removeListener(_sessionChanged);
+    super.dispose();
+  }
+
+  /// Signing in, out or confirming the email shows a new first screen: close anything open.
+  void _sessionChanged() {
+    final status = widget.services.session.status;
+    if (status == _status) return;
+    _status = status;
+    _navigator.currentState?.popUntil((route) => route.isFirst);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final services = widget.services;
+    return AppScope(
+      services: services,
+      child: ListenableBuilder(
+        listenable: services.settings,
+        builder: (context, _) {
+          final settings = services.settings;
+          return MaterialApp(
+            navigatorKey: _navigator,
+            onGenerateTitle: (context) => 'Revo',
+            debugShowCheckedModeBanner: false,
+            theme: buildRevoTheme(dark: false, arabic: settings.isArabic),
+            darkTheme: buildRevoTheme(dark: true, arabic: settings.isArabic),
+            themeMode: settings.themeMode,
+            locale: settings.locale,
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            home: widget.home ?? const _Gate(),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// The first screen follows the sign-in state.
+class _Gate extends StatelessWidget {
+  const _Gate();
+
+  @override
+  Widget build(BuildContext context) {
+    final session = AppScope.of(context).session;
+    return ListenableBuilder(
+      listenable: session,
+      builder: (context, _) => switch (session.status) {
+        SessionStatus.loading => const _Loading(),
+        SessionStatus.signedOut => const SignInScreen(),
+        SessionStatus.needsVerify => const VerifyScreen(),
+        SessionStatus.signedIn => const TabShell(),
+        SessionStatus.offline => const _Offline(),
+      },
+    );
+  }
+}
+
+class _Loading extends StatelessWidget {
+  const _Loading();
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        body: Center(child: CircularProgressIndicator(semanticsLabel: context.l.appLoading)),
+      );
+}
+
+class _Offline extends StatelessWidget {
+  const _Offline();
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        body: ErrorView(message: context.l.errorOffline, onRetry: AppScope.of(context).session.start),
+      );
+}
