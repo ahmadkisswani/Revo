@@ -4,31 +4,38 @@
 
 Revo is serverless on Cloudflare: it costs close to nothing while small, and grows by itself with traffic. The same product, built as Java microservices, lives in [social-media-platform](https://github.com/ahmadkisswani/social-media-platform).
 
-| Welcome                                    | Sign up                                                            | Home                                 |
-| ------------------------------------------ | ------------------------------------------------------------------ | ------------------------------------ |
-| ![Welcome](docs/screenshots/1-welcome.png) | ![Sign up with field errors](docs/screenshots/2-signup-errors.png) | ![Home](docs/screenshots/3-home.png) |
+| Home (dark)                                             | Post (light, Arabic)                                               | Group                                                                   | Shared link (signed out)                                             |
+| ------------------------------------------------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| ![Home](docs/screenshots/tokens-phone-en-dark-home.png) | ![Post in Arabic](docs/screenshots/tokens-phone-ar-light-post.png) | ![Group page](docs/screenshots/group-header-phone390-ar-dark-group.png) | ![Public post](docs/screenshots/public-links-phone-en-dark-post.png) |
 
 ## What works today
 
 - One-screen sign-up (name, email, password) and sign-in, with errors in plain words under each field.
 - **Easy sign-in:** "Continue with Google" (through Firebase Authentication) and **passkeys**: sign in with Face ID, a fingerprint or the screen lock, or scan a QR code with your phone on a computer. Add and remove passkeys on Me.
 - **Email codes:** new accounts confirm their email with a 6-digit code, and "Forgot your password?" sends a code to choose a new one (Cloudflare Email Service).
-- **Safe community:** posts, comments, messages, listings and profiles are checked before they are published. Bad words (English and Arabic) and, with AI, racism, sexual content and violence are blocked; photos are checked for nudity and graphic violence. Strikes lead to a warning, then suspensions of 3 days, 30 days, then a ban.
-- **Block people:** they can't comment on your posts, message you or follow you, and you don't see their posts.
+- **Safe community, checked before posting** (ADR 0066, 0070): every text people write (posts, comments, chats, listings, groups, names, car details) is checked before it is published. Bullying, threats, hate and sexual content are blocked; car talk and Jordanian banter ("killer exhaust", "يا حيوان على هالصوت") pass. Word lists in 12 languages (with Arabizi) run first, then OpenAI's free moderation model, with Llama Guard as a fallback; photos are checked too. Self-harm posts are blocked with a caring message and no punishment.
+- **The AI decides reports** (ADR 0067): reported content is judged by fixed rules on severity and history, never by the number of reports. One ladder for everyone: strikes → warning → suspension of 3 days, 30 days, then a ban; serious content suspends at once. Reporters with accounts under 7 days don't count. People get a notice, can see **My account standing** (rule, reason, their own text) and appeal; serious appeals go to the super admin.
+- **Block people:** they can't comment on your posts, message you, follow you, save or share your listings, or find you in search and group lists (moderators still see everyone so they can act).
 - **Search:** posts, people and listings, by words and by meaning, in English and Arabic, with results while typing; "More like this" under every post.
 - Sessions that stay signed in while you use the app (30 days, sliding) and really end on sign-out.
 - A profile for every new account, created through an event, so modules stay independent; edit your name and bio on Me.
-- English and Arabic, with a right-to-left layout and an Arabic typeface; the choice is remembered.
+- English and Arabic, with a right-to-left layout and an Arabic typeface; the choice is remembered. Mixed Arabic/English text, hashtags, @mentions and car names keep their direction (ADR 0071).
+- **Design system** (ADR 0072): one set of colour, text-size, spacing and corner tokens; **dark and light themes** (Settings → Appearance, or follow the phone); a solid tab bar with labels, hidden on forms and chats. A test blocks hard-coded colours and sizes, and another checks contrast in both themes.
+- **Groups:** public and private groups with a photo, members, moderators, posts and join requests.
+- **Explore:** car topics (drift, maintenance, electric, exhaust…) worked out from posts in English and Arabic; **Saved** posts and listings; **For You** feed.
+- **Shared links** (ADR 0073): a shared post, listing or profile opens read-only for people without Revo, with link previews in WhatsApp and X. Off until the owner agrees (consent saved with time and text version), hidden from search engines, and "not available" looks the same for every refusal.
+- **Fast on phones** (ADR 0069): data and photos are kept on the device and refreshed by live events, so screens open instantly and work offline.
 - **My Garage:** add up to five cars (make, model, year, nickname) with a photo; a VIN can fill in the details. Photos are resized on the phone and lose their location data before upload.
 - Works on phones and computers: a bottom tab bar on phones, a side menu and a card grid on wider screens.
 - **Market:** sell or rent a car from your garage, or sell a part (wheels, body, engine, gearbox, interior, electronics, lights). Up to 8 swipeable photos per listing, filters for cars for sale, cars for rent and parts, and search by words.
 - **Talk to the seller:** private chat inside Revo with an unread badge on the Inbox tab; sellers can also add a phone number for calls and WhatsApp. No payments in the app.
 - **Fast photos:** stored in R2, smaller copies for phones (320–1600 px WebP, made once), cached at the edge.
 - **Live updates:** new chat messages and alerts appear at once (Durable Objects + WebSockets).
-- **Alerts:** likes, comments and new followers, with a number on the Alerts tab.
+- **Alerts:** likes, comments, followers, group and moderation notices, in Today / This week sections, with a number on the Alerts tab and web push.
 - **Follow people:** profile pages with posts, garage and listings; follower counts; an Everyone / Following switch on the feed.
 - **Feed:** posts with words and up to 4 photos, tagged with a car from your garage, with likes and comments. Adding a car to your garage makes an automatic post.
-- Four tabs: Home (the feed), Market, Inbox, Me (profile, My garage, sign-in methods), built mobile-first with Revo's own design.
+- Five tabs: Home (the feed), Market, Alerts, Inbox, Me (profile, My garage, settings), built mobile-first with Revo's own design.
+- **Admin:** a dashboard of numbers and an AI decisions log (what the AI did and why, appeals waiting for a person, emergency undo for the super admin). Admins don't judge reports by hand.
 
 ## Architecture
 
@@ -40,10 +47,12 @@ flowchart TB
     people["people module"]
     garage["garage module"]
     market["market module"]
+    posts["posts, groups, chats, reports,\npublic, admin … modules"]
   end
+  posts --> postsdb[("D1: revo-posts, revo-groups,\nrevo-chats, revo-analytics")]
   auth -->|"account + event in one transaction"| authdb[("D1: revo-auth\naccounts, sessions, outbox")]
   auth -->|"outbox relay"| queue[["Queue: revo-events"]]
-  cron["Cron, every 5 min"] -->|"retries unsent events"| queue
+  cron["Cron, every 5 min: one job at a time\n(outbox relay, AI report check, topics, search;\nnightly cleanup and account erase)"] -->|"retries unsent events"| queue
   queue -->|"user.registered"| people
   people --> peopledb[("D1: revo-people\nprofiles, processed events")]
   garage -->|"car + car.added in one transaction"| garagedb[("D1: revo-garage\ncars, outbox")]
@@ -56,8 +65,9 @@ flowchart TB
   worker -->|"service binding"| alerts["Alerts Worker"]
   alerts --> alertsdb[("D1: revo-alerts")]
   worker -->|"service binding: check text, suspensions"| moderation["Moderation Worker"]
-  moderation --> moderationdb[("D1: revo-moderation\nstrikes, warnings, suspensions")]
-  moderation -->|"Llama Guard, within the free daily share"| ai["Workers AI"]
+  moderation --> moderationdb[("D1: revo-moderation\nstrikes, suspensions, reports,\nappeals, AI decisions log")]
+  moderation -->|"text and photos first"| openai["OpenAI moderation (free)"]
+  moderation -->|"fallback: Llama Guard"| ai["Workers AI"]
   worker -->|"service binding: search, similar"| search["Search Worker"]
   search --> searchdb[("D1: revo-search\nword index (FTS5)")]
   search --> vectors[("Vectorize: revo-search\nmeaning vectors")]
@@ -73,6 +83,52 @@ flowchart TB
 
 More in [docs/architecture.md](docs/architecture.md) and the decision records in [docs/adr](docs/adr).
 
+## Main flows
+
+**Posting** (ADR 0066, 0070): nothing is published before it is checked.
+
+```mermaid
+flowchart LR
+  write["Person writes a post,\ncomment, chat or listing"] --> words{"Word lists\n(12 languages)"}
+  words -->|"strong word or\ninsult aimed at someone"| block["Blocked: 422 with the reason\n+ strike on the ladder"]
+  words -->|"clean or only a hint"| ai{"OpenAI moderation\n(2.5 s, then let through)"}
+  ai -->|"bullying, threat, hate, sexual"| block
+  ai -->|"self-harm instructions"| care["Blocked, no strike,\ncaring message"]
+  ai -->|"fine"| publish["Published"]
+```
+
+**Reports and appeals** (ADR 0067): the AI decides every 5 minutes; the number of reports never removes clean content.
+
+```mermaid
+flowchart LR
+  report["Someone reports"] --> check["Cron: AI report check"]
+  check --> rules{"Rules on severity\nand history"}
+  rules -->|"nothing found"| keep["Kept"]
+  rules -->|"offence"| act["Removed + ladder step\n(strike, warning, suspension)"]
+  act --> notice["Owner gets a notice;\nMy account standing shows why"]
+  notice --> appeal["Appeal"]
+  appeal -->|"AI re-check clears it"| undo["Accepted: decision reversed"]
+  appeal -->|"photo, spam, or ban / 30-day\nsuspension the AI would keep"| human["Super admin answers"]
+```
+
+**Shared links** (ADR 0073):
+
+```mermaid
+flowchart LR
+  link["Link opened in WhatsApp / browser"] --> signed{"Signed in?"}
+  signed -->|"yes"| app["Normal app page\n(block rules apply)"]
+  signed -->|"no"| consent{"Owner agreed, account active,\ncontent visible?"}
+  consent -->|"yes"| page["Read-only page + preview\n(noindex) → Join / Sign in → back to the page"]
+  consent -->|"no"| na["Same 'not available' page"]
+```
+
+## Design
+
+- **Tokens** in `apps/web/src/styles/tokens.css`: 8 text sizes, 4 corner sizes, named colours by role, each with a dark and a light value; taller lines for Arabic. `tokens.test.ts` fails on any hard-coded colour or size, and `contrast.test.ts` checks text contrast (4.5:1) in both themes.
+- **Themes:** dark by default, light, or "same as my phone"; the sign-in and welcome pages stay dark.
+- **Layout:** a solid bottom tab bar with labels on phones (hidden on forms and chats), a side menu on desktop; one empty-state pattern; actions that remove things sit in a "⋯" menu and ask first.
+- **Right-to-left first:** user text is isolated with `<bdi>`, so Arabic and Latin mix correctly.
+
 ## Security
 
 - Passwords: PBKDF2-SHA256 (100,000 rounds) with a per-user salt and a secret pepper kept outside the database.
@@ -81,7 +137,8 @@ More in [docs/architecture.md](docs/architecture.md) and the decision records in
 - CSRF: every write needs the `X-Revo-Client` header and a matching `Origin`.
 - Rate limits: 10 sign-in or sign-up attempts per minute per IP, 60 writes per minute per account.
 - Email codes: 6 random digits, only a hash stored, 10 minutes, 5 tries, a new one at most once a minute. "Forgot password" answers the same for every email.
-- Moderation (ADR 0016): free by design. The word list always runs; Llama Guard stops at 300 checks a day, inside Workers AI's free daily share, and then OpenAI's free moderation model takes over. Photos use OpenAI's model; its key is a secret on the moderation Worker only.
+- Moderation (ADR 0016, 0066): free by design. The word lists always run; OpenAI's free moderation model checks text and photos (its key is a secret on the moderation Worker only), with Llama Guard on Workers AI as the fallback. All text people write, including private chats, is sent to the moderation model; the privacy page must say so before launch.
+- Shared links (ADR 0073): off until the owner agrees; public answers show only name, username, picture, cars and post text/photos; rate limited; `noindex`; the return address after sign-in only accepts Revo's own shared-page paths (no open redirect).
 - Errors use [problem details](https://www.rfc-editor.org/rfc/rfc9457) with a stable `code`; internal details are logged, never returned.
 
 ## Project layout
