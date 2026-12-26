@@ -113,7 +113,7 @@ class _ProfileHeader extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(profile.displayName, style: theme.textTheme.headlineMedium),
+                    UserText(profile.displayName, style: theme.textTheme.headlineMedium),
                     Text('@${profile.username}', textDirection: TextDirection.ltr, style: theme.textTheme.bodyMedium),
                   ],
                 ),
@@ -122,7 +122,7 @@ class _ProfileHeader extends StatelessWidget {
           ),
           if (bio != null && bio.isNotEmpty) ...[
             const SizedBox(height: RevoSpace.s3),
-            Text(bio, style: theme.textTheme.bodyLarge),
+            UserText(bio, style: theme.textTheme.bodyLarge),
           ],
           const SizedBox(height: RevoSpace.s4),
           Row(

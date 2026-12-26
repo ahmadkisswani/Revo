@@ -51,22 +51,29 @@ ThemeData buildRevoTheme({required bool dark, required bool arabic}) {
     surfaceTint: c.paper,
   );
 
-  TextStyle style(double size, FontWeight weight, double height, Color color) =>
+  TextStyle own(double size, FontWeight weight, double height, Color color) =>
       TextStyle(fontSize: size, fontWeight: weight, height: height, color: color);
 
-  final text = TextTheme(
-    displaySmall: style(RevoText.xl3, FontWeight.w800, tight, c.ink),
-    headlineMedium: style(RevoText.xl2, FontWeight.w800, tight, c.ink),
-    titleLarge: style(RevoText.xl, FontWeight.w700, snug, c.ink),
-    titleMedium: style(RevoText.l, FontWeight.w700, snug, c.ink),
-    titleSmall: style(RevoText.base, FontWeight.w700, snug, c.ink),
-    bodyLarge: style(RevoText.base, FontWeight.w400, body, c.ink),
-    bodyMedium: style(RevoText.m, FontWeight.w400, body, c.inkSoft),
-    bodySmall: style(RevoText.s, FontWeight.w400, snug, c.muted),
-    labelLarge: style(RevoText.base, FontWeight.w700, snug, c.ink),
-    labelMedium: style(RevoText.m, FontWeight.w600, snug, c.ink),
-    labelSmall: style(RevoText.xs, FontWeight.w600, snug, c.muted),
+  final ownText = TextTheme(
+    displaySmall: own(RevoText.xl3, FontWeight.w800, tight, c.ink),
+    headlineMedium: own(RevoText.xl2, FontWeight.w800, tight, c.ink),
+    titleLarge: own(RevoText.xl, FontWeight.w700, snug, c.ink),
+    titleMedium: own(RevoText.l, FontWeight.w700, snug, c.ink),
+    titleSmall: own(RevoText.base, FontWeight.w700, snug, c.ink),
+    bodyLarge: own(RevoText.base, FontWeight.w400, body, c.ink),
+    bodyMedium: own(RevoText.m, FontWeight.w400, body, c.inkSoft),
+    bodySmall: own(RevoText.s, FontWeight.w400, snug, c.muted),
+    labelLarge: own(RevoText.base, FontWeight.w700, snug, c.ink),
+    labelMedium: own(RevoText.m, FontWeight.w600, snug, c.ink),
+    labelSmall: own(RevoText.xs, FontWeight.w600, snug, c.muted),
   );
+
+  // Material adds the phone's own font family to the text theme; component styles below are
+  // taken from the merged theme so they get it too.
+  final base = ThemeData(useMaterial3: true, colorScheme: scheme, textTheme: ownText);
+  final text = base.textTheme;
+  TextStyle style(double size, FontWeight weight, double height, Color color) =>
+      text.bodyLarge!.copyWith(fontSize: size, fontWeight: weight, height: height, color: color);
 
   final fieldBorder = OutlineInputBorder(
     borderRadius: BorderRadius.circular(RevoRadius.m),
@@ -75,10 +82,7 @@ ThemeData buildRevoTheme({required bool dark, required bool arabic}) {
   final buttonShape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(RevoRadius.m));
   const tapSize = Size(revoTap, revoTap);
 
-  return ThemeData(
-    useMaterial3: true,
-    colorScheme: scheme,
-    textTheme: text,
+  return base.copyWith(
     scaffoldBackgroundColor: c.paper,
     canvasColor: c.paper,
     dividerColor: c.line,

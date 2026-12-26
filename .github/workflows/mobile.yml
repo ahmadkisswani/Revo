@@ -75,7 +75,7 @@ jobs:
         run: flutter test --tags golden --update-goldens
 
       - name: TEMP print a few screenshots for review
-        run: for f in home-en-dark home-ar-light post-en-dark me-en-dark sign-up-ar-dark; do echo "SHOT $f $(base64 -w0 test/golden/goldens/$f.png)"; done
+        run: for f in me-en-dark home-ar-light; do echo "SHOT $f $(base64 -w0 test/golden/goldens/$f.png)"; done
 
       - uses: actions/upload-artifact@v4
         with:

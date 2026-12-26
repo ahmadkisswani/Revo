@@ -160,3 +160,36 @@ class RevoWordmark extends StatelessWidget {
         style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w900, letterSpacing: 2),
       );
 }
+
+final _rtlLetter = RegExp(r'[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]');
+final _ltrLetter = RegExp(r'[A-Za-z\u00C0-\u024F\u0370-\u03FF\u0400-\u04FF]');
+
+/// The direction of people's own words: from their first letter, like `dir="auto"` on the
+/// website (ADR 0071). An English post reads left-to-right in the Arabic app, and the other way.
+TextDirection? autoDirection(String text) {
+  for (final rune in text.runes) {
+    final char = String.fromCharCode(rune);
+    if (_rtlLetter.hasMatch(char)) return TextDirection.rtl;
+    if (_ltrLetter.hasMatch(char)) return TextDirection.ltr;
+  }
+  return null;
+}
+
+/// Text someone wrote (a post, a comment, a name, a car): direction from its own letters.
+class UserText extends StatelessWidget {
+  const UserText(this.text, {super.key, this.style, this.overflow, this.maxLines});
+
+  final String text;
+  final TextStyle? style;
+  final TextOverflow? overflow;
+  final int? maxLines;
+
+  @override
+  Widget build(BuildContext context) => Text(
+        text,
+        style: style,
+        overflow: overflow,
+        maxLines: maxLines,
+        textDirection: autoDirection(text) ?? Directionality.of(context),
+      );
+}

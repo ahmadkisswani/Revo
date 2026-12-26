@@ -263,14 +263,14 @@ class _CommentTile extends StatelessWidget {
                       Row(
                         children: [
                           Expanded(
-                            child: Text(comment.author.name,
+                            child: UserText(comment.author.name,
                                 style: theme.textTheme.titleSmall, overflow: TextOverflow.ellipsis),
                           ),
                           Text(timeAgo(l, comment.createdAt, now), style: theme.textTheme.bodySmall),
                         ],
                       ),
                       const SizedBox(height: RevoSpace.s1),
-                      Text(comment.body, style: theme.textTheme.bodyLarge),
+                      UserText(comment.body, style: theme.textTheme.bodyLarge),
                     ],
                   ),
                 ),

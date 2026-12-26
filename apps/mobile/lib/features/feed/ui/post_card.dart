@@ -41,7 +41,7 @@ class PostCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(post.author.name, style: theme.textTheme.titleSmall, overflow: TextOverflow.ellipsis),
+                        UserText(post.author.name, style: theme.textTheme.titleSmall, overflow: TextOverflow.ellipsis),
                         Text(
                           [
                             timeAgo(l, post.createdAt, services.now()),
@@ -63,7 +63,7 @@ class PostCard extends StatelessWidget {
             if (body != null && body.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.fromLTRB(RevoSpace.s4, RevoSpace.s3, RevoSpace.s4, 0),
-                child: Text(body, style: theme.textTheme.bodyLarge),
+                child: UserText(body, style: theme.textTheme.bodyLarge),
               ),
             if (car != null)
               Padding(
@@ -82,7 +82,7 @@ class PostCard extends StatelessWidget {
                       children: [
                         Icon(Icons.directions_car_outlined, size: RevoText.l, color: c.ink),
                         const SizedBox(width: RevoSpace.s2),
-                        Flexible(child: Text(car.title, style: theme.textTheme.labelMedium)),
+                        Flexible(child: UserText(car.title, style: theme.textTheme.labelMedium)),
                       ],
                     ),
                   ),
