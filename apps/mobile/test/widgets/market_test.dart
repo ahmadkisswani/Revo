@@ -8,6 +8,13 @@ import '../support/fake_api.dart';
 import '../support/market_fixtures.dart';
 import '../support/test_app.dart';
 
+/// A 390x844 phone, like the screenshots.
+void phone(WidgetTester tester) {
+  tester.view.physicalSize = const Size(780, 1688);
+  tester.view.devicePixelRatio = 2;
+  addTearDown(tester.view.reset);
+}
+
 void main() {
   testWidgets('the feed shows listings and each chip asks the server with the same filters as the web', (tester) async {
     final api = FakeApi(marketRoutes());
@@ -126,6 +133,7 @@ void main() {
   });
 
   testWidgets('a closed listing says so and has no Message seller button', (tester) async {
+    phone(tester);
     final api = FakeApi({
       ...marketRoutes(),
       'GET /market/listings/l5': (_, __) => FakeResponse(200, listingJson('l5', status: 'closed')),

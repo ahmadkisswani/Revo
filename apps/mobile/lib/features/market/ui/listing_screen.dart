@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -64,7 +66,7 @@ class _ListingScreenState extends State<ListingScreen> {
   }
 
   Future<void> _toggleSave(Listing listing) async {
-    HapticFeedback.selectionClick();
+    unawaited(HapticFeedback.selectionClick());
     try {
       await AppScope.of(context).saved.toggle(listing.id);
     } on Object catch (error) {
