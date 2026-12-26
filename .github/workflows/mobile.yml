@@ -33,6 +33,7 @@ permissions:
 
 env:
   FLUTTER_CHANNEL: stable
+  FLUTTER_VERSION: 3.50.4
 
 defaults:
   run:
@@ -58,6 +59,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: ${{ env.FLUTTER_CHANNEL }}
+          flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
 
       - run: flutter --version
@@ -72,18 +74,12 @@ jobs:
 
       - run: flutter pub get
 
-      - name: Upload the created platform folders
+      # Printed (not uploaded) so they can be copied into the repo from the log once.
+      - name: Print the created platform folders
         if: steps.create.outcome == 'success'
-        uses: actions/upload-artifact@v4
-        with:
-          name: platform-folders
-          path: |
-            apps/mobile/android
-            apps/mobile/ios
-            apps/mobile/pubspec.lock
-            apps/mobile/.metadata
-          include-hidden-files: true
-          retention-days: 7
+        run: |
+          tar czf /tmp/platform.tgz android ios .metadata pubspec.lock
+          echo "PLATFORM-BEGIN"; base64 -w0 /tmp/platform.tgz; echo; echo "PLATFORM-END"
 
       - run: flutter analyze --no-fatal-infos
 
@@ -117,6 +113,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: ${{ env.FLUTTER_CHANNEL }}
+          flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
 
       - name: Create platform folders if missing
@@ -147,6 +144,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: ${{ env.FLUTTER_CHANNEL }}
+          flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
 
       - name: Create platform folders if missing

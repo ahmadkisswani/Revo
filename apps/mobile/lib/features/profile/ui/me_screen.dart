@@ -44,7 +44,7 @@ class _MeScreenState extends State<MeScreen> {
           _error = null;
         });
       }
-      return services.profile.postsBy(profile.id, cursor: cursor);
+      return await services.profile.postsBy(profile.id, cursor: cursor);
     } on Object catch (error) {
       if (mounted) setState(() => _error = error);
       rethrow;
