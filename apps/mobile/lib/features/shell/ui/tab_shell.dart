@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../../shared/widgets.dart';
 import '../../feed/ui/home_screen.dart';
+import '../../market/ui/market_screen.dart';
 import '../../profile/ui/me_screen.dart';
 import 'placeholder_screen.dart';
 
@@ -27,7 +28,7 @@ class _TabShellState extends State<TabShell> {
         index: _tab,
         children: [
           const HomeScreen(),
-          PlaceholderScreen(title: l.tabsMarket, icon: Icons.storefront_outlined),
+          const MarketScreen(),
           PlaceholderScreen(title: l.tabsAlerts, icon: Icons.notifications_none),
           PlaceholderScreen(title: l.tabsInbox, icon: Icons.chat_bubble_outline),
           const MeScreen(),

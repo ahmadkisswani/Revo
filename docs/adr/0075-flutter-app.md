@@ -63,3 +63,22 @@ Apple Developer account yet. ADR 0074 gave phone apps sign-in tokens on the same
 - The app needs a Flutter SDK to build; CI has it, so a developer without one can still review
   the screenshots and install the APK from the CI artifact.
 - Until there is an Apple Developer account, iOS is only checked as a simulator build.
+
+## Update (26 Dec): Market, builds people can install
+
+- **Android release:** every push to `main` that touches the app builds the debug APK and puts
+  it on one GitHub Release, "Revo mobile (latest)" (tag `mobile-latest`), as `revo-staging.apk`,
+  replacing the old file. Only that job has `contents: write`; it uses the built-in token and no
+  other secret. PRs keep the `revo-debug-apk` artifact.
+- **iPhone without a paid account:** a manual or `ios`-label job builds
+  `flutter build ios --release --no-codesign` and zips `Runner.app` into `Payload/` as
+  `revo-unsigned.ipa` (artifact; from `main` also on the release). Ahmad signs it on his own
+  computer with a free Apple ID (Sideloadly or AltStore; 7 days, then re-sign). No Apple
+  credentials in CI or the repo. A paid account later replaces this with TestFlight.
+- **Review follow-ups:** debug-only plain http to 10.0.2.2/localhost (network security config in
+  `src/debug`); `subosito/flutter-action` pinned to a commit SHA; `package:flutter/material.dart`
+  (deprecated in Flutter 3.47) replaced by `material_ui` and `cupertino_ui`.
+- **Market** (`lib/features/market`): feed with the web's chips and search, listing page
+  (swipe gallery, seller, save, closed state, "Message seller" → a simple thread). A 404 from the
+  server (gone or blocked) shows "not here any more". Saved state comes from `/market/saved`, like
+  the website. All rules stay in the API.

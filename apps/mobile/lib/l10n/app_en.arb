@@ -56,6 +56,22 @@
   "@errorGeneric": {
     "description": "error.generic"
   },
+  "errorListingClosed": "This listing is closed",
+  "@errorListingClosed": {
+    "description": "error.listing.closed"
+  },
+  "errorListingOwnListing": "This is your own listing",
+  "@errorListingOwnListing": {
+    "description": "error.listing.ownListing"
+  },
+  "errorMessageRequired": "Write a message first",
+  "@errorMessageRequired": {
+    "description": "error.message.required"
+  },
+  "errorMessageTooLong": "Keep it under 1000 characters",
+  "@errorMessageTooLong": {
+    "description": "error.message.tooLong"
+  },
   "errorNameRequired": "Enter your name",
   "@errorNameRequired": {
     "description": "error.name.required"
@@ -112,13 +128,141 @@
   "@fieldPassword": {
     "description": "field.password"
   },
+  "inboxTitle": "Inbox",
+  "@inboxTitle": {
+    "description": "inbox.title"
+  },
+  "inboxWrite": "Write a message",
+  "@inboxWrite": {
+    "description": "inbox.write"
+  },
   "linksSignUp": "Let people without Revo open the posts and listings I share (name, cars and posts only), until I turn it off in Settings.",
   "@linksSignUp": {
     "description": "links.signUp"
   },
+  "marketAll": "All",
+  "@marketAll": {
+    "description": "market.all"
+  },
+  "marketCarsRent": "Cars for rent",
+  "@marketCarsRent": {
+    "description": "market.carsRent"
+  },
+  "marketCarsSale": "Cars for sale",
+  "@marketCarsSale": {
+    "description": "market.carsSale"
+  },
+  "marketCity": "City",
+  "@marketCity": {
+    "description": "market.city"
+  },
+  "marketClosedBadge": "Closed",
+  "@marketClosedBadge": {
+    "description": "market.closedBadge"
+  },
+  "marketCondition": "Condition",
+  "@marketCondition": {
+    "description": "market.condition"
+  },
+  "marketEmpty": "Nothing here yet",
+  "@marketEmpty": {
+    "description": "market.empty"
+  },
+  "marketEmptyText": "Be the first: list a car from your garage or a part you no longer need.",
+  "@marketEmptyText": {
+    "description": "market.emptyText"
+  },
+  "marketFits": "Fits",
+  "@marketFits": {
+    "description": "market.fits"
+  },
+  "marketForRent": "For rent",
+  "@marketForRent": {
+    "description": "market.forRent"
+  },
+  "marketForSale": "For sale",
+  "@marketForSale": {
+    "description": "market.forSale"
+  },
+  "marketMessage": "Message seller",
+  "@marketMessage": {
+    "description": "market.message"
+  },
+  "marketMessagePlaceholder": "Hi, is it still available?",
+  "@marketMessagePlaceholder": {
+    "description": "market.messagePlaceholder"
+  },
+  "marketNew": "New",
+  "@marketNew": {
+    "description": "market.new"
+  },
+  "marketNotFound": "This listing is not here any more.",
+  "@marketNotFound": {
+    "description": "market.notFound"
+  },
+  "marketPart": "Part",
+  "@marketPart": {
+    "description": "market.part"
+  },
+  "marketParts": "Parts",
+  "@marketParts": {
+    "description": "market.parts"
+  },
+  "marketPerDay": "/ day",
+  "@marketPerDay": {
+    "description": "market.per.day"
+  },
+  "marketPerMonth": "/ month",
+  "@marketPerMonth": {
+    "description": "market.per.month"
+  },
+  "marketPerWeek": "/ week",
+  "@marketPerWeek": {
+    "description": "market.per.week"
+  },
+  "marketPhotoOf": "Photo",
+  "@marketPhotoOf": {
+    "description": "market.photoOf"
+  },
+  "marketSafety": "Meet in a public place, check the car or part first, and never pay before you see it.",
+  "@marketSafety": {
+    "description": "market.safety"
+  },
+  "marketSearch": "Search the market",
+  "@marketSearch": {
+    "description": "market.search"
+  },
+  "marketSearchHint": "Like \"Supra\" or \"rims 18\"",
+  "@marketSearchHint": {
+    "description": "market.searchHint"
+  },
+  "marketSeller": "Seller",
+  "@marketSeller": {
+    "description": "market.seller"
+  },
   "marketSend": "Send",
   "@marketSend": {
     "description": "market.send"
+  },
+  "marketSending": "Sending…",
+  "@marketSending": {
+    "description": "market.sending"
+  },
+  "marketTitle": "Market",
+  "@marketTitle": {
+    "description": "market.title"
+  },
+  "marketType": "Type",
+  "@marketType": {
+    "description": "market.type"
+  },
+  "marketUsed": "Used",
+  "@marketUsed": {
+    "description": "market.used"
+  },
+  "marketYours": "This is your listing.",
+  "@marketYours": {
+    "description": "market.yours"
   },
   "meLanguage": "Language",
   "@meLanguage": {
@@ -171,13 +315,61 @@
       }
     }
   },
+  "mobilePhotoCount": "{n} of {total}",
+  "@mobilePhotoCount": {
+    "description": "mobile.photoCount",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
   "mobilePost": "Post",
   "@mobilePost": {
     "description": "mobile.post"
   },
+  "mobileSearchClear": "Clear search",
+  "@mobileSearchClear": {
+    "description": "mobile.searchClear"
+  },
   "mobileSoon": "This part of Revo is coming to the app soon. Until then, use revo in your browser.",
   "@mobileSoon": {
     "description": "mobile.soon"
+  },
+  "partBody": "Body",
+  "@partBody": {
+    "description": "part.body"
+  },
+  "partElectronics": "Electronics",
+  "@partElectronics": {
+    "description": "part.electronics"
+  },
+  "partEngine": "Engine",
+  "@partEngine": {
+    "description": "part.engine"
+  },
+  "partGearbox": "Gearbox",
+  "@partGearbox": {
+    "description": "part.gearbox"
+  },
+  "partInterior": "Interior",
+  "@partInterior": {
+    "description": "part.interior"
+  },
+  "partLights": "Lights",
+  "@partLights": {
+    "description": "part.lights"
+  },
+  "partOther": "Other",
+  "@partOther": {
+    "description": "part.other"
+  },
+  "partWheels": "Wheels and tyres",
+  "@partWheels": {
+    "description": "part.wheels"
   },
   "postsCarAdded": "added a car to their garage:",
   "@postsCarAdded": {
@@ -234,6 +426,14 @@
   "profilePosts": "Posts",
   "@profilePosts": {
     "description": "profile.posts"
+  },
+  "savedSave": "Save",
+  "@savedSave": {
+    "description": "saved.save"
+  },
+  "savedUnsave": "Unsave",
+  "@savedUnsave": {
+    "description": "saved.unsave"
   },
   "signInCreateLink": "Create an account",
   "@signInCreateLink": {

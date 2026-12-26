@@ -7,7 +7,9 @@ and ADR 0075 (Flutter, design tokens, CI).
 
 Sign in, sign up (with the unticked shared-links box), email code, Home feed (For you /
 Following, like), a post with its comments (read, add), Me (my profile and posts, appearance,
-language, sign out). Market, Alerts and Inbox tabs are placeholders. English and Arabic
+language, sign out), Market (search, the same filters as the website: all, cars for sale, cars
+for rent, parts; a listing with swipeable photos, the seller, save/unsave, "Message seller" and
+a simple conversation screen). Alerts and Inbox tabs are placeholders. English and Arabic
 (right-to-left); dark (default), light, or same as the phone.
 
 ## Run it
@@ -20,6 +22,9 @@ flutter pub get
 flutter run                                   # staging API (the default)
 flutter run --dart-define=REVO_API=http://10.0.2.2:8787   # your local API from the Android emulator
 ```
+
+Plain `http://` works only in debug builds and only to `10.0.2.2`, `localhost` and `127.0.0.1`
+(`android/app/src/debug/res/xml/network_security_config.xml`). Release builds are HTTPS only.
 
 Tests:
 
@@ -48,22 +53,63 @@ font size or corner.
 - `lib/l10n/` — ARB files (generated) and message helpers
 - `lib/features/<feature>/data` and `ui` — one folder per feature; one feature per PR
 
-## Install the test APK on an Android phone
+## Get the app
 
-1. Open the pull request on GitHub → **Checks** → **Mobile** → the run's **Summary** page.
-2. Under **Artifacts**, download **revo-debug-apk** (a zip). Unzip it: you get `app-debug.apk`.
-3. Send the file to your phone (Google Drive, email to yourself, or a USB cable).
-4. On the phone, open the file. Android asks to allow installing apps from this source (Chrome,
-   Files or Drive): allow it once, then tap **Install**.
-5. Open **revo**. It talks to the staging API, so sign in with a staging account.
+Every change to the app that lands on `main` puts a new Android build on one GitHub Release:
+**Revo mobile (latest)** (Releases → `mobile-latest`). Both builds talk to the staging API, so
+sign in with a staging account.
 
-The debug APK is for testing only (not signed for the Play Store). To update, install the newer
-APK over the old one; if Android refuses, uninstall the old one first.
+### Android
 
-Screenshots of every screen (EN/AR, dark/light) are in the **revo-mobile-screenshots** artifact
-of the same run.
+1. On the phone, open the repository on GitHub (signed in) → **Releases** → **Revo mobile
+   (latest)**, and tap **revo-staging.apk**.
+2. Open the downloaded file. Android asks to allow installing apps from this source (Chrome or
+   Files): allow it once, then tap **Install**.
+3. To update, install the newer APK over the old one. If Android refuses, uninstall the old one.
 
-## iOS
+Each pull request also has the APK: **Checks** → **Mobile** → **Summary** → **Artifacts** →
+**revo-debug-apk** (a zip with `app-debug.apk`). Screenshots of every screen (EN/AR, dark/light)
+are in **revo-mobile-screenshots** in the same place.
 
-No Apple Developer account yet, so CI only checks a simulator build, without signing. It runs
-when you start the **Mobile** workflow by hand with "iOS" ticked, or on a PR with the `ios` label.
+This is a test build (debug key), not a Play Store build.
+
+### iPhone (free Apple ID, from a computer)
+
+There is no paid Apple Developer account yet, so CI makes an **unsigned** app,
+`revo-unsigned.ipa`. Your computer signs it with your own Apple ID when it puts it on your
+iPhone. No Apple password or certificate is ever stored in this repository.
+
+Make the .ipa (macOS minutes are expensive, so only when you ask):
+
+1. GitHub → **Actions** → **Mobile** → **Run workflow**, branch `main`, tick **Also build the
+   iPhone app**, then **Run workflow**.
+2. After about 15 minutes the file is on **Revo mobile (latest)** as **revo-unsigned.ipa**
+   (and in the run's **Artifacts** as **revo-unsigned-ipa**, a zip). A pull request with the
+   `ios` label builds it too (artifact only).
+
+Install it with **Sideloadly** (easiest; Windows or Mac):
+
+1. Install iTunes and iCloud from Apple's website (Windows, not the Microsoft Store ones), or
+   nothing extra on a Mac. Then install Sideloadly from sideloadly.io.
+2. Connect the iPhone with a cable and tap **Trust** on the phone.
+3. Open Sideloadly, drag `revo-unsigned.ipa` in, type your Apple ID email, press **Start**, and
+   enter your Apple ID password when Sideloadly asks (it goes to Apple only). Use a spare Apple
+   ID if you prefer.
+4. On the iPhone: **Settings → General → VPN & Device Management** → your Apple ID → **Trust**.
+   On iOS 16 or newer also turn on **Settings → Privacy & Security → Developer Mode** and restart.
+5. Open **revo**.
+
+Or with **AltStore** (altstore.io): install AltServer on the computer and AltStore on the
+iPhone as its guide says, then in AltStore → **My Apps** → **+** pick `revo-unsigned.ipa`.
+AltStore can re-sign by itself over Wi-Fi when the computer is on.
+
+With a free Apple ID the app **stops opening after 7 days**. Then sign it again: run Sideloadly
+again with the same file (or tap **Refresh** in AltStore). Your sign-in in the app may stay. A
+free Apple ID can have at most 3 such apps at a time. A paid Apple Developer account (99 USD a
+year) removes the 7-day limit and later lets us use TestFlight and the App Store.
+
+## iOS in CI
+
+The **iPhone app (unsigned .ipa)** job runs only when you start the **Mobile** workflow by hand
+with "iOS" ticked, or on a PR with the `ios` label. It builds `flutter build ios --release
+--no-codesign` and packs `Runner.app` into `Payload/` as `revo-unsigned.ipa`.

@@ -261,3 +261,181 @@ class Profile {
   final int postsCount;
   final String? avatarUrl;
 }
+
+// ---------------------------------------------------------------- market
+
+/// The car of a car listing, as it is now in the seller's garage (`Car`).
+class ListingCar {
+  const ListingCar({required this.make, required this.model, required this.year, this.nickname, this.photoUrl});
+
+  factory ListingCar.fromJson(Json json) => ListingCar(
+        make: _string(json['make']),
+        model: _string(json['model']),
+        year: _int(json['year']),
+        nickname: _stringOrNull(json['nickname']),
+        photoUrl: _stringOrNull(json['photoUrl']),
+      );
+
+  final String make;
+  final String model;
+  final int year;
+  final String? nickname;
+  final String? photoUrl;
+}
+
+/// The part of a part listing.
+class ListingPart {
+  const ListingPart({required this.type, required this.condition, this.fitsMake, this.fitsModel});
+
+  factory ListingPart.fromJson(Json json) => ListingPart(
+        type: _string(json['type']),
+        condition: _string(json['condition']),
+        fitsMake: _stringOrNull(json['fitsMake']),
+        fitsModel: _stringOrNull(json['fitsModel']),
+      );
+
+  /// One of PART_TYPES (wheels, body, engine, ...).
+  final String type;
+
+  /// "new" or "used".
+  final String condition;
+  final String? fitsMake;
+  final String? fitsModel;
+}
+
+/// `Listing` (packages/contracts): a car for sale or rent, or a part.
+class Listing {
+  const Listing({
+    required this.id,
+    required this.category,
+    required this.kind,
+    required this.title,
+    required this.price,
+    required this.currency,
+    required this.rentPeriod,
+    required this.city,
+    required this.description,
+    required this.phone,
+    required this.whatsapp,
+    required this.status,
+    required this.seller,
+    required this.car,
+    required this.part,
+    required this.photoUrls,
+    required this.createdAt,
+    required this.mine,
+  });
+
+  factory Listing.fromJson(Json json) => Listing(
+        id: _string(json['id']),
+        category: _string(json['category']),
+        kind: _string(json['kind']),
+        title: _string(json['title']),
+        price: _int(json['price']),
+        currency: _string(json['currency']),
+        rentPeriod: _stringOrNull(json['rentPeriod']),
+        city: _string(json['city']),
+        description: _stringOrNull(json['description']),
+        phone: _stringOrNull(json['phone']),
+        whatsapp: _bool(json['whatsapp']),
+        status: _string(json['status']),
+        seller: Author.fromJson(json['seller'] is Map<String, dynamic> ? json['seller'] as Json : const {}),
+        car: json['car'] is Map<String, dynamic> ? ListingCar.fromJson(json['car'] as Json) : null,
+        part: json['part'] is Map<String, dynamic> ? ListingPart.fromJson(json['part'] as Json) : null,
+        photoUrls: json['photoUrls'] is List
+            ? (json['photoUrls'] as List<dynamic>).whereType<String>().toList()
+            : const [],
+        createdAt: DateTime.tryParse(_string(json['createdAt'])) ?? DateTime.now(),
+        mine: _bool(json['mine']),
+      );
+
+  final String id;
+
+  /// "car" or "part".
+  final String category;
+
+  /// "sale" or "rent".
+  final String kind;
+  final String title;
+  final int price;
+  final String currency;
+
+  /// "day", "week" or "month" for rentals.
+  final String? rentPeriod;
+  final String city;
+  final String? description;
+  final String? phone;
+  final bool whatsapp;
+
+  /// "active" or "closed".
+  final String status;
+  final Author seller;
+  final ListingCar? car;
+  final ListingPart? part;
+
+  /// The gallery in order; the first one is the cover.
+  final List<String> photoUrls;
+  final DateTime createdAt;
+
+  /// The person asking is the seller.
+  final bool mine;
+
+  bool get closed => status == 'closed';
+
+  /// The listing's own photos, else the car's garage photo.
+  List<String> get gallery => photoUrls.isNotEmpty ? photoUrls : [if (car?.photoUrl != null) car!.photoUrl!];
+}
+
+ResultPage<Listing> listingPageFromJson(Json json) =>
+    ResultPage(_list(json['items']).map(Listing.fromJson).toList(), _stringOrNull(json['nextCursor']));
+
+List<Listing> listingsFromJson(Object? value) => _list(value).map(Listing.fromJson).toList();
+
+/// `Conversation`: a buyer and a seller talking about one listing.
+class Conversation {
+  const Conversation({required this.id, required this.listingId, required this.listingTitle, required this.other});
+
+  factory Conversation.fromJson(Json json) => Conversation(
+        id: _string(json['id']),
+        listingId: _string(json['listingId']),
+        listingTitle: _string(json['listingTitle']),
+        other: Author.fromJson(json['with'] is Map<String, dynamic> ? json['with'] as Json : const {}),
+      );
+
+  final String id;
+  final String listingId;
+  final String listingTitle;
+
+  /// The other person.
+  final Author other;
+}
+
+/// `Message` in a conversation.
+class ChatMessage {
+  const ChatMessage({required this.id, required this.fromMe, required this.body, required this.createdAt});
+
+  factory ChatMessage.fromJson(Json json) => ChatMessage(
+        id: _string(json['id']),
+        fromMe: _bool(json['fromMe']),
+        body: _string(json['body']),
+        createdAt: DateTime.tryParse(_string(json['createdAt'])) ?? DateTime.now(),
+      );
+
+  final String id;
+  final bool fromMe;
+  final String body;
+  final DateTime createdAt;
+}
+
+/// GET /market/conversations/:id/messages.
+class Thread {
+  const Thread(this.conversation, this.messages);
+
+  factory Thread.fromJson(Json json) => Thread(
+        Conversation.fromJson(json['conversation'] is Map<String, dynamic> ? json['conversation'] as Json : const {}),
+        _list(json['messages']).map(ChatMessage.fromJson).toList(),
+      );
+
+  final Conversation conversation;
+  final List<ChatMessage> messages;
+}
