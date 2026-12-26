@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { WebSocket } from "undici";
+import { REFRESH_GRACE_MS, refreshDecision, refreshEnd, reuseVerdict } from "../src/modules/auth/app-tokens";
 import { BASE, Client, DEV_CODE, eventually, uniqueEmail } from "./helpers";
 
 /**
@@ -62,6 +64,18 @@ async function appSignUp(device = newDevice(), email = uniqueEmail()) {
 const refresh = (device: string, refreshToken: string) =>
   call("POST", "/auth/token/refresh", appHeaders(device), { refreshToken });
 
+/** Opens the live connection like the phone app (bearer, no Origin); resolves with the close code. */
+async function openLive(access: string): Promise<{ closed: Promise<number> }> {
+  const url = `${new URL(BASE).origin.replace(/^http/, "ws")}/api/v1/live`;
+  const socket = new WebSocket(url, { headers: { Authorization: `Bearer ${access}` } });
+  const closed = new Promise<number>((resolve) => socket.addEventListener("close", (e) => resolve(e.code)));
+  await new Promise<void>((resolve, reject) => {
+    socket.addEventListener("open", () => resolve());
+    socket.addEventListener("error", () => reject(new Error("could not connect")));
+  });
+  return { closed };
+}
+
 const session = (access: string) => call("GET", "/auth/session", bearer(access));
 
 describe("phone app sign-in tokens", () => {
@@ -96,9 +110,10 @@ describe("phone app sign-in tokens", () => {
     expect((await session(third.body.accessToken)).status).toBe(200);
   });
 
-  it("signs the device out when an old refresh token is used again (stolen token)", async () => {
+  it("signs the device out when an old refresh token is used again after 30 seconds (stolen token)", async () => {
     const { tokens, device } = await appSignUp();
     const fresh = (await refresh(device, tokens.refreshToken)).body as Tokens;
+    await new Promise((resolve) => setTimeout(resolve, 31_000));
 
     const replay = await refresh(device, tokens.refreshToken);
     expect(replay.status).toBe(401);
@@ -107,6 +122,102 @@ describe("phone app sign-in tokens", () => {
     // The whole family is gone: the newest refresh token and access token too.
     expect((await refresh(device, fresh.refreshToken)).status).toBe(401);
     expect((await session(fresh.accessToken)).status).toBe(401);
+  }, 45_000);
+
+  it("gives a phone that refreshes twice at once a pair both times", async () => {
+    const { tokens, device } = await appSignUp();
+    const [a, b] = await Promise.all([
+      refresh(device, tokens.refreshToken),
+      refresh(device, tokens.refreshToken),
+    ]);
+    expect([a.status, b.status]).toEqual([200, 200]);
+    expect((await session(a.body.accessToken)).status).toBe(200);
+    expect((await session(b.body.accessToken)).status).toBe(200);
+    // Soon after, the same phone may send the just-swapped token once more (an answer got lost).
+    const late = await refresh(device, tokens.refreshToken);
+    expect(late.status).toBe(200);
+    expect((await refresh(device, late.body.refreshToken)).status).toBe(200);
+  });
+
+  it("still ends the sign-in when another device reuses a just-swapped token", async () => {
+    const { tokens, device } = await appSignUp();
+    const fresh = (await refresh(device, tokens.refreshToken)).body as Tokens;
+    expect((await refresh(newDevice(), tokens.refreshToken)).status).toBe(401);
+    expect((await refresh(device, fresh.refreshToken)).status).toBe(401);
+    expect((await session(fresh.accessToken)).status).toBe(401);
+  });
+
+  it("allows a reuse only from the same phone within 30 seconds", () => {
+    const used = Date.parse("2026-12-26T10:00:00Z");
+    expect(REFRESH_GRACE_MS).toBe(30_000);
+    expect(reuseVerdict(new Date(used).toISOString(), used + 29_000, true)).toBe("grace");
+    expect(reuseVerdict(new Date(used).toISOString(), used + 31_000, true)).toBe("stolen");
+    expect(reuseVerdict(new Date(used).toISOString(), used + 1_000, false)).toBe("stolen");
+  });
+
+  it("ends a phone sign-in 365 days after it started, however often it refreshes", () => {
+    const day = 86_400_000;
+    expect(refreshEnd(0, 10 * day)).toBe(70 * day);
+    expect(refreshEnd(0, 330 * day)).toBe(365 * day);
+    expect(refreshEnd(0, 365 * day)).toBeNull();
+    expect(refreshEnd(0, 400 * day)).toBeNull();
+  });
+
+  it("decides each refresh: rotate, grace, stolen or ended (run out, 365 days, signed out)", () => {
+    const day = 86_400_000;
+    const now = Date.parse("2026-12-26T10:00:00Z");
+    const row = {
+      session_id: "s",
+      account_id: "a",
+      device_id: "phone-1",
+      revoked_at: null,
+      used_at: null,
+      expires_at: new Date(now + day).toISOString(),
+      session_created_at: new Date(now - 10 * day).toISOString(),
+    };
+    expect(refreshDecision(row, "phone-1", now)).toBe("rotate");
+    expect(refreshDecision(row, "phone-2", now)).toBe("stolen");
+    expect(refreshDecision({ ...row, used_at: new Date(now - 5_000).toISOString() }, "phone-1", now)).toBe(
+      "grace",
+    );
+    expect(refreshDecision({ ...row, used_at: new Date(now - 60_000).toISOString() }, "phone-1", now)).toBe(
+      "stolen",
+    );
+    expect(refreshDecision({ ...row, expires_at: new Date(now - 1).toISOString() }, "phone-1", now)).toBe(
+      "ended",
+    );
+    expect(
+      refreshDecision(
+        { ...row, session_created_at: new Date(now - 365 * day).toISOString() },
+        "phone-1",
+        now,
+      ),
+    ).toBe("ended");
+    expect(refreshDecision({ ...row, revoked_at: new Date(now).toISOString() }, "phone-1", now)).toBe(
+      "ended",
+    );
+  });
+
+  it("closes the phone's live connection when the device is signed out", async () => {
+    const { tokens, email } = await appSignUp();
+    const { closed } = await openLive(tokens.accessToken);
+    const web = new Client();
+    await web.call("POST", "/auth/sign-in", { email, password: PASSWORD });
+    const phone = (await web.call("GET", "/auth/devices")).body.devices.find((d: { app: boolean }) => d.app);
+    expect((await web.call("DELETE", `/auth/devices/${phone.id}`)).status).toBe(204);
+    expect(await closed).toBe(4401);
+  });
+
+  it("closes every live connection when the password is reset", async () => {
+    const { tokens, email } = await appSignUp();
+    const { closed } = await openLive(tokens.accessToken);
+    await new Client(false).call("POST", "/auth/password/forgot", { email });
+    await new Client(false).call("POST", "/auth/password/reset", {
+      email,
+      code: DEV_CODE,
+      password: "another-long-password",
+    });
+    expect(await closed).toBe(4401);
   });
 
   it("binds the refresh token to its device", async () => {

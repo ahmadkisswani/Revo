@@ -3,6 +3,7 @@ import type { AppEnv } from "../../env";
 import { ApiError } from "../../lib/errors";
 import { isOwnOrigin } from "../../middleware/security";
 import { callerOf, requireCaller } from "../../middleware/session";
+import { LIVE_SESSION_HEADER, LIVE_UNTIL_HEADER } from "./hub";
 
 /**
  * GET /api/v1/live opens the live connection for the signed-in person. Browsers send the session
@@ -16,6 +17,12 @@ export const liveRoutes = new Hono<AppEnv>().get("/", requireCaller, async (c) =
   if (!app && (!origin || !isOwnOrigin(c.env, origin, c.req.url))) {
     throw ApiError.forbidden("Origin not allowed");
   }
-  const hub = c.env.LIVE.get(c.env.LIVE.idFromName(callerOf(c).accountId));
-  return hub.fetch(c.req.raw);
+  const caller = callerOf(c);
+  const hub = c.env.LIVE.get(c.env.LIVE.idFromName(caller.accountId));
+  // The hub closes this socket when its sign-in ends or (phones) its access token runs out (ADR 0074).
+  const headers = new Headers(c.req.raw.headers);
+  headers.set(LIVE_SESSION_HEADER, caller.sessionId);
+  headers.delete(LIVE_UNTIL_HEADER);
+  if (caller.accessExpiresAt) headers.set(LIVE_UNTIL_HEADER, caller.accessExpiresAt);
+  return hub.fetch(new Request(c.req.raw, { headers }));
 });

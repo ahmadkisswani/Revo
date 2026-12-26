@@ -9,20 +9,39 @@ import type { Env } from "../../env";
 import { newId, randomToken, sha256Hex } from "../../lib/crypto";
 import { ApiError } from "../../lib/errors";
 import { DAY_MS, nowIso } from "../../lib/time";
+import { closeLive } from "../live/close";
 import * as repo from "./repository";
 
 export const ACCESS_TTL_MS = 15 * 60 * 1000;
-/** A phone stays signed in while the app is opened at least once in 60 days. */
+/** A phone stays signed in while the app is opened at least once in 60 days... */
 export const REFRESH_TTL_MS = 60 * DAY_MS;
+/** ...but at most 365 days after it signed in; then it signs in again. */
+export const APP_SESSION_MAX_MS = 365 * DAY_MS;
+/** How long a just-swapped refresh token still works from the same phone (two refreshes at once). */
+export const REFRESH_GRACE_MS = 30_000;
+
+/** The end of a refresh token made now: 60 days ahead, never past 365 days; null once that is over. */
+export function refreshEnd(sessionCreatedAt: number, now: number): number | null {
+  const last = sessionCreatedAt + APP_SESSION_MAX_MS;
+  return now >= last ? null : Math.min(now + REFRESH_TTL_MS, last);
+}
+
+/**
+ * A used refresh token sent again. From the same phone within 30 seconds it is the app's own
+ * second request (or a retry after a lost answer); anything else means someone has a copy.
+ */
+export function reuseVerdict(usedAt: string, now: number, sameDevice: boolean): "grace" | "stolen" {
+  return sameDevice && now - Date.parse(usedAt) <= REFRESH_GRACE_MS ? "grace" : "stolen";
+}
 
 const SIGN_IN_AGAIN = "Sign in again";
 
-async function newPair(now: number): Promise<{ tokens: AppTokens; rows: repo.TokenRow[] }> {
+async function newPair(now: number, end: number): Promise<{ tokens: AppTokens; rows: repo.TokenRow[] }> {
   const tokens: AppTokens = {
     accessToken: randomToken(),
-    accessExpiresAt: new Date(now + ACCESS_TTL_MS).toISOString(),
+    accessExpiresAt: new Date(Math.min(now + ACCESS_TTL_MS, end)).toISOString(),
     refreshToken: randomToken(),
-    refreshExpiresAt: new Date(now + REFRESH_TTL_MS).toISOString(),
+    refreshExpiresAt: new Date(end).toISOString(),
   };
   const rows: repo.TokenRow[] = [
     { hash: await sha256Hex(tokens.accessToken), kind: "access", expiresAt: tokens.accessExpiresAt },
@@ -39,7 +58,7 @@ export async function createAppSession(
   userAgent: string | undefined,
 ): Promise<AppTokens> {
   const now = Date.now();
-  const { tokens, rows } = await newPair(now);
+  const { tokens, rows } = await newPair(now, refreshEnd(now, now)!);
   await repo.insertAppSessionRows(
     env,
     {
@@ -58,22 +77,48 @@ export async function createAppSession(
   return tokens;
 }
 
-/** Swaps a refresh token for a new pair. Any doubt ends the session: the app then signs in again. */
+export type RefreshDecision = "rotate" | "grace" | "stolen" | "ended";
+
+/**
+ * What to do with a refresh token. rotate: unused, swap it. grace: this phone swapped it less than
+ * 30 seconds ago (two refreshes at once, or a lost answer): give another pair of the same sign-in.
+ * stolen: reused later, or from another phone: end the sign-in. ended: run out, or signed out.
+ */
+export function refreshDecision(row: repo.RefreshTokenRow, deviceId: string, now: number): RefreshDecision {
+  if (row.revoked_at) return "ended";
+  if (row.device_id !== deviceId) return "stolen";
+  if (row.used_at && reuseVerdict(row.used_at, now, true) === "stolen") return "stolen";
+  if (Date.parse(row.expires_at) <= now || refreshEnd(Date.parse(row.session_created_at), now) === null)
+    return "ended";
+  return row.used_at ? "grace" : "rotate";
+}
+
+/** Swaps a refresh token for a new pair (see refreshDecision). */
 export async function refreshAppTokens(env: Env, refreshToken: string, deviceId: string): Promise<AppTokens> {
   const hash = await sha256Hex(refreshToken);
-  const row = await repo.refreshTokenRow(env, hash);
-  if (!row || row.revoked_at) throw ApiError.unauthenticated(SIGN_IN_AGAIN);
-  const now = Date.now();
-  const stamp = new Date(now).toISOString();
-  // Used before, or sent from another phone: someone has a copy. End the whole session.
-  if (row.used_at || row.device_id !== deviceId || !(await repo.useRefreshTokenRow(env, hash, stamp))) {
-    await repo.revokeSessionRow(env, row.session_id, stamp);
-    throw ApiError.unauthenticated(SIGN_IN_AGAIN);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const row = await repo.refreshTokenRow(env, hash);
+    if (!row) break;
+    const now = Date.now();
+    const stamp = new Date(now).toISOString();
+    const decision = refreshDecision(row, deviceId, now);
+    if (decision === "ended") break;
+    if (decision === "stolen") {
+      await repo.revokeSessionRow(env, row.session_id, stamp);
+      await closeLive(env, row.account_id, row.session_id);
+      break;
+    }
+    const { tokens, rows } = await newPair(now, refreshEnd(Date.parse(row.session_created_at), now)!);
+    if (decision === "grace") {
+      await repo.insertTokenPairRows(env, row.session_id, rows, stamp, tokens.refreshExpiresAt);
+      return tokens;
+    }
+    // Marking the old token used and saving the new pair is one batch: if it fails, nothing changed
+    // and the app can simply try again. Lost to a parallel request: look again (now "grace").
+    if (await repo.rotateRefreshTokenRows(env, hash, row.session_id, rows, stamp, tokens.refreshExpiresAt))
+      return tokens;
   }
-  if (Date.parse(row.expires_at) <= now) throw ApiError.unauthenticated(SIGN_IN_AGAIN);
-  const { tokens, rows } = await newPair(now);
-  await repo.insertTokenPairRows(env, row.session_id, rows, stamp, tokens.refreshExpiresAt);
-  return tokens;
+  throw ApiError.unauthenticated(SIGN_IN_AGAIN);
 }
 
 /** The session of a phone's access token (the session middleware), or null. */
@@ -124,4 +169,5 @@ export async function listDevices(env: Env, accountId: string, currentSessionId:
 /** Signs out one of my own sign-ins; someone else's (or an ended one) is not found. */
 export async function revokeDevice(env: Env, accountId: string, sessionId: string) {
   if (!(await repo.revokeOwnSessionRow(env, accountId, sessionId, nowIso()))) throw ApiError.notFound();
+  await closeLive(env, accountId, sessionId);
 }

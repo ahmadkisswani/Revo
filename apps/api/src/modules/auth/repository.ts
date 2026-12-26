@@ -111,6 +111,8 @@ export interface SessionRow {
   display_name: string;
   email: string;
   email_verified: number;
+  /** Phone sessions only: when this access token runs out. */
+  access_expires_at?: string;
 }
 
 export async function insertSession(
@@ -551,7 +553,7 @@ export async function insertAppSessionRows(
 /** The session of an access token that has not run out, when the session was not signed out. */
 export const sessionByAccessTokenRow = (env: Env, tokenHash: string, now: string) =>
   env.AUTH_DB.prepare(
-    `SELECT s.id AS session_id, s.created_at, s.last_seen_at, s.expires_at,
+    `SELECT s.id AS session_id, s.created_at, s.last_seen_at, s.expires_at, t.expires_at AS access_expires_at,
             a.id AS account_id, a.username, a.display_name, a.email, a.email_verified
        FROM session_tokens t
        JOIN sessions s ON s.id = t.session_id
@@ -567,27 +569,21 @@ export interface RefreshTokenRow {
   used_at: string | null;
   device_id: string | null;
   revoked_at: string | null;
+  /** When the phone signed in (the 365-day end counts from here). */
+  session_created_at: string;
+  account_id: string;
 }
 
 /** A refresh token with its session, used or not. */
 export const refreshTokenRow = (env: Env, tokenHash: string) =>
   env.AUTH_DB.prepare(
-    `SELECT t.session_id, t.expires_at, t.used_at, s.device_id, s.revoked_at
+    `SELECT t.session_id, t.expires_at, t.used_at, s.device_id, s.revoked_at, s.created_at AS session_created_at,
+            s.account_id
        FROM session_tokens t JOIN sessions s ON s.id = t.session_id
       WHERE t.token_hash = ? AND t.kind = 'refresh'`,
   )
     .bind(tokenHash)
     .first<RefreshTokenRow>();
-
-/** Marks a refresh token used; false when it already was (another request got there first). */
-export async function useRefreshTokenRow(env: Env, tokenHash: string, now: string): Promise<boolean> {
-  const result = await env.AUTH_DB.prepare(
-    "UPDATE session_tokens SET used_at = ? WHERE token_hash = ? AND kind = 'refresh' AND used_at IS NULL",
-  )
-    .bind(now, tokenHash)
-    .run();
-  return result.meta.changes === 1;
-}
 
 /** Saves the new pair of a session and moves its end, in one batch. */
 export async function insertTokenPairRows(
@@ -635,4 +631,39 @@ export async function revokeOwnSessionRow(env: Env, accountId: string, id: strin
     .bind(now, id, accountId)
     .run();
   return result.meta.changes === 1;
+}
+
+/**
+ * In one batch: marks the refresh token used (only if it was not), and only then saves the new pair
+ * and moves the session's end. False when another request used the token first (nothing saved).
+ */
+export async function rotateRefreshTokenRows(
+  env: Env,
+  oldHash: string,
+  sessionId: string,
+  tokens: TokenRow[],
+  now: string,
+  expiresAt: string,
+): Promise<boolean> {
+  const db = env.AUTH_DB;
+  const claimed = "EXISTS (SELECT 1 FROM session_tokens WHERE token_hash = ? AND used_at = ?)";
+  const [claim] = await db.batch([
+    db
+      .prepare(
+        "UPDATE session_tokens SET used_at = ? WHERE token_hash = ? AND kind = 'refresh' AND used_at IS NULL",
+      )
+      .bind(now, oldHash),
+    ...tokens.map((token) =>
+      db
+        .prepare(
+          `INSERT INTO session_tokens (token_hash, session_id, kind, created_at, expires_at)
+           SELECT ?, ?, ?, ?, ? WHERE ${claimed}`,
+        )
+        .bind(token.hash, sessionId, token.kind, now, token.expiresAt, oldHash, now),
+    ),
+    db
+      .prepare(`UPDATE sessions SET last_seen_at = ?, expires_at = ? WHERE id = ? AND ${claimed}`)
+      .bind(now, expiresAt, sessionId, oldHash, now),
+  ]);
+  return claim!.meta.changes === 1;
 }

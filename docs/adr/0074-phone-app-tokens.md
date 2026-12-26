@@ -23,11 +23,20 @@ leaks (logs, backups, a debug proxy).
 - **Access token:** 256-bit random, 15 minutes, sent as `Authorization: Bearer`. Opaque, not
   signed: we look it up anyway (one indexed read, like the cookie), it needs no new secret, and
   signing out stops it at once.
-- **Refresh token:** 256-bit random, 60 days, sliding (each refresh gives 60 new days), used once.
-  `POST /api/v1/auth/token/refresh` `{ refreshToken }` with the same `X-Revo-Device-Id` gives a
-  new pair. An old refresh token used again, or one sent with another device id, means a copy
-  exists: the whole session (all its tokens) ends, and the app must sign in again.
-  The app must send one refresh at a time (two at once with the same token count as reuse).
+- **Refresh token:** 256-bit random, 60 days, sliding (each refresh gives 60 new days), used once,
+  and never past **365 days after the sign-in**: then the app signs in again, however often it
+  refreshed. `POST /api/v1/auth/token/refresh` `{ refreshToken }` with the same `X-Revo-Device-Id`
+  gives a new pair. Marking the old token used and saving the new pair is **one D1 batch** (the
+  inserts only run if that batch just marked the token), so a failed refresh changes nothing and
+  the app can try again; it never counts as reuse.
+- **Reuse:** an old refresh token sent again **from the same device within 30 seconds** of its swap
+  (two requests that both saw a 401, or a lost answer) gets another fresh pair of the same sign-in,
+  not an error, so the app needs no special case. We can't return "the same pair" because only
+  hashes are stored. Later than 30 seconds, or from another device id, it means a copy exists:
+  the whole session (all its tokens) ends, and the app must sign in again. The app should still
+  run one refresh at a time.
+- **Rate limit:** refresh is limited per refresh token (its hash), not per IP: many phones on mobile
+  data share one IP. A 429 is "wait and retry", never "signed out"; only a 401 means sign in again.
 - **Storage:** a phone sign-in is a normal row in `sessions` (with `device_id`, `device_name`);
   its tokens are in the new `session_tokens` table as SHA-256 hashes only (AUTH_DB migration 0009,
   additive). So everything that already ends sessions ends phone tokens too: sign-out, password
@@ -38,11 +47,16 @@ leaks (logs, backups, a debug proxy).
 - **CSRF:** a bearer request with no cookie skips the CSRF check (another site can't add the
   header). A request with a cookie is always checked, even if it also has a bearer header. A
   bearer header is only ever looked up as an access token, never as the website's cookie token.
-  Sign-in and refresh carry no token yet, so the app sends `X-Revo-Client: web` there.
+  Sign-in and refresh carry no bearer token, so the app sends `X-Revo-Client: web` there. If the
+  app's HTTP client keeps cookies (for example the passkey challenge cookie), a bearer request with
+  a cookie is checked too, so the simplest rule for the app: **always send `X-Revo-Client: web`.**
 - **Devices:** `GET /api/v1/auth/devices` lists where I am signed in (phones by name, browsers as
   "Chrome on Mac"), `DELETE /api/v1/auth/devices/:id` signs one out. `POST /auth/sign-out` with a
   bearer token ends this phone.
-- Rate limits are the same as for the website; refresh has its own (`token-refresh`).
+- **Live connection:** a socket remembers its session and, for a phone, when its access token runs
+  out. Signing out, signing a device out or ending a stolen sign-in closes that session's sockets;
+  a password reset or account deletion closes all of them; a phone's socket closes when its access
+  token runs out (Durable Object alarm). Close code 4401: refresh, then open a new socket.
 
 ## Consequences
 
@@ -50,5 +64,3 @@ leaks (logs, backups, a debug proxy).
   `accessExpiresAt`), and goes to sign-in when refresh answers 401.
 - A stolen access token works at most 15 minutes; a stolen refresh token is caught the next time
   either side uses it.
-- No absolute end for a phone session that is used at least every 60 days. If Ahmad wants one
-  (like the website's 90 days), it is one check in `refreshAppTokens`.

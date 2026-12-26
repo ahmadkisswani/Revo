@@ -87,6 +87,8 @@ export interface Caller {
   sessionId: string;
   /** How the session came: the browser cookie, or a phone app's bearer token. */
   via: "cookie" | "token";
+  /** A phone's access token runs out at this time (ADR 0074); the live connection closes then. */
+  accessExpiresAt?: string;
 }
 
 export interface AppVariables {

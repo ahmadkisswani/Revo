@@ -44,8 +44,10 @@ Removing an account (ADR 0043, 0056) goes through each module: `auth/purge.ts` c
 The Flutter app (Android, iOS) uses the same `/api/v1`, with tokens instead of the cookie:
 
 - Sign in (password, sign-up, Google, passkey, password reset) with `X-Revo-Session: token`, `X-Revo-Device-Id` and `X-Revo-Device-Name` (URI-encoded). The answer has `tokens`: a 15-minute access token and a 60-day refresh token. No cookie.
-- Every other request: `Authorization: Bearer <access token>`. No cookie and no `X-Revo-Client` needed: CSRF checks are for cookies only (a request with a cookie is always checked).
-- `POST /auth/token/refresh` `{ refreshToken }` (same device id) swaps the refresh token for a new pair. Reusing an old one ends the whole sign-in. One refresh at a time.
+- Every other request: `Authorization: Bearer <access token>`. CSRF checks are for cookies only (a request with a cookie is always checked).
+- `POST /auth/token/refresh` `{ refreshToken }` (same device id) swaps the refresh token for a new pair, in one batch. The same phone may resend a just-swapped token within 30 seconds (it gets another pair); any other reuse ends the whole sign-in. A sign-in ends 365 days after it started. Refresh is rate-limited per token, not per IP; 429 is not a sign-out.
+- Always send `X-Revo-Client: web`: refresh and sign-in have no bearer token, and a bearer request that carries any cookie is CSRF-checked like the website.
+- The live socket closes (code 4401) when the sign-in ends, on password reset or deletion, and when a phone's access token runs out.
 - A phone sign-in is a row in `sessions`, its tokens are SHA-256 hashes in `session_tokens` (`auth/app-tokens.ts`, SQL in `auth/repository.ts`). Sign-out, password reset and account deletion end it like a browser session; a suspended account can read, not write.
 - `GET /auth/devices` and `DELETE /auth/devices/:id`: where I am signed in, and signing one out.
 
