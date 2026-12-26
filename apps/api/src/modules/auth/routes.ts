@@ -24,7 +24,7 @@ import { allowedOrigins } from "../../middleware/security";
 import { parseBody, parseValue } from "../../lib/validation";
 import { ApiError } from "../../lib/errors";
 import { screenNewName } from "../../lib/moderation";
-import { rateLimit, rateLimitByEmail } from "../../middleware/rate-limit";
+import { rateLimit, rateLimitByEmail, rateLimitByRefreshToken } from "../../middleware/rate-limit";
 import { SESSION_TTL_MS, callerOf, isSecure, requireCaller } from "../../middleware/session";
 import { relayOutbox } from "../../lib/outbox";
 import { photoCdnUrl } from "../../lib/photos";
@@ -205,14 +205,14 @@ export const authRoutes = new Hono<AppEnv>()
   })
   .post("/sign-out", async (c) => {
     const caller = c.get("caller");
-    if (caller) await revokeSession(c.env, caller.sessionId);
+    if (caller) await revokeSession(c.env, caller.accountId, caller.sessionId);
     c.header("Set-Cookie", clearSessionCookie(isSecure(c.req.url)));
     c.header("Clear-Site-Data", CLEAR_CACHE);
     return c.body(null, 204);
   })
   .get("/session", requireCaller, async (c) => c.json(await currentSessionUser(c.env, callerOf(c))))
   // Phone apps (ADR 0074): a new token pair for a refresh token, sent from the same phone.
-  .post("/token/refresh", rateLimit("AUTH_LIMITER", "token-refresh"), async (c) => {
+  .post("/token/refresh", rateLimitByRefreshToken("AUTH_LIMITER", "token-refresh"), async (c) => {
     const { refreshToken } = await parseBody(c.req.raw, refreshTokenInput);
     const deviceId = c.req.header(DEVICE_ID_HEADER) ?? "";
     c.header("Cache-Control", "no-store");

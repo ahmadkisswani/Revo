@@ -49,6 +49,7 @@ export const loadCaller: MiddlewareHandler<AppEnv> = async (c, next) => {
         emailVerified: row.email_verified === 1,
         sessionId: row.session_id,
         via,
+        ...(row.access_expires_at ? { accessExpiresAt: row.access_expires_at } : {}),
       };
       c.set("caller", caller);
 

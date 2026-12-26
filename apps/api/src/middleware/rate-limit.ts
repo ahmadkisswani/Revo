@@ -46,3 +46,25 @@ export function rateLimitByEmail(name: LimiterName, scope: string): MiddlewareHa
     await next();
   };
 }
+
+/**
+ * The refresh limit (ADR 0074), keyed by the refresh token's hash, not the IP: phones on mobile data
+ * often share one IP, and one person's refreshes must not use up everyone else's.
+ */
+export function rateLimitByRefreshToken(name: LimiterName, scope: string): MiddlewareHandler<AppEnv> {
+  return async (c, next) => {
+    const limiter = c.env[name];
+    if (limiter) {
+      const body = (await c.req.raw
+        .clone()
+        .json()
+        .catch(() => null)) as { refreshToken?: unknown } | null;
+      const token = typeof body?.refreshToken === "string" ? body.refreshToken.slice(0, 200) : "";
+      const { success } = await limiter.limit({
+        key: `${scope}:token:${(await sha256Hex(token)).slice(0, 32)}`,
+      });
+      if (!success) throw ApiError.rateLimited();
+    }
+    await next();
+  };
+}
