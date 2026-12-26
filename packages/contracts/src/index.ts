@@ -202,12 +202,10 @@ export type ApiErrorCode =
 export const CLIENT_HEADER = "X-Revo-Client";
 
 /**
- * Phone apps (ADR 0026): send `X-Revo-Session: token` when signing in to get the session as the
- * `X-Revo-Session-Token` response header instead of a cookie, then send it as
- * `Authorization: Bearer <token>` on every request.
+ * Phone apps (ADR 0026, 0074): send `X-Revo-Session: token` when signing in to get tokens in the
+ * answer instead of a cookie, then send `Authorization: Bearer <access token>` on every request.
  */
 export const SESSION_MODE_HEADER = "X-Revo-Session";
-export const SESSION_TOKEN_HEADER = "X-Revo-Session-Token";
 export const CLIENT_HEADER_VALUE = "web";
 
 /** Every validation and field code the API can return. */
@@ -1469,3 +1467,49 @@ export interface PublicProfile {
  * signing in. Only these exact shapes, so a "next" link can never leave Revo (no open redirect).
  */
 export const PUBLIC_PATH = /^\/(posts|market|listings|people)\/([A-Za-z0-9_-]{1,64})$/;
+
+// ---------------------------------------------------------------- phone app sign-in (ADR 0074)
+
+/**
+ * Phone apps sign in with `X-Revo-Session: token` plus these two headers (the name URI-encoded,
+ * so any language fits in a header). The answer then has `tokens` and sets no cookie.
+ */
+export const DEVICE_ID_HEADER = "X-Revo-Device-Id";
+export const DEVICE_NAME_HEADER = "X-Revo-Device-Name";
+
+/** The device a phone app says it is: a random id it made once and keeps, and a name for people. */
+export const appDeviceInput = z.object({
+  id: z.string().check(z.regex(/^[A-Za-z0-9_-]{8,100}$/, "device.invalid")),
+  name: z.string().check(z.trim(), z.minLength(1, "device.invalid"), z.maxLength(64, "device.invalid")),
+});
+export type AppDeviceInput = z.infer<typeof appDeviceInput>;
+
+/** Access token: 15 minutes, sent as `Authorization: Bearer`. Refresh token: 60 days, used once. */
+export interface AppTokens {
+  accessToken: string;
+  accessExpiresAt: string;
+  refreshToken: string;
+  refreshExpiresAt: string;
+}
+
+/** POST /api/v1/auth/token/refresh (with the `X-Revo-Device-Id` header). Answer: AppTokens. */
+export const refreshTokenInput = z.object({
+  refreshToken: z.string().check(z.minLength(20, "token.invalid"), z.maxLength(200, "token.invalid")),
+});
+export type RefreshTokenInput = z.infer<typeof refreshTokenInput>;
+
+/** GET /api/v1/auth/devices: where I am signed in (browsers and phones). */
+export interface SignedInDevice {
+  id: string;
+  /** The phone's name, or a short description of the browser. */
+  name: string;
+  /** A phone app (tokens) rather than a browser (cookie). */
+  app: boolean;
+  /** This request's own sign-in. */
+  current: boolean;
+  createdAt: string;
+  lastSeenAt: string;
+}
+export interface SignedInDeviceList {
+  devices: SignedInDevice[];
+}

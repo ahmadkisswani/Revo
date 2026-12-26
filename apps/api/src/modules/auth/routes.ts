@@ -1,4 +1,5 @@
-import { SESSION_MODE_HEADER, SESSION_TOKEN_HEADER } from "@revo/contracts";
+import { DEVICE_ID_HEADER, DEVICE_NAME_HEADER, SESSION_MODE_HEADER } from "@revo/contracts";
+import { appDeviceInput, refreshTokenInput, type AppDeviceInput, type AppTokens } from "@revo/contracts";
 import {
   forgotPasswordInput,
   googleSignInInput,
@@ -8,7 +9,7 @@ import {
   verifyEmailInput,
 } from "@revo/contracts";
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from "@simplewebauthn/server";
-import type { Context } from "hono";
+import type { Context, Next } from "hono";
 import * as z from "zod/mini";
 import { Hono } from "hono";
 import type { AppEnv } from "../../env";
@@ -20,7 +21,8 @@ import {
   serializeSessionCookie,
 } from "../../lib/cookies";
 import { allowedOrigins } from "../../middleware/security";
-import { parseBody } from "../../lib/validation";
+import { parseBody, parseValue } from "../../lib/validation";
+import { ApiError } from "../../lib/errors";
 import { screenNewName } from "../../lib/moderation";
 import { rateLimit, rateLimitByEmail } from "../../middleware/rate-limit";
 import { SESSION_TTL_MS, callerOf, isSecure, requireCaller } from "../../middleware/session";
@@ -40,6 +42,7 @@ import {
 import {
   confirmDeletion,
   currentSessionUser,
+  openAppSession,
   openSession,
   resetPasswordWithCode,
   sendDeleteCode,
@@ -51,6 +54,7 @@ import {
   verifyEmail,
 } from "./actions";
 import { revokeSession, signIn, signUp } from "./service";
+import { listDevices, refreshAppTokens, revokeDevice } from "./app-tokens";
 
 /** The browser's WebAuthn answer, checked in detail by the WebAuthn library. */
 const credentialBody = z.object({
@@ -70,7 +74,7 @@ const credentialBody = z.object({
 const CLEAR_CACHE = '"cache"';
 
 export const authRoutes = new Hono<AppEnv>()
-  .post("/sign-up", rateLimit("AUTH_LIMITER", "sign-up"), async (c) => {
+  .post("/sign-up", rateLimit("AUTH_LIMITER", "sign-up"), checkDevice, async (c) => {
     const input = await parseBody(c.req.raw, signUpInput);
     // The name is public from the first moment, so it is checked like a profile (ADR 0066).
     await screenNewName(c, input.displayName);
@@ -82,8 +86,8 @@ export const authRoutes = new Hono<AppEnv>()
     // The confirmation code goes out in the background; "Send again" covers a failure.
     c.executionCtx.waitUntil(sendSignUpCode(c.env, account, c.req.header("accept-language")));
 
-    await startSession(c, account.id);
-    return c.json(await sessionUserFor(c.env, account), 201);
+    const { tokens } = await startSession(c, account.id);
+    return c.json(withTokens(await sessionUserFor(c.env, account), tokens), 201);
   })
   // Sends a new confirmation code (at most once a minute and 5 times an hour).
   .post("/email/code", requireCaller, rateLimit("AUTH_LIMITER", "email-code"), async (c) => {
@@ -108,23 +112,25 @@ export const authRoutes = new Hono<AppEnv>()
   .post(
     "/password/reset",
     rateLimit("AUTH_LIMITER", "password-reset"),
+    checkDevice,
     rateLimitByEmail("AUTH_LIMITER", "password-reset-email"),
     async (c) => {
       const { email, code, password } = await parseBody(c.req.raw, resetPasswordInput);
       const account = await resetPasswordWithCode(c.env, email, code, password);
-      await startSession(c, account.id);
-      return c.json(await sessionUserFor(c.env, account));
+      const { tokens } = await startSession(c, account.id);
+      return c.json(withTokens(await sessionUserFor(c.env, account), tokens));
     },
   )
   .post(
     "/sign-in",
     rateLimit("AUTH_LIMITER", "sign-in"),
+    checkDevice,
     rateLimitByEmail("AUTH_LIMITER", "sign-in-email"),
     async (c) => {
       const input = await parseBody(c.req.raw, signInInput);
       const account = await signIn(c.env, input);
-      const cancelled = await startSession(c, account.id);
-      return c.json(await signedInUser(c.env, account, cancelled));
+      const { cancelled, tokens } = await startSession(c, account.id);
+      return c.json(withTokens(await signedInUser(c.env, account, cancelled), tokens));
     },
   )
   // Public settings the app needs: Google (hidden when not set up) and where photos load from.
@@ -133,12 +139,12 @@ export const authRoutes = new Hono<AppEnv>()
       "Cache-Control": "public, max-age=300",
     }),
   )
-  .post("/google", rateLimit("AUTH_LIMITER", "google"), async (c) => {
+  .post("/google", rateLimit("AUTH_LIMITER", "google"), checkDevice, async (c) => {
     const { idToken } = await parseBody(c.req.raw, googleSignInInput);
     const { account, eventId } = await signInWithGoogle(c.env, idToken);
     if (eventId) c.executionCtx.waitUntil(relayOutbox(c.env, "AUTH_DB", [eventId]).catch(() => undefined));
-    const cancelled = await startSession(c, account.id);
-    return c.json(await signedInUser(c.env, account, cancelled), eventId ? 201 : 200);
+    const { cancelled, tokens } = await startSession(c, account.id);
+    return c.json(withTokens(await signedInUser(c.env, account, cancelled), tokens), eventId ? 201 : 200);
   })
   .post("/google/link", requireCaller, rateLimit("AUTH_LIMITER", "google"), async (c) => {
     const { idToken } = await parseBody(c.req.raw, googleSignInInput);
@@ -152,7 +158,7 @@ export const authRoutes = new Hono<AppEnv>()
     setChallengeCookie(c, challengeId);
     return c.json(options);
   })
-  .post("/passkeys/sign-in/verify", rateLimit("AUTH_LIMITER", "passkey"), async (c) => {
+  .post("/passkeys/sign-in/verify", rateLimit("AUTH_LIMITER", "passkey"), checkDevice, async (c) => {
     const { response } = await parseBody(c.req.raw, credentialBody);
     const account = await signInWithPasskey(
       c.env,
@@ -160,8 +166,8 @@ export const authRoutes = new Hono<AppEnv>()
       takeChallengeCookie(c),
       response as unknown as AuthenticationResponseJSON,
     );
-    const cancelled = await startSession(c, account.id);
-    return c.json(await signedInUser(c.env, account, cancelled));
+    const { cancelled, tokens } = await startSession(c, account.id);
+    return c.json(withTokens(await signedInUser(c.env, account, cancelled), tokens));
   })
   // Delete my account (ADR 0043): an emailed code, then a 30-day wait.
   .post("/delete/code", requireCaller, rateLimit("AUTH_LIMITER", "delete-code"), async (c) => {
@@ -204,19 +210,71 @@ export const authRoutes = new Hono<AppEnv>()
     c.header("Clear-Site-Data", CLEAR_CACHE);
     return c.body(null, 204);
   })
-  .get("/session", requireCaller, async (c) => c.json(await currentSessionUser(c.env, callerOf(c))));
-
-/** Opens the session and hands its token over (header or cookie); returns whether a deletion was cancelled. */
-async function startSession(c: Context<AppEnv>, accountId: string): Promise<boolean> {
-  const { token, cancelled } = await openSession(c.env, accountId, c.req.header("user-agent"));
-  // Phone apps ask for the token itself (ADR 0026); browsers get it as an HttpOnly cookie.
-  if (c.req.header(SESSION_MODE_HEADER) === "token") {
-    c.header(SESSION_TOKEN_HEADER, token);
+  .get("/session", requireCaller, async (c) => c.json(await currentSessionUser(c.env, callerOf(c))))
+  // Phone apps (ADR 0074): a new token pair for a refresh token, sent from the same phone.
+  .post("/token/refresh", rateLimit("AUTH_LIMITER", "token-refresh"), async (c) => {
+    const { refreshToken } = await parseBody(c.req.raw, refreshTokenInput);
+    const deviceId = c.req.header(DEVICE_ID_HEADER) ?? "";
     c.header("Cache-Control", "no-store");
-    return cancelled;
+    return c.json(await refreshAppTokens(c.env, refreshToken, deviceId));
+  })
+  // Where I am signed in (browsers and phones), and signing one of them out.
+  .get("/devices", requireCaller, async (c) => {
+    const caller = callerOf(c);
+    return c.json(await listDevices(c.env, caller.accountId, caller.sessionId));
+  })
+  .delete("/devices/:id", requireCaller, rateLimit("AUTH_LIMITER", "devices"), async (c) => {
+    await revokeDevice(c.env, callerOf(c).accountId, c.req.param("id"));
+    return c.body(null, 204);
+  });
+
+/**
+ * Opens the session. Browsers get an HttpOnly cookie; a phone app that asks with
+ * `X-Revo-Session: token` gets an access and a refresh token in the answer instead (ADR 0074).
+ */
+async function startSession(
+  c: Context<AppEnv>,
+  accountId: string,
+): Promise<{ cancelled: boolean; tokens: AppTokens | null }> {
+  if (c.req.header(SESSION_MODE_HEADER) === "token") {
+    const { tokens, cancelled } = await openAppSession(
+      c.env,
+      accountId,
+      appDevice(c),
+      c.req.header("user-agent"),
+    );
+    c.header("Cache-Control", "no-store");
+    return { cancelled, tokens };
   }
+  const { token, cancelled } = await openSession(c.env, accountId, c.req.header("user-agent"));
   c.header("Set-Cookie", serializeSessionCookie(token, cookieOptions(c.req.url)), { append: true });
-  return cancelled;
+  return { cancelled, tokens: null };
+}
+
+/** The phone's id and name from its headers (the name is URI-encoded so any language fits). */
+function appDevice(c: Context<AppEnv>): AppDeviceInput {
+  let name: string;
+  try {
+    name = decodeURIComponent(c.req.header(DEVICE_NAME_HEADER) ?? "");
+  } catch {
+    name = "";
+  }
+  try {
+    return parseValue({ id: c.req.header(DEVICE_ID_HEADER) ?? "", name: name || "Phone" }, appDeviceInput);
+  } catch {
+    throw ApiError.validation({ device: "device.invalid" });
+  }
+}
+
+/** In token mode, a missing or bad device is refused before anything is done (no half sign-up). */
+async function checkDevice(c: Context<AppEnv>, next: Next) {
+  if (c.req.header(SESSION_MODE_HEADER) === "token") appDevice(c);
+  await next();
+}
+
+/** The signed-in person, plus the tokens when a phone app asked for them. */
+function withTokens<T extends object>(user: T, tokens: AppTokens | null): T | (T & { tokens: AppTokens }) {
+  return tokens ? { ...user, tokens } : user;
 }
 
 /** Passkeys belong to the site's own host name; the browser enforces it too. */

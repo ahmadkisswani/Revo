@@ -35,9 +35,19 @@ Removing an account (ADR 0043, 0056) goes through each module: `auth/purge.ts` c
 1. The browser calls `/api/v1/...` on the same origin. Static assets are served without running the Worker; `/api/*` runs it first.
 2. `requestContext` sets a request id and security headers.
 3. `csrfGuard` checks writes for the `X-Revo-Client` header and our `Origin`.
-4. `loadCaller` resolves the session cookie: it hashes the token, then looks it up in `revo-auth`.
+4. `loadCaller` resolves the session cookie (or a phone's `Authorization: Bearer` access token): it hashes the token, then looks it up in `revo-auth`.
 5. The module's route validates input with the shared zod schema and does its work.
 6. Errors become problem details. Unknown errors are logged with the request id and shown as a generic 500.
+
+## Phone apps (ADR 0026, 0074)
+
+The Flutter app (Android, iOS) uses the same `/api/v1`, with tokens instead of the cookie:
+
+- Sign in (password, sign-up, Google, passkey, password reset) with `X-Revo-Session: token`, `X-Revo-Device-Id` and `X-Revo-Device-Name` (URI-encoded). The answer has `tokens`: a 15-minute access token and a 60-day refresh token. No cookie.
+- Every other request: `Authorization: Bearer <access token>`. No cookie and no `X-Revo-Client` needed: CSRF checks are for cookies only (a request with a cookie is always checked).
+- `POST /auth/token/refresh` `{ refreshToken }` (same device id) swaps the refresh token for a new pair. Reusing an old one ends the whole sign-in. One refresh at a time.
+- A phone sign-in is a row in `sessions`, its tokens are SHA-256 hashes in `session_tokens` (`auth/app-tokens.ts`, SQL in `auth/repository.ts`). Sign-out, password reset and account deletion end it like a browser session; a suspended account can read, not write.
+- `GET /auth/devices` and `DELETE /auth/devices/:id`: where I am signed in, and signing one out.
 
 ## Events
 

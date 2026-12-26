@@ -411,6 +411,11 @@ export const recordPurgeFailure = (env: Env, id: string) =>
 export async function deleteAccountRows(env: Env, id: string) {
   const db = env.AUTH_DB;
   await db.batch([
+    db
+      .prepare(
+        "DELETE FROM session_tokens WHERE session_id IN (SELECT id FROM sessions WHERE account_id = ?)",
+      )
+      .bind(id),
     db.prepare("DELETE FROM sessions WHERE account_id = ?").bind(id),
     db.prepare("DELETE FROM admins WHERE account_id = ?").bind(id),
     db.prepare("DELETE FROM passkeys WHERE account_id = ?").bind(id),
@@ -485,3 +490,149 @@ export const accountAgeRowsByIds = (env: Env, ids: string[]) =>
     .bind(JSON.stringify(ids))
     .all<{ id: string; email: string; created_at: string }>()
     .then((r) => r.results);
+
+// ---------------------------------------------------------------- phone app tokens (ADR 0074)
+
+export interface TokenRow {
+  hash: string;
+  kind: "access" | "refresh";
+  expiresAt: string;
+}
+
+const insertToken = (db: D1Database, sessionId: string, token: TokenRow, now: string) =>
+  db
+    .prepare(
+      "INSERT INTO session_tokens (token_hash, session_id, kind, created_at, expires_at) VALUES (?, ?, ?, ?, ?)",
+    )
+    .bind(token.hash, sessionId, token.kind, now, token.expiresAt);
+
+/** Ends this account's earlier sign-ins on the same phone, then opens the new one with its tokens. */
+export async function insertAppSessionRows(
+  env: Env,
+  row: {
+    id: string;
+    accountId: string;
+    tokenHash: string;
+    now: string;
+    expiresAt: string;
+    userAgent: string | null;
+    deviceId: string;
+    deviceName: string;
+  },
+  tokens: TokenRow[],
+) {
+  const db = env.AUTH_DB;
+  await db.batch([
+    db
+      .prepare(
+        "UPDATE sessions SET revoked_at = ? WHERE account_id = ? AND device_id = ? AND revoked_at IS NULL",
+      )
+      .bind(row.now, row.accountId, row.deviceId),
+    db
+      .prepare(
+        `INSERT INTO sessions (id, account_id, token_hash, created_at, last_seen_at, expires_at, user_agent, device_id, device_name)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .bind(
+        row.id,
+        row.accountId,
+        row.tokenHash,
+        row.now,
+        row.now,
+        row.expiresAt,
+        row.userAgent,
+        row.deviceId,
+        row.deviceName,
+      ),
+    ...tokens.map((token) => insertToken(db, row.id, token, row.now)),
+  ]);
+}
+
+/** The session of an access token that has not run out, when the session was not signed out. */
+export const sessionByAccessTokenRow = (env: Env, tokenHash: string, now: string) =>
+  env.AUTH_DB.prepare(
+    `SELECT s.id AS session_id, s.created_at, s.last_seen_at, s.expires_at,
+            a.id AS account_id, a.username, a.display_name, a.email, a.email_verified
+       FROM session_tokens t
+       JOIN sessions s ON s.id = t.session_id
+       JOIN accounts a ON a.id = s.account_id
+      WHERE t.token_hash = ? AND t.kind = 'access' AND t.expires_at > ? AND s.revoked_at IS NULL`,
+  )
+    .bind(tokenHash, now)
+    .first<SessionRow>();
+
+export interface RefreshTokenRow {
+  session_id: string;
+  expires_at: string;
+  used_at: string | null;
+  device_id: string | null;
+  revoked_at: string | null;
+}
+
+/** A refresh token with its session, used or not. */
+export const refreshTokenRow = (env: Env, tokenHash: string) =>
+  env.AUTH_DB.prepare(
+    `SELECT t.session_id, t.expires_at, t.used_at, s.device_id, s.revoked_at
+       FROM session_tokens t JOIN sessions s ON s.id = t.session_id
+      WHERE t.token_hash = ? AND t.kind = 'refresh'`,
+  )
+    .bind(tokenHash)
+    .first<RefreshTokenRow>();
+
+/** Marks a refresh token used; false when it already was (another request got there first). */
+export async function useRefreshTokenRow(env: Env, tokenHash: string, now: string): Promise<boolean> {
+  const result = await env.AUTH_DB.prepare(
+    "UPDATE session_tokens SET used_at = ? WHERE token_hash = ? AND kind = 'refresh' AND used_at IS NULL",
+  )
+    .bind(now, tokenHash)
+    .run();
+  return result.meta.changes === 1;
+}
+
+/** Saves the new pair of a session and moves its end, in one batch. */
+export async function insertTokenPairRows(
+  env: Env,
+  sessionId: string,
+  tokens: TokenRow[],
+  now: string,
+  expiresAt: string,
+) {
+  const db = env.AUTH_DB;
+  await db.batch([
+    ...tokens.map((token) => insertToken(db, sessionId, token, now)),
+    db
+      .prepare("UPDATE sessions SET last_seen_at = ?, expires_at = ? WHERE id = ?")
+      .bind(now, expiresAt, sessionId),
+  ]);
+}
+
+export interface DeviceRow {
+  id: string;
+  created_at: string;
+  last_seen_at: string;
+  user_agent: string | null;
+  device_id: string | null;
+  device_name: string | null;
+}
+
+/** Someone's sessions that are still open, last used first. */
+export async function openSessionRows(env: Env, accountId: string, now: string): Promise<DeviceRow[]> {
+  const { results } = await env.AUTH_DB.prepare(
+    `SELECT id, created_at, last_seen_at, user_agent, device_id, device_name FROM sessions
+      WHERE account_id = ? AND revoked_at IS NULL AND expires_at > ?
+      ORDER BY last_seen_at DESC LIMIT 100`,
+  )
+    .bind(accountId, now)
+    .all<DeviceRow>();
+  return results;
+}
+
+/** Signs out one of this account's sessions; false when there is no such open session. */
+export async function revokeOwnSessionRow(env: Env, accountId: string, id: string, now: string) {
+  const result = await env.AUTH_DB.prepare(
+    "UPDATE sessions SET revoked_at = ? WHERE id = ? AND account_id = ? AND revoked_at IS NULL",
+  )
+    .bind(now, id, accountId)
+    .run();
+  return result.meta.changes === 1;
+}

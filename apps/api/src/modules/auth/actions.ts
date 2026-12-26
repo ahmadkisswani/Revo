@@ -1,3 +1,5 @@
+import type { AppDeviceInput } from "@revo/contracts";
+import { createAppSession } from "./app-tokens";
 import type { SessionUser } from "@revo/contracts";
 import type { Caller, Env } from "../../env";
 import { ApiError } from "../../lib/errors";
@@ -38,6 +40,18 @@ export async function openSession(env: Env, accountId: string, userAgent: string
   const cancelled = await cancelDeletionIfPending(env, accountId);
   const token = await createSession(env, accountId, userAgent);
   return { token, cancelled };
+}
+
+/** The same for a phone app (ADR 0074): tokens instead of a cookie. */
+export async function openAppSession(
+  env: Env,
+  accountId: string,
+  device: AppDeviceInput,
+  userAgent: string | undefined,
+) {
+  const cancelled = await cancelDeletionIfPending(env, accountId);
+  const tokens = await createAppSession(env, accountId, device, userAgent);
+  return { tokens, cancelled };
 }
 
 /** Sends a new confirmation code; nothing to do when the email is already confirmed. */
