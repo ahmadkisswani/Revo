@@ -1,0 +1,29 @@
+import 'dart:async';
+import 'dart:ui' show PlatformDispatcher;
+
+import 'package:flutter/material.dart';
+
+import 'api/api_client.dart';
+import 'api/device.dart';
+import 'api/storage.dart';
+import 'app.dart';
+import 'app_scope.dart';
+import 'config.dart';
+import 'features/settings/data/settings_controller.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final store = SecureStore();
+  final settings = SettingsController(store, deviceLanguage: PlatformDispatcher.instance.locale.languageCode);
+  await settings.load();
+  final device = await loadDevice(store);
+  final client = ApiClient(
+    baseUrl: revoApiBase,
+    tokens: TokenStore(store),
+    device: device,
+    language: () => settings.language,
+  );
+  final services = AppServices(client: client, settings: settings);
+  runApp(RevoApp(services: services));
+  unawaited(services.session.start());
+}

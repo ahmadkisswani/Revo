@@ -35,6 +35,11 @@ jobs:
       - name: Formatting
         run: npm run format:check
 
+      # The phone app's colours, sizes and texts are made from tokens.css and the i18n files
+      # (ADR 0075). Changing those means running `node scripts/mobile-gen.mjs` in the same PR.
+      - name: Phone app tokens and texts are up to date
+        run: node scripts/mobile-gen.mjs --check
+
       - name: Lint
         run: npm run lint
 
