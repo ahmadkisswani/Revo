@@ -6,5 +6,7 @@
   "mobile.hours": "{n} h",
   "mobile.days": "{n} d",
   "mobile.langEn": "English",
-  "mobile.langAr": "العربية"
+  "mobile.langAr": "العربية",
+  "mobile.searchClear": "Clear search",
+  "mobile.photoCount": "{n} of {total}"
 }

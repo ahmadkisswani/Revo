@@ -19,7 +19,7 @@ on:
   workflow_dispatch:
     inputs:
       ios:
-        description: Also build for the iOS simulator
+        description: Also build the iPhone app (unsigned .ipa)
         type: boolean
         default: false
 
@@ -56,7 +56,7 @@ jobs:
         working-directory: .
         run: node scripts/mobile-gen.mjs --check
 
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
         with:
           channel: ${{ env.FLUTTER_CHANNEL }}
           flutter-version: ${{ env.FLUTTER_VERSION }}
@@ -65,6 +65,9 @@ jobs:
       - run: flutter --version
 
       - run: flutter pub get
+
+      - name: pubspec.lock is up to date
+        run: git diff --exit-code pubspec.lock || echo "::warning::pubspec.lock changed after pub get; commit the new one"
 
       - run: flutter analyze --no-fatal-infos
 
@@ -95,7 +98,7 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
         with:
           channel: ${{ env.FLUTTER_CHANNEL }}
           flutter-version: ${{ env.FLUTTER_VERSION }}
@@ -110,8 +113,44 @@ jobs:
           path: apps/mobile/build/app/outputs/flutter-apk/app-debug.apk
           retention-days: 14
 
+  release:
+    # Every change to the app that lands on main: the APK goes to one GitHub Release that is
+    # always up to date ("Revo mobile (latest)", tag mobile-latest). Only this job can write.
+    name: Publish the APK to "Revo mobile (latest)"
+    needs: android
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: .
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: revo-debug-apk
+
+      - name: Upload (replaces the old APK)
+        run: |
+          mv app-debug.apk revo-staging.apk
+          gh release view mobile-latest >/dev/null 2>&1 || gh release create mobile-latest \
+            --title "Revo mobile (latest)" --prerelease --target "$GITHUB_SHA" \
+            --notes "Test build of the Revo phone app. It talks to the staging API."
+          gh release upload mobile-latest revo-staging.apk --clobber
+          gh release edit mobile-latest --notes "Test build of the Revo phone app from main, commit ${GITHUB_SHA::7} ($(date -u +%Y-%m-%d)). It talks to the staging API.
+
+          - Android: download revo-staging.apk on the phone and open it.
+          - iPhone: revo-unsigned.ipa (when there is one) is installed from a computer with Sideloadly or AltStore. See apps/mobile/README.md."
+
   ios:
-    name: iOS simulator build (no signing)
+    # macOS minutes cost 10x, so only by hand (Actions -> Mobile -> Run workflow, tick iOS)
+    # or on a PR with the `ios` label. No Apple account: the app is built unsigned and signed
+    # on Ahmad's computer with his own Apple ID (Sideloadly or AltStore, see the README).
+    name: iPhone app (unsigned .ipa)
     if: >-
       (github.event_name == 'workflow_dispatch' && inputs.ios) ||
       (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'ios'))
@@ -120,11 +159,52 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
         with:
           channel: ${{ env.FLUTTER_CHANNEL }}
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
 
-      - name: Build for the simulator
-        run: flutter build ios --simulator --debug --no-codesign
+      - name: Build (staging API, not signed)
+        run: flutter build ios --release --no-codesign --dart-define=REVO_API=https://revo-staging.ahmadkisswanisite.workers.dev
+
+      - name: Pack Runner.app into an .ipa
+        run: |
+          cd build/ios/iphoneos
+          rm -rf Payload revo-unsigned.ipa
+          mkdir Payload
+          cp -R Runner.app Payload/
+          zip -qr revo-unsigned.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: revo-unsigned-ipa
+          path: apps/mobile/build/ios/iphoneos/revo-unsigned.ipa
+          retention-days: 14
+
+  ios-release:
+    # A build made by hand from main also goes to "Revo mobile (latest)".
+    name: Publish the .ipa to "Revo mobile (latest)"
+    needs: ios
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: .
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: revo-unsigned-ipa
+
+      - name: Upload (replaces the old .ipa)
+        run: |
+          gh release view mobile-latest >/dev/null 2>&1 || gh release create mobile-latest \
+            --title "Revo mobile (latest)" --prerelease --target "$GITHUB_SHA" \
+            --notes "Test build of the Revo phone app. It talks to the staging API."
+          gh release upload mobile-latest revo-unsigned.ipa --clobber

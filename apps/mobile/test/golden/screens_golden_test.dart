@@ -3,15 +3,17 @@ library;
 
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:revo/features/auth/ui/sign_in_screen.dart';
 import 'package:revo/features/auth/ui/sign_up_screen.dart';
+import 'package:revo/features/market/ui/listing_screen.dart';
 import 'package:revo/features/post/ui/post_screen.dart';
 import 'package:revo/features/shell/ui/tab_shell.dart';
 
 import '../support/fake_api.dart';
+import '../support/market_fixtures.dart';
 import '../support/test_app.dart';
 
 /// Screenshots of every screen in English and Arabic, dark and light, on a 390x844 phone.
@@ -26,6 +28,9 @@ void main() {
     'home': () => const TabShell(),
     'post': () => const PostScreen(postId: 'p1'),
     'me': () => const TabShell(initialTab: 4),
+    'market': () => const TabShell(initialTab: 1),
+    'listing': () => const ListingScreen(listingId: 'l1'),
+    'listing-part': () => const ListingScreen(listingId: 'l3'),
   };
 
   for (final language in ['en', 'ar']) {
@@ -110,6 +115,7 @@ FakeApi fixtureApi() {
     'nextCursor': null,
   };
   return FakeApi({
+    ...marketRoutes(),
     'GET /posts/feed': (_, __) => FakeResponse(200, feed),
     'GET /posts/p1': (_, __) => FakeResponse(200, (feed['items']! as List).first),
     'GET /posts/p1/comments': (_, __) => FakeResponse(200, {
