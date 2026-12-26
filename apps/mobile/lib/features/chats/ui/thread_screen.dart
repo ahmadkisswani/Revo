@@ -331,7 +331,16 @@ class _ThreadScreenState extends State<ThreadScreen> {
                             children: [
                               ClipRRect(
                                 borderRadius: BorderRadius.circular(RevoRadius.m),
-                                child: Image.memory(_photos[i].bytes, width: 72, height: 72, fit: BoxFit.cover),
+                                child: Image.memory(
+                                  _photos[i].bytes,
+                                  width: 72,
+                                  height: 72,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => SizedBox.square(
+                                    dimension: 72,
+                                    child: ColoredBox(color: c.paperHigh, child: Icon(Icons.photo_outlined, color: c.muted)),
+                                  ),
+                                ),
                               ),
                               PositionedDirectional(
                                 top: 0,

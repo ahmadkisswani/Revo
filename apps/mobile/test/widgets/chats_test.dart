@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -12,6 +13,9 @@ import 'package:revo/features/chats/ui/thread_screen.dart';
 import '../support/chat_fixtures.dart';
 import '../support/fake_api.dart';
 import '../support/test_app.dart';
+
+/// A 1x1 PNG.
+const _png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
 
 void phone(WidgetTester tester) {
   tester.view.physicalSize = const Size(780, 1688);
@@ -76,14 +80,18 @@ void main() {
     await pumpApp(tester, services, home: const ThreadScreen.chat(chatId: 'c1'));
     await settle(tester);
 
-    expect(find.text('Yesterday'), findsOneWidget);
     expect(find.text('Today'), findsOneWidget);
-    expect(find.byKey(const Key('chat.listing')), findsOneWidget);
-    expect(find.text('1998 Toyota Supra'), findsOneWidget);
     expect(find.byKey(const Key('chat.voice')), findsOneWidget);
     expect(find.text('0:14'), findsOneWidget);
     expect(find.text('Seen'), findsOneWidget);
     expect(api.count('POST /chats/c1/read'), 1);
+
+    // Older messages are above (the list starts at the newest).
+    await tester.dragUntilVisible(find.text('Yesterday'), find.byKey(const Key('thread.list')), const Offset(0, 200));
+    await settle(tester);
+    expect(find.text('Yesterday'), findsOneWidget);
+    expect(find.byKey(const Key('chat.listing')), findsOneWidget);
+    expect(find.text('1998 Toyota Supra'), findsOneWidget);
   });
 
   testWidgets('sending text and a photo posts one multipart message and shows it', (tester) async {
@@ -97,7 +105,7 @@ void main() {
       },
     });
     final services = await makeServices(api,
-        pickPhotos: (max) async => [OutgoingPhoto(Uint8List.fromList(List.filled(10, 1)), 'a.jpg')]);
+        pickPhotos: (max) async => [OutgoingPhoto(Uint8List.fromList(base64Decode(_png)), 'a.png')]);
     await pumpApp(tester, services, home: const ThreadScreen.chat(chatId: 'c1'));
 
     await tester.tap(find.byKey(const Key('thread.photos')));
