@@ -49,7 +49,10 @@ class _InboxScreenState extends State<InboxScreen> {
     if (_started) return;
     _started = true;
     final inbox = AppScope.of(context).inbox;
-    if (inbox.data == null && !inbox.loading) inbox.load();
+    // After this frame: loading tells the tab bar, which is being built right now.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && inbox.data == null && !inbox.loading) inbox.load();
+    });
   }
 
   Future<void> _open(InboxItem item) async {
