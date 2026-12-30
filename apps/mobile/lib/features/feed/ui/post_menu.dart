@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -122,7 +124,7 @@ class _PostMenuState extends State<_PostMenu> {
               title: Text(_sure ? l.peekTapToDelete : l.postsDelete, style: TextStyle(color: c.danger)),
               onTap: () async {
                 if (!_sure) {
-                  HapticFeedback.heavyImpact();
+                  unawaited(HapticFeedback.heavyImpact());
                   setState(() => _sure = true);
                   return;
                 }

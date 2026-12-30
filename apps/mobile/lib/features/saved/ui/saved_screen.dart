@@ -47,7 +47,12 @@ class _SavedScreenState extends State<SavedScreen> {
   Future<void> _loadListings() async {
     try {
       final listings = await AppScope.of(context).savedItems.listings();
-      if (mounted) setState(() => (_listings, _listingsError) = (listings, null));
+      if (mounted) {
+        setState(() {
+          _listings = listings;
+          _listingsError = null;
+        });
+      }
     } on Object catch (error) {
       if (mounted) setState(() => _listingsError = error);
     }

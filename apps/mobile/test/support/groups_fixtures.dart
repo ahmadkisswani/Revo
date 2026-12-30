@@ -86,7 +86,7 @@ Map<String, FakeHandler> groupRoutes() {
           ],
           'nextCursor': null,
         }),
-    'GET /groups/g1/members': (request, __) => FakeResponse(200, {
+    'GET /groups/g1/members': (_, __) => const FakeResponse(200, {
           'members': [
             {'id': 'u-laith', 'name': 'Laith Haddad', 'avatarUrl': null, 'role': 'owner', 'status': 'active', 'mutedUntil': null, 'actions': <String>[]},
             {'id': 'u-dana', 'name': 'Dana Farouk', 'avatarUrl': null, 'role': 'moderator', 'status': 'active', 'mutedUntil': null, 'actions': <String>[]},
