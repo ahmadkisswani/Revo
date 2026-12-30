@@ -45,8 +45,10 @@ Future<void> tab(WidgetTester tester, String label) async {
   await settle(tester);
 }
 
+/// The Alerts tab's number ('' when none), selected or not.
 String badge(WidgetTester tester) {
-  final b = tester.widget<Badge>(find.byKey(const Key('tab.alerts.badge')));
+  final b = tester.widget<Badge>(
+      find.byWidgetPredicate((w) => w is Badge && '${w.key}'.contains('tab.alerts.badge')).first);
   return b.isLabelVisible ? (b.label! as Text).data! : '';
 }
 
@@ -108,6 +110,10 @@ void main() {
     final api = FakeApi({...chatRoutes(), ...alertRoutes()});
     final services = await makeServices(api);
     await pumpApp(tester, services, home: const TabShell(initialTab: alertsTab));
+    await settle(tester);
+    expect(api.count('GET /alerts/sections'), 1);
+    expect(services.alerts.error, isNull);
+    expect(find.byKey(const Key('alert.g-like')), findsOneWidget);
 
     String row(String key) {
       final text = tester.widget<Text>(find.descendant(of: find.byKey(Key('alert.$key')), matching: find.byKey(const Key('alert.text'))));
