@@ -6,7 +6,7 @@ import { ShareSheet } from "./ShareSheet";
 import { PostText } from "./PostText";
 import { useViewTime } from "../lib/useViewTime";
 import type { Post } from "@revo/contracts";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { useDeletePost, useToggleLike, useToggleSave } from "../api/posts";
 import { useI18n } from "../i18n";
 import { timeAgo } from "../lib/time";
@@ -36,6 +36,7 @@ export function PostCard({
   const [reporting, setReporting] = useState(false);
   const remove = useDeletePost(post.id);
   const peek = usePeek();
+  const navigate = useNavigate();
   const link = `${location.origin}/posts/${post.id}`;
   const actions: PeekAction[] = [
     { label: t("share.title"), onSelect: () => setSharing(true) },
@@ -51,7 +52,11 @@ export function PostCard({
           },
         ]
       : []),
-    // The server says what I may do (ADR 0054): a group moderator may delete and report.
+    // The server says what I may do (ADR 0054, 0081): only the author may edit.
+    ...(post.canEdit
+      ? [{ label: t("posts.editPost"), onSelect: () => navigate(`/posts/${post.id}/edit`) }]
+      : []),
+    // A group moderator may delete and report.
     ...(post.canDelete
       ? [
           {

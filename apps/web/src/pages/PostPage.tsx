@@ -26,13 +26,16 @@ export function PostPage() {
           {t("app.back")}
         </Link>
         <h1 className="topbar__title">{t("posts.post")}</h1>
-        {post.data && (!post.data.mine || post.data.canDelete) ? (
+        {post.data && (!post.data.mine || post.data.canEdit || post.data.canDelete) ? (
           <MoreMenu
             label={t("profile.more")}
             items={[
               ...(post.data.mine
                 ? []
                 : [{ label: t("report.report"), danger: true, onSelect: () => setReporting(true) }]),
+              ...(post.data.canEdit
+                ? [{ label: t("posts.editPost"), onSelect: () => navigate(`/posts/${id}/edit`) }]
+                : []),
               ...(post.data.canDelete
                 ? [
                     {

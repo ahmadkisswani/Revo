@@ -50,6 +50,18 @@ export function usePost(id: string) {
   return useQuery({ queryKey: postKey(id), queryFn: () => api<Post>("GET", `/posts/${id}`) });
 }
 
+/**
+ * Changes the words of my post (PATCH /posts/:id, ADR 0081). The server checks it is mine and
+ * screens the new words like a new post; its answer replaces the post everywhere it is shown.
+ */
+export function useEditPost(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: string) => api<Post>("PATCH", `/posts/${id}`, { body }),
+    onSuccess: (post) => patchPost(queryClient, id, () => post),
+  });
+}
+
 /** Words, photos and an optional car go up together as one form. */
 export function useCreatePost() {
   const queryClient = useQueryClient();

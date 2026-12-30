@@ -21,6 +21,7 @@ const CarPage = lazy(() => import("./pages/CarPage").then((m) => ({ default: m.C
 const Garage = lazy(() => import("./pages/Garage").then((m) => ({ default: m.Garage })));
 const NewPost = lazy(() => import("./pages/NewPost").then((m) => ({ default: m.NewPost })));
 const PostPage = lazy(() => import("./pages/PostPage").then((m) => ({ default: m.PostPage })));
+const EditPost = lazy(() => import("./pages/EditPost").then((m) => ({ default: m.EditPost })));
 const ProfilePage = lazy(() => import("./pages/ProfilePage").then((m) => ({ default: m.ProfilePage })));
 const FollowsPage = lazy(() => import("./pages/FollowsPage").then((m) => ({ default: m.FollowsPage })));
 const Alerts = lazy(() => import("./pages/Alerts").then((m) => ({ default: m.Alerts })));
@@ -179,6 +180,7 @@ export function App() {
         <Route path="/garage/new" element={<AddCar />} />
         <Route path="/post/new" element={<NewPost />} />
         <Route path="/posts/:id" element={<PostPage />} />
+        <Route path="/posts/:id/edit" element={<EditPost />} />
         <Route path="/people/:id" element={<ProfilePage />} />
         <Route path="/people/:id/followers" element={<FollowsPage direction="followers" />} />
         <Route path="/people/:id/following" element={<FollowsPage direction="following" />} />

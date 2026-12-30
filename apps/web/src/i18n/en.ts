@@ -1116,6 +1116,7 @@ export const en = {
   "comments.deleteSure": "Delete this comment?",
   "posts.deleteSure": "Delete this post? This can't be undone.",
   "comments.more": "More options for {name}'s comment",
+  "posts.editPost": "Edit post",
 } as const;
 
 export type MessageKey = keyof typeof en;

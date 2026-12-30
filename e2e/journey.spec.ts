@@ -644,3 +644,31 @@ test("a signed-out visitor opens a shared post, signs up, and lands back on the 
   await expect(visitor.getByText(text)).toBeVisible();
   await expect(visitor.getByRole("link", { name: "Join Revo" })).toHaveCount(0);
 });
+
+test("I edit my post's words from its menu and it shows as edited", async ({ page }) => {
+  await page.goto("/sign-up");
+  await page.getByLabel("Your name").fill("Edit Driver");
+  await page.getByLabel("Email").fill(uniqueEmail());
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Create account" }).click();
+  await confirmEmail(page);
+
+  await page.getByRole("link", { name: "What's new with your car?" }).click();
+  await page.getByPlaceholder("What's new with your car?").fill("New tyres fitted");
+  await page.getByRole("button", { name: "Share" }).click();
+  await expect(page).toHaveURL(/\/posts\//);
+
+  // "Edit post" is in the post's "⋯" menu (the server says it is mine: canEdit).
+  await page.getByRole("button", { name: "More options" }).click();
+  await page.getByRole("menuitem", { name: "Edit post" }).click();
+  await expect(page).toHaveURL(/\/posts\/[^/]+\/edit$/);
+  await expect(page.getByRole("heading", { name: "Edit post" })).toBeVisible();
+  const text = page.getByLabel("What's new with your car?");
+  await expect(text).toHaveValue("New tyres fitted");
+  await text.fill("New tyres fitted, and an alignment");
+  await page.getByRole("button", { name: "Save" }).click();
+
+  await expect(page).toHaveURL(/\/posts\/[^/]+$/);
+  await expect(page.getByText("New tyres fitted, and an alignment")).toBeVisible();
+  await expect(page.locator(".post__meta")).toContainText("edited");
+});
