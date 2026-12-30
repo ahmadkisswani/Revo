@@ -52,7 +52,7 @@ export function PostCard({
           },
         ]
       : []),
-    // The server says what I may do (ADR 0054, 0080): only the author may edit.
+    // The server says what I may do (ADR 0054, 0081): only the author may edit.
     ...(post.canEdit
       ? [{ label: t("posts.editPost"), onSelect: () => navigate(`/posts/${post.id}/edit`) }]
       : []),

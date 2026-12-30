@@ -6,7 +6,7 @@ import { useI18n } from "../i18n";
 import { requestErrors } from "./form-errors";
 
 /**
- * Edit post (ADR 0080), the same screen as the phone app's: only the words change, photos and
+ * Edit post (ADR 0081), the same screen as the phone app's: only the words change, photos and
  * the car stay. The server says whether I may edit (canEdit) and screens the new words exactly
  * like a new post, so its answers (including the caring self-harm message) show the same way.
  */

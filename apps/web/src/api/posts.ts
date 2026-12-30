@@ -51,7 +51,7 @@ export function usePost(id: string) {
 }
 
 /**
- * Changes the words of my post (PATCH /posts/:id, ADR 0080). The server checks it is mine and
+ * Changes the words of my post (PATCH /posts/:id, ADR 0081). The server checks it is mine and
  * screens the new words like a new post; its answer replaces the post everywhere it is shown.
  */
 export function useEditPost(id: string) {
