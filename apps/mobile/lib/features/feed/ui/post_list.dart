@@ -29,7 +29,7 @@ class PostList extends StatelessWidget {
   void _open(BuildContext context, Post post) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => PostScreen(postId: post.id, initial: post, onChanged: controller.replace),
+        builder: (_) => PostScreen(postId: post.id, initial: post, onChanged: controller.replace, onDeleted: controller.remove),
       ),
     );
   }

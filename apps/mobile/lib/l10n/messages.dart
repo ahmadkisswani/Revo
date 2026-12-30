@@ -16,6 +16,15 @@ class FormErrors {
 /// Same rules as the website (apps/web/src/pages/form-errors.ts): the server decides what is
 /// wrong, the app only says it in the reader's language.
 FormErrors formErrorsFrom(ApiException error, {String unauthenticated = 'generic'}) {
+  // Moderation (ADR 0016, 0066): why it was refused and what happened, not which field.
+  // "content.<action>.<reason>@<until>", like the website.
+  if (error.code == 'content_blocked') {
+    final action = error.fields['action'] ?? 'blocked';
+    final reason = error.fields['reason'];
+    final until = error.fields['until'];
+    final code = reason == null ? 'content.$action' : 'content.$action.$reason';
+    return FormErrors(form: until == null ? code : '$code@$until');
+  }
   if (error.code == 'suspended') return const FormErrors(form: 'suspended');
   if (error.fields.isNotEmpty) return FormErrors(fields: error.fields);
   if (error.status == 0) return const FormErrors(form: 'offline');
@@ -26,7 +35,10 @@ FormErrors formErrorsFrom(ApiException error, {String unauthenticated = 'generic
 
 /// A message code from the API (or [formErrorsFrom]) in words. Unknown codes say "something
 /// went wrong" rather than showing a code.
-String messageFor(AppLocalizations l, String code) => switch (code) {
+String messageFor(AppLocalizations l, String code) =>
+    code.startsWith('content.') ? contentBlockedText(l, code) : _plain(l, code);
+
+String _plain(AppLocalizations l, String code) => switch (code) {
       'signIn.wrong' => l.signInWrong,
       'name.required' => l.errorNameRequired,
       'name.tooLong' => l.errorNameTooLong,
@@ -55,11 +67,59 @@ String messageFor(AppLocalizations l, String code) => switch (code) {
       'person.blocked' => l.errorPersonBlocked,
       'photo.type' => l.errorPhotoType,
       'photo.tooBig' => l.errorPhotoTooBig,
+      'post.empty' => l.errorPostEmpty,
+      'post.body.tooLong' => l.errorPostBodyTooLong,
+      'post.photos.full' => l.errorPostPhotosFull,
+      'post.car.notYours' => l.errorPostCarNotYours,
+      'post.question.short' => l.errorPostQuestionShort,
+      'post.question.group' => l.errorPostQuestionGroup,
+      'post.topic.long' => l.errorPostTopicLong,
       'rate_limited' => l.errorRateLimited,
       'offline' => l.errorOffline,
       'suspended' => l.errorSuspended,
       _ => l.errorGeneric,
     };
+
+/// The server's moderation answer in words, exactly like the website's i18n `error()`:
+/// the reason, then what happened to the account (and until when), then how to ask for a review.
+/// Self-harm gets the caring message. The app decides nothing here.
+String contentBlockedText(AppLocalizations l, String code) {
+  final at = code.indexOf('@');
+  final base = at < 0 ? code : code.substring(0, at);
+  final until = at < 0 ? null : code.substring(at + 1);
+  if (base == 'content.blocked.self-harm') return l.errorContentBlockedSelfHarm;
+  final parts = base.split('.');
+  final action = parts.length > 1 ? parts[1] : 'blocked';
+  final reason = parts.length > 2 ? parts.sublist(2).join('.') : null;
+  final general = switch (action) {
+    'warning' => l.errorContentWarning,
+    'suspended' => l.errorContentSuspended,
+    'blocked' => l.errorContentBlocked,
+    _ => null,
+  };
+  if (general == null) return l.errorGeneric;
+  final why = switch (reason) {
+    'words' => l.errorContentReasonWords,
+    'hate' => l.errorContentReasonHate,
+    'sexual' => l.errorContentReasonSexual,
+    'child' => l.errorContentReasonChild,
+    'violence' => l.errorContentReasonViolence,
+    'harassment' => l.errorContentReasonHarassment,
+    'threat' => l.errorContentReasonThreat,
+    'self-harm' => l.errorContentReasonSelfHarm,
+    _ => null,
+  };
+  if (why == null) return general;
+  if (action == 'warning') return '$why ${l.errorContentNextWarning}';
+  if (action == 'blocked') return '$why ${l.errorContentNextBlocked}';
+  final end = until == null ? null : DateTime.tryParse(until);
+  final next = end != null && end.toUtc().year >= 9999
+      ? l.errorContentNextBanned
+      : end != null
+          ? l.errorContentNextSuspendedUntil(DateFormat.yMMMMd(l.localeName).format(end.toUtc()))
+          : l.errorContentNextSuspended;
+  return '$why $next ${l.errorContentNextAppeal}';
+}
 
 /// The message for a failed load or action (not a form).
 String errorText(AppLocalizations l, Object error) {

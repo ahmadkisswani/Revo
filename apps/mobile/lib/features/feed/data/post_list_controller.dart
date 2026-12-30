@@ -66,6 +66,11 @@ class PostListController extends ChangeNotifier {
     }
   }
 
+  void remove(String id) {
+    items = [for (final item in items) if (item.id != id) item];
+    notifyListeners();
+  }
+
   void replace(Post post) {
     items = [for (final item in items) item.id == post.id ? post : item];
     notifyListeners();

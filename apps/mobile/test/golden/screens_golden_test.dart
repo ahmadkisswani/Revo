@@ -6,9 +6,12 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:revo/api/models.dart';
 import 'package:revo/features/auth/ui/sign_in_screen.dart';
 import 'package:revo/features/auth/ui/sign_up_screen.dart';
 import 'package:revo/features/chats/ui/thread_screen.dart';
+import 'package:revo/features/compose/ui/compose_screen.dart';
+import 'package:revo/features/compose/ui/edit_post_screen.dart';
 import 'package:revo/features/market/ui/listing_screen.dart';
 import 'package:revo/features/post/ui/post_screen.dart';
 import 'package:revo/features/shell/ui/tab_shell.dart';
@@ -35,6 +38,12 @@ void main() {
     'inbox': () => const TabShell(initialTab: 3),
     'thread': () => const ThreadScreen.chat(chatId: 'c1'),
     'thread-market': () => const ThreadScreen.market(conversationId: 'cv1'),
+    'compose': () => const ComposeScreen(),
+    'compose-question': () => const ComposeScreen(question: true),
+    'edit-post': () => EditPostScreen(
+          post: Post.fromJson(_post('p9', 'Ahmad Kisswani', 'New tyres on the GR86.', car: '2022 Toyota GR86')),
+        ),
+    'post-mine': () => const PostScreen(postId: 'p9'),
   };
 
   for (final language in ['en', 'ar']) {
@@ -173,6 +182,16 @@ FakeApi fixtureApi() {
           'postsCount': 1,
           'isMe': true,
         }),
+    'GET /garage/me': (_, __) => const FakeResponse(200, [
+          {'id': 'car1', 'ownerId': 'u-me', 'make': 'Toyota', 'model': 'GR86', 'year': 2022, 'nickname': null, 'photoUrl': null},
+        ]),
+    'GET /posts/p9': (_, __) => FakeResponse(200, {
+          ..._post('p9', 'Ahmad Kisswani', 'New tyres on the GR86.', car: '2022 Toyota GR86', likes: 9, minutesAgo: 60 * 30),
+          'mine': true,
+          'canEdit': true,
+          'canDelete': true,
+        }),
+    'GET /posts/p9/comments': (_, __) => const FakeResponse(200, {'canPin': false, 'items': [], 'nextCursor': null}),
     'GET /posts/people/u-me': (_, __) => FakeResponse(200, {
           'items': [_post('p9', 'Ahmad Kisswani', 'New tyres on the GR86.', car: '2022 Toyota GR86', likes: 9, comments: 2, minutesAgo: 60 * 30)],
           'nextCursor': null,

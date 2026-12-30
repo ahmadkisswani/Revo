@@ -14,5 +14,9 @@
   "mobile.playVoice": "تشغيل الرسالة الصوتية",
   "mobile.pauseVoice": "إيقاف الرسالة الصوتية مؤقتًا",
   "mobile.removePhoto": "إزالة الصورة",
-  "mobile.unreadCount": "{n} غير مقروءة"
+  "mobile.unreadCount": "{n} غير مقروءة",
+  "mobile.editPost": "تعديل المنشور",
+  "mobile.uploading": "جارٍ الإرسال… {n}%",
+  "mobile.postFailed": "لم يُنشر بعد. منشورك ما زال هنا: حاول مرة أخرى.",
+  "mobile.draftSaved": "المسودة محفوظة على هذا الهاتف"
 }

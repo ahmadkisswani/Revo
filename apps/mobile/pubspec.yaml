@@ -19,6 +19,8 @@ dependencies:
   flutter_secure_storage: ^9.2.2
   # Chats: pick photos to send, play voice notes.
   image_picker: ^1.1.2
+  # The unsent post (draft) is kept in the app's own folder.
+  path_provider: ^2.1.5
   just_audio: ^0.10.4
 
 dev_dependencies:

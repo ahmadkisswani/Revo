@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../../../app_scope.dart';
+import '../../../api/models.dart';
+import '../../compose/ui/compose_screen.dart';
 import '../../../shared/widgets.dart';
 import '../../../theme/app_theme.dart';
 import '../../../theme/tokens.g.dart';
@@ -40,6 +42,13 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
+  Future<void> _newPost() async {
+    final posted = await Navigator.of(context).push<Object?>(
+      MaterialPageRoute(builder: (_) => const ComposeScreen()),
+    );
+    if (posted is Post && mounted) await _controller?.refresh();
+  }
+
   void _choose(String scope) {
     if (scope == _scope) return;
     HapticFeedback.selectionClick();
@@ -55,6 +64,13 @@ class _HomeScreenState extends State<HomeScreen> {
     final following = _scope == 'following';
     return Scaffold(
       appBar: AppBar(title: const RevoWordmark()),
+      // The website's "Post" button.
+      floatingActionButton: FloatingActionButton.extended(
+        key: const Key('home.newPost'),
+        onPressed: _newPost,
+        icon: const Icon(Icons.edit_outlined),
+        label: Text(l.postsNew),
+      ),
       body: PostList(
         key: ValueKey(_scope),
         controller: _controller!,
