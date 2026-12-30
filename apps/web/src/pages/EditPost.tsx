@@ -1,8 +1,9 @@
 import { MAX_POST_CHARS, type Post } from "@revo/contracts";
 import { useState, type FormEvent } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, Navigate, useNavigate, useParams } from "react-router";
 import { useEditPost, usePost } from "../api/posts";
 import { useI18n } from "../i18n";
+import { ApiRequestError } from "../api/client";
 import { requestErrors } from "./form-errors";
 
 /**
@@ -29,7 +30,9 @@ export function EditPost() {
           <div className="skeleton post post--skeleton" aria-busy="true" />
         </section>
       )}
-      {(post.isError || (post.data && !post.data.canEdit)) && (
+      {/* Someone else's post: show the post itself, not "not here any more". */}
+      {post.data && !post.data.canEdit && <Navigate to={`/posts/${post.data.id}`} replace />}
+      {post.isError && (
         <section className="page__body">
           <p className="notice">{t("posts.notFound")}</p>
         </section>
@@ -45,20 +48,32 @@ function EditForm({ post }: { post: Post }) {
   const edit = useEditPost(post.id);
   const [body, setBody] = useState(post.body ?? "");
   const [problem, setProblem] = useState<string | null>(null);
+  const [gone, setGone] = useState(false);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setProblem(null);
+    setGone(false);
     try {
       await edit.mutateAsync(body);
       navigate(`/posts/${post.id}`, { replace: true });
     } catch (failure) {
+      // Deleted while editing: say so, like the post page.
+      if (failure instanceof ApiRequestError && failure.problem.status === 404) {
+        setGone(true);
+        return;
+      }
       setProblem(Object.values(requestErrors(failure))[0] ?? "generic");
     }
   }
 
   return (
     <form className="page__body" onSubmit={onSubmit} noValidate>
+      {gone && (
+        <p className="notice" role="alert">
+          {t("posts.notFound")}
+        </p>
+      )}
       {problem && (
         <p className="notice" role="alert">
           {error(problem)}

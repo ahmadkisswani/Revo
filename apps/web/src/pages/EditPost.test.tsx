@@ -1,6 +1,6 @@
 import type { Post } from "@revo/contracts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -94,16 +94,27 @@ describe("EditPost", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("you are not alone");
   });
 
-  it("does not offer the form when the server says I can't edit (Arabic)", async () => {
+  it("sends someone else's post to the post page instead of the form (Arabic)", async () => {
     vi.stubGlobal(
       "fetch",
       fakeServer({ ...post, mine: false, canEdit: false }, () => new Response(null, { status: 500 })),
     );
     renderEdit("ar");
 
-    expect(await screen.findByRole("heading", { name: "تعديل المنشور" })).toBeInTheDocument();
-    await waitFor(() => expect(document.querySelector(".notice")).toBeInTheDocument());
-    expect(screen.queryByRole("button", { name: "حفظ" })).not.toBeInTheDocument();
+    expect(await screen.findByText("post page")).toBeInTheDocument();
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+  });
+
+  it("says the post is gone when it was deleted while editing", async () => {
+    vi.stubGlobal(
+      "fetch",
+      fakeServer(post, () =>
+        Response.json({ status: 404, code: "not_found", title: "Not found" }, { status: 404 }),
+      ),
+    );
+    renderEdit();
+
+    await userEvent.click(await screen.findByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/not here any more/i);
   });
 });
