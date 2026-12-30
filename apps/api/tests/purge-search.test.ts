@@ -16,6 +16,7 @@ vi.mock("../src/modules/people/public", () => ({
   eraseAccountProfile: vi.fn(async () => null),
 }));
 vi.mock("../src/modules/groups/public", () => ({ leaveAllGroups: vi.fn(async () => undefined) }));
+vi.mock("../src/modules/push/public", () => ({ forgetAccountPush: vi.fn(async () => undefined) }));
 vi.mock("../src/lib/analytics", () => ({ forgetActiveDays: vi.fn(async () => undefined) }));
 vi.mock("../src/lib/photos", () => ({ photoStore: () => ({ delete: async () => undefined }) }));
 vi.mock("../src/modules/auth/repository", () => ({
