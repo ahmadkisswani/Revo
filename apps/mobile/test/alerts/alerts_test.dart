@@ -145,6 +145,8 @@ void main() {
     await settle(tester);
     expect(find.byType(PostScreen), findsOneWidget);
     await tester.pageBack();
+    // The page's closing animation.
+    await tester.pump(const Duration(seconds: 1));
     await settle(tester);
     await tester.tap(find.byKey(const Key('alert.g-invite')));
     await settle(tester);
