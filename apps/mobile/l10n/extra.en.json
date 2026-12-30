@@ -14,5 +14,9 @@
   "mobile.playVoice": "Play voice note",
   "mobile.pauseVoice": "Pause voice note",
   "mobile.removePhoto": "Remove photo",
-  "mobile.unreadCount": "{n} unread"
+  "mobile.unreadCount": "{n} unread",
+  "mobile.editPost": "Edit post",
+  "mobile.uploading": "Sending… {n}%",
+  "mobile.postFailed": "Not posted yet. Your post is still here: try again.",
+  "mobile.draftSaved": "Draft saved on this phone"
 }

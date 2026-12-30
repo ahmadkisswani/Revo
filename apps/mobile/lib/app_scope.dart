@@ -9,6 +9,8 @@ import 'features/auth/data/session_controller.dart';
 import 'features/chats/data/chats_repository.dart';
 import 'features/chats/data/inbox_controller.dart';
 import 'features/chats/data/photo_picker.dart';
+import 'features/compose/data/compose_repository.dart';
+import 'features/compose/data/draft_store.dart';
 import 'features/feed/data/feed_repository.dart';
 import 'features/market/data/market_controller.dart';
 import 'features/market/data/market_repository.dart';
@@ -25,8 +27,11 @@ class AppServices {
     LiveConnector? liveConnector,
     LiveScheduler? liveSchedule,
     PhotoPicker? pickPhotos,
+    DraftStore? drafts,
   })  : now = now ?? DateTime.now,
         pickPhotos = pickPhotos ?? pickChatPhotos,
+        drafts = drafts ?? FileDraftStore(),
+        compose = ComposeRepository(client),
         auth = AuthRepository(client),
         feed = FeedRepository(client),
         posts = PostRepository(client),
@@ -48,6 +53,8 @@ class AppServices {
     } else if (session.status == SessionStatus.signedOut) {
       unawaited(live.stop());
       inbox.clear();
+      // A post not sent yet is this account's: it never stays for the next person.
+      unawaited(drafts.clear().catchError((_) {}));
     }
   }
 
@@ -64,7 +71,13 @@ class AppServices {
   /// The live connection (GET /api/v1/live) while signed in.
   final LiveConnection live;
 
-  /// The photo picker for chats.
+  /// New posts, edits and deletes.
+  final ComposeRepository compose;
+
+  /// The unsent post kept on this phone (cleared on sign-out).
+  final DraftStore drafts;
+
+  /// The photo picker for chats and posts.
   final PhotoPicker pickPhotos;
 
   /// The Inbox list and the number on its tab.

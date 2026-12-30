@@ -7,17 +7,21 @@ import '../../../l10n/messages.dart';
 import '../../../shared/widgets.dart';
 import '../../../theme/app_theme.dart';
 import '../../../theme/tokens.g.dart';
+import '../../compose/ui/edit_post_screen.dart';
 import '../../feed/ui/post_card.dart';
 
 /// A post with its comments, and a box to add one.
 class PostScreen extends StatefulWidget {
-  const PostScreen({super.key, required this.postId, this.initial, this.onChanged});
+  const PostScreen({super.key, required this.postId, this.initial, this.onChanged, this.onDeleted});
 
   final String postId;
   final Post? initial;
 
   /// Tells the list it came from about a new like or comment count.
   final ValueChanged<Post>? onChanged;
+
+  /// Tells the list it came from that the post was deleted.
+  final ValueChanged<String>? onDeleted;
 
   @override
   State<PostScreen> createState() => _PostScreenState();
@@ -117,6 +121,44 @@ class _PostScreenState extends State<PostScreen> {
     }
   }
 
+  Future<void> _edit(Post post) async {
+    final edited = await Navigator.of(context).push<Post>(
+      MaterialPageRoute(builder: (_) => EditPostScreen(post: post)),
+    );
+    if (edited != null && mounted) _update(edited);
+  }
+
+  /// Asks first, like the website ("Delete this post? This can't be undone.").
+  Future<void> _delete(Post post) async {
+    final l = context.l;
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        content: Text(l.postsDeleteSure),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(l.appCancel)),
+          TextButton(
+            key: const Key('post.deleteConfirm'),
+            onPressed: () => Navigator.of(context).pop(true),
+            style: TextButton.styleFrom(foregroundColor: context.revo.danger),
+            child: Text(l.postsDelete),
+          ),
+        ],
+      ),
+    );
+    if (sure != true || !mounted) return;
+    try {
+      await AppScope.of(context).compose.delete(post.id);
+      if (!mounted) return;
+      widget.onDeleted?.call(post.id);
+      await Navigator.of(context).maybePop();
+    } on Object catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errorText(context.l, error))));
+      }
+    }
+  }
+
   Future<void> _send() async {
     setState(() {
       _sending = true;
@@ -178,7 +220,27 @@ class _PostScreenState extends State<PostScreen> {
     }
 
     return Scaffold(
-      appBar: AppBar(title: Text(l.mobilePost), centerTitle: true),
+      appBar: AppBar(
+        title: Text(l.mobilePost),
+        centerTitle: true,
+        actions: [
+          // The server says what I may do (canEdit, canDelete).
+          if (post != null && (post.canEdit || post.canDelete))
+            PopupMenuButton<String>(
+              key: const Key('post.more'),
+              tooltip: l.profileMore,
+              onSelected: (choice) => choice == 'edit' ? _edit(post) : _delete(post),
+              itemBuilder: (context) => [
+                if (post.canEdit) PopupMenuItem(value: 'edit', child: Text(l.mobileEditPost)),
+                if (post.canDelete)
+                  PopupMenuItem(
+                    value: 'delete',
+                    child: Text(l.postsDelete, style: TextStyle(color: context.revo.danger)),
+                  ),
+              ],
+            ),
+        ],
+      ),
       body: Column(
         children: [
           Expanded(child: body),

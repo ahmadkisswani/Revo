@@ -105,6 +105,7 @@ class ApiClient {
     Map<String, dynamic>? query,
     bool auth = true,
     Map<String, String>? headers,
+    void Function(int sent, int total)? onSendProgress,
   }) async {
     try {
       final response = await dio.request<dynamic>(
@@ -112,6 +113,7 @@ class ApiClient {
         data: data,
         queryParameters: query,
         options: Options(method: method, headers: headers, extra: {'auth': auth}),
+        onSendProgress: onSendProgress,
       );
       return response.data;
     } on DioException catch (error) {

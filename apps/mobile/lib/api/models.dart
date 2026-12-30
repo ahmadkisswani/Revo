@@ -112,6 +112,9 @@ class Post {
     required this.likedByMe,
     required this.createdAt,
     required this.editedAt,
+    this.mine = false,
+    this.canEdit = false,
+    this.canDelete = false,
   });
 
   factory Post.fromJson(Json json) => Post(
@@ -128,6 +131,9 @@ class Post {
         likedByMe: _bool(json['likedByMe']),
         createdAt: DateTime.tryParse(_string(json['createdAt'])) ?? DateTime.now(),
         editedAt: _stringOrNull(json['editedAt']),
+        mine: _bool(json['mine']),
+        canEdit: _bool(json['canEdit']),
+        canDelete: _bool(json['canDelete']),
       );
 
   final String id;
@@ -144,33 +150,33 @@ class Post {
   final DateTime createdAt;
   final String? editedAt;
 
-  Post withLike(LikeState like) => Post(
+  /// I wrote it (ADR 0054).
+  final bool mine;
+
+  /// The server says what I may do: only the author edits; the author or a group moderator deletes.
+  final bool canEdit;
+  final bool canDelete;
+
+  Post _copy({int? likeCount, int? commentCount, bool? likedByMe}) => Post(
         id: id,
         kind: kind,
         author: author,
         body: body,
         photoUrls: photoUrls,
         car: car,
-        likeCount: like.likeCount,
-        commentCount: commentCount,
-        likedByMe: like.likedByMe,
+        likeCount: likeCount ?? this.likeCount,
+        commentCount: commentCount ?? this.commentCount,
+        likedByMe: likedByMe ?? this.likedByMe,
         createdAt: createdAt,
         editedAt: editedAt,
+        mine: mine,
+        canEdit: canEdit,
+        canDelete: canDelete,
       );
 
-  Post withCommentCount(int count) => Post(
-        id: id,
-        kind: kind,
-        author: author,
-        body: body,
-        photoUrls: photoUrls,
-        car: car,
-        likeCount: likeCount,
-        commentCount: count,
-        likedByMe: likedByMe,
-        createdAt: createdAt,
-        editedAt: editedAt,
-      );
+  Post withLike(LikeState like) => _copy(likeCount: like.likeCount, likedByMe: like.likedByMe);
+
+  Post withCommentCount(int count) => _copy(commentCount: count);
 }
 
 /// `PostPage`, `CommentPage`: a page of items and the cursor for the next one.

@@ -4,6 +4,10 @@
   "@appBack": {
     "description": "app.back"
   },
+  "appCancel": "Cancel",
+  "@appCancel": {
+    "description": "app.cancel"
+  },
   "appLoading": "Loading",
   "@appLoading": {
     "description": "app.loading"
@@ -11,6 +15,34 @@
   "appRetry": "Try again",
   "@appRetry": {
     "description": "app.retry"
+  },
+  "askKind": "What are you posting?",
+  "@askKind": {
+    "description": "ask.kind"
+  },
+  "askMake": "Which car make? (helps the right people find it)",
+  "@askMake": {
+    "description": "ask.make"
+  },
+  "askMakeHint": "BMW, Toyota…",
+  "@askMakeHint": {
+    "description": "ask.makeHint"
+  },
+  "askNew": "New question",
+  "@askNew": {
+    "description": "ask.new"
+  },
+  "askPost": "Post",
+  "@askPost": {
+    "description": "ask.post"
+  },
+  "askPrompt": "What do you want to know? Say the car, the year and what happens.",
+  "@askPrompt": {
+    "description": "ask.prompt"
+  },
+  "askQuestion": "Question",
+  "@askQuestion": {
+    "description": "ask.question"
   },
   "chatAccept": "Accept",
   "@chatAccept": {
@@ -134,6 +166,83 @@
   "@errorCommentTooLong": {
     "description": "error.comment.tooLong"
   },
+  "errorContentBlocked": "This can't be posted: it breaks Revo's rules (bad words, hate or sexual content). Breaking the rules again can get your account suspended.",
+  "@errorContentBlocked": {
+    "description": "error.content.blocked"
+  },
+  "errorContentBlockedSelfHarm": "We didn't post this because it could hurt someone. If you are going through a hard time, you are not alone: talk to someone you trust. In an emergency in Jordan, call 911.",
+  "@errorContentBlockedSelfHarm": {
+    "description": "error.content.blocked.self-harm"
+  },
+  "errorContentNextAppeal": "If you think this is a mistake, tap “Ask for a review” on the banner at the top.",
+  "@errorContentNextAppeal": {
+    "description": "error.content.next.appeal"
+  },
+  "errorContentNextBanned": "Your account is now closed for breaking Revo's rules again.",
+  "@errorContentNextBanned": {
+    "description": "error.content.next.banned"
+  },
+  "errorContentNextBlocked": "Please keep it friendly. Breaking the rules again can get your account suspended.",
+  "@errorContentNextBlocked": {
+    "description": "error.content.next.blocked"
+  },
+  "errorContentNextSuspended": "Your account is now suspended.",
+  "@errorContentNextSuspended": {
+    "description": "error.content.next.suspended"
+  },
+  "errorContentNextSuspendedUntil": "Your account is now suspended until {date}.",
+  "@errorContentNextSuspendedUntil": {
+    "description": "error.content.next.suspendedUntil",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "errorContentNextWarning": "This is your warning. Next time, your account will be suspended.",
+  "@errorContentNextWarning": {
+    "description": "error.content.next.warning"
+  },
+  "errorContentReasonChild": "This can't be posted: it breaks Revo's rules. It looks like content that harms children.",
+  "@errorContentReasonChild": {
+    "description": "error.content.reason.child"
+  },
+  "errorContentReasonHarassment": "This can't be posted: it breaks Revo's rules. It looks like bullying or insulting someone.",
+  "@errorContentReasonHarassment": {
+    "description": "error.content.reason.harassment"
+  },
+  "errorContentReasonHate": "This can't be posted: it breaks Revo's rules. It looks like hate against people.",
+  "@errorContentReasonHate": {
+    "description": "error.content.reason.hate"
+  },
+  "errorContentReasonSelfHarm": "We didn't post this because it could hurt someone.",
+  "@errorContentReasonSelfHarm": {
+    "description": "error.content.reason.self-harm"
+  },
+  "errorContentReasonSexual": "This can't be posted: it breaks Revo's rules. It looks like sexual content.",
+  "@errorContentReasonSexual": {
+    "description": "error.content.reason.sexual"
+  },
+  "errorContentReasonThreat": "This can't be posted: it breaks Revo's rules. It looks like a threat against someone.",
+  "@errorContentReasonThreat": {
+    "description": "error.content.reason.threat"
+  },
+  "errorContentReasonViolence": "This can't be posted: it breaks Revo's rules. It looks like violent content.",
+  "@errorContentReasonViolence": {
+    "description": "error.content.reason.violence"
+  },
+  "errorContentReasonWords": "This can't be posted: it breaks Revo's rules. It has bad words.",
+  "@errorContentReasonWords": {
+    "description": "error.content.reason.words"
+  },
+  "errorContentSuspended": "This can't be posted, and your account is now suspended for breaking Revo's rules.",
+  "@errorContentSuspended": {
+    "description": "error.content.suspended"
+  },
+  "errorContentWarning": "This can't be posted: it breaks Revo's rules. This is your warning. Next time, your account will be suspended.",
+  "@errorContentWarning": {
+    "description": "error.content.warning"
+  },
   "errorEmailInvalid": "Enter a valid email address",
   "@errorEmailInvalid": {
     "description": "error.email.invalid"
@@ -201,6 +310,34 @@
   "errorPhotoType": "Use a JPEG, PNG or WebP photo",
   "@errorPhotoType": {
     "description": "error.photo.type"
+  },
+  "errorPostBodyTooLong": "Keep it under 2000 characters",
+  "@errorPostBodyTooLong": {
+    "description": "error.post.body.tooLong"
+  },
+  "errorPostCarNotYours": "Pick one of your own cars",
+  "@errorPostCarNotYours": {
+    "description": "error.post.car.notYours"
+  },
+  "errorPostEmpty": "Write something or add a photo",
+  "@errorPostEmpty": {
+    "description": "error.post.empty"
+  },
+  "errorPostPhotosFull": "A post can have up to 4 photos",
+  "@errorPostPhotosFull": {
+    "description": "error.post.photos.full"
+  },
+  "errorPostQuestionGroup": "Questions go to everyone, not to a group.",
+  "@errorPostQuestionGroup": {
+    "description": "error.post.question.group"
+  },
+  "errorPostQuestionShort": "Write a little more so people can help.",
+  "@errorPostQuestionShort": {
+    "description": "error.post.question.short"
+  },
+  "errorPostTopicLong": "Keep the make short.",
+  "@errorPostTopicLong": {
+    "description": "error.post.topic.long"
   },
   "errorRateLimited": "Too many tries. Wait a minute and try again.",
   "@errorRateLimited": {
@@ -419,6 +556,10 @@
   "@meLanguage": {
     "description": "me.language"
   },
+  "meSave": "Save",
+  "@meSave": {
+    "description": "me.save"
+  },
   "meSignOut": "Sign out",
   "@meSignOut": {
     "description": "me.signOut"
@@ -439,6 +580,14 @@
         "type": "String"
       }
     }
+  },
+  "mobileDraftSaved": "Draft saved on this phone",
+  "@mobileDraftSaved": {
+    "description": "mobile.draftSaved"
+  },
+  "mobileEditPost": "Edit post",
+  "@mobileEditPost": {
+    "description": "mobile.editPost"
   },
   "mobileHours": "{n} h",
   "@mobileHours": {
@@ -494,6 +643,10 @@
   "@mobilePost": {
     "description": "mobile.post"
   },
+  "mobilePostFailed": "Not posted yet. Your post is still here: try again.",
+  "@mobilePostFailed": {
+    "description": "mobile.postFailed"
+  },
   "mobileRemovePhoto": "Remove photo",
   "@mobileRemovePhoto": {
     "description": "mobile.removePhoto"
@@ -518,6 +671,19 @@
         "type": "String"
       }
     }
+  },
+  "mobileUploading": "Sending… {n}%",
+  "@mobileUploading": {
+    "description": "mobile.uploading",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "newListingPhotos": "Photos",
+  "@newListingPhotos": {
+    "description": "newListing.photos"
   },
   "partBody": "Body",
   "@partBody": {
@@ -551,6 +717,10 @@
   "@partWheels": {
     "description": "part.wheels"
   },
+  "postsAboutCar": "About which car?",
+  "@postsAboutCar": {
+    "description": "posts.aboutCar"
+  },
   "postsCarAdded": "added a car to their garage:",
   "@postsCarAdded": {
     "description": "posts.carAdded"
@@ -558,6 +728,14 @@
   "postsComments": "Comments",
   "@postsComments": {
     "description": "posts.comments"
+  },
+  "postsDelete": "Delete post",
+  "@postsDelete": {
+    "description": "posts.delete"
+  },
+  "postsDeleteSure": "Delete this post? This can't be undone.",
+  "@postsDeleteSure": {
+    "description": "posts.deleteSure"
   },
   "postsEdited": "edited",
   "@postsEdited": {
@@ -575,6 +753,14 @@
   "@postsLike": {
     "description": "posts.like"
   },
+  "postsNew": "Post",
+  "@postsNew": {
+    "description": "posts.new"
+  },
+  "postsNoCar": "No car",
+  "@postsNoCar": {
+    "description": "posts.noCar"
+  },
   "postsNoComments": "No comments yet. Be the first.",
   "@postsNoComments": {
     "description": "posts.noComments"
@@ -582,6 +768,26 @@
   "postsNotFound": "This post is not here any more.",
   "@postsNotFound": {
     "description": "posts.notFound"
+  },
+  "postsPhotosHint": "Up to 4 photos.",
+  "@postsPhotosHint": {
+    "description": "posts.photosHint"
+  },
+  "postsPost": "Post",
+  "@postsPost": {
+    "description": "posts.post"
+  },
+  "postsPosting": "Sharing…",
+  "@postsPosting": {
+    "description": "posts.posting"
+  },
+  "postsPrompt": "What's new with your car?",
+  "@postsPrompt": {
+    "description": "posts.prompt"
+  },
+  "postsShare": "Share",
+  "@postsShare": {
+    "description": "posts.share"
   },
   "postsUnlike": "Unlike",
   "@postsUnlike": {
@@ -598,6 +804,10 @@
   "profileFollowing": "following",
   "@profileFollowing": {
     "description": "profile.following"
+  },
+  "profileMore": "More options",
+  "@profileMore": {
+    "description": "profile.more"
   },
   "profileNoPosts": "No posts yet.",
   "@profileNoPosts": {

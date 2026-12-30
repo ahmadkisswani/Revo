@@ -10,6 +10,7 @@ import 'package:revo/api/storage.dart';
 import 'package:revo/app.dart';
 import 'package:revo/app_scope.dart';
 import 'package:revo/features/chats/data/photo_picker.dart';
+import 'package:revo/features/compose/data/draft_store.dart';
 import 'package:revo/features/settings/data/settings_controller.dart';
 
 import 'fake_api.dart';
@@ -25,6 +26,7 @@ Future<AppServices> makeServices(
   bool signedIn = true,
   LiveConnector? liveConnector,
   PhotoPicker? pickPhotos,
+  DraftStore? drafts,
 }) async {
   final store = MemoryStore();
   final tokens = TokenStore(store);
@@ -47,6 +49,7 @@ Future<AppServices> makeServices(
     // No network in tests: the live connection never opens unless a test gives a fake one.
     liveConnector: liveConnector ?? (_, __) => Completer<LiveSocket>().future,
     pickPhotos: pickPhotos ?? (_) async => const [],
+    drafts: drafts ?? MemoryDraftStore(),
   );
 }
 
