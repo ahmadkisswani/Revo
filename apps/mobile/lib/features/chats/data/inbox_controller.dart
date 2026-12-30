@@ -22,6 +22,10 @@ class InboxController extends ChangeNotifier {
   Future<void>? _running;
   bool _again = false;
 
+  /// Goes up on [clear] (sign-out): a load that started before it is dropped when it ends, so
+  /// the last person's Inbox never comes back on a shared phone.
+  int _generation = 0;
+
   int get unreadCount => data?.unreadCount ?? 0;
 
   /// One load at a time; a call while one runs loads once more after it.
@@ -30,29 +34,43 @@ class InboxController extends ChangeNotifier {
       _again = true;
       return _running!;
     }
-    return _running = _load().whenComplete(() => _running = null);
+    final generation = _generation;
+    late final Future<void> running;
+    running = _load(generation).whenComplete(() {
+      if (identical(_running, running)) _running = null;
+    });
+    return _running = running;
   }
 
-  Future<void> _load() async {
+  Future<void> _load(int generation) async {
     do {
       _again = false;
       loading = true;
       notifyListeners();
+      InboxData? loaded;
+      Object? failed;
       try {
-        data = await _chats.inbox();
-        error = null;
+        loaded = await _chats.inbox();
       } on Object catch (e) {
-        error = e;
+        failed = e;
       }
+      // Cleared (signed out) while this was loading: the answer is someone else's.
+      if (generation != _generation) return;
+      data = failed == null ? loaded : data;
+      error = failed;
       loading = false;
       notifyListeners();
     } while (_again);
   }
 
-  /// Signed out: forget everything.
+  /// Signed out: forget everything, including a load still on its way.
   void clear() {
+    _generation++;
+    _running = null;
+    _again = false;
     data = null;
     error = null;
+    loading = false;
     notifyListeners();
   }
 

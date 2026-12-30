@@ -3,6 +3,7 @@ import type { Context } from "hono";
 import type { AppEnv } from "../env";
 import { callerOf } from "../middleware/session";
 import { ApiError } from "./errors";
+import { stripPhotoMetadata } from "./photo-metadata";
 
 /**
  * Asks the moderation service (its own Worker, ADR 0016) before anything is published.
@@ -48,6 +49,9 @@ export async function screenPhotos(
   photos: { bytes: ArrayBuffer; type: string }[],
 ): Promise<void> {
   if (photos.length === 0) return;
-  const result = await c.env.MODERATION.checkPhotos(callerOf(c).accountId, photos, place);
+  // No hidden data (GPS place, camera) ever goes to the screening, even from a caller that did
+  // not use checkPhoto. Cleaning twice changes nothing (ADR 0076).
+  const clean = photos.map((photo) => ({ ...photo, bytes: stripPhotoMetadata(photo.bytes, photo.type) }));
+  const result = await c.env.MODERATION.checkPhotos(callerOf(c).accountId, clean, place);
   if (!result.ok) throw ApiError.contentBlocked(result.category, result.action, result.until);
 }

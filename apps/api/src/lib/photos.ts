@@ -1,6 +1,7 @@
 import { MAX_PHOTO_BYTES } from "@revo/contracts";
 import { newId } from "./crypto";
 import { ApiError } from "./errors";
+import { stripPhotoMetadata } from "./photo-metadata";
 
 export type PhotoType = "image/jpeg" | "image/png" | "image/webp";
 
@@ -15,7 +16,7 @@ export function kvPhotoStore(kv: KVNamespace): PhotoStore {
   return {
     async put(bytes, type) {
       const id = newId();
-      await kv.put(`photo:${id}`, bytes, { metadata: { type } });
+      await kv.put(`photo:${id}`, stripPhotoMetadata(bytes, type), { metadata: { type } });
       return id;
     },
     async get(id) {
@@ -77,7 +78,10 @@ export function photoStore(env: {
   return {
     async put(bytes, type) {
       const id = newId();
-      await env.PHOTOS_R2.put(originalKey(id), bytes, { httpMetadata: { contentType: type } });
+      // No GPS place or other hidden data is ever kept, whichever app sent the photo (ADR 0076).
+      await env.PHOTOS_R2.put(originalKey(id), stripPhotoMetadata(bytes, type), {
+        httpMetadata: { contentType: type },
+      });
       return id;
     },
     async get(id) {
@@ -165,7 +169,9 @@ export function checkPhoto(bytes: ArrayBuffer, field = "photo"): { bytes: ArrayB
   if (bytes.byteLength > MAX_PHOTO_BYTES) throw ApiError.validation({ [field]: "photo.tooBig" });
   const type = detectPhotoType(bytes);
   if (!type) throw ApiError.validation({ [field]: "photo.type" });
-  return { bytes, type };
+  // Cleaned here, first: the photo screening (OpenAI, Llama Guard) never gets the GPS place
+  // or other hidden data either, only the cleaned bytes that are also stored (ADR 0076).
+  return { bytes: stripPhotoMetadata(bytes, type), type };
 }
 
 export async function readPhoto(request: Request): Promise<{ bytes: ArrayBuffer; type: PhotoType }> {

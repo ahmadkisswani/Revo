@@ -4,6 +4,7 @@ import type { ChatMedia, ChatMessage, ChatSummary, ChatThread } from "@revo/cont
 import type { Env } from "../../env";
 import { newId } from "../../lib/crypto";
 import { ApiError } from "../../lib/errors";
+import { stripPhotoMetadata } from "../../lib/photo-metadata";
 import {
   avatarUrls,
   blockedBetween,
@@ -334,4 +335,24 @@ export async function shareTo(
     }
   }
   return { sent, failed };
+}
+
+/**
+ * A chat photo as it is kept: made at most 1600 px wide as WebP when Cloudflare Images is there
+ * (a new picture, no hidden data). Without it (local development) the original, with its EXIF,
+ * XMP and comments removed, so a GPS place never reaches the other person (ADR 0076).
+ */
+export async function cleanChatPhoto(
+  env: Env,
+  bytes: ArrayBuffer,
+  type: string,
+): Promise<{ bytes: ArrayBuffer; type: string }> {
+  if (!env.IMAGES) return { bytes: stripPhotoMetadata(bytes, type), type };
+  const result = await env.IMAGES.input(new Blob([bytes]).stream())
+    .transform({ width: 1600, fit: "scale-down" })
+    .output({ format: "image/webp", quality: 82 });
+  return {
+    bytes: stripPhotoMetadata(await result.response().arrayBuffer(), "image/webp"),
+    type: "image/webp",
+  };
 }
