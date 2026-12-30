@@ -72,7 +72,7 @@ class _PeopleSuggestionsState extends State<PeopleSuggestions> {
           Text(l.suggestTitle, style: theme.textTheme.titleMedium),
           const SizedBox(height: RevoSpace.s2),
           SizedBox(
-            height: 200,
+            height: 232,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: _people.length,
