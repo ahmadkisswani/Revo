@@ -1221,6 +1221,10 @@
   "@meName": {
     "description": "me.name"
   },
+  "meProfileSummary": "Name, photo and a few words about you",
+  "@meProfileSummary": {
+    "description": "me.profileSummary"
+  },
   "meQuick": "Shortcuts",
   "@meQuick": {
     "description": "me.quick"

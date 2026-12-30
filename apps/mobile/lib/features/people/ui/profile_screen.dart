@@ -85,7 +85,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             children: [
               Text(l.blockTitle(bdi(name)), style: Theme.of(sheet).textTheme.titleLarge),
               const SizedBox(height: RevoSpace.s3),
-              Text(l.blockExplain(bdi(name))),
+              Text(l.blockExplain),
               const SizedBox(height: RevoSpace.s4),
               FilledButton(
                 key: const Key('block.yes'),
