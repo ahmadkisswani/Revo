@@ -263,13 +263,32 @@ class _AuthInterceptor extends Interceptor {
   }
 }
 
-/// The phone's time zone as an IANA name for `X-Revo-TZ`. Dart knows only the offset, not the
-/// zone's name, so a whole-hour offset becomes "Etc/GMT-3" (IANA writes the sign the other way:
-/// that is UTC+3). Half-hour zones (India, Iran) fall back to UTC, which the server also uses for
-/// a missing header.
+/// The phone's time zone as an IANA name for `X-Revo-TZ`. Dart knows only the current offset,
+/// not the zone's name, so a whole-hour offset becomes "Etc/GMT-3" (IANA writes the sign the
+/// other way: that is UTC+3), and a half- or quarter-hour offset becomes a real zone that has
+/// that offset now (India is Asia/Kolkata). Days only need the offset of today, so any zone with
+/// the same offset now counts them right. Anything else falls back to UTC, the server's default.
 String timeZoneHeader(Duration offset) {
   final minutes = offset.inMinutes;
-  if (minutes == 0 || minutes % 60 != 0 || minutes.abs() > 14 * 60) return 'UTC';
+  if (minutes % 60 != 0) return _partHourZones[minutes] ?? 'UTC';
+  if (minutes == 0 || minutes.abs() > 14 * 60 || minutes < -12 * 60) return 'UTC';
   final hours = minutes ~/ 60;
   return 'Etc/GMT${hours > 0 ? '-' : '+'}${hours.abs()}';
 }
+
+/// Zones whose offset is not whole hours, by minutes east of UTC.
+const _partHourZones = {
+  -570: 'Pacific/Marquesas',
+  -210: 'America/St_Johns',
+  -150: 'America/St_Johns',
+  210: 'Asia/Tehran',
+  270: 'Asia/Kabul',
+  330: 'Asia/Kolkata',
+  345: 'Asia/Kathmandu',
+  390: 'Asia/Yangon',
+  525: 'Australia/Eucla',
+  570: 'Australia/Darwin',
+  630: 'Australia/Adelaide',
+  765: 'Pacific/Chatham',
+  825: 'Pacific/Chatham',
+};

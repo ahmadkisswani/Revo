@@ -1,20 +1,13 @@
-import {
-  DEVICE_ID_HEADER,
-  appDeviceInput,
-  pushDeviceInput,
-  pushPrefsInput,
-  pushSubscriptionInput,
-} from "@revo/contracts";
+import { pushDeviceInput, pushPrefsInput, pushSubscriptionInput } from "@revo/contracts";
 import { Hono } from "hono";
-import type { AppEnv } from "../../env";
+import type { AppEnv, Caller } from "../../env";
 import { ApiError } from "../../lib/errors";
-import { parseBody, parseValue } from "../../lib/validation";
+import { parseBody } from "../../lib/validation";
 import { rateLimit } from "../../middleware/rate-limit";
-import { callerOf, requireCaller } from "../../middleware/session";
+import { callerOf, requireAppDevice, requireCaller } from "../../middleware/session";
 
-/** The phone's own id (X-Revo-Device-Id), checked like at sign-in. */
-const deviceIdOf = (c: { req: { header(name: string): string | undefined } }) =>
-  parseValue({ id: c.req.header(DEVICE_ID_HEADER) ?? "", name: "Phone" }, appDeviceInput).id;
+/** The phone's own id: requireAppDevice checked it is this sign-in's. */
+const deviceIdOf = (c: { get(key: "caller"): Caller | null }) => callerOf(c).deviceId!;
 
 /** A person's display name, for "Lina sent you a message" (kept here for older imports). */
 export { displayNameOf as displayName } from "../people/service";
@@ -54,6 +47,7 @@ export const pushRoutes = new Hono<AppEnv>()
     }),
   )
   // The phone app's push token (ADR 0080), for this phone and this sign-in.
+  .use("/device", requireAppDevice)
   .get("/device", async (c) =>
     c.json({ on: await c.env.ALERTS.deviceOn(callerOf(c).accountId, deviceIdOf(c)) }, 200, {
       "Cache-Control": "private, no-store",
@@ -63,15 +57,17 @@ export const pushRoutes = new Hono<AppEnv>()
     const caller = callerOf(c);
     const deviceId = deviceIdOf(c);
     const { platform, token } = await parseBody(c.req.raw, pushDeviceInput);
-    await c.env.ALERTS.saveDevice(caller.accountId, {
+    const saved = await c.env.ALERTS.saveDevice(caller.accountId, {
       deviceId,
       sessionId: caller.sessionId,
       platform,
       token,
     });
+    // This phone id is another account's: never taken over (that account signs out first).
+    if (!saved) throw ApiError.conflict("push.otherAccount");
     return c.body(null, 204);
   })
-  .delete("/device", async (c) => {
+  .delete("/device", rateLimit("WRITE_LIMITER", "push-device"), async (c) => {
     await c.env.ALERTS.removeDevice(callerOf(c).accountId, deviceIdOf(c));
     return c.body(null, 204);
   });

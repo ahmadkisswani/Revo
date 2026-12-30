@@ -12,12 +12,17 @@ import {
   personalAccountRows,
 } from "./repository";
 import { sessionByTokenHashRow, slideSessionRow, type SessionRow } from "./repository";
-import { accountAgeRowsByIds } from "./repository";
+import { accountAgeRowsByIds, openSessionIdRows } from "./repository";
 export { sessionByAccessToken } from "./app-tokens";
 
 /** A session not signed out, found by its token's hash, with its account (the session middleware). */
 export function sessionByTokenHash(env: Env, tokenHash: string): Promise<SessionRow | null> {
   return sessionByTokenHashRow(env, tokenHash);
+}
+
+/** Which of these sign-ins are still open (push uses it to forget phones of ended ones, ADR 0080). */
+export function openSessionIds(env: Env, ids: string[]): Promise<string[]> {
+  return openSessionIdRows(env, ids, new Date().toISOString());
 }
 
 /** Saves a session's last use and its new end. */

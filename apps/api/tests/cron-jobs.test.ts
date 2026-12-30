@@ -23,6 +23,10 @@ vi.mock("../src/modules/auth/purge", async (real) => ({
   ...(await real<object>()),
   purgeDueAccounts: vi.fn(async () => []),
 }));
+vi.mock("../src/modules/push/public", async (real) => ({
+  ...(await real<object>()),
+  forgetEndedPushSignIns: vi.fn(async () => 0),
+}));
 vi.mock("../src/modules/search/indexer", async (real) => ({
   ...(await real<object>()),
   backfillSearch: vi.fn(async () => undefined),
@@ -34,6 +38,7 @@ const { refillPostTopics } = await import("../src/modules/posts/explore");
 const { purgeDueAccounts } = await import("../src/modules/auth/purge");
 const { backfillSearch } = await import("../src/modules/search/indexer");
 const { runRetention } = await import("../src/lib/retention");
+const { forgetEndedPushSignIns } = await import("../src/modules/push/public");
 
 const env = {} as Env;
 /** 02:00 UTC is the nightly run; the rest of hour 02 purges accounts; 14:35 UTC is a normal run. */
@@ -63,6 +68,7 @@ describe("the cron job list", () => {
       "AI report check",
       "post topics refill",
       "search backfill",
+      "push sign-ins",
     ]);
   });
 
@@ -91,6 +97,7 @@ describe("the cron job list", () => {
     const refillMs = vi.mocked(refillPostTopics).mock.calls[0]?.[1];
     expect(refillMs).toBe(TOPICS_REFILL_MAX_MS);
     expect(runRetention).toHaveBeenCalledOnce();
+    expect(vi.mocked(forgetEndedPushSignIns).mock.calls[0]).toEqual([env, deadline]);
   });
 
   it("does not retry the AI report check, as a retry could give a second strike", () => {
@@ -103,6 +110,7 @@ describe("the cron job list", () => {
       "AI report check": false,
       "post topics refill": true,
       "search backfill": true,
+      "push sign-ins": true,
     });
   });
 
@@ -137,6 +145,7 @@ describe("a cron run", () => {
       ["AI report check", "ok"],
       ["post topics refill", "ok"],
       ["search backfill", "ok"],
+      ["push sign-ins", "ok"],
     ]);
   });
 

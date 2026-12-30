@@ -402,19 +402,53 @@ export interface PushDeviceRow {
   token: string;
 }
 
-/** One row per phone: saving again (new token, new account or sign-in) replaces it. A token moved to another phone id leaves the old row. */
-export async function savePushDevice(db: D1Database, row: PushDeviceRow, at: string): Promise<void> {
+/**
+ * One row per phone. Saving again for the same account (new token or sign-in) replaces it; a row
+ * of another account is never moved (returns false). The same token on another phone id of this
+ * account (the app was installed again) leaves only the new row.
+ */
+export async function savePushDevice(db: D1Database, row: PushDeviceRow, at: string): Promise<boolean> {
   await db.batch([
-    db.prepare("DELETE FROM push_devices WHERE token = ? AND device_id <> ?").bind(row.token, row.deviceId),
     db
       .prepare(
         `INSERT INTO push_devices (device_id, account_id, session_id, platform, token, updated_at)
          VALUES (?, ?, ?, ?, ?, ?)
-         ON CONFLICT (device_id) DO UPDATE SET account_id = excluded.account_id, session_id = excluded.session_id,
-           platform = excluded.platform, token = excluded.token, updated_at = excluded.updated_at`,
+         ON CONFLICT (device_id) DO UPDATE SET session_id = excluded.session_id,
+           platform = excluded.platform, token = excluded.token, updated_at = excluded.updated_at
+         WHERE push_devices.account_id = excluded.account_id`,
       )
       .bind(row.deviceId, row.accountId, row.sessionId, row.platform, row.token, at),
+    db
+      .prepare(
+        `DELETE FROM push_devices WHERE token = ?1 AND account_id = ?2 AND device_id <> ?3
+           AND EXISTS (SELECT 1 FROM push_devices WHERE device_id = ?3 AND account_id = ?2 AND token = ?1)`,
+      )
+      .bind(row.token, row.accountId, row.deviceId),
   ]);
+  // Whose the phone is now: another account's means nothing was written.
+  const owner = await db
+    .prepare("SELECT account_id FROM push_devices WHERE device_id = ?")
+    .bind(row.deviceId)
+    .first<{ account_id: string }>();
+  return owner?.account_id === row.accountId;
+}
+
+/** The sign-ins phones were saved with, a page at a time (to find the ones that ended). */
+export async function pushDeviceSessions(db: D1Database, after: string, limit: number): Promise<string[]> {
+  const { results } = await db
+    .prepare("SELECT DISTINCT session_id FROM push_devices WHERE session_id > ? ORDER BY session_id LIMIT ?")
+    .bind(after, limit)
+    .all<{ session_id: string }>();
+  return results.map((r) => r.session_id);
+}
+
+/** Forgets the phones of sign-ins that ended (a long list goes as one JSON value). */
+export async function deletePushDevicesOfSessions(db: D1Database, sessionIds: string[]): Promise<void> {
+  if (sessionIds.length === 0) return;
+  await db
+    .prepare("DELETE FROM push_devices WHERE session_id IN (SELECT value FROM json_each(?))")
+    .bind(JSON.stringify(sessionIds))
+    .run();
 }
 
 export async function hasPushDevice(db: D1Database, me: string, deviceId: string): Promise<boolean> {

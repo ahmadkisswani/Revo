@@ -113,6 +113,8 @@ export interface SessionRow {
   email_verified: number;
   /** Phone sessions only: when this access token runs out. */
   access_expires_at?: string;
+  /** Phone sessions only: the phone's own id (X-Revo-Device-Id at sign-in). */
+  device_id?: string | null;
 }
 
 export async function insertSession(
@@ -554,7 +556,7 @@ export async function insertAppSessionRows(
 /** The session of an access token that has not run out, when the session was not signed out. */
 export const sessionByAccessTokenRow = (env: Env, tokenHash: string, now: string) =>
   env.AUTH_DB.prepare(
-    `SELECT s.id AS session_id, s.created_at, s.last_seen_at, s.expires_at, t.expires_at AS access_expires_at,
+    `SELECT s.id AS session_id, s.created_at, s.last_seen_at, s.expires_at, t.expires_at AS access_expires_at, s.device_id,
             a.id AS account_id, a.username, a.display_name, a.email, a.email_verified
        FROM session_tokens t
        JOIN sessions s ON s.id = t.session_id
@@ -708,4 +710,15 @@ export async function graceRefreshTokenRows(
     ...pairIfClaimed(db, oldHash, claimId, sessionId, tokens, now, expiresAt),
   ]);
   return claim!.meta.changes === 1;
+}
+
+/** Which of these sign-ins are still open (not signed out, not run out). A long list is one JSON value. */
+export async function openSessionIdRows(env: Env, ids: string[], now: string): Promise<string[]> {
+  if (ids.length === 0) return [];
+  const { results } = await env.AUTH_DB.prepare(
+    "SELECT id FROM sessions WHERE id IN (SELECT value FROM json_each(?)) AND revoked_at IS NULL AND expires_at > ?",
+  )
+    .bind(JSON.stringify(ids), now)
+    .all<{ id: string }>();
+  return results.map((r) => r.id);
 }

@@ -15,8 +15,9 @@ and Settings → Notifications (web push with VAPID, ADR 0032). Phones need thei
   `GET /alerts/sections` sends (ADR 0055) and decides nothing. Opening the tab marks all read
   once when `hasUnread` is true; the "New" section still shows what was new. The number reloads
   on the live `alert` signal and after a drop, and shows at most 99 (the Inbox too, like the web).
-- The phone sends `X-Revo-TZ`. Dart knows only the offset, so it sends `Etc/GMT-3` style names;
-  half-hour zones fall back to UTC (the server's default).
+- The phone sends `X-Revo-TZ`. Dart knows only the current offset, so it sends `Etc/GMT-3` style
+  names, and for half- and quarter-hour offsets a real zone with that offset now
+  (`Asia/Kolkata`); anything else is UTC (the server's default).
 - Push is opt-in: the phone's permission dialog comes only when the person turns "On this
   phone" on. The Firebase project comes from CI secrets as `--dart-define` values at build
   time (no google-services.json in the repo). Without them push is off and the app works.
@@ -27,6 +28,20 @@ and Settings → Notifications (web push with VAPID, ADR 0032). Phones need thei
   same phone signing in again, a stolen refresh token, new password, account deletion) forgets
   the phones of that sign-in (`auth/ended.ts`). Erasing the account forgets its phones and its
   browser subscriptions.
+
+## Review fixes (after #147)
+
+- Only a phone's own sign-in may use `/push/device`: a bearer (app) session, and
+  `X-Revo-Device-Id` must be the id that sign-in was made with (`requireAppDevice`). A browser
+  cookie gets 403.
+- Saving never moves a phone row to another account: the upsert only updates a row of the same
+  account, and a row of another account answers 409 (that account signs out first, which deletes
+  it). The "same token on a new phone id" clean-up only touches the same account's rows.
+- Sign-ins that simply ran out leave no rows: a nightly cron job (`push sign-ins`) asks alerts for
+  the sign-ins its rows use, a page at a time, asks auth which are still open, and tells alerts to
+  forget the others. Neither Worker reads the other's database (ADR 0052, 0053).
+- Tokens must look like FCM or APNs tokens (letters, digits, `-`, `_`, `:`; 20 to 512 long).
+  `DELETE /push/device` is rate limited like `PUT`.
 
 ## Not yet
 
