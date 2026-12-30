@@ -152,6 +152,14 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
 
+      # Firebase's iPhone package (Swift Package Manager) needs Swift tools 6.2: the newest
+      # Xcode on the runner, not its default one.
+      - name: Use the newest Xcode
+        run: |
+          latest=$(ls -d /Applications/Xcode_*.app | grep -iv beta | sort -V | tail -1)
+          sudo xcode-select -s "$latest"
+          xcodebuild -version
+
       - name: Build (staging API, not signed)
         run: flutter build ios --release --no-codesign --dart-define=REVO_API=https://revo-staging.ahmadkisswanisite.workers.dev
 
