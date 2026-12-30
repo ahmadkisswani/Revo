@@ -161,7 +161,9 @@ void main() {
       FakeApi({'POST /auth/sign-out': (_, __) => const FakeResponse(204)}),
       drafts: drafts,
     );
-    await services.session.signOut();
+    final done = services.session.signOut();
+    await settle(tester);
+    await done;
     await tester.pump();
 
     expect(drafts.draft, isNull);
@@ -193,6 +195,7 @@ void main() {
     await tester.enterText(find.byKey(const Key('edit.text')), 'Hello again');
     await tester.tap(find.byKey(const Key('edit.save')));
     await settle(tester);
+    await tester.pump(const Duration(seconds: 1));
     expect(editedBody, 'Hello again');
     expect(find.text('Hello again'), findsOneWidget);
 
@@ -203,6 +206,7 @@ void main() {
     expect(find.text("Delete this post? This can't be undone."), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await settle(tester);
+    await tester.pump(const Duration(seconds: 1));
     expect(deleted, 0);
 
     await tester.tap(find.byKey(const Key('post.more')));

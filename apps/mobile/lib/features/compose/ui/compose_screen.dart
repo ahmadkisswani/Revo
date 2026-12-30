@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -75,7 +77,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
     FocusScope.of(context).unfocus();
     final post = await _controller!.submit();
     if (post == null || !mounted) return;
-    HapticFeedback.lightImpact();
+    unawaited(HapticFeedback.lightImpact());
     await Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(builder: (_) => PostScreen(postId: post.id, initial: post)),
       result: post,

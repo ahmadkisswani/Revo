@@ -21,7 +21,7 @@ class ComposeController extends ChangeNotifier {
   final ComposeRepository _repository;
   final DraftStore _drafts;
 
-  /// Posting inside this group (the website's /post/new?group=<id>); no question then.
+  /// Posting inside this group (the website's `/post/new?group=<id>`); no question then.
   final String? groupId;
   final String initialBody;
 
