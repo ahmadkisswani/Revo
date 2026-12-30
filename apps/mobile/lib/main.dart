@@ -9,6 +9,7 @@ import 'api/storage.dart';
 import 'app.dart';
 import 'app_scope.dart';
 import 'config.dart';
+import 'features/alerts/data/push_platform.dart';
 import 'features/settings/data/settings_controller.dart';
 
 Future<void> main() async {
@@ -23,7 +24,7 @@ Future<void> main() async {
     device: device,
     language: () => settings.language,
   );
-  final services = AppServices(client: client, settings: settings);
+  final services = AppServices(client: client, settings: settings, pushPlatform: FirebasePushPlatform.pick());
   runApp(RevoApp(services: services));
   unawaited(services.session.start());
 }

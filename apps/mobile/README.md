@@ -16,7 +16,9 @@ members, join / ask to join / accept invite / cancel request / leave, join reque
 moderator actions, posting into the group, report). Explore (topic chips, popular photos,
 trending tags, people to follow), a tag's page with "Post with #tag", Saved (posts and
 listings). On every post card: save, share (copy link), and a long-press menu (share, copy
-link, copy text, delete, report). The Alerts tab is a placeholder. English and Arabic
+link, copy text, delete, report). Alerts (New / Today / This week / Earlier, folded rows, the
+number on the tab updated live, marked read when opened) and Settings → Notifications (what to
+be told about, quiet hours, the switch for this phone). English and Arabic
 (right-to-left); dark (default), light, or same as the phone.
 
 ## Run it
@@ -117,6 +119,18 @@ With a free Apple ID the app **stops opening after 7 days**. Then sign it again:
 again with the same file (or tap **Refresh** in AltStore). Your sign-in in the app may stay. A
 free Apple ID can have at most 3 such apps at a time. A paid Apple Developer account (99 USD a
 year) removes the 7-day limit and later lets us use TestFlight and the App Store.
+
+## Push notifications (off until set up, ADR 0080)
+
+The app is ready for push on Android through Firebase Cloud Messaging, but no Firebase file is
+in the repo. To switch it on, Ahmad makes a Firebase project with an Android app
+`app.revo.revo` and adds four repository secrets (Settings → Secrets and variables → Actions):
+`REVO_FIREBASE_API_KEY`, `REVO_FIREBASE_ANDROID_APP_ID`, `REVO_FIREBASE_SENDER_ID`,
+`REVO_FIREBASE_PROJECT_ID`. The next build has push; without them the build works with push
+off. The phone asks for permission only when the person turns "On this phone" on. The server
+saves the phone's token (PUT /api/v1/push/device) and forgets it on sign-out, when the sign-in
+is ended from another device, and when the account is erased. Sending to phones from the
+server is the next step (it needs a Firebase service-account secret on the alerts Worker).
 
 ## iOS in CI
 

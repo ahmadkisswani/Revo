@@ -75,4 +75,24 @@ export default class AlertsService extends WorkerEntrypoint<Env> {
   groupAlert(recipients: string[], alert: Parameters<typeof addGroupAlert>[2]): Promise<string[]> {
     return addGroupAlert(this.env, recipients, alert);
   }
+
+  // ---- Phone app push tokens (ADR 0080)
+  saveDevice(me: string, device: push.DeviceToken): Promise<void> {
+    return push.saveDevice(this.env, me, device);
+  }
+  deviceOn(me: string, deviceId: string): Promise<boolean> {
+    return push.deviceOn(this.env, me, deviceId);
+  }
+  removeDevice(me: string, deviceId: string): Promise<void> {
+    return push.removeDevice(this.env, me, deviceId);
+  }
+  forgetSession(sessionId: string): Promise<void> {
+    return push.forgetSession(this.env, sessionId);
+  }
+  forgetPhones(me: string): Promise<void> {
+    return push.forgetPhones(this.env, me);
+  }
+  forgetAccount(me: string): Promise<void> {
+    return push.forgetAccount(this.env, me);
+  }
 }

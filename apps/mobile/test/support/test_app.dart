@@ -9,6 +9,7 @@ import 'package:revo/api/models.dart';
 import 'package:revo/api/storage.dart';
 import 'package:revo/app.dart';
 import 'package:revo/app_scope.dart';
+import 'package:revo/features/alerts/data/push_platform.dart';
 import 'package:revo/features/chats/data/photo_picker.dart';
 import 'package:revo/features/compose/data/draft_store.dart';
 import 'package:revo/features/settings/data/settings_controller.dart';
@@ -27,6 +28,7 @@ Future<AppServices> makeServices(
   LiveConnector? liveConnector,
   PhotoPicker? pickPhotos,
   DraftStore? drafts,
+  PushPlatform? pushPlatform,
 }) async {
   final store = MemoryStore();
   final tokens = TokenStore(store);
@@ -50,6 +52,7 @@ Future<AppServices> makeServices(
     liveConnector: liveConnector ?? (_, __) => Completer<LiveSocket>().future,
     pickPhotos: pickPhotos ?? (_) async => const [],
     drafts: drafts ?? MemoryDraftStore(),
+    pushPlatform: pushPlatform,
   );
 }
 

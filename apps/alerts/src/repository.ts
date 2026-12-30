@@ -391,3 +391,71 @@ export async function newestNotice(
     .bind(me)
     .first<LatestNotice & { created_at: string }>();
 }
+
+// ---------------------------------------------------------------- phone app push tokens (ADR 0080)
+
+export interface PushDeviceRow {
+  deviceId: string;
+  accountId: string;
+  sessionId: string;
+  platform: string;
+  token: string;
+}
+
+/** One row per phone: saving again (new token, new account or sign-in) replaces it. A token moved to another phone id leaves the old row. */
+export async function savePushDevice(db: D1Database, row: PushDeviceRow, at: string): Promise<void> {
+  await db.batch([
+    db.prepare("DELETE FROM push_devices WHERE token = ? AND device_id <> ?").bind(row.token, row.deviceId),
+    db
+      .prepare(
+        `INSERT INTO push_devices (device_id, account_id, session_id, platform, token, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT (device_id) DO UPDATE SET account_id = excluded.account_id, session_id = excluded.session_id,
+           platform = excluded.platform, token = excluded.token, updated_at = excluded.updated_at`,
+      )
+      .bind(row.deviceId, row.accountId, row.sessionId, row.platform, row.token, at),
+  ]);
+}
+
+export async function hasPushDevice(db: D1Database, me: string, deviceId: string): Promise<boolean> {
+  const row = await db
+    .prepare("SELECT 1 AS found FROM push_devices WHERE device_id = ? AND account_id = ?")
+    .bind(deviceId, me)
+    .first<{ found: number }>();
+  return row !== null;
+}
+
+export async function deletePushDevice(db: D1Database, me: string, deviceId: string): Promise<void> {
+  await db
+    .prepare("DELETE FROM push_devices WHERE device_id = ? AND account_id = ?")
+    .bind(deviceId, me)
+    .run();
+}
+
+export async function deletePushDevicesOfSession(db: D1Database, sessionId: string): Promise<void> {
+  await db.prepare("DELETE FROM push_devices WHERE session_id = ?").bind(sessionId).run();
+}
+
+export async function deletePhonesOfAccount(db: D1Database, me: string): Promise<void> {
+  await db.prepare("DELETE FROM push_devices WHERE account_id = ?").bind(me).run();
+}
+
+/** Phone app tokens and browser subscriptions both. */
+export async function deletePushDevicesOfAccount(db: D1Database, me: string): Promise<void> {
+  await db.batch([
+    db.prepare("DELETE FROM push_devices WHERE account_id = ?").bind(me),
+    db.prepare("DELETE FROM push_subscriptions WHERE account_id = ?").bind(me),
+  ]);
+}
+
+/** The phones to push to (used once sending through Firebase is turned on). */
+export async function pushDeviceTokens(
+  db: D1Database,
+  me: string,
+): Promise<{ platform: string; token: string }[]> {
+  const { results } = await db
+    .prepare("SELECT platform, token FROM push_devices WHERE account_id = ?")
+    .bind(me)
+    .all<{ platform: string; token: string }>();
+  return results;
+}

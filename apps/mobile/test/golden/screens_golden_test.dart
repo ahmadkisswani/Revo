@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:revo/api/models.dart';
+import 'package:revo/features/alerts/ui/notifications_screen.dart';
 import 'package:revo/features/auth/ui/sign_in_screen.dart';
 import 'package:revo/features/auth/ui/sign_up_screen.dart';
 import 'package:revo/features/chats/ui/thread_screen.dart';
@@ -21,6 +22,7 @@ import 'package:revo/features/post/ui/post_screen.dart';
 import 'package:revo/features/saved/ui/saved_screen.dart';
 import 'package:revo/features/shell/ui/tab_shell.dart';
 
+import '../support/alerts_fixtures.dart';
 import '../support/chat_fixtures.dart';
 import '../support/fake_api.dart';
 import '../support/groups_fixtures.dart';
@@ -56,6 +58,8 @@ void main() {
     'explore': () => const ExploreScreen(),
     'tag': () => const TagScreen(tag: 'sundayrun'),
     'saved': () => const SavedScreen(),
+    'alerts': () => const TabShell(initialTab: alertsTab),
+    'notifications': () => const NotificationsScreen(),
   };
 
   for (final language in ['en', 'ar']) {
@@ -71,6 +75,7 @@ void main() {
             language: language,
             theme: dark ? ThemeMode.dark : ThemeMode.light,
             signedIn: !entry.key.startsWith('sign'),
+            pushPlatform: FakePushPlatform(),
           );
           await pumpApp(tester, services, home: entry.value());
           await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/$name.png'));
@@ -144,6 +149,7 @@ FakeApi fixtureApi() {
     ...groupRoutes(),
     ...exploreRoutes(),
     ...savedRoutes(),
+    ...alertRoutes(),
     'GET /posts/feed': (_, __) => FakeResponse(200, feed),
     'GET /posts/p1': (_, __) => FakeResponse(200, (feed['items']! as List).first),
     'GET /posts/p1/comments': (_, __) => FakeResponse(200, {
