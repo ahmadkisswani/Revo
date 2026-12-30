@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../people/ui/open_person.dart';
 import '../../../app_scope.dart';
 import '../../../l10n/gen/app_localizations.dart';
 import '../../../l10n/messages.dart';
@@ -88,10 +89,21 @@ class _PeopleSuggestionsState extends State<PeopleSuggestions> {
                           padding: const EdgeInsets.all(RevoSpace.s3),
                           child: Column(
                             children: [
-                              Avatar(name: person.name, url: person.avatarUrl, size: 56),
-                              const SizedBox(height: RevoSpace.s2),
-                              UserText(person.name,
-                                  style: theme.textTheme.titleSmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+                              InkWell(
+                                key: Key('suggest.open.${person.id}'),
+                                onTap: () => openPerson(context, person.id),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Avatar(name: person.name, url: person.avatarUrl, size: 56),
+                                    const SizedBox(height: RevoSpace.s2),
+                                    UserText(person.name,
+                                        style: theme.textTheme.titleSmall,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis),
+                                  ],
+                                ),
+                              ),
                               Text(
                                 suggestionReason(l, person),
                                 maxLines: 2,

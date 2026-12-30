@@ -273,6 +273,9 @@ class Profile {
     required this.followingCount,
     required this.postsCount,
     required this.avatarUrl,
+    this.followedByMe = false,
+    this.blockedByMe = false,
+    this.isMe = false,
   });
 
   factory Profile.fromJson(Json json) => Profile(
@@ -284,6 +287,9 @@ class Profile {
         followingCount: _int(json['followingCount']),
         postsCount: _int(json['postsCount']),
         avatarUrl: _stringOrNull(json['avatarUrl']),
+        followedByMe: _bool(json['followedByMe']),
+        blockedByMe: _bool(json['blockedByMe']),
+        isMe: _bool(json['isMe']),
       );
 
   final String id;
@@ -294,7 +300,46 @@ class Profile {
   final int followingCount;
   final int postsCount;
   final String? avatarUrl;
+
+  /// GET /people/id/:id says if I follow them, blocked them, or this is me.
+  final bool followedByMe;
+  final bool blockedByMe;
+  final bool isMe;
+
+  Profile copyWith({int? followersCount, bool? followedByMe, bool? blockedByMe}) => Profile(
+        id: id,
+        username: username,
+        displayName: displayName,
+        bio: bio,
+        followersCount: followersCount ?? this.followersCount,
+        followingCount: followingCount,
+        postsCount: postsCount,
+        avatarUrl: avatarUrl,
+        followedByMe: followedByMe ?? this.followedByMe,
+        blockedByMe: blockedByMe ?? this.blockedByMe,
+        isMe: isMe,
+      );
 }
+
+/// `PersonSummary` (followers and following lists).
+class PersonSummary {
+  const PersonSummary({required this.id, required this.username, required this.displayName, this.avatarUrl});
+
+  factory PersonSummary.fromJson(Json json) => PersonSummary(
+        id: _string(json['id']),
+        username: _string(json['username']),
+        displayName: _string(json['displayName']),
+        avatarUrl: _stringOrNull(json['avatarUrl']),
+      );
+
+  final String id;
+  final String username;
+  final String displayName;
+  final String? avatarUrl;
+}
+
+ResultPage<PersonSummary> peoplePageFromJson(Json json) =>
+    ResultPage(_list(json['items']).map(PersonSummary.fromJson).toList(), _stringOrNull(json['nextCursor']));
 
 // ---------------------------------------------------------------- market
 

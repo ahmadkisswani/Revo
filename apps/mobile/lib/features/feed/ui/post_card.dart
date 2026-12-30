@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import 'post_menu.dart';
+import '../../people/ui/open_person.dart';
 
 import '../../../api/models.dart';
 import '../../../app_scope.dart';
@@ -21,6 +22,7 @@ class PostCard extends StatelessWidget {
     this.onSave,
     this.saving = false,
     this.onDelete,
+    this.onEdited,
   });
 
   final Post post;
@@ -34,6 +36,9 @@ class PostCard extends StatelessWidget {
 
   /// Delete from the long-press menu (only shown when the server says canDelete).
   final Future<void> Function()? onDelete;
+
+  /// After "Edit post" in the long-press menu saved new words.
+  final ValueChanged<Post>? onEdited;
 
   @override
   Widget build(BuildContext context) {
@@ -50,7 +55,7 @@ class PostCard extends StatelessWidget {
       child: InkWell(
         key: Key('post.${post.id}'),
         onTap: onOpen,
-        onLongPress: () => showPostMenu(context, post, onDelete: onDelete),
+        onLongPress: () => showPostMenu(context, post, onDelete: onDelete, onEdited: onEdited),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -58,13 +63,23 @@ class PostCard extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(RevoSpace.s4, RevoSpace.s4, RevoSpace.s4, 0),
               child: Row(
                 children: [
-                  Avatar(name: post.author.name, url: post.author.avatarUrl),
+                  // The author's picture and name open their profile (like the website's links).
+                  InkWell(
+                    key: Key('author.${post.id}'),
+                    onTap: () => openPerson(context, post.author.id),
+                    customBorder: const CircleBorder(),
+                    child: Avatar(name: post.author.name, url: post.author.avatarUrl),
+                  ),
                   const SizedBox(width: RevoSpace.s3),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        UserText(post.author.name, style: theme.textTheme.titleSmall, overflow: TextOverflow.ellipsis),
+                        GestureDetector(
+                          onTap: () => openPerson(context, post.author.id),
+                          child: UserText(post.author.name,
+                              style: theme.textTheme.titleSmall, overflow: TextOverflow.ellipsis),
+                        ),
                         Text(
                           [
                             timeAgo(l, post.createdAt, services.now()),

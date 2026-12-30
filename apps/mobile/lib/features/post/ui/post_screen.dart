@@ -9,6 +9,7 @@ import '../../../theme/app_theme.dart';
 import '../../../theme/tokens.g.dart';
 import '../../compose/ui/edit_post_screen.dart';
 import '../../feed/ui/post_card.dart';
+import '../../people/ui/open_person.dart';
 
 /// A post with its comments, and a box to add one.
 class PostScreen extends StatefulWidget {
@@ -35,6 +36,7 @@ class _PostScreenState extends State<PostScreen> {
   bool _loading = true;
   Object? _error;
   bool _liking = false;
+  bool _saving = false;
   bool _sending = false;
   String? _sendError;
   bool _started = false;
@@ -121,6 +123,31 @@ class _PostScreenState extends State<PostScreen> {
     }
   }
 
+  /// The bookmark, like on the feed: shows what the server says.
+  Future<void> _save() async {
+    final post = _post;
+    if (post == null) return;
+    setState(() => _saving = true);
+    try {
+      final saved = await AppScope.of(context).feed.setSaved(post.id, saved: !post.savedByMe);
+      _update(post.withSaved(saved));
+    } on Object catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errorText(context.l, error))));
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  /// Delete from the long-press menu (the menu asked "tap again" first).
+  Future<void> _deleteNow(Post post) async {
+    await AppScope.of(context).compose.delete(post.id);
+    if (!mounted) return;
+    widget.onDeleted?.call(post.id);
+    await Navigator.of(context).maybePop();
+  }
+
   Future<void> _edit(Post post) async {
     final edited = await Navigator.of(context).push<Post>(
       MaterialPageRoute(builder: (_) => EditPostScreen(post: post)),
@@ -196,7 +223,15 @@ class _PostScreenState extends State<PostScreen> {
           : ErrorView(message: errorText(l, error ?? const ApiException(status: 0, code: 'internal')), onRetry: _load);
     } else {
       final rows = <Widget>[
-        PostCard(post: post, onLike: _like, liking: _liking),
+        PostCard(
+          post: post,
+          onLike: _like,
+          liking: _liking,
+          onSave: _save,
+          saving: _saving,
+          onDelete: () => _deleteNow(post),
+          onEdited: _update,
+        ),
         const SizedBox(height: RevoSpace.s5),
         Text(l.postsComments, style: theme.textTheme.titleLarge),
         const SizedBox(height: RevoSpace.s3),
@@ -309,7 +344,12 @@ class _CommentTile extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Avatar(name: comment.author.name, url: comment.author.avatarUrl, size: reply ? 28 : 36),
+              InkWell(
+                key: Key('commentAuthor.${comment.id}'),
+                customBorder: const CircleBorder(),
+                onTap: () => openPerson(context, comment.author.id),
+                child: Avatar(name: comment.author.name, url: comment.author.avatarUrl, size: reply ? 28 : 36),
+              ),
               const SizedBox(width: RevoSpace.s3),
               Expanded(
                 child: Container(
@@ -325,8 +365,11 @@ class _CommentTile extends StatelessWidget {
                       Row(
                         children: [
                           Expanded(
-                            child: UserText(comment.author.name,
-                                style: theme.textTheme.titleSmall, overflow: TextOverflow.ellipsis),
+                            child: GestureDetector(
+                              onTap: () => openPerson(context, comment.author.id),
+                              child: UserText(comment.author.name,
+                                  style: theme.textTheme.titleSmall, overflow: TextOverflow.ellipsis),
+                            ),
                           ),
                           Text(timeAgo(l, comment.createdAt, now), style: theme.textTheme.bodySmall),
                         ],

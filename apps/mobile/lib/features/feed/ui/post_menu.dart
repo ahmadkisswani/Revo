@@ -9,16 +9,23 @@ import '../../../l10n/messages.dart';
 import '../../../shared/widgets.dart';
 import '../../../theme/app_theme.dart';
 import '../../../theme/tokens.g.dart';
+import '../../compose/ui/edit_post_screen.dart';
 import 'report_sheet.dart';
 
-/// The website's long-press menu on a post (PeekMenu): Share, Copy link, Copy text, Delete
-/// (tap twice; only when the server says canDelete), Report (not on my own posts).
-Future<void> showPostMenu(BuildContext context, Post post, {Future<void> Function()? onDelete}) {
+/// The website's long-press menu on a post (PeekMenu): Share, Copy link, Copy text, Edit post
+/// (only when the server says canEdit), Delete (tap twice; only when it says canDelete), Report
+/// (not on my own posts).
+Future<void> showPostMenu(
+  BuildContext context,
+  Post post, {
+  Future<void> Function()? onDelete,
+  ValueChanged<Post>? onEdited,
+}) {
   HapticFeedback.mediumImpact();
   return showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
-    builder: (_) => _PostMenu(post: post, onDelete: onDelete, outer: context),
+    builder: (_) => _PostMenu(post: post, onDelete: onDelete, onEdited: onEdited, outer: context),
   );
 }
 
@@ -61,10 +68,11 @@ Future<void> showShareSheet(BuildContext context, Post post) => showModalBottomS
     );
 
 class _PostMenu extends StatefulWidget {
-  const _PostMenu({required this.post, required this.onDelete, required this.outer});
+  const _PostMenu({required this.post, required this.onDelete, required this.onEdited, required this.outer});
 
   final Post post;
   final Future<void> Function()? onDelete;
+  final ValueChanged<Post>? onEdited;
 
   /// The card's context: still there after the menu closes.
   final BuildContext outer;
@@ -115,6 +123,18 @@ class _PostMenuState extends State<_PostMenu> {
               onTap: () {
                 close();
                 copyAndSay(outer, body, l.mobileTextCopied);
+              },
+            ),
+          if (post.canEdit && widget.onEdited != null)
+            ListTile(
+              key: const Key('menu.edit'),
+              leading: const Icon(Icons.edit_outlined),
+              title: Text(l.mobileEditPost),
+              onTap: () async {
+                close();
+                final edited =
+                    await Navigator.of(outer).push<Post>(MaterialPageRoute(builder: (_) => EditPostScreen(post: post)));
+                if (edited != null) widget.onEdited?.call(edited);
               },
             ),
           if (post.canDelete && onDelete != null)

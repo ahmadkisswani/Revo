@@ -72,7 +72,11 @@ class _ReportSheetState extends State<ReportSheet> {
     final l = context.l;
     final theme = Theme.of(context);
     final close = Navigator.of(context).pop;
-    final title = widget.kind == 'group' ? l.reportTitleGroup : l.reportTitlePost;
+    final title = switch (widget.kind) {
+      'group' => l.reportTitleGroup,
+      'person' => l.reportTitlePerson,
+      _ => l.reportTitlePost,
+    };
     return Padding(
       padding: EdgeInsets.fromLTRB(
           RevoSpace.s4, 0, RevoSpace.s4, RevoSpace.s4 + MediaQuery.viewInsetsOf(context).bottom),

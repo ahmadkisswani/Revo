@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../people/ui/open_person.dart';
 import '../../../api/api_error.dart';
 import '../../../api/live.dart';
 import '../../../api/models.dart';
@@ -246,7 +247,11 @@ class _ThreadScreenState extends State<ThreadScreen> {
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 0,
-        title: Row(
+        // The person at the top opens their profile (the website's chat header link).
+        title: GestureDetector(
+          key: const Key('thread.person'),
+          onTap: other == null || other.deleted ? null : () => openPerson(context, other.id),
+          child: Row(
           children: [
             if (other != null) ...[
               Avatar(name: name, url: other.deleted ? null : other.avatarUrl, size: 36),
@@ -264,6 +269,7 @@ class _ThreadScreenState extends State<ThreadScreen> {
               ),
             ),
           ],
+        ),
         ),
       ),
       body: Column(

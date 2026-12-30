@@ -15,10 +15,17 @@ import 'package:revo/features/compose/ui/compose_screen.dart';
 import 'package:revo/features/compose/ui/edit_post_screen.dart';
 import 'package:revo/features/explore/ui/explore_screen.dart';
 import 'package:revo/features/explore/ui/tag_screen.dart';
+import 'package:revo/features/garage/ui/add_car_screen.dart';
+import 'package:revo/features/garage/ui/car_screen.dart';
+import 'package:revo/features/garage/ui/garage_screen.dart';
 import 'package:revo/features/groups/ui/group_page_screen.dart';
 import 'package:revo/features/groups/ui/groups_screen.dart';
 import 'package:revo/features/market/ui/listing_screen.dart';
+import 'package:revo/features/people/ui/follows_screen.dart';
+import 'package:revo/features/people/ui/profile_screen.dart';
 import 'package:revo/features/post/ui/post_screen.dart';
+import 'package:revo/features/profile/ui/edit_profile_screen.dart';
+import 'package:revo/features/profile/ui/settings_screen.dart';
 import 'package:revo/features/saved/ui/saved_screen.dart';
 import 'package:revo/features/shell/ui/tab_shell.dart';
 
@@ -26,6 +33,7 @@ import '../support/alerts_fixtures.dart';
 import '../support/chat_fixtures.dart';
 import '../support/fake_api.dart';
 import '../support/groups_fixtures.dart';
+import '../support/people_fixtures.dart';
 import '../support/test_app.dart';
 
 /// Screenshots of every screen in English and Arabic, dark and light, on a 390x844 phone.
@@ -60,6 +68,16 @@ void main() {
     'saved': () => const SavedScreen(),
     'alerts': () => const TabShell(initialTab: alertsTab),
     'notifications': () => const NotificationsScreen(),
+    'garage': () => const GarageScreen(),
+    'add-car': () => const AddCarScreen(),
+    'car': () => const CarScreen(carId: 'car2'),
+    'car-mine': () => const CarScreen(carId: 'car1'),
+    'profile': () => const ProfileScreen(personId: 'u-laith'),
+    'profile-blocked': () => const ProfileScreen(personId: 'u-blocked'),
+    'profile-gone': () => const ProfileScreen(personId: 'u-gone'),
+    'followers': () => const FollowsScreen(personId: 'u-laith', direction: 'followers'),
+    'edit-profile': () => const EditProfileScreen(),
+    'settings': () => const SettingsScreen(),
   };
 
   for (final language in ['en', 'ar']) {
@@ -150,6 +168,7 @@ FakeApi fixtureApi() {
     ...exploreRoutes(),
     ...savedRoutes(),
     ...alertRoutes(),
+    ...peopleRoutes(),
     'GET /posts/feed': (_, __) => FakeResponse(200, feed),
     'GET /posts/p1': (_, __) => FakeResponse(200, (feed['items']! as List).first),
     'GET /posts/p1/comments': (_, __) => FakeResponse(200, {
@@ -203,8 +222,9 @@ FakeApi fixtureApi() {
           'postsCount': 1,
           'isMe': true,
         }),
-    'GET /garage/me': (_, __) => const FakeResponse(200, [
-          {'id': 'car1', 'ownerId': 'u-me', 'make': 'Toyota', 'model': 'GR86', 'year': 2022, 'nickname': null, 'photoUrl': null},
+    'GET /garage/me': (_, __) => FakeResponse(200, [
+          carJson('car1', 'u-me', 'Toyota', 'GR86', 2022, nickname: 'Weekend car', mine: true),
+          carJson('car3', 'u-me', 'Toyota', 'Corolla', 2019, mine: true),
         ]),
     'GET /posts/p9': (_, __) => FakeResponse(200, {
           ..._post('p9', 'Ahmad Kisswani', 'New tyres on the GR86.', car: '2022 Toyota GR86', likes: 9, minutesAgo: 60 * 30),

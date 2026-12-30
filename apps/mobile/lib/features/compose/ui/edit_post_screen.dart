@@ -40,7 +40,9 @@ class _EditPostScreenState extends State<EditPostScreen> {
       if (mounted) Navigator.of(context).pop(post);
     } on ApiException catch (failure) {
       final errors = formErrorsFrom(failure);
-      if (mounted) setState(() => _error = errors.form ?? errors.fields.values.firstOrNull ?? 'generic');
+      // 404: the post was deleted meanwhile (the website says the same).
+      final code = failure.status == 404 ? 'posts.notFound' : errors.form ?? errors.fields.values.firstOrNull ?? 'generic';
+      if (mounted) setState(() => _error = code);
     } finally {
       if (mounted) setState(() => _saving = false);
     }

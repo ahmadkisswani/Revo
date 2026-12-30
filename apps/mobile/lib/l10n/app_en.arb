@@ -147,6 +147,40 @@
   "@askShortcut": {
     "description": "ask.shortcut"
   },
+  "blockBlock": "Block",
+  "@blockBlock": {
+    "description": "block.block"
+  },
+  "blockBlocked": "You blocked {name}. You don't see their posts, and they can't comment on yours or message you.",
+  "@blockBlocked": {
+    "description": "block.blocked",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "blockExplain": "They won't be able to comment on your posts, message you or follow you, and you won't see their posts. They aren't told.",
+  "@blockExplain": {
+    "description": "block.explain"
+  },
+  "blockTitle": "Block {name}?",
+  "@blockTitle": {
+    "description": "block.title",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "blockUnblock": "Unblock",
+  "@blockUnblock": {
+    "description": "block.unblock"
+  },
+  "blockYes": "Block",
+  "@blockYes": {
+    "description": "block.yes"
+  },
   "chatAccept": "Accept",
   "@chatAccept": {
     "description": "chat.accept"
@@ -166,6 +200,10 @@
   "chatDeletedAccount": "Deleted account",
   "@chatDeletedAccount": {
     "description": "chat.deletedAccount"
+  },
+  "chatMessage": "Message",
+  "@chatMessage": {
+    "description": "chat.message"
   },
   "chatOpenPhoto": "Open photo",
   "@chatOpenPhoto": {
@@ -221,6 +259,30 @@
   "@chatYesterday": {
     "description": "chat.yesterday"
   },
+  "countFollowersFew": "followers",
+  "@countFollowersFew": {
+    "description": "count.followers.few"
+  },
+  "countFollowersMany": "followers",
+  "@countFollowersMany": {
+    "description": "count.followers.many"
+  },
+  "countFollowersOne": "follower",
+  "@countFollowersOne": {
+    "description": "count.followers.one"
+  },
+  "countFollowersOther": "followers",
+  "@countFollowersOther": {
+    "description": "count.followers.other"
+  },
+  "countFollowersTwo": "followers",
+  "@countFollowersTwo": {
+    "description": "count.followers.two"
+  },
+  "countFollowersZero": "followers",
+  "@countFollowersZero": {
+    "description": "count.followers.zero"
+  },
   "countMembersFew": "{n} members",
   "@countMembersFew": {
     "description": "count.members.few",
@@ -270,6 +332,38 @@
   "@countMembersZero": {
     "description": "count.members.zero"
   },
+  "countPostsFew": "posts",
+  "@countPostsFew": {
+    "description": "count.posts.few"
+  },
+  "countPostsMany": "posts",
+  "@countPostsMany": {
+    "description": "count.posts.many"
+  },
+  "countPostsOne": "post",
+  "@countPostsOne": {
+    "description": "count.posts.one"
+  },
+  "countPostsOther": "posts",
+  "@countPostsOther": {
+    "description": "count.posts.other"
+  },
+  "countPostsTwo": "posts",
+  "@countPostsTwo": {
+    "description": "count.posts.two"
+  },
+  "countPostsZero": "posts",
+  "@countPostsZero": {
+    "description": "count.posts.zero"
+  },
+  "detailsGooglePhoto": "Use the photo from your Google account?",
+  "@detailsGooglePhoto": {
+    "description": "details.googlePhoto"
+  },
+  "detailsGooglePhotoUse": "Use it",
+  "@detailsGooglePhotoUse": {
+    "description": "details.googlePhotoUse"
+  },
   "emptyBrowseMarket": "Browse the Market",
   "@emptyBrowseMarket": {
     "description": "empty.browseMarket"
@@ -281,6 +375,34 @@
   "emptySavedTitle": "Nothing saved yet",
   "@emptySavedTitle": {
     "description": "empty.savedTitle"
+  },
+  "errorBioTooLong": "Keep it under 280 characters",
+  "@errorBioTooLong": {
+    "description": "error.bio.tooLong"
+  },
+  "errorCarMakeRequired": "Enter the make",
+  "@errorCarMakeRequired": {
+    "description": "error.car.make.required"
+  },
+  "errorCarMakeTooLong": "The make is too long",
+  "@errorCarMakeTooLong": {
+    "description": "error.car.make.tooLong"
+  },
+  "errorCarModelRequired": "Enter the model",
+  "@errorCarModelRequired": {
+    "description": "error.car.model.required"
+  },
+  "errorCarModelTooLong": "The model is too long",
+  "@errorCarModelTooLong": {
+    "description": "error.car.model.tooLong"
+  },
+  "errorCarNicknameTooLong": "Keep the nickname under 40 characters",
+  "@errorCarNicknameTooLong": {
+    "description": "error.car.nickname.tooLong"
+  },
+  "errorCarYearInvalid": "Pick the year",
+  "@errorCarYearInvalid": {
+    "description": "error.car.year.invalid"
   },
   "errorChatEmpty": "Write something, add a photo or record a voice note.",
   "@errorChatEmpty": {
@@ -419,6 +541,10 @@
   "@errorEmailTooLong": {
     "description": "error.email.tooLong"
   },
+  "errorGarageFull": "Your garage is full. Remove a car to add another.",
+  "@errorGarageFull": {
+    "description": "error.garage.full"
+  },
   "errorGeneric": "Something went wrong on our side. Please try again.",
   "@errorGeneric": {
     "description": "error.generic"
@@ -515,6 +641,10 @@
   "@errorTagInvalid": {
     "description": "error.tag.invalid"
   },
+  "errorVinInvalid": "A VIN has 17 letters and numbers, without I, O or Q",
+  "@errorVinInvalid": {
+    "description": "error.vin.invalid"
+  },
   "exploreEmpty": "No popular photos here yet. Try another topic.",
   "@exploreEmpty": {
     "description": "explore.empty"
@@ -593,6 +723,102 @@
   "fieldPassword": "Password",
   "@fieldPassword": {
     "description": "field.password"
+  },
+  "garageAdd": "Add your car",
+  "@garageAdd": {
+    "description": "garage.add"
+  },
+  "garageAddPhoto": "Add a photo",
+  "@garageAddPhoto": {
+    "description": "garage.addPhoto"
+  },
+  "garageAddShort": "Add a car",
+  "@garageAddShort": {
+    "description": "garage.addShort"
+  },
+  "garageChangePhoto": "Change photo",
+  "@garageChangePhoto": {
+    "description": "garage.changePhoto"
+  },
+  "garageEmptyText": "Add the car you drive. Your feed will then show posts and questions from owners of the same model.",
+  "@garageEmptyText": {
+    "description": "garage.emptyText"
+  },
+  "garageMake": "Make",
+  "@garageMake": {
+    "description": "garage.make"
+  },
+  "garageModel": "Model",
+  "@garageModel": {
+    "description": "garage.model"
+  },
+  "garageNickname": "Nickname",
+  "@garageNickname": {
+    "description": "garage.nickname"
+  },
+  "garageNicknameHint": "Optional, like \"The silver one\".",
+  "@garageNicknameHint": {
+    "description": "garage.nicknameHint"
+  },
+  "garageNotFound": "This car is not here any more.",
+  "@garageNotFound": {
+    "description": "garage.notFound"
+  },
+  "garagePhotoFailed": "The car is saved, but the photo did not upload. Try again.",
+  "@garagePhotoFailed": {
+    "description": "garage.photoFailed"
+  },
+  "garagePhotoPreview": "Your photo",
+  "@garagePhotoPreview": {
+    "description": "garage.photoPreview"
+  },
+  "garagePickYear": "Pick a year",
+  "@garagePickYear": {
+    "description": "garage.pickYear"
+  },
+  "garageRemove": "Remove from garage",
+  "@garageRemove": {
+    "description": "garage.remove"
+  },
+  "garageRemoveConfirm": "Remove this car from your garage? Its photo is deleted too.",
+  "@garageRemoveConfirm": {
+    "description": "garage.removeConfirm"
+  },
+  "garageRemoveYes": "Yes, remove it",
+  "@garageRemoveYes": {
+    "description": "garage.removeYes"
+  },
+  "garageSave": "Save car",
+  "@garageSave": {
+    "description": "garage.save"
+  },
+  "garageTitle": "My garage",
+  "@garageTitle": {
+    "description": "garage.title"
+  },
+  "garageVin": "VIN (17 characters)",
+  "@garageVin": {
+    "description": "garage.vin"
+  },
+  "garageVinFill": "Fill in",
+  "@garageVinFill": {
+    "description": "garage.vinFill"
+  },
+  "garageVinFound": "Filled in from the VIN. Check it and change anything that is wrong.",
+  "@garageVinFound": {
+    "description": "garage.vinFound"
+  },
+  "garageVinNotFound": "We couldn't read that VIN. Fill in the details yourself.",
+  "@garageVinNotFound": {
+    "description": "garage.vinNotFound"
+  },
+  "garageVinSummary": "Have the VIN? Let us fill this in",
+  "@garageVinSummary": {
+    "description": "garage.vinSummary"
+  },
+  "garageYear": "Year",
+  "@garageYear": {
+    "description": "garage.year"
   },
   "groupAcceptInvite": "Accept invite",
   "@groupAcceptInvite": {
@@ -766,6 +992,10 @@
   "@groupYours": {
     "description": "group.yours"
   },
+  "homeTitle": "Your garage comes first",
+  "@homeTitle": {
+    "description": "home.title"
+  },
   "inboxBuying": "Buying",
   "@inboxBuying": {
     "description": "inbox.buying"
@@ -879,6 +1109,10 @@
   "@marketMessagePlaceholder": {
     "description": "market.messagePlaceholder"
   },
+  "marketMore": "Show more",
+  "@marketMore": {
+    "description": "market.more"
+  },
   "marketNew": "New",
   "@marketNew": {
     "description": "market.new"
@@ -951,21 +1185,77 @@
   "@marketYours": {
     "description": "market.yours"
   },
+  "meAddPhoto": "Add a photo",
+  "@meAddPhoto": {
+    "description": "me.addPhoto"
+  },
+  "meBio": "About you and your car",
+  "@meBio": {
+    "description": "me.bio"
+  },
+  "meBioHint": "Up to 280 characters. Everyone can see this.",
+  "@meBioHint": {
+    "description": "me.bioHint"
+  },
+  "meChangePhoto": "Change photo",
+  "@meChangePhoto": {
+    "description": "me.changePhoto"
+  },
+  "meEditProfile": "Your profile",
+  "@meEditProfile": {
+    "description": "me.editProfile"
+  },
+  "meEditShort": "Edit profile",
+  "@meEditShort": {
+    "description": "me.editShort"
+  },
+  "meFindPeople": "Find people",
+  "@meFindPeople": {
+    "description": "me.findPeople"
+  },
   "meLanguage": "Language",
   "@meLanguage": {
     "description": "me.language"
+  },
+  "meName": "Name",
+  "@meName": {
+    "description": "me.name"
   },
   "meQuick": "Shortcuts",
   "@meQuick": {
     "description": "me.quick"
   },
+  "meRemovePhoto": "Remove",
+  "@meRemovePhoto": {
+    "description": "me.removePhoto"
+  },
   "meSave": "Save",
   "@meSave": {
     "description": "me.save"
   },
+  "meSaved": "Saved",
+  "@meSaved": {
+    "description": "me.saved"
+  },
+  "meSaving": "Saving…",
+  "@meSaving": {
+    "description": "me.saving"
+  },
+  "meSettingUp": "Your profile is still being set up. Try again in a moment.",
+  "@meSettingUp": {
+    "description": "me.settingUp"
+  },
+  "meShareShort": "Share profile",
+  "@meShareShort": {
+    "description": "me.shareShort"
+  },
   "meSignOut": "Sign out",
   "@meSignOut": {
     "description": "me.signOut"
+  },
+  "meTabs": "Profile sections",
+  "@meTabs": {
+    "description": "me.tabs"
   },
   "meTitle": "Me",
   "@meTitle": {
@@ -1232,6 +1522,10 @@
   "@postsWriteComment": {
     "description": "posts.writeComment"
   },
+  "profileFollow": "Follow",
+  "@profileFollow": {
+    "description": "profile.follow"
+  },
   "profileFollowers": "followers",
   "@profileFollowers": {
     "description": "profile.followers"
@@ -1240,13 +1534,45 @@
   "@profileFollowing": {
     "description": "profile.following"
   },
+  "profileFollowingButton": "Following",
+  "@profileFollowingButton": {
+    "description": "profile.followingButton"
+  },
+  "profileFollowingLabel": "following",
+  "@profileFollowingLabel": {
+    "description": "profile.followingLabel"
+  },
+  "profileForSale": "For sale",
+  "@profileForSale": {
+    "description": "profile.forSale"
+  },
+  "profileGarage": "Garage",
+  "@profileGarage": {
+    "description": "profile.garage"
+  },
   "profileMore": "More options",
   "@profileMore": {
     "description": "profile.more"
   },
+  "profileNoCars": "No cars in this garage yet.",
+  "@profileNoCars": {
+    "description": "profile.noCars"
+  },
+  "profileNoListings": "Nothing for sale right now.",
+  "@profileNoListings": {
+    "description": "profile.noListings"
+  },
   "profileNoPosts": "No posts yet.",
   "@profileNoPosts": {
     "description": "profile.noPosts"
+  },
+  "profileNobody": "Nobody yet.",
+  "@profileNobody": {
+    "description": "profile.nobody"
+  },
+  "profileNotFound": "This person is not here.",
+  "@profileNotFound": {
+    "description": "profile.notFound"
   },
   "profilePosts": "Posts",
   "@profilePosts": {
@@ -1324,6 +1650,14 @@
   "@pushTo": {
     "description": "push.to"
   },
+  "qrScan": "Scan to follow on Revo",
+  "@qrScan": {
+    "description": "qr.scan"
+  },
+  "qrTitle": "Share profile",
+  "@qrTitle": {
+    "description": "qr.title"
+  },
   "reportFailed": "The report didn't send. Try again.",
   "@reportFailed": {
     "description": "report.failed"
@@ -1380,6 +1714,10 @@
   "@reportTitleGroup": {
     "description": "report.title.group"
   },
+  "reportTitlePerson": "Report this person",
+  "@reportTitlePerson": {
+    "description": "report.title.person"
+  },
   "reportTitlePost": "Report this post",
   "@reportTitlePost": {
     "description": "report.title.post"
@@ -1424,6 +1762,10 @@
   "@searchOpen": {
     "description": "search.open"
   },
+  "settingsTitle": "Settings and activity",
+  "@settingsTitle": {
+    "description": "settings.title"
+  },
   "shareAListing": "Shared a listing",
   "@shareAListing": {
     "description": "share.aListing"
@@ -1431,6 +1773,10 @@
   "shareAPost": "Shared a post",
   "@shareAPost": {
     "description": "share.aPost"
+  },
+  "shareCopied": "Link copied",
+  "@shareCopied": {
+    "description": "share.copied"
   },
   "shareCopy": "Copy link",
   "@shareCopy": {
