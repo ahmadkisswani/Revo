@@ -309,7 +309,7 @@ jobs:
           for i in $(seq 1 50); do
             # Ask only for unfinished runs (not the newest 50 of all), so none is missed.
             left=0
-            for state in queued in_progress waiting pending requested; do
+            for state in queued in_progress waiting pending requested action_required; do
               n=$(gh api "repos/$GH_REPO/actions/workflows/mobile.yml/runs?branch=$HEAD_REF&status=$state&per_page=100" \
                 --jq "[.workflow_runs[] | select(.id != $GITHUB_RUN_ID)] | length")
               left=$((left + n))

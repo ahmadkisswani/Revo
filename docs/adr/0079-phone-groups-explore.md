@@ -23,5 +23,12 @@ hashtag pages, Saved and the actions on every post card.
 
 ## Not yet (listed in the PR as "missing vs web")
 
-Create / edit group and the group photo; sending a post to people and groups from Share;
-typed search; links on hashtags inside post text; time-on-screen for For you.
+- Create group and Edit group forms, the group photo, and the moderator's Edit action on the group page.
+- Share sheet: sending a post to people and into groups, WhatsApp, phone share menu (now: Copy link only).
+- Typed search and the Search page tabs (Posts / People / Listings).
+- Links on hashtags inside post text.
+- For you: time-on-screen (`/foryou/views`) and "Reset interests".
+- Home: the "Questions" shortcut, the "What's new with your car?" prompt and the shared-links ask card; Saved empty-state buttons.
+- Settings: the "Shared links" panel.
+- The post's own page: save button and menu.
+- Tapping a person does not open their profile yet.
