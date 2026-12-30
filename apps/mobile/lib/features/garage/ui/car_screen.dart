@@ -132,20 +132,16 @@ class _CarScreenState extends State<CarScreen> {
                         children: [
                           Text(l.garageRemoveConfirm),
                           const SizedBox(height: RevoSpace.s3),
-                          Row(
-                            children: [
-                              FilledButton(
-                                key: const Key('car.removeYes'),
-                                style: FilledButton.styleFrom(backgroundColor: c.danger, foregroundColor: c.onDanger),
-                                onPressed: _removing ? null : _remove,
-                                child: Text(l.garageRemoveYes),
-                              ),
-                              const SizedBox(width: RevoSpace.s3),
-                              OutlinedButton(
-                                onPressed: () => setState(() => _confirming = false),
-                                child: Text(l.appCancel),
-                              ),
-                            ],
+                          FilledButton(
+                            key: const Key('car.removeYes'),
+                            style: FilledButton.styleFrom(backgroundColor: c.danger, foregroundColor: c.onDanger),
+                            onPressed: _removing ? null : _remove,
+                            child: Text(l.garageRemoveYes),
+                          ),
+                          const SizedBox(height: RevoSpace.s2),
+                          OutlinedButton(
+                            onPressed: () => setState(() => _confirming = false),
+                            child: Text(l.appCancel),
                           ),
                         ],
                       ),

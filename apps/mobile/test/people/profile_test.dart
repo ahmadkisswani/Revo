@@ -21,6 +21,9 @@ void phone(WidgetTester tester) {
   addTearDown(tester.view.reset);
 }
 
+/// The text on the open profile (earlier pages stay in the tree under it).
+Finder onProfile(String text) => find.descendant(of: find.byType(ProfileScreen), matching: find.text(text));
+
 String buttonText(WidgetTester tester, String key) {
   final button = tester.widget<ButtonStyleButton>(find.byKey(Key(key)));
   return (button.child! as Text).data!;
@@ -221,7 +224,7 @@ void main() {
       expect(find.text('@rania'), findsOneWidget);
       await tester.tap(find.byKey(const Key('person.u-dana')));
       await settle(tester);
-      expect(find.text('@dana'), findsOneWidget);
+      expect(onProfile('@dana'), findsOneWidget);
     });
 
     testWidgets('from a profile\'s followers count', (tester) async {
@@ -256,7 +259,7 @@ void main() {
       expect(find.byType(FollowsScreen), findsOneWidget);
       await tester.tap(find.byKey(const Key('person.u-laith')));
       await settle(tester);
-      expect(find.text('@laith'), findsOneWidget);
+      expect(onProfile('@laith'), findsOneWidget);
     });
   });
 

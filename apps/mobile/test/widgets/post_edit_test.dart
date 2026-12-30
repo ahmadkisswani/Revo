@@ -52,7 +52,8 @@ void main() {
     await tester.tap(find.byKey(const Key('edit.save')));
     await settle(tester);
     expect(api.count('PATCH /posts/p9'), 1);
-    expect(find.text('New tyres and brakes.'), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const Key('post.p9')), matching: find.text('New tyres and brakes.')),
+        findsOneWidget);
   });
 
   testWidgets('editing a post deleted meanwhile says it is not here any more', (tester) async {
