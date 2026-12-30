@@ -82,6 +82,9 @@ class Harness {
   /// Connect attempts that fail (no network) while true.
   bool offline = false;
 
+  /// Connect attempts that get HTTP 401 (the token was refused) while true.
+  bool unauthorized = false;
+
   /// Reconnect timers still waiting (the ping timers are not counted).
   List<FakeTimer> get waiting => timers.where((t) => t.isActive && t.delay != const Duration(seconds: 25)).toList();
 
@@ -102,6 +105,10 @@ class Harness {
       connector: (url, headers) async {
         expect(url.toString(), 'wss://revo.test/api/v1/live');
         if (harness.offline) throw Exception('offline');
+        if (harness.unauthorized) {
+          harness.unauthorized = false;
+          throw const LiveUnauthorized();
+        }
         final socket = FakeSocket(headers);
         harness.sockets.add(socket);
         return socket;
@@ -269,6 +276,81 @@ void main() {
     final ping = h.timers.firstWhere((t) => t.delay == const Duration(seconds: 25));
     ping.fire();
     expect(h.sockets.single.sent, ['ping']);
+    await h.live.stop();
+  });
+
+  test('HTTP 401 when the socket opens: one refresh, then straight back with the new token', () async {
+    final h = await Harness.make({
+      'POST /auth/token/refresh': (_, __) => FakeResponse(200, tokensJson('a2', 'r2-long-enough-refresh-token')),
+    });
+    h.unauthorized = true;
+    h.live.start();
+    await flush();
+
+    expect(h.api.count('POST /auth/token/refresh'), 1);
+    expect(h.sockets, hasLength(1));
+    expect(h.sockets.single.headers['Authorization'], 'Bearer a2');
+    expect(h.waiting, isEmpty);
+    await h.live.stop();
+  });
+
+  test('HTTP 401 when the socket opens and the refresh is refused: signed out, no 30 s retries', () async {
+    final h = await Harness.make({
+      'POST /auth/token/refresh': (_, __) => FakeResponse(401, problem(401, 'unauthenticated')),
+    });
+    var signedOut = 0;
+    h.client.signedOut.listen((_) => signedOut++);
+    h.unauthorized = true;
+    h.live.start();
+    await flush();
+
+    expect(signedOut, 1);
+    expect(h.live.running, isFalse);
+    expect(h.sockets, isEmpty);
+    expect(h.waiting, isEmpty);
+  });
+
+  test('pause (background) closes the socket and stops the ping and reconnects; resume reopens and reloads',
+      () async {
+    final h = await Harness.make({});
+    final signals = <LiveSignal>[];
+    h.live.signals.listen(signals.add);
+    h.live.start();
+    await flush();
+
+    await h.live.pause();
+    await flush();
+    expect(h.sockets.single.closeCode, 1000);
+    expect(h.live.isOpen.value, isFalse);
+    expect(h.timers.where((t) => t.isActive), isEmpty, reason: 'no ping or reconnect timer in the background');
+    expect(h.live.running, isTrue, reason: 'still signed in');
+
+    // A drop while in the background does not start a reconnect either.
+    h.live.wake();
+    await flush();
+    expect(h.sockets, hasLength(1));
+
+    h.live.resume();
+    await flush();
+    expect(h.sockets, hasLength(2));
+    expect(h.live.isOpen.value, isTrue);
+    expect(signals.map((s) => s.type), ['resync']);
+    await h.live.stop();
+  });
+
+  test('pause while a reconnect waits: the timer is cancelled', () async {
+    final h = await Harness.make({});
+    h.live.start();
+    await flush();
+    h.sockets.single.drop(1006);
+    await flush();
+    expect(h.waiting, hasLength(1));
+
+    await h.live.pause();
+    expect(h.waiting, isEmpty);
+    h.live.resume();
+    await flush();
+    expect(h.sockets, hasLength(2));
     await h.live.stop();
   });
 }

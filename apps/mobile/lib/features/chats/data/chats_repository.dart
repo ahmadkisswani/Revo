@@ -5,8 +5,11 @@ import 'package:dio/dio.dart';
 import '../../../api/api_client.dart';
 import 'chat_models.dart';
 
-/// The same limits as packages/contracts (MAX_CHAT_PHOTOS, MAX_PHOTO_BYTES). The server checks
-/// them again and its answer is what counts; the app only avoids sending what will be refused.
+/// Copies of the server's limits, only so the app does not send what will be refused. The source
+/// is packages/contracts/src/index.ts (MAX_CHAT_PHOTOS, MAX_PHOTO_BYTES), used by
+/// apps/api/src/modules/chats/routes.ts and lib/photos.ts. The API does not send them, so
+/// test/chats/photo_limits_test.dart fails when they drift. The server's `photo.tooBig` and
+/// `chat.tooManyPhotos` errors are still what counts and are shown as they come.
 const maxChatPhotos = 4;
 const maxPhotoBytes = 5 * 1024 * 1024;
 

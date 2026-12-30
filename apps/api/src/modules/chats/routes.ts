@@ -11,7 +11,7 @@ import {
   shareInput,
 } from "@revo/contracts";
 import { Hono } from "hono";
-import type { AppEnv, Env } from "../../env";
+import type { AppEnv } from "../../env";
 import { newId } from "../../lib/crypto";
 import { ApiError } from "../../lib/errors";
 import { screen, screenPhotos, screenVoice } from "../../lib/moderation";
@@ -31,6 +31,7 @@ import {
   thread,
   unreadChats,
   unsendMessage,
+  cleanChatPhoto,
 } from "./service";
 import { share, shareTargets } from "../share/service";
 import { relayOutbox } from "../../lib/outbox";
@@ -48,19 +49,6 @@ export function detectVoiceType(bytes: ArrayBuffer): string | null {
   if (text(4, 8) === "ftyp") return "audio/mp4";
   if (text(0, 3) === "ID3" || (b[0] === 0xff && (b[1]! & 0xe0) === 0xe0)) return "audio/mpeg";
   return null;
-}
-
-/** Photos are made again as WebP before saving: no GPS or other hidden data is kept. */
-async function cleanPhoto(
-  env: Env,
-  bytes: ArrayBuffer,
-  type: string,
-): Promise<{ bytes: ArrayBuffer; type: string }> {
-  if (!env.IMAGES) return { bytes, type };
-  const result = await env.IMAGES.input(new Blob([bytes]).stream())
-    .transform({ width: 1600, fit: "scale-down" })
-    .output({ format: "image/webp", quality: 82 });
-  return { bytes: await result.response().arrayBuffer(), type: "image/webp" };
 }
 
 /** /api/v1/chats — private messages with text, photos and voice notes (ADR 0029). */
@@ -181,7 +169,7 @@ export const chatRoutes = new Hono<AppEnv>()
     }
     for (const photo of photos) {
       const id = newId();
-      const clean = await cleanPhoto(c.env, photo.bytes, photo.type);
+      const clean = await cleanChatPhoto(c.env, photo.bytes, photo.type);
       await c.env.PHOTOS_R2.put(mediaKey(chatId, id), clean.bytes, {
         httpMetadata: { contentType: clean.type },
       });

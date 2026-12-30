@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cupertino_ui/cupertino_ui.dart' show GlobalCupertinoLocalizations;
 import 'package:flutter_localizations/flutter_localizations.dart' show GlobalWidgetsLocalizations;
 import 'package:material_ui/material_ui.dart';
@@ -32,8 +34,13 @@ class _RevoAppState extends State<RevoApp> {
   void initState() {
     super.initState();
     widget.services.session.addListener(_sessionChanged);
-    // Back in front: the live connection reconnects now instead of waiting.
-    _lifecycle = AppLifecycleListener(onResume: widget.services.live.wake);
+    // In the background the live connection closes (no ping or reconnect timers: battery and
+    // radio). Back in front it opens again at once and the screens reload what they show.
+    final live = widget.services.live;
+    _lifecycle = AppLifecycleListener(
+      onHide: () => unawaited(live.pause()),
+      onResume: live.resume,
+    );
   }
 
   @override
