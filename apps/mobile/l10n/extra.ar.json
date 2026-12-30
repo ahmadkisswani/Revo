@@ -18,5 +18,9 @@
   "mobile.editPost": "تعديل المنشور",
   "mobile.uploading": "جارٍ الإرسال… {n}%",
   "mobile.postFailed": "لم يُنشر بعد. منشورك ما زال هنا: حاول مرة أخرى.",
-  "mobile.draftSaved": "المسودة محفوظة على هذا الهاتف"
+  "mobile.draftSaved": "المسودة محفوظة على هذا الهاتف",
+  "mobile.linkCopied": "تم نسخ الرابط",
+  "mobile.textCopied": "تم نسخ النص",
+  "mobile.deleted": "تم حذف المنشور",
+  "mobile.yes": "نعم"
 }

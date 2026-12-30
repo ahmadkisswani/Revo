@@ -12,12 +12,18 @@ import 'package:revo/features/auth/ui/sign_up_screen.dart';
 import 'package:revo/features/chats/ui/thread_screen.dart';
 import 'package:revo/features/compose/ui/compose_screen.dart';
 import 'package:revo/features/compose/ui/edit_post_screen.dart';
+import 'package:revo/features/explore/ui/explore_screen.dart';
+import 'package:revo/features/explore/ui/tag_screen.dart';
+import 'package:revo/features/groups/ui/group_page_screen.dart';
+import 'package:revo/features/groups/ui/groups_screen.dart';
 import 'package:revo/features/market/ui/listing_screen.dart';
 import 'package:revo/features/post/ui/post_screen.dart';
+import 'package:revo/features/saved/ui/saved_screen.dart';
 import 'package:revo/features/shell/ui/tab_shell.dart';
 
 import '../support/chat_fixtures.dart';
 import '../support/fake_api.dart';
+import '../support/groups_fixtures.dart';
 import '../support/test_app.dart';
 
 /// Screenshots of every screen in English and Arabic, dark and light, on a 390x844 phone.
@@ -44,6 +50,12 @@ void main() {
           post: Post.fromJson(_post('p9', 'Ahmad Kisswani', 'New tyres on the GR86.', car: '2022 Toyota GR86')),
         ),
     'post-mine': () => const PostScreen(postId: 'p9'),
+    'groups': () => const GroupsScreen(),
+    'group': () => const GroupPageScreen(groupId: 'g1'),
+    'group-private': () => const GroupPageScreen(groupId: 'g3'),
+    'explore': () => const ExploreScreen(),
+    'tag': () => const TagScreen(tag: 'sundayrun'),
+    'saved': () => const SavedScreen(),
   };
 
   for (final language in ['en', 'ar']) {
@@ -129,6 +141,9 @@ FakeApi fixtureApi() {
   };
   return FakeApi({
     ...chatRoutes(),
+    ...groupRoutes(),
+    ...exploreRoutes(),
+    ...savedRoutes(),
     'GET /posts/feed': (_, __) => FakeResponse(200, feed),
     'GET /posts/p1': (_, __) => FakeResponse(200, (feed['items']! as List).first),
     'GET /posts/p1/comments': (_, __) => FakeResponse(200, {

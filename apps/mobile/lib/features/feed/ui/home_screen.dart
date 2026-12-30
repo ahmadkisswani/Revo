@@ -4,6 +4,9 @@ import 'package:flutter/services.dart';
 import '../../../app_scope.dart';
 import '../../../api/models.dart';
 import '../../compose/ui/compose_screen.dart';
+import '../../explore/ui/explore_screen.dart';
+import '../../explore/ui/people_suggestions.dart';
+import '../../groups/ui/groups_screen.dart';
 import '../../../shared/widgets.dart';
 import '../../../theme/app_theme.dart';
 import '../../../theme/tokens.g.dart';
@@ -63,7 +66,17 @@ class _HomeScreenState extends State<HomeScreen> {
     final l = context.l;
     final following = _scope == 'following';
     return Scaffold(
-      appBar: AppBar(title: const RevoWordmark()),
+      appBar: AppBar(
+        title: const RevoWordmark(),
+        actions: [
+          IconButton(
+            key: const Key('home.search'),
+            tooltip: l.searchOpen,
+            onPressed: () => Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => const ExploreScreen())),
+            icon: const Icon(Icons.search),
+          ),
+        ],
+      ),
       // The website's "Post" button.
       floatingActionButton: FloatingActionButton.extended(
         key: const Key('home.newPost'),
@@ -74,7 +87,29 @@ class _HomeScreenState extends State<HomeScreen> {
       body: PostList(
         key: ValueKey(_scope),
         controller: _controller!,
+        // People to follow, after the 4th post (or at the end of a short feed), on For you.
+        between: following
+            ? null
+            : (index, count) => index == 3 || (index == count - 1 && index < 3) ? const PeopleSuggestions() : null,
         header: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: RevoSpace.s3),
+            child: Semantics(
+              label: l.meQuick,
+              container: true,
+              child: Row(
+                children: [
+                  ActionChip(
+                    key: const Key('home.groups'),
+                    avatar: const Icon(Icons.groups_outlined),
+                    label: Text(l.groupTitle),
+                    onPressed: () =>
+                        Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => const GroupsScreen())),
+                  ),
+                ],
+              ),
+            ),
+          ),
           Padding(
             padding: const EdgeInsets.only(bottom: RevoSpace.s4),
             child: Row(

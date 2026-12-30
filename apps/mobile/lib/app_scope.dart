@@ -11,11 +11,14 @@ import 'features/chats/data/inbox_controller.dart';
 import 'features/chats/data/photo_picker.dart';
 import 'features/compose/data/compose_repository.dart';
 import 'features/compose/data/draft_store.dart';
+import 'features/explore/data/explore_repository.dart';
 import 'features/feed/data/feed_repository.dart';
+import 'features/groups/data/groups_repository.dart';
 import 'features/market/data/market_controller.dart';
 import 'features/market/data/market_repository.dart';
 import 'features/post/data/post_repository.dart';
 import 'features/profile/data/profile_repository.dart';
+import 'features/saved/data/saved_repository.dart';
 import 'features/settings/data/settings_controller.dart';
 
 /// Everything screens need, made once in main() (or by a test with a fake API).
@@ -38,6 +41,9 @@ class AppServices {
         market = MarketRepository(client),
         chats = ChatsRepository(client),
         profile = ProfileRepository(client),
+        groups = GroupsRepository(client),
+        explore = ExploreRepository(client),
+        savedItems = SavedRepository(client),
         live = LiveConnection(client: client, connector: liveConnector, schedule: liveSchedule) {
     session = SessionController(client, auth);
     saved = SavedListings(market);
@@ -67,6 +73,11 @@ class AppServices {
   final ProfileRepository profile;
   final MarketRepository market;
   final ChatsRepository chats;
+  final GroupsRepository groups;
+  final ExploreRepository explore;
+
+  /// Saved posts and listings (the Saved page).
+  final SavedRepository savedItems;
 
   /// The live connection (GET /api/v1/live) while signed in.
   final LiveConnection live;

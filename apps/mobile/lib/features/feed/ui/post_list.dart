@@ -10,15 +10,28 @@ import 'post_card.dart';
 
 /// Pull-to-refresh list of posts with a header and an empty state.
 class PostList extends StatelessWidget {
-  const PostList({super.key, required this.controller, required this.header, required this.empty});
+  const PostList({super.key, required this.controller, required this.header, required this.empty, this.between});
 
   final PostListController controller;
   final List<Widget> header;
   final Widget empty;
 
+  /// Something shown after a post (Home: people to follow after the 4th post).
+  final Widget? Function(int index, int count)? between;
+
   Future<void> _like(BuildContext context, Post post) async {
     try {
       await controller.toggleLike(post);
+    } on Object catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errorText(context.l, error))));
+      }
+    }
+  }
+
+  Future<void> _save(BuildContext context, Post post) async {
+    try {
+      await controller.toggleSave(post);
     } on Object catch (error) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errorText(context.l, error))));
@@ -65,15 +78,20 @@ class PostList extends StatelessWidget {
               index -= header.length;
               if (index < items.length) {
                 final post = items[index];
-                return Padding(
+                final extra = between?.call(index, items.length);
+                final card = Padding(
                   padding: const EdgeInsets.only(bottom: RevoSpace.s4),
                   child: PostCard(
                     post: post,
                     liking: controller.liking.contains(post.id),
                     onLike: () => _like(context, post),
                     onOpen: () => _open(context, post),
+                    onSave: () => _save(context, post),
+                    saving: controller.saving.contains(post.id),
+                    onDelete: () => controller.delete(post),
                   ),
                 );
+                return extra == null ? card : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [card, extra]);
               }
               index -= items.length;
               if (index < tail.length) return tail[index];

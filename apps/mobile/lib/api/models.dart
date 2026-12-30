@@ -115,6 +115,11 @@ class Post {
     this.mine = false,
     this.canEdit = false,
     this.canDelete = false,
+    this.savedByMe = false,
+    this.groupId,
+    this.question = false,
+    this.answered = false,
+    this.topic,
   });
 
   factory Post.fromJson(Json json) => Post(
@@ -134,6 +139,11 @@ class Post {
         mine: _bool(json['mine']),
         canEdit: _bool(json['canEdit']),
         canDelete: _bool(json['canDelete']),
+        savedByMe: _bool(json['savedByMe']),
+        groupId: _stringOrNull(json['groupId']),
+        question: _bool(json['question']),
+        answered: _stringOrNull(json['answerId']) != null,
+        topic: _stringOrNull(json['topic']),
       );
 
   final String id;
@@ -157,7 +167,18 @@ class Post {
   final bool canEdit;
   final bool canDelete;
 
-  Post _copy({int? likeCount, int? commentCount, bool? likedByMe}) => Post(
+  /// Bookmarked by me (private to me).
+  final bool savedByMe;
+
+  /// The group it was posted in, or null.
+  final String? groupId;
+
+  /// Asked the community (ADR 0033); [answered] once the asker chose a best answer.
+  final bool question;
+  final bool answered;
+  final String? topic;
+
+  Post _copy({int? likeCount, int? commentCount, bool? likedByMe, bool? savedByMe}) => Post(
         id: id,
         kind: kind,
         author: author,
@@ -172,7 +193,14 @@ class Post {
         mine: mine,
         canEdit: canEdit,
         canDelete: canDelete,
+        savedByMe: savedByMe ?? this.savedByMe,
+        groupId: groupId,
+        question: question,
+        answered: answered,
+        topic: topic,
       );
+
+  Post withSaved(bool saved) => _copy(savedByMe: saved);
 
   Post withLike(LikeState like) => _copy(likeCount: like.likeCount, likedByMe: like.likedByMe);
 

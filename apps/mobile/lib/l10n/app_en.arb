@@ -8,6 +8,14 @@
   "@appCancel": {
     "description": "app.cancel"
   },
+  "appClose": "Close",
+  "@appClose": {
+    "description": "app.close"
+  },
+  "appDone": "Done",
+  "@appDone": {
+    "description": "app.done"
+  },
   "appLoading": "Loading",
   "@appLoading": {
     "description": "app.loading"
@@ -15,6 +23,10 @@
   "appRetry": "Try again",
   "@appRetry": {
     "description": "app.retry"
+  },
+  "askAnswered": "Answered",
+  "@askAnswered": {
+    "description": "ask.answered"
   },
   "askKind": "What are you posting?",
   "@askKind": {
@@ -43,6 +55,10 @@
   "askQuestion": "Question",
   "@askQuestion": {
     "description": "ask.question"
+  },
+  "askShortcut": "Questions",
+  "@askShortcut": {
+    "description": "ask.shortcut"
   },
   "chatAccept": "Accept",
   "@chatAccept": {
@@ -117,6 +133,67 @@
   "chatYesterday": "Yesterday",
   "@chatYesterday": {
     "description": "chat.yesterday"
+  },
+  "countMembersFew": "{n} members",
+  "@countMembersFew": {
+    "description": "count.members.few",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "countMembersMany": "{n} members",
+  "@countMembersMany": {
+    "description": "count.members.many",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "countMembersOne": "{n} member",
+  "@countMembersOne": {
+    "description": "count.members.one",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "countMembersOther": "{n} members",
+  "@countMembersOther": {
+    "description": "count.members.other",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "countMembersTwo": "{n} members",
+  "@countMembersTwo": {
+    "description": "count.members.two",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "countMembersZero": "no members",
+  "@countMembersZero": {
+    "description": "count.members.zero"
+  },
+  "emptyBrowseMarket": "Browse the Market",
+  "@emptyBrowseMarket": {
+    "description": "empty.browseMarket"
+  },
+  "emptyFindPosts": "Find posts",
+  "@emptyFindPosts": {
+    "description": "empty.findPosts"
+  },
+  "emptySavedTitle": "Nothing saved yet",
+  "@emptySavedTitle": {
+    "description": "empty.savedTitle"
   },
   "errorChatEmpty": "Write something, add a photo or record a voice note.",
   "@errorChatEmpty": {
@@ -347,6 +424,65 @@
   "@errorSuspended": {
     "description": "error.suspended"
   },
+  "errorTagInvalid": "That isn't a hashtag. Use letters, like #E46.",
+  "@errorTagInvalid": {
+    "description": "error.tag.invalid"
+  },
+  "exploreEmpty": "No popular photos here yet. Try another topic.",
+  "@exploreEmpty": {
+    "description": "explore.empty"
+  },
+  "exploreMorePhotos": "More photos",
+  "@exploreMorePhotos": {
+    "description": "explore.morePhotos"
+  },
+  "exploreOpenFew": "Open post, {n} likes",
+  "@exploreOpenFew": {
+    "description": "explore.open.few",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "exploreOpenMany": "Open post, {n} likes",
+  "@exploreOpenMany": {
+    "description": "explore.open.many",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "exploreOpenOne": "Open post, 1 like",
+  "@exploreOpenOne": {
+    "description": "explore.open.one"
+  },
+  "exploreOpenOther": "Open post, {n} likes",
+  "@exploreOpenOther": {
+    "description": "explore.open.other",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "exploreOpenTwo": "Open post, 2 likes",
+  "@exploreOpenTwo": {
+    "description": "explore.open.two"
+  },
+  "exploreOpenZero": "Open post",
+  "@exploreOpenZero": {
+    "description": "explore.open.zero"
+  },
+  "exploreTitle": "Explore",
+  "@exploreTitle": {
+    "description": "explore.title"
+  },
+  "exploreTopics": "Topics",
+  "@exploreTopics": {
+    "description": "explore.topics"
+  },
   "feedFollowing": "Following",
   "@feedFollowing": {
     "description": "feed.following"
@@ -370,6 +506,178 @@
   "fieldPassword": "Password",
   "@fieldPassword": {
     "description": "field.password"
+  },
+  "groupAcceptInvite": "Accept invite",
+  "@groupAcceptInvite": {
+    "description": "group.acceptInvite"
+  },
+  "groupApprove": "Approve",
+  "@groupApprove": {
+    "description": "group.approve"
+  },
+  "groupAsk": "Ask to join",
+  "@groupAsk": {
+    "description": "group.ask"
+  },
+  "groupBan": "Ban from group",
+  "@groupBan": {
+    "description": "group.ban"
+  },
+  "groupBanned": "Banned",
+  "@groupBanned": {
+    "description": "group.banned"
+  },
+  "groupCancelRequest": "Cancel request",
+  "@groupCancelRequest": {
+    "description": "group.cancelRequest"
+  },
+  "groupCreate": "Create group",
+  "@groupCreate": {
+    "description": "group.create"
+  },
+  "groupEdit": "Edit group",
+  "@groupEdit": {
+    "description": "group.edit"
+  },
+  "groupInvited": "You're invited",
+  "@groupInvited": {
+    "description": "group.invited"
+  },
+  "groupJoin": "Join",
+  "@groupJoin": {
+    "description": "group.join"
+  },
+  "groupLeave": "Leave",
+  "@groupLeave": {
+    "description": "group.leave"
+  },
+  "groupMakeMember": "Make member",
+  "@groupMakeMember": {
+    "description": "group.makeMember"
+  },
+  "groupMakeModerator": "Make moderator",
+  "@groupMakeModerator": {
+    "description": "group.makeModerator"
+  },
+  "groupMakeOwner": "Hand the group over",
+  "@groupMakeOwner": {
+    "description": "group.makeOwner"
+  },
+  "groupManage": "Manage",
+  "@groupManage": {
+    "description": "group.manage"
+  },
+  "groupModerator": "Moderator",
+  "@groupModerator": {
+    "description": "group.moderator"
+  },
+  "groupMute": "Mute for 24 hours",
+  "@groupMute": {
+    "description": "group.mute"
+  },
+  "groupNoAbout": "No description yet.",
+  "@groupNoAbout": {
+    "description": "group.noAbout"
+  },
+  "groupNoPosts": "No posts yet. Write the first one.",
+  "@groupNoPosts": {
+    "description": "group.noPosts"
+  },
+  "groupNone": "No groups yet. Create the first one.",
+  "@groupNone": {
+    "description": "group.none"
+  },
+  "groupNotFound": "This group doesn't exist or was deleted.",
+  "@groupNotFound": {
+    "description": "group.notFound"
+  },
+  "groupOwner": "Owner",
+  "@groupOwner": {
+    "description": "group.owner"
+  },
+  "groupPrivate": "Private",
+  "@groupPrivate": {
+    "description": "group.private"
+  },
+  "groupPrivateLocked": "This group is private. Join to see its posts and members.",
+  "@groupPrivateLocked": {
+    "description": "group.privateLocked"
+  },
+  "groupPublic": "Public",
+  "@groupPublic": {
+    "description": "group.public"
+  },
+  "groupReject": "Reject",
+  "@groupReject": {
+    "description": "group.reject"
+  },
+  "groupRemove": "Remove from group",
+  "@groupRemove": {
+    "description": "group.remove"
+  },
+  "groupRequested": "Request sent",
+  "@groupRequested": {
+    "description": "group.requested"
+  },
+  "groupRequests": "Join requests",
+  "@groupRequests": {
+    "description": "group.requests"
+  },
+  "groupResults": "Groups found",
+  "@groupResults": {
+    "description": "group.results"
+  },
+  "groupRules": "Group rules",
+  "@groupRules": {
+    "description": "group.rules"
+  },
+  "groupSearch": "Search groups by name or car",
+  "@groupSearch": {
+    "description": "group.search"
+  },
+  "groupSuggested": "Suggested for you",
+  "@groupSuggested": {
+    "description": "group.suggested"
+  },
+  "groupSure": "Are you sure?",
+  "@groupSure": {
+    "description": "group.sure"
+  },
+  "groupTabAbout": "About",
+  "@groupTabAbout": {
+    "description": "group.tab.about"
+  },
+  "groupTabMembers": "Members",
+  "@groupTabMembers": {
+    "description": "group.tab.members"
+  },
+  "groupTabPosts": "Posts",
+  "@groupTabPosts": {
+    "description": "group.tab.posts"
+  },
+  "groupTitle": "Groups",
+  "@groupTitle": {
+    "description": "group.title"
+  },
+  "groupUnban": "Unban",
+  "@groupUnban": {
+    "description": "group.unban"
+  },
+  "groupUnmute": "Unmute",
+  "@groupUnmute": {
+    "description": "group.unmute"
+  },
+  "groupWrite": "Post",
+  "@groupWrite": {
+    "description": "group.write"
+  },
+  "groupYouMuted": "A moderator muted you for now. You can read but not post.",
+  "@groupYouMuted": {
+    "description": "group.youMuted"
+  },
+  "groupYours": "Your groups",
+  "@groupYours": {
+    "description": "group.yours"
   },
   "inboxBuying": "Buying",
   "@inboxBuying": {
@@ -556,6 +864,10 @@
   "@meLanguage": {
     "description": "me.language"
   },
+  "meQuick": "Shortcuts",
+  "@meQuick": {
+    "description": "me.quick"
+  },
   "meSave": "Save",
   "@meSave": {
     "description": "me.save"
@@ -580,6 +892,10 @@
         "type": "String"
       }
     }
+  },
+  "mobileDeleted": "Post deleted",
+  "@mobileDeleted": {
+    "description": "mobile.deleted"
   },
   "mobileDraftSaved": "Draft saved on this phone",
   "@mobileDraftSaved": {
@@ -609,6 +925,10 @@
   "mobileLangEn": "English",
   "@mobileLangEn": {
     "description": "mobile.langEn"
+  },
+  "mobileLinkCopied": "Link copied",
+  "@mobileLinkCopied": {
+    "description": "mobile.linkCopied"
   },
   "mobileMinutes": "{n} min",
   "@mobileMinutes": {
@@ -659,6 +979,10 @@
   "@mobileSoon": {
     "description": "mobile.soon"
   },
+  "mobileTextCopied": "Text copied",
+  "@mobileTextCopied": {
+    "description": "mobile.textCopied"
+  },
   "mobileToday": "Today",
   "@mobileToday": {
     "description": "mobile.today"
@@ -680,6 +1004,10 @@
         "type": "String"
       }
     }
+  },
+  "mobileYes": "Yes",
+  "@mobileYes": {
+    "description": "mobile.yes"
   },
   "newListingPhotos": "Photos",
   "@newListingPhotos": {
@@ -717,6 +1045,18 @@
   "@partWheels": {
     "description": "part.wheels"
   },
+  "peekActions": "Actions",
+  "@peekActions": {
+    "description": "peek.actions"
+  },
+  "peekCopyText": "Copy text",
+  "@peekCopyText": {
+    "description": "peek.copyText"
+  },
+  "peekTapToDelete": "Tap again to delete",
+  "@peekTapToDelete": {
+    "description": "peek.tapToDelete"
+  },
   "postsAboutCar": "About which car?",
   "@postsAboutCar": {
     "description": "posts.aboutCar"
@@ -736,6 +1076,10 @@
   "postsDeleteSure": "Delete this post? This can't be undone.",
   "@postsDeleteSure": {
     "description": "posts.deleteSure"
+  },
+  "postsDeleteYes": "Yes, delete it",
+  "@postsDeleteYes": {
+    "description": "posts.deleteYes"
   },
   "postsEdited": "edited",
   "@postsEdited": {
@@ -817,13 +1161,105 @@
   "@profilePosts": {
     "description": "profile.posts"
   },
+  "reportFailed": "The report didn't send. Try again.",
+  "@reportFailed": {
+    "description": "report.failed"
+  },
+  "reportNote": "Anything to add? (optional)",
+  "@reportNote": {
+    "description": "report.note"
+  },
+  "reportReasonHarassment": "Bullying or threats",
+  "@reportReasonHarassment": {
+    "description": "report.reason.harassment"
+  },
+  "reportReasonHate": "Hate or racism",
+  "@reportReasonHate": {
+    "description": "report.reason.hate"
+  },
+  "reportReasonOther": "Something else",
+  "@reportReasonOther": {
+    "description": "report.reason.other"
+  },
+  "reportReasonScam": "Scam or stolen car",
+  "@reportReasonScam": {
+    "description": "report.reason.scam"
+  },
+  "reportReasonSexual": "Sexual content",
+  "@reportReasonSexual": {
+    "description": "report.reason.sexual"
+  },
+  "reportReasonSpam": "Spam or fake",
+  "@reportReasonSpam": {
+    "description": "report.reason.spam"
+  },
+  "reportReasonViolence": "Violence",
+  "@reportReasonViolence": {
+    "description": "report.reason.violence"
+  },
+  "reportReport": "Report",
+  "@reportReport": {
+    "description": "report.report"
+  },
+  "reportSend": "Send report",
+  "@reportSend": {
+    "description": "report.send"
+  },
+  "reportThanks": "Thanks for telling us",
+  "@reportThanks": {
+    "description": "report.thanks"
+  },
+  "reportThanksText": "Our AI checks it soon. The person won't know who reported them.",
+  "@reportThanksText": {
+    "description": "report.thanksText"
+  },
+  "reportTitleGroup": "Report this group",
+  "@reportTitleGroup": {
+    "description": "report.title.group"
+  },
+  "reportTitlePost": "Report this post",
+  "@reportTitlePost": {
+    "description": "report.title.post"
+  },
+  "reportWhy": "What's wrong?",
+  "@reportWhy": {
+    "description": "report.why"
+  },
+  "savedMarket": "Market",
+  "@savedMarket": {
+    "description": "saved.market"
+  },
+  "savedNoneMarket": "Save a listing to find it again here.",
+  "@savedNoneMarket": {
+    "description": "saved.noneMarket"
+  },
+  "savedNonePosts": "Tap the bookmark on a post to keep it here.",
+  "@savedNonePosts": {
+    "description": "saved.nonePosts"
+  },
+  "savedPosts": "Posts",
+  "@savedPosts": {
+    "description": "saved.posts"
+  },
+  "savedPrivate": "Only you can see what you save.",
+  "@savedPrivate": {
+    "description": "saved.private"
+  },
   "savedSave": "Save",
   "@savedSave": {
     "description": "saved.save"
   },
+  "savedTitle": "Saved",
+  "@savedTitle": {
+    "description": "saved.title"
+  },
   "savedUnsave": "Unsave",
   "@savedUnsave": {
     "description": "saved.unsave"
+  },
+  "searchOpen": "Search",
+  "@searchOpen": {
+    "description": "search.open"
   },
   "shareAListing": "Shared a listing",
   "@shareAListing": {
@@ -833,6 +1269,10 @@
   "@shareAPost": {
     "description": "share.aPost"
   },
+  "shareCopy": "Copy link",
+  "@shareCopy": {
+    "description": "share.copy"
+  },
   "shareListingGone": "This listing isn't available",
   "@shareListingGone": {
     "description": "share.listingGone"
@@ -840,6 +1280,10 @@
   "sharePostGone": "This post isn't available",
   "@sharePostGone": {
     "description": "share.postGone"
+  },
+  "shareTitle": "Share",
+  "@shareTitle": {
+    "description": "share.title"
   },
   "signInCreateLink": "Create an account",
   "@signInCreateLink": {
@@ -893,6 +1337,61 @@
   "@signUpTitle": {
     "description": "signUp.title"
   },
+  "suggestCar": "Drives a {car}",
+  "@suggestCar": {
+    "description": "suggest.car",
+    "placeholders": {
+      "car": {
+        "type": "String"
+      }
+    }
+  },
+  "suggestFollow": "Follow",
+  "@suggestFollow": {
+    "description": "suggest.follow"
+  },
+  "suggestFriends": "Followed by {name}",
+  "@suggestFriends": {
+    "description": "suggest.friends",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "suggestFriendsMany": "Followed by {name} and {n} more",
+  "@suggestFriendsMany": {
+    "description": "suggest.friendsMany",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "suggestHide": "Don't suggest {name}",
+  "@suggestHide": {
+    "description": "suggest.hide",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "suggestPopular": "Popular on Revo",
+  "@suggestPopular": {
+    "description": "suggest.popular"
+  },
+  "suggestTaste": "Posts like what you enjoy",
+  "@suggestTaste": {
+    "description": "suggest.taste"
+  },
+  "suggestTitle": "People to follow",
+  "@suggestTitle": {
+    "description": "suggest.title"
+  },
   "tabsAlerts": "Alerts",
   "@tabsAlerts": {
     "description": "tabs.alerts"
@@ -912,6 +1411,62 @@
   "tabsMe": "Me",
   "@tabsMe": {
     "description": "tabs.me"
+  },
+  "tagsNone": "No posts with this tag yet. Be the first.",
+  "@tagsNone": {
+    "description": "tags.none"
+  },
+  "tagsPeopleFew": "{n} people",
+  "@tagsPeopleFew": {
+    "description": "tags.people.few",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "tagsPeopleMany": "{n} people",
+  "@tagsPeopleMany": {
+    "description": "tags.people.many",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "tagsPeopleOne": "1 person",
+  "@tagsPeopleOne": {
+    "description": "tags.people.one"
+  },
+  "tagsPeopleOther": "{n} people",
+  "@tagsPeopleOther": {
+    "description": "tags.people.other",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "tagsPeopleTwo": "2 people",
+  "@tagsPeopleTwo": {
+    "description": "tags.people.two"
+  },
+  "tagsPeopleZero": "No one yet",
+  "@tagsPeopleZero": {
+    "description": "tags.people.zero"
+  },
+  "tagsPostWith": "Post with ⁨{tag}⁩",
+  "@tagsPostWith": {
+    "description": "tags.postWith",
+    "placeholders": {
+      "tag": {
+        "type": "String"
+      }
+    }
+  },
+  "tagsTrending": "Trending",
+  "@tagsTrending": {
+    "description": "tags.trending"
   },
   "themeDark": "Dark",
   "@themeDark": {

@@ -18,5 +18,9 @@
   "mobile.editPost": "Edit post",
   "mobile.uploading": "Sending… {n}%",
   "mobile.postFailed": "Not posted yet. Your post is still here: try again.",
-  "mobile.draftSaved": "Draft saved on this phone"
+  "mobile.draftSaved": "Draft saved on this phone",
+  "mobile.linkCopied": "Link copied",
+  "mobile.textCopied": "Text copied",
+  "mobile.deleted": "Post deleted",
+  "mobile.yes": "Yes"
 }
