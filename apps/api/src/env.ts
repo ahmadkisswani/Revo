@@ -89,6 +89,8 @@ export interface Caller {
   via: "cookie" | "token";
   /** A phone's access token runs out at this time (ADR 0074); the live connection closes then. */
   accessExpiresAt?: string;
+  /** Phone sessions only: the phone's own id it signed in with (ADR 0074, 0080). */
+  deviceId?: string;
 }
 
 export interface AppVariables {

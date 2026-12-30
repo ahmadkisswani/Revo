@@ -3,6 +3,7 @@ import { CRON_BUDGET_MS, runInTurn, type CronJob, type CronResult } from "./lib/
 import { relayAllOutboxes } from "./lib/outbox";
 import { isNightlyRun, runRetention } from "./lib/retention";
 import { purgeDueAccounts } from "./modules/auth/purge";
+import { forgetEndedPushSignIns } from "./modules/push/public";
 import { refillPostTopics } from "./modules/posts/explore";
 import { checkReported } from "./modules/reports/service";
 import { backfillSearch } from "./modules/search/indexer";
@@ -41,6 +42,10 @@ export function cronJobs(env: Env, scheduledTime: number): CronJob[] {
     { name: "post topics refill", run: (deadline: number) => refillPostTopics(env, refillTime(deadline)) },
     // Fills the search index from what already exists, then gives vectors to what waits.
     { name: "search backfill", run: (deadline: number) => backfillSearch(env, { deadline }) },
+    // Phones of sign-ins that ran out stop getting pushes (ADR 0080). Nightly, last: nobody waits.
+    ...(isNightlyRun(scheduledTime)
+      ? [{ name: "push sign-ins", run: (deadline: number) => forgetEndedPushSignIns(env, deadline) }]
+      : []),
   ];
 }
 

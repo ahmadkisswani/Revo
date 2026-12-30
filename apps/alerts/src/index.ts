@@ -77,8 +77,14 @@ export default class AlertsService extends WorkerEntrypoint<Env> {
   }
 
   // ---- Phone app push tokens (ADR 0080)
-  saveDevice(me: string, device: push.DeviceToken): Promise<void> {
+  saveDevice(me: string, device: push.DeviceToken): Promise<boolean> {
     return push.saveDevice(this.env, me, device);
+  }
+  deviceSessions(after: string, limit: number): Promise<string[]> {
+    return push.deviceSessions(this.env, after, limit);
+  }
+  forgetSessions(sessionIds: string[]): Promise<void> {
+    return push.forgetSessions(this.env, sessionIds);
   }
   deviceOn(me: string, deviceId: string): Promise<boolean> {
     return push.deviceOn(this.env, me, deviceId);

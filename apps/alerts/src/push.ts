@@ -141,9 +141,22 @@ export interface DeviceToken {
   token: string;
 }
 
-/** Saves this phone's push token for this person and sign-in. Sending through Firebase comes later. */
-export async function saveDevice(env: PushEnv, me: string, device: DeviceToken): Promise<void> {
-  await repo.savePushDevice(env.ALERTS_DB, { ...device, accountId: me }, now());
+/**
+ * Saves this phone's push token for this person and sign-in. False when the phone id belongs to
+ * another account (never taken over). Sending through Firebase comes later.
+ */
+export function saveDevice(env: PushEnv, me: string, device: DeviceToken): Promise<boolean> {
+  return repo.savePushDevice(env.ALERTS_DB, { ...device, accountId: me }, now());
+}
+
+/** A page of the sign-ins that phones were saved with (the API checks which ended). */
+export function deviceSessions(env: PushEnv, after: string, limit: number): Promise<string[]> {
+  return repo.pushDeviceSessions(env.ALERTS_DB, after, limit);
+}
+
+/** These sign-ins ended (expired or gone): their phones get no more pushes. */
+export function forgetSessions(env: PushEnv, sessionIds: string[]): Promise<void> {
+  return repo.deletePushDevicesOfSessions(env.ALERTS_DB, sessionIds);
 }
 
 export function deviceOn(env: PushEnv, me: string, deviceId: string): Promise<boolean> {

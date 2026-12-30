@@ -190,7 +190,10 @@ void main() {
     expect(timeZoneHeader(const Duration(hours: 3)), 'Etc/GMT-3');
     expect(timeZoneHeader(const Duration(hours: -5)), 'Etc/GMT+5');
     expect(timeZoneHeader(Duration.zero), 'UTC');
-    expect(timeZoneHeader(const Duration(hours: 5, minutes: 30)), 'UTC');
+    expect(timeZoneHeader(const Duration(hours: 5, minutes: 30)), 'Asia/Kolkata');
+    expect(timeZoneHeader(const Duration(hours: 5, minutes: 45)), 'Asia/Kathmandu');
+    expect(timeZoneHeader(const Duration(hours: -3, minutes: -30)), 'America/St_Johns');
+    expect(timeZoneHeader(const Duration(minutes: 17)), 'UTC');
   });
 
   group('Notifications', () {

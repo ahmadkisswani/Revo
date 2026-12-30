@@ -1,3 +1,4 @@
+import { DEVICE_ID_HEADER } from "@revo/contracts";
 import { recordActive } from "../lib/analytics";
 import type { MiddlewareHandler } from "hono";
 import type { AppEnv, Caller } from "../env";
@@ -50,6 +51,7 @@ export const loadCaller: MiddlewareHandler<AppEnv> = async (c, next) => {
         sessionId: row.session_id,
         via,
         ...(row.access_expires_at ? { accessExpiresAt: row.access_expires_at } : {}),
+        ...(via === "token" && row.device_id ? { deviceId: row.device_id } : {}),
       };
       c.set("caller", caller);
 
@@ -115,3 +117,14 @@ export function callerOf(c: { get(key: "caller"): Caller | null }): Caller {
   if (!caller) throw ApiError.unauthenticated();
   return caller;
 }
+
+/**
+ * Only a phone app's own sign-in (bearer token, ADR 0074), sent from the phone it was made on:
+ * `X-Revo-Device-Id` must be the id that sign-in has. A browser cookie is refused (ADR 0080).
+ */
+export const requireAppDevice: MiddlewareHandler<AppEnv> = async (c, next) => {
+  const caller = callerOf(c);
+  if (caller.via !== "token" || !caller.deviceId) throw ApiError.forbidden("push.appOnly");
+  if (c.req.header(DEVICE_ID_HEADER) !== caller.deviceId) throw ApiError.forbidden("push.otherDevice");
+  await next();
+};

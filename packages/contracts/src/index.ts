@@ -1533,7 +1533,8 @@ export const idempotencyInput = z.object({
  */
 export const pushDeviceInput = z.object({
   platform: z.enum(["android", "ios"], { message: "push.platform" }),
-  token: z.string().check(z.minLength(20, "push.token"), z.maxLength(4096, "push.token")),
+  // FCM tokens are letters, digits, "-", "_" and ":" (about 160 long); APNs tokens are 64 hex digits.
+  token: z.string().check(z.regex(/^[A-Za-z0-9_:-]{20,512}$/, "push.token")),
 });
 export type PushDeviceInput = z.infer<typeof pushDeviceInput>;
 /** GET /api/v1/push/device: whether this phone gets pushes for this account. */
