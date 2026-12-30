@@ -4,6 +4,10 @@ import 'package:flutter/widgets.dart';
 
 import 'api/api_client.dart';
 import 'api/live.dart';
+import 'features/alerts/data/alerts_controller.dart';
+import 'features/alerts/data/alerts_repository.dart';
+import 'features/alerts/data/push_controller.dart';
+import 'features/alerts/data/push_platform.dart';
 import 'features/auth/data/auth_repository.dart';
 import 'features/auth/data/session_controller.dart';
 import 'features/chats/data/chats_repository.dart';
@@ -31,6 +35,7 @@ class AppServices {
     LiveScheduler? liveSchedule,
     PhotoPicker? pickPhotos,
     DraftStore? drafts,
+    PushPlatform? pushPlatform,
   })  : now = now ?? DateTime.now,
         pickPhotos = pickPhotos ?? pickChatPhotos,
         drafts = drafts ?? FileDraftStore(),
@@ -44,10 +49,15 @@ class AppServices {
         groups = GroupsRepository(client),
         explore = ExploreRepository(client),
         savedItems = SavedRepository(client),
+        alertsRepo = AlertsRepository(client),
         live = LiveConnection(client: client, connector: liveConnector, schedule: liveSchedule) {
     session = SessionController(client, auth);
     saved = SavedListings(market);
     inbox = InboxController(chats, live.signals);
+    alerts = AlertsController(alertsRepo, live.signals);
+    push = PushController(alertsRepo, pushPlatform ?? const NoPushPlatform(), now: this.now);
+    // A push while the app is open: the Alerts number reloads.
+    push.received.listen((_) => unawaited(alerts.refreshUnread()));
     session.addListener(_sessionChanged);
   }
 
@@ -56,9 +66,13 @@ class AppServices {
     if (session.status == SessionStatus.signedIn) {
       live.start();
       unawaited(inbox.load());
+      unawaited(alerts.refreshUnread());
+      unawaited(push.start());
     } else if (session.status == SessionStatus.signedOut) {
       unawaited(live.stop());
       inbox.clear();
+      alerts.clear();
+      push.clear();
       // A post not sent yet is this account's: it never stays for the next person.
       unawaited(drafts.clear().catchError((_) {}));
     }
@@ -90,6 +104,14 @@ class AppServices {
 
   /// The photo picker for chats and posts.
   final PhotoPicker pickPhotos;
+
+  final AlertsRepository alertsRepo;
+
+  /// The Alerts list and the number on its tab.
+  late final AlertsController alerts;
+
+  /// Settings → Notifications and this phone's push (ADR 0080).
+  late final PushController push;
 
   /// The Inbox list and the number on its tab.
   late final InboxController inbox;

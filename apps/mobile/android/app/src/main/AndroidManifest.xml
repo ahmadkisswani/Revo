@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- The app talks to the Revo API. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Android 13+: asked only when the person turns notifications on (Settings -> Notifications). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application
         android:label="Revo"
         android:name="${applicationName}"

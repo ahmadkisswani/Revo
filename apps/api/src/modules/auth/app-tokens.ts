@@ -9,7 +9,7 @@ import type { Env } from "../../env";
 import { newId, randomToken, sha256Hex } from "../../lib/crypto";
 import { ApiError } from "../../lib/errors";
 import { DAY_MS, nowIso } from "../../lib/time";
-import { closeLive } from "../live/close";
+import { signInEnded } from "./ended";
 import * as repo from "./repository";
 
 export const ACCESS_TTL_MS = 15 * 60 * 1000;
@@ -75,7 +75,7 @@ export async function createAppSession(
     rows,
   );
   // The phone's old sign-in ended: so does its live connection.
-  for (const id of replaced) await closeLive(env, accountId, id);
+  for (const id of replaced) await signInEnded(env, accountId, id);
   return tokens;
 }
 
@@ -107,7 +107,7 @@ export async function refreshAppTokens(env: Env, refreshToken: string, deviceId:
     if (decision === "ended") break;
     if (decision === "stolen") {
       await repo.revokeSessionRow(env, row.session_id, stamp);
-      await closeLive(env, row.account_id, row.session_id);
+      await signInEnded(env, row.account_id, row.session_id);
       break;
     }
     const { tokens, rows } = await newPair(now, refreshEnd(Date.parse(row.session_created_at), now)!);
@@ -122,7 +122,7 @@ export async function refreshAppTokens(env: Env, refreshToken: string, deviceId:
     // One resend per token: if a parallel request took the grace first, this one is a copy.
     if (await repo.graceRefreshTokenRows(...args)) return tokens;
     await repo.revokeSessionRow(env, row.session_id, stamp);
-    await closeLive(env, row.account_id, row.session_id);
+    await signInEnded(env, row.account_id, row.session_id);
     break;
   }
   throw ApiError.unauthenticated(SIGN_IN_AGAIN);
@@ -176,5 +176,5 @@ export async function listDevices(env: Env, accountId: string, currentSessionId:
 /** Signs out one of my own sign-ins; someone else's (or an ended one) is not found. */
 export async function revokeDevice(env: Env, accountId: string, sessionId: string) {
   if (!(await repo.revokeOwnSessionRow(env, accountId, sessionId, nowIso()))) throw ApiError.notFound();
-  await closeLive(env, accountId, sessionId);
+  await signInEnded(env, accountId, sessionId);
 }

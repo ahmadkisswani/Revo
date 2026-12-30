@@ -95,6 +95,8 @@ class ApiClient {
         'X-Revo-Client': 'web',
         'X-Revo-Device-Id': device.id,
         'Accept-Language': _language(),
+        // The server counts days (Alerts: Today, This week) in the phone's time zone (ADR 0055).
+        'X-Revo-TZ': timeZoneHeader(_clock().timeZoneOffset),
       };
 
   /// Sends a request and returns the decoded body (null for 204). Throws [ApiException].
@@ -259,4 +261,15 @@ class _AuthInterceptor extends Interceptor {
       return handler.next(DioException(requestOptions: options, response: err.response, error: error));
     }
   }
+}
+
+/// The phone's time zone as an IANA name for `X-Revo-TZ`. Dart knows only the offset, not the
+/// zone's name, so a whole-hour offset becomes "Etc/GMT-3" (IANA writes the sign the other way:
+/// that is UTC+3). Half-hour zones (India, Iran) fall back to UTC, which the server also uses for
+/// a missing header.
+String timeZoneHeader(Duration offset) {
+  final minutes = offset.inMinutes;
+  if (minutes == 0 || minutes % 60 != 0 || minutes.abs() > 14 * 60) return 'UTC';
+  final hours = minutes ~/ 60;
+  return 'Etc/GMT${hours > 0 ? '-' : '+'}${hours.abs()}';
 }

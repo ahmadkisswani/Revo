@@ -8,6 +8,7 @@ import '../../../theme/app_theme.dart';
 import '../../../theme/tokens.g.dart';
 import '../../feed/data/post_list_controller.dart';
 import '../../feed/ui/post_list.dart';
+import '../../alerts/ui/notifications_screen.dart';
 import '../../groups/ui/groups_screen.dart';
 import '../../saved/ui/saved_screen.dart';
 
@@ -142,7 +143,7 @@ class _ProfileHeader extends StatelessWidget {
   }
 }
 
-/// Saved (the website's Settings → Saved) and Groups.
+/// Saved (the website's Settings → Saved), Groups and Notifications (Settings → Notifications).
 class _Links extends StatelessWidget {
   const _Links();
 
@@ -166,6 +167,13 @@ class _Links extends StatelessWidget {
             title: Text(l.groupTitle),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => open(const GroupsScreen()),
+          ),
+          ListTile(
+            key: const Key('me.notifications'),
+            leading: const Icon(Icons.notifications_none),
+            title: Text(l.pushTitle),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => open(const NotificationsScreen()),
           ),
         ],
       ),

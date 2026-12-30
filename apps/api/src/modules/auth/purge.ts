@@ -5,6 +5,7 @@ import { eraseAccountCars } from "../garage/public";
 import { leaveAllGroups } from "../groups/public";
 import { eraseAccountListings } from "../market/public";
 import { eraseAccountProfile, unfollowEveryone } from "../people/public";
+import { forgetAccountPush } from "../push/public";
 import { eraseAccountPosts, undoAccountActivity } from "../posts/public";
 import { removeAccountFromSearch } from "../search/indexer";
 import { deleteAccountRows, dueAccountIds, recordPurgeFailure } from "./repository";
@@ -100,6 +101,8 @@ export async function purgeAccount(env: Env, me: string): Promise<void> {
   const carPhotos = await eraseAccountCars(env, me);
   const avatar = await eraseAccountProfile(env, me);
   await forgetActiveDays(env, me);
+  // Phones and browsers: no pushes for an account that is gone (ADR 0080).
+  await forgetAccountPush(env, me);
 
   await Promise.all(
     [...posts.photoIds, ...listings.photoIds, ...carPhotos].map((id) => quietly(photos.delete(id))),

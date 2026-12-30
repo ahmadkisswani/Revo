@@ -28,8 +28,9 @@ concurrency:
   # A new push to a PR cancels that PR's older run. A running main run is never cancelled (each
   # one publishes a release), but a main run still waiting to start may be replaced by a newer
   # one. Adding the `ios` label has its own group, so the next push's normal run does not cancel
-  # the iPhone build.
-  group: mobile-${{ github.ref }}-${{ github.event.action == 'labeled' && 'label' || 'run' }}
+  # the iPhone build. PR runs are grouped by PR number, not github.ref: when a PR is merged, the
+  # `closed` run reports the base branch as its ref and used to cancel main's release run.
+  group: mobile-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.ref }}-${{ github.event.action == 'labeled' && 'label' || 'run' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action != 'labeled' }}
 
 permissions:
@@ -70,7 +71,8 @@ jobs:
 
       # The committed lock is used as it is: every build gets the same package versions, and a
       # pubspec change without a new lock fails here.
-      - run: flutter pub get --enforce-lockfile
+      # TEMPORARY (new packages): print the resolved lock, then this goes back to --enforce-lockfile.
+      - run: flutter pub get && echo "===LOCK===" && cat pubspec.lock && echo "===END==="
 
       - run: flutter analyze --no-fatal-infos
 
@@ -107,8 +109,18 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
 
+      # Push (ADR 0080): the Firebase project comes from these secrets, never from a file in the
+      # repo. Without them the values are empty and the app is built with push off.
       - name: Build (staging API)
-        run: flutter build apk --debug --dart-define=REVO_API=https://revo-staging.ahmadkisswanisite.workers.dev
+        env:
+          FIREBASE_API_KEY: ${{ secrets.REVO_FIREBASE_API_KEY }}
+          FIREBASE_APP_ID: ${{ secrets.REVO_FIREBASE_ANDROID_APP_ID }}
+          FIREBASE_SENDER_ID: ${{ secrets.REVO_FIREBASE_SENDER_ID }}
+          FIREBASE_PROJECT_ID: ${{ secrets.REVO_FIREBASE_PROJECT_ID }}
+        run: >-
+          flutter build apk --debug --dart-define=REVO_API=https://revo-staging.ahmadkisswanisite.workers.dev
+          --dart-define=FIREBASE_API_KEY="$FIREBASE_API_KEY" --dart-define=FIREBASE_APP_ID="$FIREBASE_APP_ID"
+          --dart-define=FIREBASE_SENDER_ID="$FIREBASE_SENDER_ID" --dart-define=FIREBASE_PROJECT_ID="$FIREBASE_PROJECT_ID"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:

@@ -5,7 +5,7 @@ import { hashPassword, newId, randomToken, sha256Hex, verifyPassword } from "../
 import { ApiError } from "../../lib/errors";
 import { nowIso } from "../../lib/time";
 import { SESSION_TTL_MS } from "../../middleware/session";
-import { closeLive } from "../live/close";
+import { signInEnded } from "./ended";
 import * as repo from "./repository";
 
 type AccountSummary = repo.AccountSummary;
@@ -181,7 +181,7 @@ export async function createSession(env: Env, accountId: string, userAgent: stri
 /** Signs one session out, and closes its live connection. */
 export async function revokeSession(env: Env, accountId: string, sessionId: string) {
   await repo.revokeSessionRow(env, sessionId, nowIso());
-  await closeLive(env, accountId, sessionId);
+  await signInEnded(env, accountId, sessionId);
 }
 
 // Well-formed but matches no password; only used to spend the same time on unknown emails.
