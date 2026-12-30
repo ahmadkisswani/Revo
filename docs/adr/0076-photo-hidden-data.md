@@ -17,10 +17,14 @@ both sides to remove it.
   data from JPEG (APP1 EXIF/XMP, APP3-APP13 incl. IPTC, APP15, comments, MPF extra pictures and
   anything after the end of the picture), PNG (`tEXt`, `zTXt`, `iTXt`, `eXIf`, `tIME`) and WebP
   (`EXIF`, `XMP ` and their VP8X flags). It is called where photos are stored: `PhotoStore.put`
-  (posts, cars, avatars, groups, Market, Google avatars) and the chats service `cleanChatPhoto`.
+  (posts, cars, avatars, groups, Market) and the chats service `cleanChatPhoto`. The Google
+  photo is only a Google URL and is not stored; when a person taps "Use your Google photo"
+  (ADR 0039) it is downloaded, cleaned by `checkPhoto` and saved as a normal avatar.
   The picture is not re-encoded. A JPEG keeps only a tiny EXIF block with its orientation, so a
-  phone photo is not shown on its side. JFIF, the ICC colour profile and Adobe APP14 stay.
-  A JPEG that cannot be read is refused (`photo.type`).
+  phone photo is not shown on its side. The ICC colour profile and Adobe APP14 stay.
+  JFIF is written again without its thumbnail, and JFXX thumbnails go. A broken or hostile file
+  (chunk sizes past the end, sizes of 2 GB and more, cut-off chunks) is refused (`photo.type`);
+  WebP data after the RIFF end is dropped. Every size is read unsigned and must move forward.
 - **Before screening:** `checkPhoto` (used by every upload route, also through `readPhoto`)
   cleans the photo first, and `screenPhotos` cleans again, so the photo screening (OpenAI,
   Llama Guard) never gets the GPS place or other hidden data.

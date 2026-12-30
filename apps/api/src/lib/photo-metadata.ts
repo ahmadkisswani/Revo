@@ -39,9 +39,12 @@ function join(parts: Uint8Array[]): ArrayBuffer {
 
 // ---- JPEG ----
 
-/** APPn segments that are kept: APP0 (JFIF), APP2 ICC colour profile, APP14 (Adobe colours). */
+/**
+ * APPn segments that are kept: APP2 ICC colour profile and APP14 (Adobe colours). APP0 JFIF is
+ * written again without its thumbnail ([jfifWithoutThumbnail]); APP0 JFXX (a thumbnail) goes.
+ */
 function keepJpegSegment(marker: number, data: Uint8Array): boolean {
-  if (marker === 0xe0 || marker === 0xee) return true;
+  if (marker === 0xee) return true;
   if (marker === 0xe2) return ascii(data, 0, 12) === "ICC_PROFILE\0";
   // Other APPn (EXIF/XMP in APP1, IPTC in APP13, ...) and comments go.
   return !((marker >= 0xe1 && marker <= 0xef) || marker === 0xfe);
@@ -69,7 +72,9 @@ function stripJpeg(b: Uint8Array): ArrayBuffer {
     need(length >= 2 && at + 2 + length <= b.length);
     const end = at + 2 + length;
     const data = b.subarray(at + 4, end);
-    if (keepJpegSegment(marker, data)) {
+    if (marker === 0xe0) {
+      if (ascii(data, 0, 5) === "JFIF\0" && data.length >= 12) parts.push(jfifWithoutThumbnail(data));
+    } else if (keepJpegSegment(marker, data)) {
       parts.push(b.subarray(at, end));
     } else if (marker === 0xe1 && ascii(data, 0, 6) === "Exif\0\0") {
       const orientation = exifOrientation(data.subarray(6));
@@ -90,6 +95,11 @@ function stripJpeg(b: Uint8Array): ArrayBuffer {
       parts.push(b.subarray(start, at));
     }
   }
+}
+
+/** The JFIF header (version, density) with no thumbnail: a thumbnail is a second, unclean picture. */
+function jfifWithoutThumbnail(data: Uint8Array): Uint8Array {
+  return Uint8Array.from([0xff, 0xe0, 0, 16, ...data.subarray(0, 12), 0, 0]);
 }
 
 /** The EXIF orientation (1 to 8), or 0 when there is none. */
@@ -138,7 +148,7 @@ function stripPng(b: Uint8Array): ArrayBuffer {
     const length = view.getUint32(at);
     const name = ascii(b, at + 4, 4);
     const end = at + 12 + length;
-    need(end <= b.length);
+    need(end > at && end <= b.length);
     if (!PNG_DROP.has(name)) parts.push(b.subarray(at, end));
     at = end;
     if (name === "IEND") return join(parts);
@@ -148,15 +158,23 @@ function stripPng(b: Uint8Array): ArrayBuffer {
 // ---- WebP ----
 
 function stripWebp(b: Uint8Array): ArrayBuffer {
+  const view = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  // Only the bytes the RIFF header counts; anything after them is dropped.
+  const riffEnd = 8 + view.getUint32(4, true);
+  need(riffEnd >= 12 && riffEnd <= b.length);
   const parts: Uint8Array[] = [];
   let at = 12;
-  while (at + 8 <= b.length) {
+  while (at < riffEnd) {
+    need(at + 8 <= riffEnd);
     const name = ascii(b, at, 4);
-    const size = b[at + 4]! | (b[at + 5]! << 8) | (b[at + 6]! << 16) | (b[at + 7]! * 16777216);
-    const end = at + 8 + size + (size % 2);
-    need(end <= b.length || (end === b.length + 1 && size % 2 === 1));
+    const size = view.getUint32(at + 4, true);
+    const dataEnd = at + 8 + size;
+    need(dataEnd <= riffEnd);
+    // The pad byte of an odd size, when it is there.
+    const end = Math.min(dataEnd + (size % 2), riffEnd);
+    need(end > at);
     if (name !== "EXIF" && name !== "XMP ") {
-      const chunk = b.slice(at, Math.min(end, b.length));
+      const chunk = b.slice(at, end);
       // VP8X flags: no EXIF (bit 3) and no XMP (bit 2) any more.
       if (name === "VP8X" && chunk.length > 8) chunk[8] = chunk[8]! & ~0x0c;
       parts.push(chunk);

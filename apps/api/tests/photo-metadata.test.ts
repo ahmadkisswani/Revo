@@ -105,4 +105,126 @@ describe("photo hidden data is removed before a photo is kept (ADR 0076)", () =>
       expect(hasGpsTag(photo.bytes)).toBe(false);
     }
   });
+
+  describe("broken or hostile files end quickly: refused, never a loop", () => {
+    const u32le = (n: number) => [n & 0xff, (n >>> 8) & 0xff, (n >>> 16) & 0xff, n >>> 24];
+    const u32be = (n: number) => [n >>> 24, (n >>> 16) & 0xff, (n >>> 8) & 0xff, n & 0xff];
+    const webp = (riffSize: number, ...chunks: number[][]) =>
+      Uint8Array.from([...ascii("RIFF"), ...u32le(riffSize), ...ascii("WEBP"), ...chunks.flat()]).buffer;
+    const ascii = (t: string) => [...t].map((ch) => ch.charCodeAt(0));
+    const chunk = (name: string, size: number, data: number[] = []) => [
+      ...ascii(name),
+      ...u32le(size),
+      ...data,
+    ];
+    const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+    const png = (...chunks: number[][]) => Uint8Array.from([...PNG_SIGNATURE, ...chunks.flat()]).buffer;
+    const pngChunk = (name: string, length: number, data: number[] = []) => [
+      ...u32be(length),
+      ...ascii(name),
+      ...data,
+      0,
+      0,
+      0,
+      0,
+    ];
+
+    it("WebP: chunk sizes of 0x80000000 and more, huge, truncated, past the RIFF end", () => {
+      for (const size of [0x80000000, 0xfffffff0, 0xffffffff, 0x7fffffff, 1000]) {
+        expect(() => stripPhotoMetadata(webp(4 + 8, chunk("VP8 ", size)), "image/webp")).toThrow();
+      }
+      // RIFF size larger than the file, or too small.
+      expect(() => stripPhotoMetadata(webp(1000, chunk("VP8 ", 2, [1, 2])), "image/webp")).toThrow();
+      expect(() => stripPhotoMetadata(webp(0, chunk("VP8 ", 2, [1, 2])), "image/webp")).toThrow();
+      // A chunk header cut in half.
+      expect(() => stripPhotoMetadata(webp(4 + 4, ascii("VP8 ")), "image/webp")).toThrow();
+      // Zero-length chunks are fine (and make progress).
+      const zero = new Uint8Array(
+        stripPhotoMetadata(webp(4 + 16, chunk("VP8 ", 0), chunk("ABCD", 0)), "image/webp"),
+      );
+      expect(zero.length).toBe(28);
+    });
+
+    it("WebP: data after the RIFF end is dropped, not kept or counted", () => {
+      const original = new Uint8Array(fixture("gps.webp"));
+      const withTail = Uint8Array.from([...original, ...ascii("EXIFGPSTRAILER-after-the-end")]);
+      const clean = new Uint8Array(stripPhotoMetadata(withTail.buffer, "image/webp"));
+      expect(text(clean.buffer)).not.toContain("GPSTRAILER");
+      expect(new DataView(clean.buffer).getUint32(4, true)).toBe(clean.length - 8);
+    });
+
+    it("PNG: huge and negative-looking lengths, truncated chunks, zero length, trailing data", () => {
+      for (const length of [0x80000000, 0xffffffff, 0x7fffffff, 100]) {
+        expect(() => stripPhotoMetadata(png(pngChunk("IHDR", length)), "image/png")).toThrow();
+      }
+      expect(() => stripPhotoMetadata(png([0, 0, 0]), "image/png")).toThrow();
+      expect(() => stripPhotoMetadata(png(pngChunk("IHDR", 0)), "image/png")).toThrow(); // no IEND
+      const clean = stripPhotoMetadata(
+        png(pngChunk("abcd", 0), pngChunk("IEND", 0), ascii("tEXtGPSTRAILER")),
+        "image/png",
+      );
+      expect(clean.byteLength).toBe(8 + 12 + 12);
+    });
+
+    it("JPEG: a JFXX thumbnail goes, and the JFIF thumbnail is removed", () => {
+      const jfif = [0xff, 0xe0, 0, 16 + 6, ...ascii("JFIF\0"), 1, 1, 0, 0, 1, 0, 1, 1, 2, 7, 7, 7, 7, 7, 7];
+      const jfxx = [0xff, 0xe0, 0, 2 + 9, ...ascii("JFXX\0"), 0x10, 0xaa, 0xbb, 0xcc];
+      const jpeg = Uint8Array.from([0xff, 0xd8, ...jfif, ...jfxx, 0xff, 0xd9]).buffer;
+      const clean = [...new Uint8Array(stripPhotoMetadata(jpeg, "image/jpeg"))];
+      expect(clean).toEqual([
+        0xff,
+        0xd8,
+        0xff,
+        0xe0,
+        0,
+        16,
+        ...ascii("JFIF\0"),
+        1,
+        1,
+        0,
+        0,
+        1,
+        0,
+        1,
+        0,
+        0,
+        0xff,
+        0xd9,
+      ]);
+    });
+
+    it("fuzz: thousands of damaged photos of all three kinds finish fast and never grow", () => {
+      let seed = 12345;
+      const random = () => {
+        seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+        return seed / 0x7fffffff;
+      };
+      const started = Date.now();
+      for (const [name, type] of [
+        ["gps.jpg", "image/jpeg"],
+        ["gps.png", "image/png"],
+        ["gps.webp", "image/webp"],
+      ] as const) {
+        const original = new Uint8Array(fixture(name));
+        for (let n = 0; n < 1500; n++) {
+          const bytes = original.slice(
+            0,
+            n % 7 === 0 ? Math.floor(random() * original.length) : original.length,
+          );
+          // Damage a few bytes, often the size bytes near the start of a chunk.
+          for (let k = 0; k < 1 + Math.floor(random() * 4); k++) {
+            const at = 2 + Math.floor(random() * Math.max(1, bytes.length - 2));
+            bytes[at] = random() < 0.5 ? 0xff : Math.floor(random() * 256);
+          }
+          try {
+            const clean = stripPhotoMetadata(bytes.buffer, type);
+            expect(clean.byteLength).toBeLessThanOrEqual(bytes.length + 64);
+          } catch (error) {
+            expect(error).toMatchObject({ status: 400 });
+          }
+        }
+      }
+      expect(Date.now() - started).toBeLessThan(10_000);
+    });
+  });
 });

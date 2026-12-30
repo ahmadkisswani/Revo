@@ -49,4 +49,38 @@ void main() {
     final broken = Uint8List.fromList(fixture('gps.jpg').sublist(0, 200));
     expect(stripPhotoMetadata(broken), same(broken));
   });
+
+  test('hostile sizes and data after the end: sent as they are or cleaned, never a loop', () {
+    List<int> le(int n) => [n & 0xff, (n >> 8) & 0xff, (n >> 16) & 0xff, (n >> 24) & 0xff];
+    Uint8List webp(int riff, List<int> chunks) =>
+        Uint8List.fromList([...'RIFF'.codeUnits, ...le(riff), ...'WEBP'.codeUnits, ...chunks]);
+    for (final size in [0x80000000, 0xffffffff, 1000]) {
+      final bad = webp(12, [...'VP8 '.codeUnits, ...le(size)]);
+      expect(stripPhotoMetadata(bad), same(bad));
+    }
+    final original = fixture('gps.webp');
+    final withTail = Uint8List.fromList([...original, ...'EXIFGPSTRAILER'.codeUnits]);
+    final clean = stripPhotoMetadata(withTail);
+    expect(hasSecret(clean), isFalse);
+    expect(ByteData.sublistView(clean).getUint32(4, Endian.little), clean.length - 8);
+
+    final jfxx = Uint8List.fromList([0xff, 0xd8, 0xff, 0xe0, 0, 11, ...'JFXX'.codeUnits, 0, 0x10, 1, 2, 3, 0xff, 0xd9]);
+    expect(stripPhotoMetadata(jfxx), [0xff, 0xd8, 0xff, 0xd9]);
+
+    // Damaged copies of all three kinds finish fast.
+    var seed = 12345;
+    int next(int max) => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) % max;
+    final watch = Stopwatch()..start();
+    for (final name in ['gps.jpg', 'gps.png', 'gps.webp']) {
+      final base = fixture(name);
+      for (var n = 0; n < 500; n++) {
+        final bytes = Uint8List.fromList(base);
+        for (var k = 0; k <= next(4); k++) {
+          bytes[2 + next(bytes.length - 2)] = next(2) == 0 ? 0xff : next(256);
+        }
+        expect(stripPhotoMetadata(bytes).length, lessThanOrEqualTo(bytes.length + 64));
+      }
+    }
+    expect(watch.elapsed, lessThan(const Duration(seconds: 10)));
+  });
 }

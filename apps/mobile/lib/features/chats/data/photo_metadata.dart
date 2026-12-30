@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 /// Removes hidden data from a photo before it leaves the phone: EXIF (GPS place, camera, time),
@@ -12,6 +13,8 @@ Uint8List stripPhotoMetadata(Uint8List bytes) {
     if (bytes.length > 8 && bytes[0] == 0x89 && bytes[1] == 0x50) return _png(bytes);
     if (bytes.length > 12 && _ascii(bytes, 0, 4) == 'RIFF' && _ascii(bytes, 8, 4) == 'WEBP') return _webp(bytes);
   } on FormatException {
+    return bytes;
+  } on RangeError {
     return bytes;
   }
   return bytes;
@@ -32,8 +35,10 @@ Uint8List _join(List<Uint8List> parts) {
   return out.takeBytes();
 }
 
+/// APP2 ICC colour profile and APP14 (Adobe colours) stay. APP0 JFIF is written again without
+/// its thumbnail; APP0 JFXX (a thumbnail) goes.
 bool _keepJpegSegment(int marker, Uint8List data) {
-  if (marker == 0xe0 || marker == 0xee) return true; // JFIF, Adobe colours
+  if (marker == 0xee) return true;
   if (marker == 0xe2) return _ascii(data, 0, 12) == 'ICC_PROFILE\u0000'; // colour profile
   return !((marker >= 0xe1 && marker <= 0xef) || marker == 0xfe);
 }
@@ -62,7 +67,11 @@ Uint8List _jpeg(Uint8List b) {
     _need(length >= 2 && at + 2 + length <= b.length);
     final end = at + 2 + length;
     final data = b.sublist(at + 4, end);
-    if (_keepJpegSegment(marker, data)) {
+    if (marker == 0xe0) {
+      if (_ascii(data, 0, 5) == 'JFIF\u0000' && data.length >= 12) {
+        parts.add(Uint8List.fromList([0xff, 0xe0, 0, 16, ...data.sublist(0, 12), 0, 0]));
+      }
+    } else if (_keepJpegSegment(marker, data)) {
       parts.add(b.sublist(at, end));
     } else if (marker == 0xe1 && _ascii(data, 0, 6) == 'Exif\u0000\u0000') {
       final orientation = _orientation(data.sublist(6));
@@ -122,7 +131,7 @@ Uint8List _png(Uint8List b) {
     final length = view.getUint32(at);
     final name = _ascii(b, at + 4, 4);
     final end = at + 12 + length;
-    _need(end <= b.length);
+    _need(end > at && end <= b.length);
     if (!_pngDrop.contains(name)) parts.add(b.sublist(at, end));
     at = end;
     if (name == 'IEND') return _join(parts);
@@ -131,15 +140,21 @@ Uint8List _png(Uint8List b) {
 
 Uint8List _webp(Uint8List b) {
   final view = ByteData.sublistView(b);
+  // Only the bytes the RIFF header counts; anything after them is dropped.
+  final riffEnd = 8 + view.getUint32(4, Endian.little);
+  _need(riffEnd >= 12 && riffEnd <= b.length);
   final parts = <Uint8List>[];
   var at = 12;
-  while (at + 8 <= b.length) {
+  while (at < riffEnd) {
+    _need(at + 8 <= riffEnd);
     final name = _ascii(b, at, 4);
     final size = view.getUint32(at + 4, Endian.little);
-    final end = at + 8 + size + size % 2;
-    _need(end <= b.length || (end == b.length + 1 && size.isOdd));
+    final dataEnd = at + 8 + size;
+    _need(dataEnd <= riffEnd);
+    final end = math.min(dataEnd + size % 2, riffEnd);
+    _need(end > at);
     if (name != 'EXIF' && name != 'XMP ') {
-      final chunk = Uint8List.fromList(b.sublist(at, end > b.length ? b.length : end));
+      final chunk = Uint8List.fromList(b.sublist(at, end));
       if (name == 'VP8X' && chunk.length > 8) chunk[8] &= ~0x0c;
       parts.add(chunk);
     }
