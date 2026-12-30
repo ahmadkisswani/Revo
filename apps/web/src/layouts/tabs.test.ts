@@ -20,6 +20,7 @@ describe("showsTabs", () => {
     "/garage/new",
     "/groups/new",
     "/groups/g1/edit",
+    "/posts/p1/edit",
     "/settings/profile",
     "/settings/about",
     "/chats/c1",

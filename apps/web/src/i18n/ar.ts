@@ -1084,4 +1084,5 @@ export const ar: Record<MessageKey, string> = {
   "comments.deleteSure": "حذف هذا التعليق؟",
   "posts.deleteSure": "حذف هذا المنشور؟ لا يمكن التراجع عن ذلك.",
   "comments.more": "خيارات أخرى لتعليق {name}",
+  "posts.editPost": "تعديل المنشور",
 };
