@@ -13,7 +13,22 @@ export async function forgetPush(env: Env, accountId: string, sessionId: string 
   }
 }
 
-/** The account is erased: its phones and browsers are forgotten. */
+/**
+ * The account is erased: its phones and browsers are forgotten. Best effort, like forgetPush: the
+ * alerts Worker being down or older must never stop an account from being deleted. The alerts
+ * Worker also drops push devices whose account no longer exists when a push is refused.
+ */
 export async function forgetAccountPush(env: Env, me: string): Promise<void> {
-  await env.ALERTS.forgetAccount(me);
+  try {
+    await env.ALERTS.forgetAccount(me);
+  } catch (error) {
+    console.error(
+      JSON.stringify({
+        level: "warn",
+        message: "push forget account failed",
+        account: me,
+        error: String(error),
+      }),
+    );
+  }
 }
