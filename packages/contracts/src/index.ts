@@ -1513,3 +1513,13 @@ export interface SignedInDevice {
 export interface SignedInDeviceList {
   devices: SignedInDevice[];
 }
+
+/**
+ * `Idempotency-Key` on POST /posts (ADR 0078): one key per draft, sent again on every retry. A
+ * repeat within a day returns the first post instead of making a second one.
+ */
+export const IDEMPOTENCY_HEADER = "Idempotency-Key";
+export const IDEMPOTENCY_HOURS = 24;
+export const idempotencyInput = z.object({
+  idempotencyKey: z.optional(z.string().check(z.regex(/^[A-Za-z0-9_-]{8,64}$/, "idempotency.invalid"))),
+});

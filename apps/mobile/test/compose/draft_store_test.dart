@@ -40,4 +40,21 @@ void main() {
     await store.write(const ComposeDraft());
     expect(await store.read(), isNull);
   });
+
+  test('a draft is only for its account: another account gets nothing and the draft is deleted', () async {
+    final store = FileDraftStore(() async => folder);
+    await store.write(const ComposeDraft(body: 'Mine', accountId: 'u-a', key: 'k1234567'));
+    final mine = await store.read(accountId: 'u-a');
+    expect(mine?.body, 'Mine');
+    expect(mine?.key, 'k1234567');
+
+    expect(await store.read(accountId: 'u-b'), isNull);
+    expect(await store.read(accountId: 'u-a'), isNull);
+  });
+
+  test('retry keys are new each time and fit the API (8-64 letters, digits, - or _)', () {
+    final a = newIdempotencyKey();
+    expect(a, matches(RegExp(r'^[A-Za-z0-9_-]{8,64}$')));
+    expect(newIdempotencyKey(), isNot(a));
+  });
 }

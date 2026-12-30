@@ -125,7 +125,7 @@ String contentBlockedText(AppLocalizations l, String code) {
 String errorText(AppLocalizations l, Object error) {
   if (error is ApiException) {
     final form = formErrorsFrom(error);
-    return messageFor(l, form.form ?? form.fields.values.first);
+    return messageFor(l, form.form ?? form.fields.values.firstOrNull ?? 'generic');
   }
   return l.errorGeneric;
 }

@@ -101,6 +101,7 @@ export async function upload<T>(
   body: Blob | FormData,
   /** Give up after this long (a voice note on a weak network); no limit by default. */
   timeoutMs?: number,
+  extraHeaders: Record<string, string> = {},
 ): Promise<T> {
   let response: Response;
   try {
@@ -112,6 +113,7 @@ export async function upload<T>(
         [TAB_HEADER]: TAB_ID,
         // A form sets its own type (with the boundary); a file says what it is.
         ...(body instanceof Blob ? { "Content-Type": body.type || "image/jpeg" } : {}),
+        ...extraHeaders,
       },
       body,
       ...(timeoutMs ? { signal: AbortSignal.timeout(timeoutMs) } : {}),
