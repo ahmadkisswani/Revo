@@ -82,7 +82,7 @@ void main() {
     expect(find.text('Ask to join'), findsOneWidget);
   });
 
-  testWidgets('about and members tabs; a hidden group (404) says it does not exist', (tester) async {
+  testWidgets('the About and Members tabs', (tester) async {
     phone(tester);
     final services = await makeServices(FakeApi(groupRoutes()));
     await pumpApp(tester, services, home: const GroupPageScreen(groupId: 'g1'));
@@ -96,7 +96,11 @@ void main() {
     await settle(tester);
     expect(find.text('Owner'), findsOneWidget);
     expect(find.text('Moderator'), findsOneWidget);
+  });
 
+  testWidgets('a group the server hides (gone or blocked: 404) says it does not exist', (tester) async {
+    phone(tester);
+    final services = await makeServices(FakeApi(groupRoutes()));
     await pumpApp(tester, services, home: const GroupPageScreen(groupId: 'g9'));
     expect(find.byKey(const Key('group.notFound')), findsOneWidget);
   });
