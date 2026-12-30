@@ -1,10 +1,17 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:path_provider/path_provider.dart';
 
 import '../../chats/data/chats_repository.dart';
+
+/// A new retry key (ADR 0078): 32 random hex letters, one per draft.
+String newIdempotencyKey() {
+  final random = Random.secure();
+  return List.generate(16, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
+}
 
 /// A post not sent yet, kept on this phone only (never on the server) so closing the app does
 /// not lose it. Deleted when it is posted and when the person signs out.
@@ -16,6 +23,8 @@ class ComposeDraft {
     this.topic = '',
     this.photos = const [],
     this.groupId,
+    this.accountId,
+    this.key = '',
   });
 
   final String body;
@@ -27,12 +36,18 @@ class ComposeDraft {
   /// Drafts are per place: one for everyone's feed, one for a group.
   final String? groupId;
 
+  /// Whose draft it is: another account never sees it.
+  final String? accountId;
+
+  /// The Idempotency-Key sent with this post and every retry of it.
+  final String key;
+
   bool get isEmpty => body.trim().isEmpty && topic.trim().isEmpty && photos.isEmpty && carId.isEmpty;
 }
 
 abstract class DraftStore {
-  /// The draft for this place (null: none).
-  Future<ComposeDraft?> read({String? groupId});
+  /// The draft for this place and account (null: none). A draft of another account is deleted.
+  Future<ComposeDraft?> read({String? groupId, String? accountId});
 
   /// Saves the draft (an empty one deletes it).
   Future<void> write(ComposeDraft draft);
@@ -46,7 +61,12 @@ class MemoryDraftStore implements DraftStore {
   ComposeDraft? draft;
 
   @override
-  Future<ComposeDraft?> read({String? groupId}) async => draft?.groupId == groupId ? draft : null;
+  Future<ComposeDraft?> read({String? groupId, String? accountId}) async {
+    final kept = draft;
+    if (kept == null) return null;
+    if (kept.accountId != accountId) return draft = null;
+    return kept.groupId == groupId ? kept : null;
+  }
 
   @override
   Future<void> write(ComposeDraft next) async => draft = next.isEmpty ? null : next;
@@ -73,13 +93,18 @@ class FileDraftStore implements DraftStore {
   Future<Directory> _dir() async => Directory('${(await _folder()).path}/compose-draft');
 
   @override
-  Future<ComposeDraft?> read({String? groupId}) => _queue(() async {
+  Future<ComposeDraft?> read({String? groupId, String? accountId}) => _queue(() async {
         try {
           final dir = await _dir();
           final file = File('${dir.path}/draft.json');
           if (!file.existsSync()) return null;
           final json = jsonDecode(await file.readAsString());
           if (json is! Map<String, dynamic>) return null;
+          final owner = json['accountId'] is String ? json['accountId'] as String : null;
+          if (owner != accountId) {
+            await dir.delete(recursive: true);
+            return null;
+          }
           final group = json['groupId'] is String ? json['groupId'] as String : null;
           if (group != groupId) return null;
           final photos = <OutgoingPhoto>[];
@@ -96,6 +121,8 @@ class FileDraftStore implements DraftStore {
             topic: text('topic'),
             photos: photos,
             groupId: group,
+            accountId: owner,
+            key: text('key'),
           );
         } on Object {
           return null;
@@ -121,6 +148,8 @@ class FileDraftStore implements DraftStore {
           'topic': draft.topic,
           'photos': names,
           if (draft.groupId != null) 'groupId': draft.groupId,
+          if (draft.accountId != null) 'accountId': draft.accountId,
+          'key': draft.key,
         }), flush: true);
       });
 

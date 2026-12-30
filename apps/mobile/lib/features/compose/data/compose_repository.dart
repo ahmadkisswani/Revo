@@ -47,6 +47,7 @@ class NewPostInput {
     this.groupId,
     this.question = false,
     this.topic = '',
+    this.idempotencyKey,
   });
 
   final String body;
@@ -55,6 +56,9 @@ class NewPostInput {
   final String? groupId;
   final bool question;
   final String topic;
+
+  /// One per draft (ADR 0078).
+  final String? idempotencyKey;
 }
 
 /// POST, PATCH and DELETE /posts, the same calls as apps/web/src/api/posts.ts.
@@ -86,6 +90,7 @@ class ComposeRepository {
       'POST',
       '/posts',
       data: form,
+      headers: {if (input.idempotencyKey != null) 'Idempotency-Key': input.idempotencyKey!},
       onSendProgress: onProgress == null ? null : (sent, total) => onProgress(total > 0 ? sent / total : 0),
     );
     return Post.fromJson(json is Map<String, dynamic> ? json : const {});

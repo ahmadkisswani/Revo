@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app_scope.dart';
+import '../../auth/data/session_controller.dart';
 import '../../../l10n/messages.dart';
 import '../../../shared/widgets.dart';
 import '../../../theme/app_theme.dart';
@@ -48,6 +49,8 @@ class _ComposeScreenState extends State<ComposeScreen> {
       groupId: widget.groupId,
       question: widget.question,
       initialBody: tag == null ? '' : '#$tag ',
+      accountId: services.session.user?.id,
+      signedIn: () => services.session.status != SessionStatus.signedOut,
     );
     _controller = controller;
     _body.text = controller.body;
@@ -189,7 +192,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
                 ),
               if (controller.photoRoom > 0)
                 Tooltip(
-                  message: l.chatAddPhotos,
+                  message: l.marketAddPhotos,
                   child: InkWell(
                     key: const Key('compose.photos'),
                     borderRadius: BorderRadius.circular(RevoRadius.m),
@@ -202,7 +205,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
                         border: Border.all(color: c.lineStrong),
                         borderRadius: BorderRadius.circular(RevoRadius.m),
                       ),
-                      child: Icon(Icons.add, color: c.inkSoft, semanticLabel: l.chatAddPhotos),
+                      child: Icon(Icons.add, color: c.inkSoft, semanticLabel: l.marketAddPhotos),
                     ),
                   ),
                 ),

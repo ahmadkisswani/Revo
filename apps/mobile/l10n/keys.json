@@ -204,5 +204,6 @@
   "error.content.next.suspendedUntil",
   "error.content.next.banned",
   "error.content.next.appeal",
-  "newListing.photos"
+  "newListing.photos",
+  "market.addPhotos"
 ]

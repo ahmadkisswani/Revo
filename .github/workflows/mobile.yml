@@ -175,6 +175,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: write
+      pull-requests: read
     defaults:
       run:
         working-directory: .
@@ -190,6 +191,11 @@ jobs:
 
       - name: Upload
         run: |
+          # A closed PR never gets its pre-release back (cleanup may already have run).
+          if [ -n "$PR" ] && [ "$(gh api "repos/$GH_REPO/pulls/$PR" --jq .state)" != open ]; then
+            echo "Skipped: PR #$PR is closed."
+            exit 0
+          fi
           mv app-debug.apk revo-staging.apk
           short=${SHA::7}
           how="Android: open revo-staging.apk on the phone. iPhone: revo-unsigned.ipa (when there is one) is installed from a computer with Sideloadly or AltStore; see apps/mobile/README.md. Both talk to the staging API."
@@ -238,6 +244,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: write
+      pull-requests: read
     defaults:
       run:
         working-directory: .
@@ -253,6 +260,11 @@ jobs:
 
       - name: Upload
         run: |
+          # A closed PR never gets its pre-release back (cleanup may already have run).
+          if [ -n "$PR" ] && [ "$(gh api "repos/$GH_REPO/pulls/$PR" --jq .state)" != open ]; then
+            echo "Skipped: PR #$PR is closed."
+            exit 0
+          fi
           if [ -n "$PR" ]; then
             tag="mobile-pr-$PR"
             gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --target "$SHA" --prerelease --latest=false \
@@ -279,17 +291,30 @@ jobs:
       github.event_name == 'pull_request' && github.event.action == 'closed' &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 30
     permissions:
       contents: write
+      actions: read
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       TAG: mobile-pr-${{ github.event.pull_request.number }}
+      HEAD_REF: ${{ github.event.pull_request.head.ref }}
     defaults:
       run:
         working-directory: .
     steps:
+      - name: Wait for the PR's other runs (a late publish would make the release again)
+        run: |
+          for i in $(seq 1 50); do
+            left=$(gh api "repos/$GH_REPO/actions/workflows/mobile.yml/runs?branch=$HEAD_REF&per_page=50" \
+              --jq "[.workflow_runs[] | select(.status != \"completed\" and .id != $GITHUB_RUN_ID)] | length")
+            [ "$left" = 0 ] && exit 0
+            echo "Waiting for $left run(s) on $HEAD_REF..."
+            sleep 30
+          done
+          echo "Still running after 25 minutes; deleting anyway (their publish skips a closed PR)."
+
       - name: Delete
         run: |
           if gh release view "$TAG" >/dev/null 2>&1; then

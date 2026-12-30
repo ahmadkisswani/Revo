@@ -166,7 +166,7 @@ class _ThreadScreenState extends State<ThreadScreen> {
         if (_isBlocked(error)) {
           _unavailable = true;
         } else {
-          _sendError = errors.form ?? errors.fields.values.first;
+          _sendError = errors.form ?? errors.fields.values.firstOrNull ?? 'generic';
         }
       });
     } finally {

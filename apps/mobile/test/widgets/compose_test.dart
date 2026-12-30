@@ -126,8 +126,10 @@ void main() {
   testWidgets('offline: the post stays and can be sent again', (tester) async {
     phone(tester);
     var tries = 0;
+    final keys = <Object?>[];
     final services = await makeServices(FakeApi(_routes(create: (request, __) {
       tries++;
+      keys.add(request.headers['Idempotency-Key']);
       if (tries == 1) throw DioException.connectionError(requestOptions: request, reason: 'offline');
       return FakeResponse(201, postJson('p7', 'Hello'));
     })));
@@ -142,6 +144,9 @@ void main() {
     await tester.tap(find.byKey(const Key('compose.share')));
     await settle(tester);
     expect(tries, 2);
+    // The same key both times: if the first one was saved, the server answers with that post.
+    expect(keys[0], isA<String>());
+    expect(keys[1], keys[0]);
     expect(find.byType(PostScreen), findsOneWidget);
   });
 
@@ -227,5 +232,86 @@ void main() {
     }));
     await pumpApp(tester, services, home: const PostScreen(postId: 'p8'));
     expect(find.byKey(const Key('post.more')), findsNothing);
+  });
+
+  testWidgets('signing out while the composer is open leaves no draft behind', (tester) async {
+    phone(tester);
+    final drafts = MemoryDraftStore();
+    final services = await makeServices(
+      FakeApi({..._routes(), 'POST /auth/sign-out': (_, __) => const FakeResponse(204)}),
+      drafts: drafts,
+    );
+    await pumpApp(tester, services, home: const ComposeScreen());
+    await tester.enterText(find.byKey(const Key('compose.text')), 'Private words');
+
+    final done = services.session.signOut();
+    await settle(tester);
+    await done;
+    // The composer closes (the app shows sign-in), with a save still waiting.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(drafts.draft, isNull);
+  });
+
+  testWidgets("another account's draft is never shown, and it is deleted", (tester) async {
+    phone(tester);
+    final drafts = MemoryDraftStore()..draft = const ComposeDraft(body: 'Secret of A', accountId: 'u-a');
+    final services = await makeServices(
+      FakeApi({
+        ..._routes(),
+        'GET /auth/session': (_, __) => const FakeResponse(200, {
+              'id': 'u-b',
+              'username': 'b',
+              'displayName': 'B',
+              'email': 'b@example.com',
+              'emailVerified': true,
+            }),
+      }),
+      drafts: drafts,
+    );
+    final started = services.session.start();
+    await settle(tester);
+    await started;
+    expect(services.session.user?.id, 'u-b');
+
+    await pumpApp(tester, services, home: const ComposeScreen());
+    expect(find.text('Secret of A'), findsNothing);
+    expect(drafts.draft, isNull);
+  });
+
+  testWidgets('a big photo is sent like on the website; the server decides', (tester) async {
+    phone(tester);
+    FormData? sent;
+    final services = await makeServices(
+      FakeApi(_routes(create: (_, body) {
+        sent = body as FormData;
+        return FakeResponse(400, problem(400, 'validation', {'photos': 'photo.tooBig'}));
+      })),
+      pickPhotos: (_) async => [OutgoingPhoto(Uint8List(6 * 1024 * 1024), 'big.jpg')],
+    );
+    await pumpApp(tester, services, home: const ComposeScreen());
+    await tester.tap(find.byKey(const Key('compose.photos')));
+    await settle(tester);
+    expect(find.text('Up to 4 photos. (1/4)'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('compose.share')));
+    await settle(tester);
+    expect(sent!.files, hasLength(1));
+    expect(find.text('This photo is too big'), findsOneWidget);
+  });
+
+  testWidgets('an answer with no message code shows "something went wrong", not a crash', (tester) async {
+    phone(tester);
+    final services = await makeServices(
+      FakeApi(_routes(create: (_, __) => FakeResponse(409, problem(409, 'conflict')))),
+    );
+    await pumpApp(tester, services, home: const ComposeScreen());
+    await tester.enterText(find.byKey(const Key('compose.text')), 'Hello');
+    await tester.tap(find.byKey(const Key('compose.share')));
+    await settle(tester);
+
+    expect(find.byKey(const Key('compose.error')), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }
