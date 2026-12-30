@@ -10,6 +10,8 @@ import {
   updatePostInput,
   normalizeTag,
   exploreQuery,
+  IDEMPOTENCY_HEADER,
+  idempotencyInput,
 } from "@revo/contracts";
 import { explorePage, exploreTopics } from "./explore";
 import { forYou } from "./foryou";
@@ -43,6 +45,7 @@ import {
   trendingTags,
   savedPosts,
   setSaved,
+  repeatedPost,
 } from "./service";
 
 /** Room for four full-size photos plus the text fields. */
@@ -110,12 +113,26 @@ export const postsRoutes = new Hono<AppEnv>()
     ),
   )
   .post("/", rateLimit("WRITE_LIMITER", "post"), async (c) => {
+    // A retry of a post already made answers with that post (ADR 0078), before any screening.
+    const { idempotencyKey } = parseValue(
+      { idempotencyKey: c.req.header(IDEMPOTENCY_HEADER) || undefined },
+      idempotencyInput,
+    );
+    const earlier = await repeatedPost(c.env, callerOf(c), idempotencyKey);
+    if (earlier) return c.json(earlier, 201);
     const { input, files } = await readNewPost(c.req.raw);
     await screen(c, "post", input.body, input.topic);
     await screenPhotos(c, "post", files);
     if (input.question && input.groupId) throw ApiError.validation({ question: "post.question.group" });
-    const { post, eventId } = await createPost(c.env, photoStore(c.env), callerOf(c), input, files);
-    c.executionCtx.waitUntil(relayOutbox(c.env, "POSTS_DB", [eventId]).catch(() => undefined));
+    const { post, eventId } = await createPost(
+      c.env,
+      photoStore(c.env),
+      callerOf(c),
+      input,
+      files,
+      idempotencyKey,
+    );
+    if (eventId) c.executionCtx.waitUntil(relayOutbox(c.env, "POSTS_DB", [eventId]).catch(() => undefined));
     return c.json(post, 201);
   })
   // Hashtags (ADR 0038). Before /:id, so "tags" isn't read as a post id.

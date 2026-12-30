@@ -385,9 +385,18 @@ export async function insertPost(
   photoIds: string[],
   tags: string[],
   event: PostCreated,
+  /** The retry key (ADR 0078): kept with the post; keys of this author older than `since` go. */
+  idempotency?: { key: string; since: string },
 ): Promise<void> {
   const db = env.POSTS_DB;
   await db.batch([
+    ...(idempotency
+      ? [
+          db
+            .prepare("DELETE FROM post_idempotency WHERE author_id = ? AND created_at < ?")
+            .bind(post.authorId, idempotency.since),
+        ]
+      : []),
     db
       .prepare(
         `INSERT INTO posts (id, kind, author_id, author_name, body, car_id, car_title, created_at, updated_at, group_id, question, topic, topic_ids, topics_version)
@@ -415,8 +424,25 @@ export async function insertPost(
     ),
     ...tagRows(db, post.id, post.authorId, tags, post.at),
     outboxInsert(db, event),
+    // Last: a second request with the same key fails here, and the whole batch with it.
+    ...(idempotency
+      ? [
+          db
+            .prepare("INSERT INTO post_idempotency (author_id, key, post_id, created_at) VALUES (?, ?, ?, ?)")
+            .bind(post.authorId, idempotency.key, post.id, post.at),
+        ]
+      : []),
   ]);
 }
+
+/** The post an author's retry key made, if it was made at `since` or later. */
+export const postIdForKey = (env: Env, authorId: string, key: string, since: string) =>
+  env.POSTS_DB.prepare(
+    "SELECT post_id FROM post_idempotency WHERE author_id = ? AND key = ? AND created_at >= ?",
+  )
+    .bind(authorId, key, since)
+    .first<{ post_id: string }>()
+    .then((row) => row?.post_id ?? null);
 
 /** How many photos a post has. */
 export const photoCountOf = (env: Env, postId: string) =>
@@ -1053,6 +1079,7 @@ export async function eraseAuthorRows(env: Env, me: string, now: string): Promis
     db.prepare("DELETE FROM comment_likes WHERE account_id = ?").bind(me),
     db.prepare("DELETE FROM post_views WHERE account_id = ?").bind(me),
     db.prepare("DELETE FROM saved_posts WHERE account_id = ?").bind(me),
+    db.prepare("DELETE FROM post_idempotency WHERE author_id = ?").bind(me),
     db.prepare("DELETE FROM followings WHERE follower_id = ?1 OR followee_id = ?1").bind(me),
     db.prepare("DELETE FROM blocks WHERE blocker_id = ?1 OR blocked_id = ?1").bind(me),
   ]);

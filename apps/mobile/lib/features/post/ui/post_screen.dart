@@ -173,7 +173,7 @@ class _PostScreenState extends State<PostScreen> {
       if (post != null) _update(post.withCommentCount(post.commentCount + 1));
     } on ApiException catch (error) {
       final errors = formErrorsFrom(error);
-      if (mounted) setState(() => _sendError = errors.form ?? errors.fields.values.first);
+      if (mounted) setState(() => _sendError = errors.form ?? errors.fields.values.firstOrNull ?? 'generic');
     } finally {
       if (mounted) setState(() => _sending = false);
     }

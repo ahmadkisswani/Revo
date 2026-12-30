@@ -409,7 +409,7 @@ class _MessageSheetState extends State<_MessageSheet> {
       if (mounted) Navigator.of(context).pop(conversation);
     } on ApiException catch (error) {
       final errors = formErrorsFrom(error);
-      if (mounted) setState(() => _error = errors.form ?? errors.fields.values.first);
+      if (mounted) setState(() => _error = errors.form ?? errors.fields.values.firstOrNull ?? 'generic');
     } finally {
       if (mounted) setState(() => _sending = false);
     }

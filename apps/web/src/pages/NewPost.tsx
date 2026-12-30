@@ -30,6 +30,8 @@ export function NewPost() {
   const [photos, setPhotos] = useState<{ file: File; preview: string }[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // One key for this form: sending again after a lost answer returns the same post (ADR 0078).
+  const [idempotencyKey] = useState(() => crypto.randomUUID());
   // Previews are freed when the page closes; removed ones straight away.
   const previews = useRef<string[]>([]);
   useEffect(() => () => previews.current.forEach((url) => URL.revokeObjectURL(url)), []);
@@ -59,6 +61,7 @@ export function NewPost() {
         groupId: groupId ?? undefined,
         question,
         topic,
+        idempotencyKey,
       });
       navigate(`/posts/${post.id}`, { replace: true });
     } catch (failure) {

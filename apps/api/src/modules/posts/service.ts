@@ -1,7 +1,7 @@
 import { storedGif } from "../../lib/gifs";
 import { assertCanPost, canReadGroup, groupsIModerate, isGroupModerator } from "../groups/service";
 import { avatarUrls } from "../people/service";
-import { extractTags, MAX_POST_PHOTOS, type TrendingTag } from "@revo/contracts";
+import { extractTags, IDEMPOTENCY_HOURS, MAX_POST_PHOTOS, type TrendingTag } from "@revo/contracts";
 import type { CommentPage, LikeState, Post, PostComment, PostInput, PostPage } from "@revo/contracts";
 import type { Caller, Env } from "../../env";
 import type {
@@ -31,6 +31,7 @@ import {
   insertCarAddedPost,
   insertComment,
   insertPost,
+  postIdForKey,
   likedCommentIds,
   liveCommentRow,
   photoCountOf,
@@ -264,13 +265,27 @@ export function postsBy(
   return page(env, me, { authorId, cursor, limit });
 }
 
+/** The start of the window in which a retry key still counts (ADR 0078). */
+const keySince = () => new Date(Date.now() - IDEMPOTENCY_HOURS * 3600_000).toISOString();
+
+/**
+ * A retry of a post already made (same author, same Idempotency-Key within a day): that post,
+ * so a lost answer never makes a second one. Null when the key is new or absent.
+ */
+export async function repeatedPost(env: Env, caller: Caller, key: string | undefined): Promise<Post | null> {
+  if (!key) return null;
+  const postId = await postIdForKey(env, caller.accountId, key, keySince());
+  return postId ? getPost(env, postId, caller.accountId) : null;
+}
+
 export async function createPost(
   env: Env,
   photos: PhotoStore,
   caller: Caller,
   input: PostInput,
   files: { bytes: ArrayBuffer; type: PhotoType }[],
-): Promise<{ post: Post; eventId: string }> {
+  idempotencyKey?: string,
+): Promise<{ post: Post; eventId: string | null }> {
   if (files.length > MAX_POST_PHOTOS) throw ApiError.validation({ photos: "post.photos.full" });
   if (!input.body && files.length === 0) throw ApiError.validation({ body: "post.empty" });
   // A question needs words: a photo alone can't be asked about clearly.
@@ -324,9 +339,13 @@ export async function createPost(
       photoIds,
       input.groupId ? [] : extractTags(input.body),
       event,
+      idempotencyKey ? { key: idempotencyKey, since: keySince() } : undefined,
     );
   } catch (error) {
     await Promise.all(photoIds.map((photoId) => photos.delete(photoId)));
+    // Two requests with one key at the same time: the other one made the post; answer with it.
+    const earlier = await repeatedPost(env, caller, idempotencyKey);
+    if (earlier) return { post: earlier, eventId: null };
     throw error;
   }
   return { post: await getPost(env, postId, caller.accountId), eventId: event.id };

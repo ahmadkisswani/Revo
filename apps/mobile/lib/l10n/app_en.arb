@@ -428,6 +428,10 @@
   "@linksSignUp": {
     "description": "links.signUp"
   },
+  "marketAddPhotos": "Add photos",
+  "@marketAddPhotos": {
+    "description": "market.addPhotos"
+  },
   "marketAll": "All",
   "@marketAll": {
     "description": "market.all"

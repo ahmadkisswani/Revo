@@ -1,4 +1,5 @@
 import type { CommentPage, LikeState, Post, PostComment, PostPage, TrendingTag } from "@revo/contracts";
+import { IDEMPOTENCY_HEADER } from "@revo/contracts";
 import {
   type InfiniteData,
   useInfiniteQuery,
@@ -60,6 +61,8 @@ export function useCreatePost() {
       groupId?: string;
       question?: boolean;
       topic?: string;
+      /** One per form: a second tap or a retry returns the same post (ADR 0078). */
+      idempotencyKey?: string;
     }) => {
       const form = new FormData();
       if (input.body.trim()) form.set("body", input.body.trim());
@@ -68,7 +71,13 @@ export function useCreatePost() {
       if (input.question) form.set("question", "1");
       if (input.question && input.topic?.trim()) form.set("topic", input.topic.trim());
       input.photos.forEach((photo, i) => form.append("photos", photo, `photo-${i}.webp`));
-      return upload<Post>("POST", "/posts", form);
+      return upload<Post>(
+        "POST",
+        "/posts",
+        form,
+        undefined,
+        input.idempotencyKey ? { [IDEMPOTENCY_HEADER]: input.idempotencyKey } : {},
+      );
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["posts"] }),
   });

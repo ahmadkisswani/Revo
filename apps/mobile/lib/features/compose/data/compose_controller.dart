@@ -12,9 +12,17 @@ import 'draft_store.dart';
 /// The new-post form's state: what is typed and picked, the draft on the phone, sending with
 /// progress, and the server's answer. Every rule (empty post, limits, moderation) is the API's.
 class ComposeController extends ChangeNotifier {
-  ComposeController({required ComposeRepository repository, required DraftStore drafts, this.groupId, this.initialBody = '', bool question = false})
-      : _repository = repository,
+  ComposeController({
+    required ComposeRepository repository,
+    required DraftStore drafts,
+    this.groupId,
+    this.initialBody = '',
+    bool question = false,
+    this.accountId,
+    bool Function()? signedIn,
+  })  : _repository = repository,
         _drafts = drafts,
+        _signedIn = signedIn ?? (() => true),
         body = initialBody,
         question = groupId == null && question;
 
@@ -24,6 +32,14 @@ class ComposeController extends ChangeNotifier {
   /// Posting inside this group (the website's `/post/new?group=<id>`); no question then.
   final String? groupId;
   final String initialBody;
+
+  /// The signed-in account: the draft is saved as theirs.
+  final String? accountId;
+  final bool Function() _signedIn;
+
+  /// Sent as Idempotency-Key with this post and every retry (ADR 0078): a lost answer never
+  /// makes a second post.
+  String key = newIdempotencyKey();
 
   String body;
   String carId = '';
@@ -48,8 +64,9 @@ class ComposeController extends ChangeNotifier {
   bool get canRetry => error == 'offline' || error == 'generic';
 
   Future<void> start() async {
-    final draft = await _drafts.read(groupId: groupId);
+    final draft = await _drafts.read(groupId: groupId, accountId: accountId);
     if (draft != null && !draft.isEmpty && !_disposed) {
+      if (draft.key.isNotEmpty) key = draft.key;
       body = draft.body;
       carId = draft.carId;
       question = groupId == null && draft.question;
@@ -79,13 +96,8 @@ class ComposeController extends ChangeNotifier {
   /// Places left for photos (the website shows the add button until 4).
   int get photoRoom => maxPostPhotos - photos.length;
 
-  void addPhotos(List<OutgoingPhoto> picked) {
-    final fits = picked.where((photo) => photo.bytes.length <= maxPhotoBytes).toList();
-    _change(() {
-      photos = [...photos, ...fits].take(maxPostPhotos).toList();
-      error = fits.length < picked.length ? 'photo.tooBig' : null;
-    });
-  }
+  /// Like the website: every picked photo is sent; the server says if one is too big.
+  void addPhotos(List<OutgoingPhoto> picked) => _change(() => photos = [...photos, ...picked].take(maxPostPhotos).toList());
 
   void _change(void Function() apply) {
     apply();
@@ -97,11 +109,21 @@ class ComposeController extends ChangeNotifier {
   void _saveNow() {
     _save?.cancel();
     _save = null;
+    // Signed out meanwhile: nothing is written for the next person.
+    if (!_signedIn()) return;
     unawaited(_drafts.write(_draft()).catchError((_) {}));
   }
 
-  ComposeDraft _draft() =>
-      ComposeDraft(body: body, carId: carId, question: question, topic: topic, photos: photos, groupId: groupId);
+  ComposeDraft _draft() => ComposeDraft(
+        body: body,
+        carId: carId,
+        question: question,
+        topic: topic,
+        photos: photos,
+        groupId: groupId,
+        accountId: accountId,
+        key: key,
+      );
 
   /// Sends the post. Null when it failed ([error] says why; the draft is kept).
   Future<Post?> submit() async {
@@ -113,7 +135,15 @@ class ComposeController extends ChangeNotifier {
     notifyListeners();
     try {
       final post = await _repository.create(
-        NewPostInput(body: body, carId: carId, photos: photos, groupId: groupId, question: question, topic: topic),
+        NewPostInput(
+          body: body,
+          carId: carId,
+          photos: photos,
+          groupId: groupId,
+          question: question,
+          topic: topic,
+          idempotencyKey: key,
+        ),
         onProgress: photos.isEmpty
             ? null
             : (value) {
@@ -125,11 +155,12 @@ class ComposeController extends ChangeNotifier {
       return post;
     } on ApiException catch (failure) {
       final errors = formErrorsFrom(failure);
-      error = errors.form ?? errors.fields.values.first;
-      await _drafts.write(_draft()).catchError((_) {});
+      error = errors.form ?? errors.fields.values.firstOrNull ?? 'generic';
+      if (_signedIn()) await _drafts.write(_draft()).catchError((_) {});
       return null;
     } on Object {
       error = 'generic';
+      if (_signedIn()) await _drafts.write(_draft()).catchError((_) {});
       return null;
     } finally {
       sending = false;

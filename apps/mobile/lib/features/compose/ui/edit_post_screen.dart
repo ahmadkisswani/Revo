@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../api/api_error.dart';
@@ -7,7 +6,6 @@ import '../../../app_scope.dart';
 import '../../../l10n/messages.dart';
 import '../../../shared/widgets.dart';
 import '../../../theme/tokens.g.dart';
-import '../data/compose_repository.dart';
 
 /// Change the words of my post (PATCH /posts/:id). Only the words can change, like the API
 /// allows; photos and the car stay. The server checks it is mine and screens the new words.
@@ -42,7 +40,7 @@ class _EditPostScreenState extends State<EditPostScreen> {
       if (mounted) Navigator.of(context).pop(post);
     } on ApiException catch (failure) {
       final errors = formErrorsFrom(failure);
-      if (mounted) setState(() => _error = errors.form ?? errors.fields.values.first);
+      if (mounted) setState(() => _error = errors.form ?? errors.fields.values.firstOrNull ?? 'generic');
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -71,7 +69,6 @@ class _EditPostScreenState extends State<EditPostScreen> {
             controller: _body,
             minLines: 5,
             maxLines: 12,
-            inputFormatters: [LengthLimitingTextInputFormatter(maxPostChars)],
             textCapitalization: TextCapitalization.sentences,
             decoration: InputDecoration(hintText: l.postsPrompt),
           ),
