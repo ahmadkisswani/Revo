@@ -7,6 +7,7 @@ import 'package:revo/api/live.dart';
 import 'package:revo/features/alerts/data/alert_models.dart';
 import 'package:revo/features/alerts/data/push_platform.dart';
 import 'package:revo/features/alerts/ui/notifications_screen.dart';
+import 'package:revo/features/groups/ui/group_page_screen.dart';
 import 'package:revo/features/post/ui/post_screen.dart';
 import 'package:revo/features/shell/ui/tab_shell.dart';
 
@@ -120,18 +121,34 @@ void main() {
       return text.textSpan!.toPlainText().replaceAll(RegExp('[\u2068\u2069]'), '');
     }
 
+    final list = find.descendant(of: find.byKey(const Key('alerts.list')), matching: find.byType(Scrollable)).first;
+    Future<void> scrollTo(Finder target, double step) async {
+      await tester.scrollUntilVisible(target, step, scrollable: list);
+      await settle(tester);
+    }
+
     expect(row('g-like'), 'Laith Haddad, Dana Farouk and 3 others liked your post 4 min');
     expect(row('g-follow'), 'Dana Farouk and Laith Haddad started following you 3 h');
-    expect(row('g-follow3'), 'رانيا خليل, Omar Saleh and 1 other started following you 3 d');
     expect(row('g-invite'), 'Omar Saleh invited you to join Amman Night Runs 1 h');
     expect(find.text('«وين كان هالمكان؟»'), findsOneWidget);
     expect(find.text('Today'), findsOneWidget);
-    expect(find.text('This week'), findsOneWidget);
-    expect(find.text('Earlier'), findsOneWidget);
 
+    await scrollTo(find.byKey(const Key('alert.g-follow3')), 200);
+    expect(row('g-follow3'), 'رانيا خليل, Omar Saleh and 1 other started following you 3 d');
+    expect(find.text('This week'), findsOneWidget);
+    await scrollTo(find.text('Earlier'), 200);
+    expect(row('g-request'), startsWith('Dana Farouk asked to join نادي سيارات عمّان Dec'));
+
+    // Rows open the post or the group.
+    await scrollTo(find.byKey(const Key('alert.g-like')), -200);
     await tester.tap(find.byKey(const Key('alert.g-like')));
     await settle(tester);
     expect(find.byType(PostScreen), findsOneWidget);
+    await tester.pageBack();
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('alert.g-invite')));
+    await settle(tester);
+    expect(find.byType(GroupPageScreen), findsOneWidget);
   });
 
   testWidgets('no alerts and a failed load', (tester) async {
