@@ -5,10 +5,14 @@ import 'feed_repository.dart';
 
 /// A list of posts with pages, pull-to-refresh and likes. Used by Home and Me.
 class PostListController extends ChangeNotifier {
-  PostListController(this._load, this._feed);
+  PostListController(this._load, this._feed, {this.dropUnsaved = false});
 
   final Future<ResultPage<Post>> Function(String? cursor) _load;
   final FeedRepository _feed;
+
+  /// The Saved page: a post I unsave leaves the list.
+  final bool dropUnsaved;
+  final Set<String> saving = {};
 
   List<Post> items = const [];
   String? _cursor;
@@ -64,6 +68,29 @@ class PostListController extends ChangeNotifier {
       liking.remove(post.id);
       notifyListeners();
     }
+  }
+
+  /// Saves or unsaves; the bookmark shows the server's answer. Throws if it failed.
+  Future<void> toggleSave(Post post) async {
+    if (!saving.add(post.id)) return;
+    notifyListeners();
+    try {
+      final saved = await _feed.setSaved(post.id, saved: !post.savedByMe);
+      if (!saved && dropUnsaved) {
+        remove(post.id);
+      } else {
+        replace(post.withSaved(saved));
+      }
+    } finally {
+      saving.remove(post.id);
+      notifyListeners();
+    }
+  }
+
+  /// Deletes (only offered when the server said canDelete). Throws if it failed.
+  Future<void> delete(Post post) async {
+    await _feed.delete(post.id);
+    remove(post.id);
   }
 
   void remove(String id) {

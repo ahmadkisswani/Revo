@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import 'post_menu.dart';
+
 import '../../../api/models.dart';
 import '../../../app_scope.dart';
 import '../../../l10n/messages.dart';
@@ -10,12 +12,28 @@ import '../../../theme/tokens.g.dart';
 
 /// One post, like PostCard on the website: author, words, car, photos, like and comments.
 class PostCard extends StatelessWidget {
-  const PostCard({super.key, required this.post, required this.onLike, this.onOpen, this.liking = false});
+  const PostCard({
+    super.key,
+    required this.post,
+    required this.onLike,
+    this.onOpen,
+    this.liking = false,
+    this.onSave,
+    this.saving = false,
+    this.onDelete,
+  });
 
   final Post post;
   final VoidCallback onLike;
   final VoidCallback? onOpen;
   final bool liking;
+
+  /// The bookmark (feeds pass it; the list keeps the saved state).
+  final VoidCallback? onSave;
+  final bool saving;
+
+  /// Delete from the long-press menu (only shown when the server says canDelete).
+  final Future<void> Function()? onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -25,9 +43,14 @@ class PostCard extends StatelessWidget {
     final services = AppScope.of(context);
     final car = post.car;
     final body = post.body;
+    final carPhoto = car?.photoUrl;
+    // Like the website: no photos of its own, then the car's garage photo.
+    final photos = post.photoUrls.isNotEmpty ? post.photoUrls : [if (carPhoto != null) carPhoto];
     return RevoCard(
       child: InkWell(
+        key: Key('post.${post.id}'),
         onTap: onOpen,
+        onLongPress: () => showPostMenu(context, post, onDelete: onDelete),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -52,6 +75,7 @@ class PostCard extends StatelessWidget {
                       ],
                     ),
                   ),
+                  if (post.question) _QuestionBadge(post: post),
                 ],
               ),
             ),
@@ -88,9 +112,9 @@ class PostCard extends StatelessWidget {
                   ),
                 ),
               ),
-            if (post.photoUrls.isNotEmpty) ...[
+            if (photos.isNotEmpty) ...[
               const SizedBox(height: RevoSpace.s3),
-              _Photos(urls: post.photoUrls.map(services.client.resolve).toList()),
+              _Photos(urls: photos.map(services.client.resolve).toList()),
             ] else
               const SizedBox(height: RevoSpace.s2),
             Padding(
@@ -119,11 +143,58 @@ class PostCard extends StatelessWidget {
                     icon: const Icon(Icons.chat_bubble_outline),
                   ),
                   Text('${post.commentCount}', style: theme.textTheme.labelMedium),
+                  IconButton(
+                    key: Key('share.${post.id}'),
+                    tooltip: l.shareTitle,
+                    onPressed: () => showShareSheet(context, post),
+                    icon: const Icon(Icons.send_outlined),
+                  ),
+                  const Spacer(),
+                  if (onSave != null)
+                    IconButton(
+                      key: Key('save.${post.id}'),
+                      tooltip: post.savedByMe ? l.savedUnsave : l.savedSave,
+                      isSelected: post.savedByMe,
+                      onPressed: saving
+                          ? null
+                          : () {
+                              HapticFeedback.selectionClick();
+                              onSave!();
+                            },
+                      icon: Icon(post.savedByMe ? Icons.bookmark : Icons.bookmark_border,
+                          color: post.savedByMe ? c.signal : c.ink),
+                    ),
                 ],
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// "Question · topic" or "Answered · topic", like the website's badge.
+class _QuestionBadge extends StatelessWidget {
+  const _QuestionBadge({required this.post});
+
+  final Post post;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l;
+    final c = context.revo;
+    final topic = post.topic;
+    final text = [post.answered ? l.askAnswered : l.askQuestion, if (topic != null && topic.isNotEmpty) topic].join(' · ');
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: RevoSpace.s2, vertical: RevoSpace.s1),
+      decoration: BoxDecoration(
+        color: post.answered ? c.success : c.tint,
+        borderRadius: BorderRadius.circular(RevoRadius.pill),
+      ),
+      child: Text(
+        text,
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(color: post.answered ? c.onSuccess : c.ink),
       ),
     );
   }

@@ -8,6 +8,8 @@ import '../../../theme/app_theme.dart';
 import '../../../theme/tokens.g.dart';
 import '../../feed/data/post_list_controller.dart';
 import '../../feed/ui/post_list.dart';
+import '../../groups/ui/groups_screen.dart';
+import '../../saved/ui/saved_screen.dart';
 
 /// Me: my profile and posts, appearance, language and sign out.
 class MeScreen extends StatefulWidget {
@@ -71,6 +73,8 @@ class _MeScreenState extends State<MeScreen> {
               header: [
                 if (profile != null) _ProfileHeader(profile: profile),
                 const SizedBox(height: RevoSpace.s4),
+                const _Links(),
+                const SizedBox(height: RevoSpace.s4),
                 const _Settings(),
                 const SizedBox(height: RevoSpace.s5),
                 Text(l.profilePosts, style: Theme.of(context).textTheme.titleLarge),
@@ -131,6 +135,37 @@ class _ProfileHeader extends StatelessWidget {
               stat(profile.followersCount, l.profileFollowers),
               stat(profile.followingCount, l.profileFollowing),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Saved (the website's Settings → Saved) and Groups.
+class _Links extends StatelessWidget {
+  const _Links();
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l;
+    void open(Widget screen) => Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => screen));
+    return RevoCard(
+      child: Column(
+        children: [
+          ListTile(
+            key: const Key('me.saved'),
+            leading: const Icon(Icons.bookmark_border),
+            title: Text(l.savedTitle),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => open(const SavedScreen()),
+          ),
+          ListTile(
+            key: const Key('me.groups'),
+            leading: const Icon(Icons.groups_outlined),
+            title: Text(l.groupTitle),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => open(const GroupsScreen()),
           ),
         ],
       ),

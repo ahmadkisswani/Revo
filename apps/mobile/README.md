@@ -11,7 +11,12 @@ language, sign out), Market (search, the same filters as the website: all, cars 
 for rent, parts; a listing with swipeable photos, the seller, save/unsave, "Message seller" and
 the same conversation screen as the Inbox). Inbox: chats and Market conversations in one list
 (unread, requests), a thread with day headings, photos, voice notes (play), shared listings, live
-updates. The Alerts tab is a placeholder. English and Arabic
+updates. Groups (yours, search, suggestions; a group's page with photo, about and rules,
+members, join / ask to join / accept invite / cancel request / leave, join requests and
+moderator actions, posting into the group, report). Explore (topic chips, popular photos,
+trending tags, people to follow), a tag's page with "Post with #tag", Saved (posts and
+listings). On every post card: save, share (copy link), and a long-press menu (share, copy
+link, copy text, delete, report). The Alerts tab is a placeholder. English and Arabic
 (right-to-left); dark (default), light, or same as the phone.
 
 ## Run it

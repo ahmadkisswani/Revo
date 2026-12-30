@@ -154,6 +154,9 @@ class ComposeController extends ChangeNotifier {
       await _drafts.clear();
       return post;
     } on ApiException catch (failure) {
+      // 404: the post this key made was deleted since (ADR 0078). The next try is a new post,
+      // so it needs a new key, or the draft could never be posted.
+      if (failure.status == 404) key = newIdempotencyKey();
       final errors = formErrorsFrom(failure);
       error = errors.form ?? errors.fields.values.firstOrNull ?? 'generic';
       if (_signedIn()) await _drafts.write(_draft()).catchError((_) {});
