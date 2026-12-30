@@ -21,6 +21,9 @@ both sides to remove it.
   The picture is not re-encoded. A JPEG keeps only a tiny EXIF block with its orientation, so a
   phone photo is not shown on its side. JFIF, the ICC colour profile and Adobe APP14 stay.
   A JPEG that cannot be read is refused (`photo.type`).
+- **Before screening:** `checkPhoto` (used by every upload route, also through `readPhoto`)
+  cleans the photo first, and `screenPhotos` cleans again, so the photo screening (OpenAI,
+  Llama Guard) never gets the GPS place or other hidden data.
 - **Phone app:** the picker is called with `requestFullMetadata: false`, and the same strip runs
   in Dart (`lib/features/chats/data/photo_metadata.dart`) before upload.
 - Both are tested with the same photos (`apps/api/tests/fixtures/gps.*`, made with GPS, XMP,

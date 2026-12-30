@@ -169,7 +169,9 @@ export function checkPhoto(bytes: ArrayBuffer, field = "photo"): { bytes: ArrayB
   if (bytes.byteLength > MAX_PHOTO_BYTES) throw ApiError.validation({ [field]: "photo.tooBig" });
   const type = detectPhotoType(bytes);
   if (!type) throw ApiError.validation({ [field]: "photo.type" });
-  return { bytes, type };
+  // Cleaned here, first: the photo screening (OpenAI, Llama Guard) never gets the GPS place
+  // or other hidden data either, only the cleaned bytes that are also stored (ADR 0076).
+  return { bytes: stripPhotoMetadata(bytes, type), type };
 }
 
 export async function readPhoto(request: Request): Promise<{ bytes: ArrayBuffer; type: PhotoType }> {

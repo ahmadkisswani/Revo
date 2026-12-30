@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { stripPhotoMetadata } from "../src/lib/photo-metadata";
-import { photoStore } from "../src/lib/photos";
+import { screenPhotos } from "../src/lib/moderation";
+import { checkPhoto, photoStore } from "../src/lib/photos";
 import { cleanChatPhoto } from "../src/modules/chats/service";
 import type { Env } from "../src/env";
 
@@ -77,5 +78,31 @@ describe("photo hidden data is removed before a photo is kept (ADR 0076)", () =>
     const clean = await cleanChatPhoto({} as Env, fixture("gps.jpg"), "image/jpeg");
     expect(clean.type).toBe("image/jpeg");
     expect(hasSecret(clean.bytes)).toBe(false);
+  });
+
+  it("is done before the photo screening: the moderation service only gets cleaned bytes", async () => {
+    // Every upload route reads photos with checkPhoto (or readPhoto) before it screens them.
+    const checked = checkPhoto(fixture("gps.jpg"), "photos");
+    expect(hasSecret(checked.bytes)).toBe(false);
+
+    const sent: { bytes: ArrayBuffer; type: string }[][] = [];
+    const c = {
+      env: {
+        MODERATION: {
+          checkPhotos: async (_id: string, photos: { bytes: ArrayBuffer; type: string }[]) => {
+            sent.push(photos);
+            return { ok: true };
+          },
+        },
+      },
+      get: () => ({ accountId: "acc-1" }),
+    } as unknown as Parameters<typeof screenPhotos>[0];
+    // Even raw bytes given straight to the screening are cleaned first.
+    await screenPhotos(c, "message", [{ bytes: fixture("gps.jpg"), type: "image/jpeg" }, checked]);
+    expect(sent).toHaveLength(1);
+    for (const photo of sent[0]!) {
+      expect(hasSecret(photo.bytes)).toBe(false);
+      expect(hasGpsTag(photo.bytes)).toBe(false);
+    }
   });
 });
