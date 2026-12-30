@@ -1,9 +1,20 @@
-import { pushPrefsInput, pushSubscriptionInput } from "@revo/contracts";
+import {
+  DEVICE_ID_HEADER,
+  appDeviceInput,
+  pushDeviceInput,
+  pushPrefsInput,
+  pushSubscriptionInput,
+} from "@revo/contracts";
 import { Hono } from "hono";
 import type { AppEnv } from "../../env";
 import { ApiError } from "../../lib/errors";
-import { parseBody } from "../../lib/validation";
+import { parseBody, parseValue } from "../../lib/validation";
+import { rateLimit } from "../../middleware/rate-limit";
 import { callerOf, requireCaller } from "../../middleware/session";
+
+/** The phone's own id (X-Revo-Device-Id), checked like at sign-in. */
+const deviceIdOf = (c: { req: { header(name: string): string | undefined } }) =>
+  parseValue({ id: c.req.header(DEVICE_ID_HEADER) ?? "", name: "Phone" }, appDeviceInput).id;
 
 /** A person's display name, for "Lina sent you a message" (kept here for older imports). */
 export { displayNameOf as displayName } from "../people/service";
@@ -41,4 +52,26 @@ export const pushRoutes = new Hono<AppEnv>()
     c.json({ latest: await c.env.ALERTS.latestPush(callerOf(c).accountId) }, 200, {
       "Cache-Control": "private, no-store",
     }),
-  );
+  )
+  // The phone app's push token (ADR 0080), for this phone and this sign-in.
+  .get("/device", async (c) =>
+    c.json({ on: await c.env.ALERTS.deviceOn(callerOf(c).accountId, deviceIdOf(c)) }, 200, {
+      "Cache-Control": "private, no-store",
+    }),
+  )
+  .put("/device", rateLimit("WRITE_LIMITER", "push-device"), async (c) => {
+    const caller = callerOf(c);
+    const deviceId = deviceIdOf(c);
+    const { platform, token } = await parseBody(c.req.raw, pushDeviceInput);
+    await c.env.ALERTS.saveDevice(caller.accountId, {
+      deviceId,
+      sessionId: caller.sessionId,
+      platform,
+      token,
+    });
+    return c.body(null, 204);
+  })
+  .delete("/device", async (c) => {
+    await c.env.ALERTS.removeDevice(callerOf(c).accountId, deviceIdOf(c));
+    return c.body(null, 204);
+  });

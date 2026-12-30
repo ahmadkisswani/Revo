@@ -1,6 +1,6 @@
 import type { AppDeviceInput } from "@revo/contracts";
 import { createAppSession } from "./app-tokens";
-import { closeLive } from "../live/close";
+import { signInEnded } from "./ended";
 import type { SessionUser } from "@revo/contracts";
 import type { Caller, Env } from "../../env";
 import { ApiError } from "../../lib/errors";
@@ -92,7 +92,7 @@ export async function resetPasswordWithCode(env: Env, email: string, code: strin
   await checkCode(env, account.id, "reset", code);
   await resetPassword(env, account.id, password);
   // Every sign-in ended with the old password; so do their live connections.
-  await closeLive(env, account.id, null);
+  await signInEnded(env, account.id, null);
   return { ...account, email_verified: 1 };
 }
 
@@ -108,7 +108,7 @@ export async function sendDeleteCode(env: Env, accountId: string, acceptLanguage
 export async function confirmDeletion(env: Env, accountId: string, code: string): Promise<string> {
   await checkCode(env, accountId, "delete", code);
   const deleteAfter = await requestDeletion(env, accountId);
-  await closeLive(env, accountId, null);
+  await signInEnded(env, accountId, null);
   return deleteAfter;
 }
 

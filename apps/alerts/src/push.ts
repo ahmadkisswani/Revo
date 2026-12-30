@@ -131,3 +131,40 @@ export async function latest(env: PushEnv, me: string): Promise<PushLatest | nul
     ? { kind: row.kind, actor: row.actor, url: row.url, extra: row.extra, at: row.created_at }
     : null;
 }
+
+// ---------------------------------------------------------------- phone app push tokens (ADR 0080)
+
+export interface DeviceToken {
+  deviceId: string;
+  sessionId: string;
+  platform: "android" | "ios";
+  token: string;
+}
+
+/** Saves this phone's push token for this person and sign-in. Sending through Firebase comes later. */
+export async function saveDevice(env: PushEnv, me: string, device: DeviceToken): Promise<void> {
+  await repo.savePushDevice(env.ALERTS_DB, { ...device, accountId: me }, now());
+}
+
+export function deviceOn(env: PushEnv, me: string, deviceId: string): Promise<boolean> {
+  return repo.hasPushDevice(env.ALERTS_DB, me, deviceId);
+}
+
+export function removeDevice(env: PushEnv, me: string, deviceId: string): Promise<void> {
+  return repo.deletePushDevice(env.ALERTS_DB, me, deviceId);
+}
+
+/** A sign-in ended (signed out, or ended from another device): its phone gets no more pushes. */
+export function forgetSession(env: PushEnv, sessionId: string): Promise<void> {
+  return repo.deletePushDevicesOfSession(env.ALERTS_DB, sessionId);
+}
+
+/** Every sign-in of the account ended (new password, account deletion asked): its phones are forgotten. */
+export function forgetPhones(env: PushEnv, me: string): Promise<void> {
+  return repo.deletePhonesOfAccount(env.ALERTS_DB, me);
+}
+
+/** The account is erased: all its phones are forgotten. */
+export async function forgetAccount(env: PushEnv, me: string): Promise<void> {
+  await repo.deletePushDevicesOfAccount(env.ALERTS_DB, me);
+}

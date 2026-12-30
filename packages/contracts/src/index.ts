@@ -1523,3 +1523,20 @@ export const IDEMPOTENCY_HOURS = 24;
 export const idempotencyInput = z.object({
   idempotencyKey: z.optional(z.string().check(z.regex(/^[A-Za-z0-9_-]{8,64}$/, "idempotency.invalid"))),
 });
+
+// ---------------------------------------------------------------- phone app push (ADR 0080)
+
+/**
+ * PUT /api/v1/push/device: the phone app's push token (Firebase Cloud Messaging on Android, APNs
+ * later on iPhone), saved for this device (`X-Revo-Device-Id`) and this sign-in. It is deleted on
+ * sign-out, when the sign-in is ended from another device, and when the account is erased.
+ */
+export const pushDeviceInput = z.object({
+  platform: z.enum(["android", "ios"], { message: "push.platform" }),
+  token: z.string().check(z.minLength(20, "push.token"), z.maxLength(4096, "push.token")),
+});
+export type PushDeviceInput = z.infer<typeof pushDeviceInput>;
+/** GET /api/v1/push/device: whether this phone gets pushes for this account. */
+export interface PushDeviceState {
+  on: boolean;
+}

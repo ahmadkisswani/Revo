@@ -1,5 +1,92 @@
 {
   "@@locale": "en",
+  "alertsAnd": "and",
+  "@alertsAnd": {
+    "description": "alerts.and"
+  },
+  "alertsComma": ",",
+  "@alertsComma": {
+    "description": "alerts.comma"
+  },
+  "alertsCommented": "commented on your post",
+  "@alertsCommented": {
+    "description": "alerts.commented"
+  },
+  "alertsEmpty": "No alerts yet",
+  "@alertsEmpty": {
+    "description": "alerts.empty"
+  },
+  "alertsFollowed": "started following you",
+  "@alertsFollowed": {
+    "description": "alerts.followed"
+  },
+  "alertsGroupInvite": "invited you to join {group}",
+  "@alertsGroupInvite": {
+    "description": "alerts.groupInvite",
+    "placeholders": {
+      "group": {
+        "type": "String"
+      }
+    }
+  },
+  "alertsGroupRequest": "asked to join {group}",
+  "@alertsGroupRequest": {
+    "description": "alerts.groupRequest",
+    "placeholders": {
+      "group": {
+        "type": "String"
+      }
+    }
+  },
+  "alertsLiked": "liked your post",
+  "@alertsLiked": {
+    "description": "alerts.liked"
+  },
+  "alertsMentioned": "mentioned you in a comment",
+  "@alertsMentioned": {
+    "description": "alerts.mentioned"
+  },
+  "alertsNew": "New",
+  "@alertsNew": {
+    "description": "alerts.new"
+  },
+  "alertsOtherOne": "and 1 other",
+  "@alertsOtherOne": {
+    "description": "alerts.otherOne"
+  },
+  "alertsOthers": "and {n} others",
+  "@alertsOthers": {
+    "description": "alerts.others",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "alertsReplied": "replied to your comment",
+  "@alertsReplied": {
+    "description": "alerts.replied"
+  },
+  "alertsSectionEarlier": "Earlier",
+  "@alertsSectionEarlier": {
+    "description": "alerts.section.earlier"
+  },
+  "alertsSectionNew": "New",
+  "@alertsSectionNew": {
+    "description": "alerts.section.new"
+  },
+  "alertsSectionToday": "Today",
+  "@alertsSectionToday": {
+    "description": "alerts.section.today"
+  },
+  "alertsSectionWeek": "This week",
+  "@alertsSectionWeek": {
+    "description": "alerts.section.week"
+  },
+  "alertsText": "Likes, replies and follows will show up here.",
+  "@alertsText": {
+    "description": "alerts.text"
+  },
   "appBack": "Back",
   "@appBack": {
     "description": "app.back"
@@ -1164,6 +1251,78 @@
   "profilePosts": "Posts",
   "@profilePosts": {
     "description": "profile.posts"
+  },
+  "pushBlocked": "Notifications are blocked for Revo. Allow them in your phone's settings, then try again.",
+  "@pushBlocked": {
+    "description": "push.blocked"
+  },
+  "pushFailed": "That didn't work. Try again.",
+  "@pushFailed": {
+    "description": "push.failed"
+  },
+  "pushFrom": "From",
+  "@pushFrom": {
+    "description": "push.from"
+  },
+  "pushKindComments": "Comments, replies and mentions",
+  "@pushKindComments": {
+    "description": "push.kind.comments"
+  },
+  "pushKindFollows": "New followers",
+  "@pushKindFollows": {
+    "description": "push.kind.follows"
+  },
+  "pushKindGroups": "Group invites and requests",
+  "@pushKindGroups": {
+    "description": "push.kind.groups"
+  },
+  "pushKindLikes": "Likes",
+  "@pushKindLikes": {
+    "description": "push.kind.likes"
+  },
+  "pushKindMessages": "Messages",
+  "@pushKindMessages": {
+    "description": "push.kind.messages"
+  },
+  "pushNotReady": "Notifications aren't ready yet. Try again later.",
+  "@pushNotReady": {
+    "description": "push.notReady"
+  },
+  "pushOffText": "Turn on to hear about messages, comments and more.",
+  "@pushOffText": {
+    "description": "push.offText"
+  },
+  "pushOnText": "Revo can tell you when something happens.",
+  "@pushOnText": {
+    "description": "push.onText"
+  },
+  "pushOnThisPhone": "On this phone",
+  "@pushOnThisPhone": {
+    "description": "push.onThisPhone"
+  },
+  "pushPrivacy": "Notifications never show what a message says, only who sent it.",
+  "@pushPrivacy": {
+    "description": "push.privacy"
+  },
+  "pushQuiet": "Quiet at night",
+  "@pushQuiet": {
+    "description": "push.quiet"
+  },
+  "pushQuietText": "No notifications in these hours.",
+  "@pushQuietText": {
+    "description": "push.quietText"
+  },
+  "pushTellMe": "Tell me about",
+  "@pushTellMe": {
+    "description": "push.tellMe"
+  },
+  "pushTitle": "Notifications",
+  "@pushTitle": {
+    "description": "push.title"
+  },
+  "pushTo": "to",
+  "@pushTo": {
+    "description": "push.to"
   },
   "reportFailed": "The report didn't send. Try again.",
   "@reportFailed": {

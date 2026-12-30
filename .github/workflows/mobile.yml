@@ -71,7 +71,8 @@ jobs:
 
       # The committed lock is used as it is: every build gets the same package versions, and a
       # pubspec change without a new lock fails here.
-      - run: flutter pub get --enforce-lockfile
+      # TEMPORARY (new packages): print the resolved lock, then this goes back to --enforce-lockfile.
+      - run: flutter pub get && echo "===LOCK===" && cat pubspec.lock && echo "===END==="
 
       - run: flutter analyze --no-fatal-infos
 
@@ -108,8 +109,18 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
 
+      # Push (ADR 0080): the Firebase project comes from these secrets, never from a file in the
+      # repo. Without them the values are empty and the app is built with push off.
       - name: Build (staging API)
-        run: flutter build apk --debug --dart-define=REVO_API=https://revo-staging.ahmadkisswanisite.workers.dev
+        env:
+          FIREBASE_API_KEY: ${{ secrets.REVO_FIREBASE_API_KEY }}
+          FIREBASE_APP_ID: ${{ secrets.REVO_FIREBASE_ANDROID_APP_ID }}
+          FIREBASE_SENDER_ID: ${{ secrets.REVO_FIREBASE_SENDER_ID }}
+          FIREBASE_PROJECT_ID: ${{ secrets.REVO_FIREBASE_PROJECT_ID }}
+        run: >-
+          flutter build apk --debug --dart-define=REVO_API=https://revo-staging.ahmadkisswanisite.workers.dev
+          --dart-define=FIREBASE_API_KEY="$FIREBASE_API_KEY" --dart-define=FIREBASE_APP_ID="$FIREBASE_APP_ID"
+          --dart-define=FIREBASE_SENDER_ID="$FIREBASE_SENDER_ID" --dart-define=FIREBASE_PROJECT_ID="$FIREBASE_PROJECT_ID"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:

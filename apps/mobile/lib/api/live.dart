@@ -86,6 +86,9 @@ class LiveSignal {
   final String? conversationId;
   final String? accountId;
 
+  /// Alerts or their number may have changed.
+  bool get touchesAlerts => type == 'alert' || type == 'resync' || type == 'sync';
+
   /// Something in the Inbox may have changed.
   bool get touchesInbox => type == 'chat' || type == 'message' || type == 'blocked' || type == 'resync' || type == 'sync';
 }
