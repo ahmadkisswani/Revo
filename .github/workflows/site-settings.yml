@@ -3,7 +3,7 @@ name: Change site settings
 # One place for Revo's company name, contact email, public address (domain) and API address
 # (config/site.json, ADR 0084). Run it from the Actions tab: it checks the values, changes the
 # file and opens a pull request. Merge it: staging gets the new values on its next deploy;
-# production gets them with the next "Promote to production". Empty boxes keep what is there.
+# production gets them with the next "Release to production". Empty boxes keep what is there.
 on:
   workflow_dispatch:
     inputs:

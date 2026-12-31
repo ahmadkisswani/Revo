@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted.
+Accepted. The workflow was replaced by "Release to production" (ADR 0085).
 
 ## Decision
 

@@ -185,7 +185,7 @@ The API tests start the real Workers locally (D1, Queues and rate limits include
   - Build logs are in the Cloudflare dashboard under Workers & Pages → revo-staging → Deployments.
   - No API tokens are stored in GitHub.
 - **Demo data on staging:** the "Seed staging demo data" workflow (Actions tab, Run workflow) adds demo people, cars, parts, listings and chats through the public API, with real, freely licensed photos from Wikimedia Commons (each listing credits its photos). It has a dry-run option that only lists the photos. Locally: `node scripts/demo/seed.mjs http://127.0.0.1:8787`.
-- **Production** (`revo`) will be wired the same way, with a manual trigger, before the private beta.
+- **Production** (`revo`) is released by hand with one click: see [Release to production](#release-to-production).
 - **Google sign-in setup (once, by hand):**
   1. In the Firebase console, open the project → Authentication → Sign-in method → enable **Google**.
   2. Authentication → Settings → Authorized domains → add `revo-staging.ahmadkisswanisite.workers.dev` (and the production domain later).
@@ -197,6 +197,63 @@ The API tests start the real Workers locally (D1, Queues and rate limits include
 | ----------- | --------------------------------------------------------- |
 | Staging     | https://revo-staging.ahmadkisswanisite.workers.dev        |
 | Production  | https://revo.ahmadkisswanisite.workers.dev (not live yet) |
+
+## Release to production
+
+One click puts a main commit that staging already runs on production (ADR 0085,
+`.github/workflows/release-production.yml`). Only code moves: staging's people, posts and
+photos stay on staging.
+
+**Every release:** GitHub → **Actions** → **Release to production** → **Run workflow** → **Run**.
+Leave the boxes empty to release the newest main commit with green CI (that is what staging
+runs), or paste one main commit. GitHub then asks you to **Approve** (Review deployments →
+production → Approve). The run:
+
+1. checks the commit is on main, its CI passed, it is not older than the last release, and every
+   database migration only adds (a file with DROP, DELETE FROM without WHERE, TRUNCATE or a
+   RENAME stops the release);
+2. after your approval: a quick type check and web tests, then each Worker updates its databases
+   first and is deployed: alerts → moderation → search → API and website. The very first release
+   also makes the password pepper and the notification key inside the run (never shown);
+3. checks production answers `GET /api/v1/health`;
+4. builds the phone app for the production API (from `config/site.json`) and publishes it as the
+   release **Revo mobile (production)** (tag `mobile-production`, APK + unsigned .ipa).
+
+The run page shows a summary: the commit, the Workers deployed, the database changes, the health
+answer and the phone app link.
+
+**Going back:** run it again with only the **roll back to** box filled with an older main
+commit. It deploys that commit's code. **Database data is never rolled back**: migrations only
+add, so older code still works with the newer tables. The production phone app is not moved
+back. (Cloudflare → Workers → the Worker → Deployments → Rollback also works, for one Worker.)
+
+**One-time setup (Ahmad):**
+
+1. **Environment:** GitHub → the repository → **Settings** → **Environments** → **New
+   environment** → name it `production`.
+   - Tick **Required reviewers** and add yourself. Now every run waits for your approval.
+   - **Deployment branches and tags** → **Selected branches** → add `main`.
+2. **Cloudflare token:** Cloudflare → **My Profile** → **API Tokens** → **Create Token** →
+   **Create Custom Token**. Name: `revo-release`. Permissions (all **Account**, for your account
+   only, no zone):
+   - Workers Scripts: **Edit** (deploy the four Workers, their Durable Object and secrets)
+   - D1: **Edit** (apply migrations)
+   - Queues: **Edit** (the API's event queue consumer)
+   - Workers R2 Storage: **Read** (photo buckets)
+   - Workers KV Storage: **Read** (photo cache binding)
+   - Vectorize: **Read** (search index binding)
+   - Account Settings: **Read**
+
+   If a deploy later says one permission is missing, edit the token and add only that one.
+
+3. **Secrets:** in the `production` environment → **Add environment secret**:
+   `CLOUDFLARE_API_TOKEN` (the token) and `CLOUDFLARE_ACCOUNT_ID` (Cloudflare → Workers & Pages
+   → right side "Account ID"). Never put them anywhere else.
+4. **Optional, on the production Workers** after the first release (the run warns while they are
+   missing): `FIREBASE_API_KEY`, `FIREBASE_AUTH_DOMAIN`, `FIREBASE_PROJECT_ID`, `FIREBASE_APP_ID`
+   and `GIPHY_API_KEY` on `revo`; `OPENAI_API_KEY` on `revo-moderation`
+   (`npx wrangler secret put <NAME> --env production -c apps/<worker>/wrangler.jsonc`). Add
+   `revo.ahmadkisswanisite.workers.dev` to Firebase → Authentication → Authorized domains.
 
 ## Changing the domain, email or company name
 
@@ -211,7 +268,7 @@ build time, contact and links at run time) all read it. Nothing else has them wr
    email, `https://` addresses with no path) and opens a pull request.
 2. The pull request was opened by GitHub's own token, so CI doesn't start by itself: press
    **Close**, then **Reopen**. When it is green, merge it. Staging deploys with the new values;
-   production gets them with the next **Promote to production**.
+   production gets them with the next **Release to production**.
 3. A new domain only: in Cloudflare, add it to the Worker (Workers & Pages → the Worker →
    Settings → Domains & Routes → Add → Custom domain), and add it to Firebase → Authentication →
    Authorized domains for Google sign-in. Passkeys are tied to the old domain: people sign in
