@@ -46,12 +46,12 @@ const APP_IMAGE = "/icon-512.png";
 /** Photos are made at this width for previews: at least 600 px wide, as they ask. */
 const PREVIEW_WIDTH = 960;
 
-function headTags(preview: Preview, url: string, origin: string): string {
+function headTags(preview: Preview, url: string, origin: string, siteName: string): string {
   const image = preview.image ? `${origin}${preview.image}?w=${PREVIEW_WIDTH}` : `${origin}${APP_IMAGE}`;
   const tags: [string, string, string][] = [
     ["name", "robots", "noindex"],
     ["name", "description", preview.description],
-    ["property", "og:site_name", "Revo"],
+    ["property", "og:site_name", siteName],
     ["property", "og:type", "website"],
     ["property", "og:title", preview.title],
     ["property", "og:description", preview.description],
@@ -106,7 +106,10 @@ export async function servePublicPage(
     })
     .on("head", {
       element: (el) => {
-        el.append(headTags(preview, `${site.publicOrigin}${url.pathname}`, site.apiOrigin), { html: true });
+        el.append(
+          headTags(preview, `${site.publicOrigin}${url.pathname}`, site.apiOrigin, site.companyName),
+          { html: true },
+        );
       },
     })
     .transform(asset);

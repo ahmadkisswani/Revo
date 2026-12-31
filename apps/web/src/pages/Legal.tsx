@@ -12,14 +12,28 @@ import "../styles/legal.css";
 /** "{company}" and "{email}" filled in from the server's site settings, each kept in its own direction. */
 function useFill() {
   const site = useSiteConfig();
+  // Until GET /config answers: a neutral mark, never another environment's values.
+  const pending = (key: number) => (
+    <span key={key} className="legal__pending" aria-busy="true">
+      …
+    </span>
+  );
   return (text: string): ReactNode[] =>
     text.split(/(\{company\}|\{email\})/).map((part, i) =>
       part === "{company}" ? (
-        <bdi key={i}>{site.companyName}</bdi>
+        site ? (
+          <bdi key={i}>{site.companyName}</bdi>
+        ) : (
+          pending(i)
+        )
       ) : part === "{email}" ? (
-        <bdi key={i}>
-          <a href={`mailto:${site.contactEmail}`}>{site.contactEmail}</a>
-        </bdi>
+        site ? (
+          <bdi key={i}>
+            <a href={`mailto:${site.contactEmail}`}>{site.contactEmail}</a>
+          </bdi>
+        ) : (
+          pending(i)
+        )
       ) : (
         <Fragment key={i}>{part}</Fragment>
       ),

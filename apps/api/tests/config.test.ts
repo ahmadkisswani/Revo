@@ -28,6 +28,11 @@ describe("site settings (config/site.json, ADR 0084)", () => {
       { ...good, apiOrigin: "https://revo.example/" },
       { ...good, publicOrigin: "https://revo.example/app" },
       { ...good, companyName: "  " },
+      { ...good, companyName: "Revo'; evil()" },
+      { ...good, companyName: "Revo\nLtd" },
+      { ...good, companyName: 'Revo "Cars"' },
+      { ...good, companyName: "Revo $name" },
+      { ...good, contactEmail: "a'b@revo.example" },
     ]) {
       expect(siteSettingsSchema.safeParse(bad).success).toBe(false);
     }
@@ -58,6 +63,8 @@ describe('the "Change site settings" workflow script', () => {
     expect(() => applyChanges(SITE, "staging", { contactEmail: "nope" })).toThrow(/contactEmail/);
     expect(() => applyChanges(SITE, "staging", { apiOrigin: "http://revo.example" })).toThrow(/apiOrigin/);
     expect(() => applyChanges(SITE, "dev", {})).toThrow(/staging or production/);
+    // The same rules as the contracts: a name that would break the generated Dart is refused.
+    expect(() => applyChanges(SITE, "staging", { companyName: "Revo'Cars" })).toThrow(/companyName/);
   });
 });
 

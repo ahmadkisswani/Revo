@@ -5,25 +5,17 @@
  */
 import * as z from "zod/mini";
 import file from "../../../config/site.json";
+import { SITE_RULES } from "./site-rules.mjs";
 
-const httpsOrigin = z.string().check(
-  z.refine((value) => {
-    try {
-      const url = new URL(value);
-      return url.protocol === "https:" && url.origin === value;
-    } catch {
-      return false;
-    }
-  }, "an https address with no path or trailing slash, like https://revo.example"),
-);
+/** One field, checked by the shared rule (site-rules.mjs). */
+const field = (name: keyof typeof SITE_RULES) =>
+  z.string().check(z.refine((value) => SITE_RULES[name].check(value), SITE_RULES[name].what));
 
 export const siteSettingsSchema = z.object({
-  companyName: z.string().check(z.trim(), z.minLength(1), z.maxLength(80)),
-  contactEmail: z
-    .string()
-    .check(z.trim(), z.maxLength(254), z.regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, "an email")),
-  publicOrigin: httpsOrigin,
-  apiOrigin: httpsOrigin,
+  companyName: field("companyName"),
+  contactEmail: field("contactEmail"),
+  publicOrigin: field("publicOrigin"),
+  apiOrigin: field("apiOrigin"),
 });
 export type SiteSettings = z.infer<typeof siteSettingsSchema>;
 

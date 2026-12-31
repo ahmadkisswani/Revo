@@ -69,6 +69,25 @@ describe("Privacy, Terms and Help pages", () => {
     expect(await screen.findByRole("link", { name: CONFIG.contactEmail })).toBeInTheDocument();
   });
 
+  it("shows a neutral mark, not another environment's values, until /config answers", () => {
+    localStorage.setItem("revo.language", "en");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise<Response>(() => undefined)),
+    );
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <I18nProvider>
+          <MemoryRouter>
+            <Legal kind="privacy" />
+          </MemoryRouter>
+        </I18nProvider>
+      </QueryClientProvider>,
+    );
+    expect(screen.queryByRole("link", { name: /@/ })).not.toBeInTheDocument();
+    expect(document.querySelectorAll(".legal__pending").length).toBeGreaterThan(0);
+  });
+
   it("writes no email or domain into the texts: they come from the server", () => {
     for (const dictionary of [en, ar]) {
       for (const [key, text] of Object.entries(dictionary)) {

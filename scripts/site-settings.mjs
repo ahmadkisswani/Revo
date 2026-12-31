@@ -10,43 +10,23 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { SITE_RULES } from "../packages/contracts/src/site-rules.mjs";
 
 const file = join(dirname(fileURLToPath(import.meta.url)), "..", "config", "site.json");
 
-export function isHttpsOrigin(value) {
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:" && url.origin === value;
-  } catch {
-    return false;
-  }
-}
-
-export const isEmail = (value) => value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+export { isEmail, isHttpsOrigin } from "../packages/contracts/src/site-rules.mjs";
 
 /** The file with the changes applied; throws with a plain message on a bad value. */
 export function applyChanges(site, env, changes) {
   if (!["staging", "production"].includes(env))
     throw new Error(`Environment must be staging or production, not "${env}".`);
   const next = { ...site[env] };
-  const set = (key, check, what) => {
+  for (const [key, rule] of Object.entries(SITE_RULES)) {
     const value = (changes[key] ?? "").trim();
-    if (!value) return;
-    if (!check(value)) throw new Error(`${key}: "${value}" is not ${what}.`);
+    if (!value) continue;
+    if (!rule.check(value)) throw new Error(`${key}: "${value}" is not ${rule.what}.`);
     next[key] = value;
-  };
-  set("companyName", (v) => v.length <= 80, "a name of up to 80 letters");
-  set("contactEmail", isEmail, "an email address");
-  set(
-    "publicOrigin",
-    isHttpsOrigin,
-    "an https address with no path or trailing slash, like https://revo.example",
-  );
-  set(
-    "apiOrigin",
-    isHttpsOrigin,
-    "an https address with no path or trailing slash, like https://revo.example",
-  );
+  }
   return { ...site, [env]: next };
 }
 

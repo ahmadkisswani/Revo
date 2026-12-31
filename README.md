@@ -216,6 +216,9 @@ build time, contact and links at run time) all read it. Nothing else has them wr
    Settings → Domains & Routes → Add → Custom domain), and add it to Firebase → Authentication →
    Authorized domains for Google sign-in. Passkeys are tied to the old domain: people sign in
    with their password or email code once, then add a new passkey.
+   While moving, keep the old address working: add it to `APP_ORIGINS` in
+   `apps/api/wrangler.jsonc` (staging or production block) so browsers still open on the old
+   domain can sign in and post, and remove it once the old domain is gone.
 4. Once, in the repository settings: Actions → General → allow GitHub Actions to create pull
    requests (needed for step 1).
 

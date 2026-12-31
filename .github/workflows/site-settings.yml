@@ -55,6 +55,10 @@ jobs:
           API_ORIGIN: ${{ inputs.apiOrigin }}
         run: node scripts/site-settings.mjs
 
+      # The phone app's copy (apps/mobile/lib/site.g.dart) is made from the file; CI checks it.
+      - name: Update the phone app's copy
+        run: node scripts/mobile-gen.mjs
+
       - name: Open the pull request
         env:
           GH_TOKEN: ${{ github.token }}
@@ -67,13 +71,13 @@ jobs:
           branch="site-settings-$SITE_ENV-$GITHUB_RUN_ID"
           git switch -c "$branch"
           git -c user.name="Ahmad Kisswani" -c user.email="ahmad17a21@gmail.com" \
-            commit -qm "Change $SITE_ENV site settings" -- config/site.json
+            commit -qm "Change $SITE_ENV site settings" -- config/site.json apps/mobile/lib/site.g.dart
           git push -q origin "$branch"
           {
             echo "Changes the **$SITE_ENV** site settings in \`config/site.json\` (ADR 0084)."
             echo
             echo '```diff'
-            git diff HEAD~1 -- config/site.json
+            git diff HEAD~1 -- config/site.json apps/mobile/lib/site.g.dart
             echo '```'
             echo
             echo "Pull requests opened by this workflow don't start CI by themselves: press **Close** and then **Reopen** to run it."
