@@ -344,7 +344,9 @@ void main() {
     final api = FakeApi({'POST /auth/sign-out': (_, __) => const FakeResponse(204)});
     final services = await makeServices(api);
     await pumpApp(tester, services, home: const SettingsScreen());
-    await tester.scrollUntilVisible(find.byKey(const Key('settings.signOut')), 200, scrollable: find.byType(Scrollable).first);
+    // "Signed in as" is the last line: scroll to it, so Sign out above it is on screen too.
+    await tester.scrollUntilVisible(find.byKey(const Key('settings.email')), 200, scrollable: find.byType(Scrollable).first);
+    await settle(tester);
     expect(find.byKey(const Key('settings.email')), findsOneWidget);
     await tester.tap(find.byKey(const Key('settings.signOut')));
     await settle(tester);

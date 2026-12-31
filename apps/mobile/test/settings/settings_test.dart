@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -124,8 +125,10 @@ void main() {
           }),
     });
     final services = await makeServices(api);
-    await services.session.start();
+    // Not awaited here: the fake API answers while the app is pumped.
+    unawaited(services.session.start());
     await pumpApp(tester, services, home: const DevicesScreen());
+    await settle(tester);
     expect(find.byKey(const Key('suspended.banner')), findsOneWidget);
     await tester.tap(find.byKey(const Key('suspended.appeal')));
     await settle(tester);
