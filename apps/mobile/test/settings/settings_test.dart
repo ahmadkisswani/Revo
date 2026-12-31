@@ -1,8 +1,11 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:revo/api/models.dart';
 import 'package:revo/features/feed/ui/home_screen.dart';
 import 'package:revo/features/post/ui/post_screen.dart';
+import 'package:revo/features/settings/data/export_files.dart';
 import 'package:revo/features/settings/ui/account_parts.dart';
 import 'package:revo/features/settings/ui/delete_account_screen.dart';
 import 'package:revo/features/settings/ui/devices_screen.dart';
@@ -74,6 +77,61 @@ void main() {
     await settle(tester);
     expect(sent, {'allowed': false});
     expect(find.byKey(const Key('links.ask')), findsNothing);
+  });
+
+  testWidgets('Home card "Yes" saves yes and hides the card', (tester) async {
+    phone(tester);
+    Object? sent;
+    final api = FakeApi({
+      ...settingsRoutes(askNow: true),
+      'GET /posts/feed': (_, __) => const FakeResponse(200, {'items': [], 'nextCursor': null}),
+      'PUT /people/me/public-links': (_, body) {
+        sent = body;
+        return FakeResponse(200, linksJson(allowed: true, decidedAt: '2026-12-26T12:00:00Z'));
+      },
+    });
+    final services = await makeServices(api);
+    await pumpApp(tester, services, home: const HomeScreen());
+    await tester.tap(find.byKey(const Key('links.yes')));
+    await settle(tester);
+    expect(sent, {'allowed': true});
+    expect(find.byKey(const Key('links.ask')), findsNothing);
+  });
+
+  testWidgets('no Home card when the server does not ask (askNow false)', (tester) async {
+    phone(tester);
+    final api = FakeApi({
+      ...settingsRoutes(),
+      'GET /posts/feed': (_, __) => const FakeResponse(200, {'items': [], 'nextCursor': null}),
+    });
+    final services = await makeServices(api);
+    await pumpApp(tester, services, home: const HomeScreen());
+    expect(api.count('GET /people/me/public-links'), 1);
+    expect(find.byKey(const Key('links.ask')), findsNothing);
+  });
+
+  testWidgets('the suspended banner shows on screens opened on top too, and opens the appeal', (tester) async {
+    phone(tester);
+    final api = FakeApi({
+      ...settingsRoutes(),
+      'GET /auth/session': (_, __) => const FakeResponse(200, {
+            'id': 'u-me',
+            'username': 'me',
+            'displayName': 'Me',
+            'email': 'me@example.com',
+            'emailVerified': true,
+            'suspendedUntil': '2027-01-02T12:00:00Z',
+          }),
+    });
+    final services = await makeServices(api);
+    await services.session.start();
+    await pumpApp(tester, services, home: const DevicesScreen());
+    expect(find.byKey(const Key('suspended.banner')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('suspended.appeal')));
+    await settle(tester);
+    expect(find.byType(AppealScreen), findsOneWidget);
+    expect(find.byKey(const Key('suspended.banner')), findsOneWidget);
+    expect(find.byKey(const Key('appeal.text')), findsOneWidget);
   });
 
   testWidgets('standing shows each decision in plain words, and one can be appealed', (tester) async {
@@ -160,6 +218,27 @@ void main() {
     await tester.tap(find.byKey(const Key('devices.othersYes')));
     await settle(tester);
     expect(revoked, ['s2', 's2', 's3']);
+    // This phone is never signed out from here.
+    expect(api.count('DELETE /auth/devices/s1'), 0);
+  });
+
+  testWidgets('sign out all others goes on past a failure and says how many are left', (tester) async {
+    phone(tester);
+    final api = FakeApi({
+      ...settingsRoutes(),
+      'DELETE /auth/devices/s2': (_, __) => FakeResponse(500, problem(500, 'internal')),
+      'DELETE /auth/devices/s3': (_, __) => const FakeResponse(204),
+    });
+    final services = await makeServices(api);
+    await pumpApp(tester, services, home: const DevicesScreen());
+    await tester.tap(find.byKey(const Key('devices.signOutOthers')));
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('devices.othersYes')));
+    await settle(tester);
+    expect(api.count('DELETE /auth/devices/s2'), 1);
+    expect(api.count('DELETE /auth/devices/s3'), 1);
+    expect(api.count('DELETE /auth/devices/s1'), 0);
+    expect(find.textContaining('1 could not be signed out'), findsOneWidget);
   });
 
   testWidgets('delete account: code by email, then the final button, then the grace date', (tester) async {
@@ -231,17 +310,37 @@ void main() {
 
   testWidgets('download my data saves the same file as the website', (tester) async {
     phone(tester);
-    String? saved;
+    final dir = Directory.systemTemp.createTempSync('revo-export-');
+    addTearDown(() => dir.deleteSync(recursive: true));
     final api = FakeApi({'GET /people/me/export': (_, __) => const FakeResponse(200, {'account': {'id': 'u-me'}})});
-    final services = await makeServices(api);
-    await pumpApp(tester, services, home: DownloadDataScreen(save: (name, content) async {
-      saved = content;
-      return '/files/$name';
-    }));
-    await tester.tap(find.byKey(const Key('data.download')));
+    final services = await makeServices(api, exportFiles: ExportFiles(folder: () async => dir));
+    await pumpApp(tester, services, home: const DownloadDataScreen());
+    await tester.runAsync(() async {
+      await tester.tap(find.byKey(const Key('data.download')));
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    });
     await settle(tester);
-    expect(saved, contains('"u-me"'));
-    expect(find.textContaining('/files/revo-data-2026-12-26.json'), findsOneWidget);
+    final file = File('${dir.path}/revo-data-2026-12-26.json');
+    expect(file.existsSync(), isTrue);
+    expect(file.readAsStringSync(), contains('"u-me"'));
+    expect(find.textContaining('revo-data-2026-12-26.json'), findsOneWidget);
+  });
+
+  test('the data file is saved in the private folder and deleted on sign-out', () async {
+    final dir = Directory.systemTemp.createTempSync('revo-export-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    File('${dir.path}/draft.json').writeAsStringSync('{}');
+    final files = ExportFiles(folder: () async => dir);
+    final path = await files.save('revo-data-2026-12-26.json', '{"a":1}');
+    expect(path, '${dir.path}/revo-data-2026-12-26.json');
+    expect(File(path).readAsStringSync(), '{"a":1}');
+
+    final api = FakeApi({'POST /auth/sign-out': (_, __) => const FakeResponse(204)});
+    final services = await makeServices(api, exportFiles: files);
+    await services.session.signOut();
+    expect(File(path).existsSync(), isFalse);
+    // Only Revo's data files: anything else in the folder stays.
+    expect(File('${dir.path}/draft.json').existsSync(), isTrue);
   });
 
   test('a blocked person\'s comments and replies leave the thread', () {

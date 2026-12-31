@@ -419,6 +419,7 @@
   "mobileDevicesAsk": "تسجيل الخروج من {name}؟ سيحتاج إلى تسجيل الدخول من جديد.",
   "mobileDevicesAskOthers": "تسجيل الخروج من كل الهواتف والمتصفحات الأخرى؟ يبقى هذا الهاتف فقط مسجّل الدخول.",
   "mobileDevicesBrowser": "متصفح",
+  "mobileDevicesFailed": "تعذّر تسجيل الخروج من {n}، وما زالت مسجّلة الدخول. حاول مرة أخرى.",
   "mobileDevicesIntro": "أين سجّلت الدخول: الهواتف والمتصفحات. سجّل الخروج من جهاز لا تستخدمه أو لا تعرفه.",
   "mobileDevicesLastSeen": "آخر استخدام {date}",
   "mobileDevicesOnlyThis": "هذا الهاتف فقط مسجّل الدخول.",

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,6 +13,7 @@ import 'package:revo/app_scope.dart';
 import 'package:revo/features/alerts/data/push_platform.dart';
 import 'package:revo/features/chats/data/photo_picker.dart';
 import 'package:revo/features/compose/data/draft_store.dart';
+import 'package:revo/features/settings/data/export_files.dart';
 import 'package:revo/features/settings/data/settings_controller.dart';
 
 import 'fake_api.dart';
@@ -29,6 +31,7 @@ Future<AppServices> makeServices(
   PhotoPicker? pickPhotos,
   DraftStore? drafts,
   PushPlatform? pushPlatform,
+  ExportFiles? exportFiles,
 }) async {
   final store = MemoryStore();
   final tokens = TokenStore(store);
@@ -53,6 +56,9 @@ Future<AppServices> makeServices(
     pickPhotos: pickPhotos ?? (_) async => const [],
     drafts: drafts ?? MemoryDraftStore(),
     pushPlatform: pushPlatform,
+    // A temporary folder instead of the phone's private documents folder.
+    // A folder that isn't there (no real files) unless a test gives its own.
+    exportFiles: exportFiles ?? ExportFiles(folder: () async => Directory('${Directory.systemTemp.path}/revo-no-exports')),
   );
 }
 

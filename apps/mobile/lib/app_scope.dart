@@ -25,6 +25,7 @@ import 'features/people/data/people_repository.dart';
 import 'features/post/data/post_repository.dart';
 import 'features/profile/data/profile_repository.dart';
 import 'features/saved/data/saved_repository.dart';
+import 'features/settings/data/export_files.dart';
 import 'features/settings/data/settings_controller.dart';
 import 'features/settings/data/settings_repository.dart';
 
@@ -39,9 +40,11 @@ class AppServices {
     PhotoPicker? pickPhotos,
     DraftStore? drafts,
     PushPlatform? pushPlatform,
+    ExportFiles? exportFiles,
   })  : now = now ?? DateTime.now,
         pickPhotos = pickPhotos ?? pickChatPhotos,
         drafts = drafts ?? FileDraftStore(),
+        exportFiles = exportFiles ?? ExportFiles(),
         compose = ComposeRepository(client),
         auth = AuthRepository(client),
         feed = FeedRepository(client),
@@ -57,7 +60,7 @@ class AppServices {
         account = SettingsRepository(client),
         alertsRepo = AlertsRepository(client),
         live = LiveConnection(client: client, connector: liveConnector, schedule: liveSchedule) {
-    session = SessionController(client, auth);
+    session = SessionController(client, auth, forgetFiles: this.exportFiles.deleteAll);
     saved = SavedListings(market);
     inbox = InboxController(chats, live.signals);
     alerts = AlertsController(alertsRepo, live.signals);
@@ -107,6 +110,9 @@ class AppServices {
 
   /// Settings and safety: standing, appeals, shared links, devices, interests, data, delete.
   final SettingsRepository account;
+
+  /// "Download my data" files: private folder, deleted on sign-out.
+  final ExportFiles exportFiles;
 
   /// The live connection (GET /api/v1/live) while signed in.
   final LiveConnection live;

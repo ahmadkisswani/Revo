@@ -29,15 +29,20 @@ sign out. The clone rule says the phone matches the website part by part.
   for a new account), and the Home card appears only when the server says `askNow`.
 - Devices is a phone-first screen (the website has none yet): list, sign out one, sign out all
   others (one DELETE each; this phone is never signed out from here).
-- Download my data saves the same JSON file in the app's folder (on iPhone it shows in the
-  Files app under Revo).
+- Download my data saves the same JSON file in the app's private documents folder (never shared
+  storage; not shown in the iPhone Files app). Every `revo-data-*.json` is deleted when this phone
+  signs out, when the sign-in ends elsewhere, and after "Delete my account" (it signs out).
+- The suspended banner wraps the app's navigator (MaterialApp `builder`), so it shows above every
+  screen, pushed ones too, like the website's AppShell. Its button opens the appeal screen.
+- "Sign out all other devices" goes on past a failure and then says how many are still signed in
+  (the API has no "all others" call; one DELETE each).
 - Country names for About you are a fixed list made once from the website's codes with
   `Intl.DisplayNames` (`countries.g.dart`), sorted by name like the website.
 - Blocking someone now also drops their comments and replies from an open post at once.
 
 ## Not done yet (missing vs web)
 
-Passkeys (Security), the admin rows, the phone's own time zone in About you (only the saved or
+Passkeys (Security), the admin rows, a share sheet so the data file can leave the app, the phone's own time zone in About you (only the saved or
 suggested one is sent), the Google photo offer, and a share sheet for the data file. The website
 has no help, privacy or terms pages, so the phone has none either; the privacy text must say
 that posts and messages are checked by OpenAI moderation when it is written.

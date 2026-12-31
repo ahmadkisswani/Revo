@@ -10,7 +10,6 @@ import '../../chats/ui/inbox_screen.dart';
 import '../../feed/ui/home_screen.dart';
 import '../../market/ui/market_screen.dart';
 import '../../profile/ui/me_screen.dart';
-import '../../settings/ui/standing_screen.dart';
 
 /// The Alerts tab's place in the bar.
 const alertsTab = 2;
@@ -78,22 +77,14 @@ class _TabShellState extends State<TabShell> {
           child: Icon(icon),
         );
     return Scaffold(
-      // While suspended: the website's banner, with "Ask for a review", above every tab.
-      body: Column(
-        children: [
-          const SuspendedBanner(),
-          Expanded(
-            child: IndexedStack(
-              index: _tab,
-              children: const [
-                HomeScreen(),
-                MarketScreen(),
-                AlertsScreen(),
-                InboxScreen(),
-                MeScreen(),
-              ],
-            ),
-          ),
+      body: IndexedStack(
+        index: _tab,
+        children: const [
+          HomeScreen(),
+          MarketScreen(),
+          AlertsScreen(),
+          InboxScreen(),
+          MeScreen(),
         ],
       ),
       bottomNavigationBar: DecoratedBox(
