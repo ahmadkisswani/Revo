@@ -117,12 +117,52 @@ class _Settings extends StatelessWidget {
           ),
           const SizedBox(height: RevoSpace.s4),
           OutlinedButton(
-            onPressed: services.session.signOut,
+            key: const Key('settings.signOut'),
+            onPressed: () => _askSignOut(context),
             style: OutlinedButton.styleFrom(foregroundColor: context.revo.danger),
             child: Text(l.meSignOut),
+          ),
+          const SizedBox(height: RevoSpace.s2),
+          Text(
+            '${l.meSignedInAs} ${bdi(services.session.user?.email ?? '')}',
+            key: const Key('settings.email'),
+            style: theme.textTheme.bodySmall,
           ),
         ],
       ),
     );
   }
+}
+
+/// "Are you sure you want to sign out?" first, like the website's sheet.
+Future<void> _askSignOut(BuildContext context) async {
+  final l = context.l;
+  final session = AppScope.of(context).session;
+  final sure = await showModalBottomSheet<bool>(
+    context: context,
+    showDragHandle: true,
+    builder: (sheet) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(RevoSpace.s4, 0, RevoSpace.s4, RevoSpace.s4),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(l.meSignOut, style: Theme.of(sheet).textTheme.titleLarge),
+            const SizedBox(height: RevoSpace.s3),
+            Text(l.settingsSignOutAsk),
+            const SizedBox(height: RevoSpace.s4),
+            FilledButton(
+              key: const Key('settings.signOutYes'),
+              onPressed: () => Navigator.of(sheet).pop(true),
+              child: Text(l.settingsSignOutYes),
+            ),
+            const SizedBox(height: RevoSpace.s2),
+            OutlinedButton(onPressed: () => Navigator.of(sheet).pop(false), child: Text(l.appCancel)),
+          ],
+        ),
+      ),
+    ),
+  );
+  if (sure == true) await session.signOut();
 }

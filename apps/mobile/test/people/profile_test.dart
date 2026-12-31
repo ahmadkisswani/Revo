@@ -5,6 +5,10 @@ import 'package:revo/features/garage/ui/garage_screen.dart';
 import 'package:revo/features/people/data/person_controller.dart';
 import 'package:revo/features/people/ui/follows_screen.dart';
 import 'package:revo/features/people/ui/profile_screen.dart';
+import 'package:revo/features/profile/ui/me_screen.dart';
+import 'package:revo/features/profile/ui/settings_screen.dart';
+import 'package:revo/api/models.dart';
+import 'package:revo/features/feed/data/post_list_controller.dart';
 import 'package:revo/features/post/ui/post_screen.dart';
 import 'package:revo/features/shell/ui/tab_shell.dart';
 
@@ -303,5 +307,68 @@ void main() {
     await tester.tap(find.byKey(const Key('car.removeYes')));
     await settle(tester);
     expect(api.count('DELETE /garage/cars/car1'), 1);
+  });
+
+  test('after a block, that person\'s posts leave the post lists at once, then the list reloads', () async {
+    var blocked = false;
+    Map<String, Object?> by(String id, String author) => {...postJson(id, author, 'x'), 'author': {'id': author, 'name': author}};
+    final api = FakeApi({
+      ...peopleRoutes(),
+      'PUT /people/id/u-laith/block': (_, __) {
+        blocked = true;
+        return const FakeResponse(200, {'blockedByMe': true});
+      },
+    });
+    final services = await makeServices(api);
+    var loads = 0;
+    final list = PostListController((_) async {
+      loads++;
+      return ResultPage([if (!blocked) Post.fromJson(by('a', 'u-laith')), Post.fromJson(by('b', 'u-dana'))], null);
+    }, services.feed);
+    await list.refresh();
+    expect(list.items.map((p) => p.author.id), ['u-laith', 'u-dana']);
+
+    final person = PersonController(services.people, 'u-laith', onBlocked: services.feed.purgePerson);
+    await person.load();
+    await person.setBlocked(true);
+    await Future<void>.delayed(Duration.zero);
+    expect(list.items.map((p) => p.author.id), ['u-dana']);
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    expect(loads, 2);
+    expect(list.items.map((p) => p.author.id), ['u-dana']);
+    list.dispose();
+  });
+
+  testWidgets('sign out asks first, like the website', (tester) async {
+    phone(tester);
+    final api = FakeApi({'POST /auth/sign-out': (_, __) => const FakeResponse(204)});
+    final services = await makeServices(api);
+    await pumpApp(tester, services, home: const SettingsScreen());
+    await tester.scrollUntilVisible(find.byKey(const Key('settings.signOut')), 200);
+    expect(find.byKey(const Key('settings.email')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('settings.signOut')));
+    await settle(tester);
+    expect(find.text('Are you sure you want to sign out?'), findsOneWidget);
+    expect(api.count('POST /auth/sign-out'), 0);
+    await tester.tap(find.byKey(const Key('settings.signOutYes')));
+    await settle(tester);
+    expect(api.count('POST /auth/sign-out'), 1);
+  });
+
+  testWidgets('my own profile: Edit opens my Me page, like the website', (tester) async {
+    phone(tester);
+    final api = FakeApi({
+      ...peopleRoutes(),
+      'GET /people/id/u-me': (_, __) => FakeResponse(200, profileJson('u-me', 'Ahmad Kisswani', 'ahmad', isMe: true)),
+      'GET /people/me': (_, __) => FakeResponse(200, profileJson('u-me', 'Ahmad Kisswani', 'ahmad', isMe: true)),
+      'GET /posts/people/u-me': (_, __) => const FakeResponse(200, {'items': [], 'nextCursor': null}),
+    });
+    final services = await makeServices(api);
+    await pumpApp(tester, services, home: const ProfileScreen(personId: 'u-me'));
+    expect(find.byKey(const Key('profile.follow')), findsNothing);
+    await tester.tap(find.byKey(const Key('profile.edit')));
+    await settle(tester);
+    expect(find.byType(MeScreen), findsOneWidget);
+    expect(find.byKey(const Key('me.edit')), findsOneWidget);
   });
 }

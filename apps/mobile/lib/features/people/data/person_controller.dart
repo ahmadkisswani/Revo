@@ -9,10 +9,13 @@ import 'people_repository.dart';
 /// website: follow shows at once and is put right by the server's answer (or reloaded if it
 /// failed); block takes the server's answer and also ends my follow.
 class PersonController extends ChangeNotifier {
-  PersonController(this._repo, this.id);
+  PersonController(this._repo, this.id, {this.onBlocked});
 
   final PeopleRepository _repo;
   final String id;
+
+  /// Told after a block, so the person's posts leave the phone's lists (ADR 0069).
+  final void Function(String id)? onBlocked;
 
   Profile? profile;
   Object? error;
@@ -73,6 +76,7 @@ class PersonController extends ChangeNotifier {
     try {
       final blocked = await _repo.block(id, blocking: block);
       profile = profile?.copyWith(blockedByMe: blocked, followedByMe: blocked ? false : profile?.followedByMe);
+      if (blocked) onBlocked?.call(id);
     } finally {
       blocking = false;
       _changed();

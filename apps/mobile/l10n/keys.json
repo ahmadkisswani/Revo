@@ -440,5 +440,8 @@
   "details.googlePhotoUse",
   "share.copied",
   "me.tabs",
-  "me.profileSummary"
+  "me.profileSummary",
+  "me.signedInAs",
+  "settings.signOutAsk",
+  "settings.signOutYes"
 ]

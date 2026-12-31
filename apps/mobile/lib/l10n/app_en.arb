@@ -1257,6 +1257,10 @@
   "@meSignOut": {
     "description": "me.signOut"
   },
+  "meSignedInAs": "Signed in as",
+  "@meSignedInAs": {
+    "description": "me.signedInAs"
+  },
   "meTabs": "Profile sections",
   "@meTabs": {
     "description": "me.tabs"
@@ -1765,6 +1769,14 @@
   "searchOpen": "Search",
   "@searchOpen": {
     "description": "search.open"
+  },
+  "settingsSignOutAsk": "Are you sure you want to sign out?",
+  "@settingsSignOutAsk": {
+    "description": "settings.signOutAsk"
+  },
+  "settingsSignOutYes": "Yes, sign out",
+  "@settingsSignOutYes": {
+    "description": "settings.signOutYes"
   },
   "settingsTitle": "Settings and activity",
   "@settingsTitle": {

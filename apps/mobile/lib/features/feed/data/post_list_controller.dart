@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../../../api/models.dart';
@@ -5,7 +7,32 @@ import 'feed_repository.dart';
 
 /// A list of posts with pages, pull-to-refresh and likes. Used by Home and Me.
 class PostListController extends ChangeNotifier {
-  PostListController(this._load, this._feed, {this.dropUnsaved = false});
+  PostListController(this._load, this._feed, {this.dropUnsaved = false}) {
+    _purge = _feed.purged.listen(_dropPerson);
+  }
+
+  late final StreamSubscription<String> _purge;
+  bool _disposed = false;
+
+  /// Someone I blocked: their posts leave this list now, then it reloads from the server.
+  void _dropPerson(String accountId) {
+    if (_disposed) return;
+    items = [for (final item in items) if (item.author.id != accountId) item];
+    notifyListeners();
+    unawaited(refresh());
+  }
+
+  @override
+  void notifyListeners() {
+    if (!_disposed) super.notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    unawaited(_purge.cancel());
+    super.dispose();
+  }
 
   final Future<ResultPage<Post>> Function(String? cursor) _load;
   final FeedRepository _feed;

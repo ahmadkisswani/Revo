@@ -127,17 +127,21 @@ class _MeScreenState extends State<MeScreen> {
         ),
       );
     }
+    final pushed = ModalRoute.of(context)?.canPop ?? false;
+    final findPeople = IconButton(
+      key: const Key('me.findPeople'),
+      tooltip: l.meFindPeople,
+      icon: const Icon(Icons.search),
+      onPressed: () => _open(const ExploreScreen()),
+    );
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(
-          key: const Key('me.findPeople'),
-          tooltip: l.meFindPeople,
-          icon: const Icon(Icons.search),
-          onPressed: () => _open(const ExploreScreen()),
-        ),
+        // Opened from my own profile page: Back first, Find people moves next to the menu.
+        leading: pushed ? const BackButton() : findPeople,
         title: Text(profile == null ? l.meTitle : '@${profile.username}', textDirection: TextDirection.ltr),
         centerTitle: true,
         actions: [
+          if (pushed) findPeople,
           IconButton(
             key: const Key('me.settings'),
             tooltip: l.settingsTitle,

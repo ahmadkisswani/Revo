@@ -10,7 +10,7 @@ import '../../chats/data/chat_models.dart';
 import '../../chats/ui/thread_screen.dart';
 import '../../feed/data/post_list_controller.dart';
 import '../../feed/ui/report_sheet.dart';
-import '../../profile/ui/edit_profile_screen.dart';
+import '../../profile/ui/me_screen.dart';
 import '../data/person_controller.dart';
 import 'profile_parts.dart';
 
@@ -36,7 +36,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     super.didChangeDependencies();
     if (_person != null) return;
     final services = AppScope.of(context);
-    _person = PersonController(services.people, widget.personId)..load();
+    _person = PersonController(services.people, widget.personId, onBlocked: services.feed.purgePerson)..load();
     _posts = PostListController((cursor) => services.profile.postsBy(widget.personId, cursor: cursor), services.feed)
       ..refresh();
   }
@@ -185,8 +185,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 if (p.isMe)
                   OutlinedButton(
                     key: const Key('profile.edit'),
+                    // Like the website (Edit → /me): my own Me page.
                     onPressed: () => Navigator.of(context)
-                        .push<void>(MaterialPageRoute(builder: (_) => const EditProfileScreen()))
+                        .push<void>(MaterialPageRoute(builder: (_) => const MeScreen()))
                         .then((_) => person.load()),
                     child: Text(l.meEditShort),
                   )
