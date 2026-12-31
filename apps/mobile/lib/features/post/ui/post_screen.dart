@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../api/api_error.dart';
@@ -10,6 +12,21 @@ import '../../../theme/tokens.g.dart';
 import '../../compose/ui/edit_post_screen.dart';
 import '../../feed/ui/post_card.dart';
 import '../../people/ui/open_person.dart';
+
+/// [comments] without the ones written by [accountId], replies included.
+List<PostComment> dropCommentsBy(List<PostComment> comments, String accountId) => [
+      for (final c in comments)
+        if (c.author.id != accountId)
+          PostComment(
+            id: c.id,
+            parentId: c.parentId,
+            author: c.author,
+            body: c.body,
+            createdAt: c.createdAt,
+            editedAt: c.editedAt,
+            replies: dropCommentsBy(c.replies, accountId),
+          ),
+    ];
 
 /// A post with its comments, and a box to add one.
 class PostScreen extends StatefulWidget {
@@ -40,6 +57,7 @@ class _PostScreenState extends State<PostScreen> {
   bool _sending = false;
   String? _sendError;
   bool _started = false;
+  StreamSubscription<String>? _purge;
 
   @override
   void initState() {
@@ -52,12 +70,17 @@ class _PostScreenState extends State<PostScreen> {
     super.didChangeDependencies();
     if (!_started) {
       _started = true;
+      // Someone I just blocked: their comments (and replies) leave this thread at once.
+      _purge = AppScope.of(context).feed.purged.listen((id) {
+        if (mounted) setState(() => _comments = dropCommentsBy(_comments, id));
+      });
       _load();
     }
   }
 
   @override
   void dispose() {
+    unawaited(_purge?.cancel());
     _text.dispose();
     super.dispose();
   }

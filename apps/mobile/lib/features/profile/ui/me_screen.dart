@@ -12,7 +12,7 @@ import '../../feed/ui/post_menu.dart' show copyAndSay;
 import '../../garage/ui/garage_screen.dart';
 import '../../people/ui/profile_parts.dart';
 import 'edit_profile_screen.dart';
-import 'settings_screen.dart';
+import '../../settings/ui/settings_screen.dart';
 
 /// Me (Me.tsx): my profile the way others see it, with the tools to change it. Find people on
 /// one side of the bar, Settings (the menu) on the other. Posts, Garage (with My garage) and For

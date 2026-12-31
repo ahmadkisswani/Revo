@@ -7,6 +7,7 @@ import '../../compose/ui/compose_screen.dart';
 import '../../explore/ui/explore_screen.dart';
 import '../../explore/ui/people_suggestions.dart';
 import '../../groups/ui/groups_screen.dart';
+import '../../settings/ui/public_links.dart';
 import '../../../shared/widgets.dart';
 import '../../../theme/app_theme.dart';
 import '../../../theme/tokens.g.dart';
@@ -92,6 +93,8 @@ class _HomeScreenState extends State<HomeScreen> {
             ? null
             : (index, count) => index == 3 || (index == count - 1 && index < 3) ? const PeopleSuggestions() : null,
         header: [
+          // The one-time "shared links" question (the website's PublicLinksAsk on Home).
+          const PublicLinksAsk(),
           Padding(
             padding: const EdgeInsets.only(bottom: RevoSpace.s3),
             child: Semantics(

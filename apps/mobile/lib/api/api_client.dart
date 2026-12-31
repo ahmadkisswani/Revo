@@ -128,7 +128,7 @@ class ApiClient {
 
   Future<Json> postJson(String path, Object? data) async => _asJson(await send('POST', path, data: data));
 
-  Future<Json> putJson(String path) async => _asJson(await send('PUT', path));
+  Future<Json> putJson(String path, [Object? data]) async => _asJson(await send('PUT', path, data: data));
 
   Future<Json> deleteJson(String path) async => _asJson(await send('DELETE', path));
 

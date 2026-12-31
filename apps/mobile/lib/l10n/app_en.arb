@@ -1,5 +1,9 @@
 {
   "@@locale": "en",
+  "adminFailed": "Couldn't load. Try again.",
+  "@adminFailed": {
+    "description": "admin.failed"
+  },
   "alertsAnd": "and",
   "@alertsAnd": {
     "description": "alerts.and"
@@ -111,6 +115,34 @@
   "@appRetry": {
     "description": "app.retry"
   },
+  "appealAgain": "Ask again",
+  "@appealAgain": {
+    "description": "appeal.again"
+  },
+  "appealFailed": "It didn't send. Try again.",
+  "@appealFailed": {
+    "description": "appeal.failed"
+  },
+  "appealOpen": "Ask for a review",
+  "@appealOpen": {
+    "description": "appeal.open"
+  },
+  "appealSend": "Send",
+  "@appealSend": {
+    "description": "appeal.send"
+  },
+  "appealWait": "You can ask again 24 hours after the last answer.",
+  "@appealWait": {
+    "description": "appeal.wait"
+  },
+  "appealWaiting": "You asked for a review. The AI is checking it again; you'll see the answer here.",
+  "@appealWaiting": {
+    "description": "appeal.waiting"
+  },
+  "appealWhy": "Tell us why this is a mistake",
+  "@appealWhy": {
+    "description": "appeal.why"
+  },
   "askAnswered": "Answered",
   "@askAnswered": {
     "description": "ask.answered"
@@ -180,6 +212,22 @@
   "blockYes": "Block",
   "@blockYes": {
     "description": "block.yes"
+  },
+  "blockedIntro": "People you blocked can't see your posts or message you, and you won't see theirs. They aren't told.",
+  "@blockedIntro": {
+    "description": "blocked.intro"
+  },
+  "blockedNone": "You haven't blocked anyone.",
+  "@blockedNone": {
+    "description": "blocked.none"
+  },
+  "blockedTitle": "Blocked",
+  "@blockedTitle": {
+    "description": "blocked.title"
+  },
+  "blockedUnblock": "Unblock",
+  "@blockedUnblock": {
+    "description": "blocked.unblock"
   },
   "chatAccept": "Accept",
   "@chatAccept": {
@@ -356,6 +404,307 @@
   "@countPostsZero": {
     "description": "count.posts.zero"
   },
+  "dataDownload": "Download my data",
+  "@dataDownload": {
+    "description": "data.download"
+  },
+  "dataIntro": "Get a copy of what Revo keeps about you: your account, profile, About you, cars, posts, comments, likes, listings, the messages you sent, who you follow, who you blocked, your groups and the days you used Revo.",
+  "@dataIntro": {
+    "description": "data.intro"
+  },
+  "dataNotIncluded": "Not included: messages other people sent you and other people's posts, because they belong to them. Passwords and sign-in keys are never included. The file is in JSON, which any computer can open.",
+  "@dataNotIncluded": {
+    "description": "data.notIncluded"
+  },
+  "dataTitle": "Download my data",
+  "@dataTitle": {
+    "description": "data.title"
+  },
+  "decisionCategoryChild": "Child safety",
+  "@decisionCategoryChild": {
+    "description": "decision.category.child"
+  },
+  "decisionCategoryHarassment": "Bullying",
+  "@decisionCategoryHarassment": {
+    "description": "decision.category.harassment"
+  },
+  "decisionCategoryHate": "Hate",
+  "@decisionCategoryHate": {
+    "description": "decision.category.hate"
+  },
+  "decisionCategoryScam": "Scam",
+  "@decisionCategoryScam": {
+    "description": "decision.category.scam"
+  },
+  "decisionCategorySelfHarm": "Self-harm",
+  "@decisionCategorySelfHarm": {
+    "description": "decision.category.self-harm"
+  },
+  "decisionCategorySexual": "Sexual",
+  "@decisionCategorySexual": {
+    "description": "decision.category.sexual"
+  },
+  "decisionCategorySpam": "Spam",
+  "@decisionCategorySpam": {
+    "description": "decision.category.spam"
+  },
+  "decisionCategoryThreat": "Threat",
+  "@decisionCategoryThreat": {
+    "description": "decision.category.threat"
+  },
+  "decisionCategoryViolence": "Violence",
+  "@decisionCategoryViolence": {
+    "description": "decision.category.violence"
+  },
+  "decisionCategoryWords": "Bad words",
+  "@decisionCategoryWords": {
+    "description": "decision.category.words"
+  },
+  "decisionOutcomeAccepted": "Appeal accepted",
+  "@decisionOutcomeAccepted": {
+    "description": "decision.outcome.accepted"
+  },
+  "decisionOutcomeBanned": "Banned",
+  "@decisionOutcomeBanned": {
+    "description": "decision.outcome.banned"
+  },
+  "decisionOutcomeNoAction": "No action",
+  "@decisionOutcomeNoAction": {
+    "description": "decision.outcome.no_action"
+  },
+  "decisionOutcomeReferred": "Sent to a person",
+  "@decisionOutcomeReferred": {
+    "description": "decision.outcome.referred"
+  },
+  "decisionOutcomeRejected": "Appeal rejected",
+  "@decisionOutcomeRejected": {
+    "description": "decision.outcome.rejected"
+  },
+  "decisionOutcomeRemoved": "Removed",
+  "@decisionOutcomeRemoved": {
+    "description": "decision.outcome.removed"
+  },
+  "decisionOutcomeStrike": "Strike",
+  "@decisionOutcomeStrike": {
+    "description": "decision.outcome.strike"
+  },
+  "decisionOutcomeSuspended": "Suspended",
+  "@decisionOutcomeSuspended": {
+    "description": "decision.outcome.suspended"
+  },
+  "decisionOutcomeUndone": "Undone",
+  "@decisionOutcomeUndone": {
+    "description": "decision.outcome.undone"
+  },
+  "decisionOutcomeWarned": "Warned",
+  "@decisionOutcomeWarned": {
+    "description": "decision.outcome.warned"
+  },
+  "decisionRuleA0Nothing": "There was nothing running to lift.",
+  "@decisionRuleA0Nothing": {
+    "description": "decision.rule.A0-nothing"
+  },
+  "decisionRuleA1Abusive": "The appeal itself broke the rules.",
+  "@decisionRuleA1Abusive": {
+    "description": "decision.rule.A1-abusive"
+  },
+  "decisionRuleA2Mistake": "Checked again: it was a mistake. Suspension lifted, strike removed.",
+  "@decisionRuleA2Mistake": {
+    "description": "decision.rule.A2-mistake"
+  },
+  "decisionRuleA3Confirmed": "Checked again: the content still breaks the rules.",
+  "@decisionRuleA3Confirmed": {
+    "description": "decision.rule.A3-confirmed"
+  },
+  "decisionRuleA4Human": "A photo or spam decision: a person will look at it.",
+  "@decisionRuleA4Human": {
+    "description": "decision.rule.A4-human"
+  },
+  "decisionRuleA5Human": "A long suspension or a ban: a person looks before it is rejected.",
+  "@decisionRuleA5Human": {
+    "description": "decision.rule.A5-human"
+  },
+  "decisionRuleE1Manual": "The super admin acted on the reports by hand (emergency).",
+  "@decisionRuleE1Manual": {
+    "description": "decision.rule.E1-manual"
+  },
+  "decisionRuleE2Manual": "The super admin suspended the account by hand (emergency).",
+  "@decisionRuleE2Manual": {
+    "description": "decision.rule.E2-manual"
+  },
+  "decisionRuleE3Manual": "The super admin answered the appeal by hand (emergency).",
+  "@decisionRuleE3Manual": {
+    "description": "decision.rule.E3-manual"
+  },
+  "decisionRuleR0Protected": "Found a problem, but the super admin's content is never taken down by the AI.",
+  "@decisionRuleR0Protected": {
+    "description": "decision.rule.R0-protected"
+  },
+  "decisionRuleR1Child": "Sexual content involving a minor: removed and the account banned.",
+  "@decisionRuleR1Child": {
+    "description": "decision.rule.R1-child"
+  },
+  "decisionRuleR10Instructions": "Self-harm instructions: taken down so nobody follows them. No strike: the person needs help, not punishment.",
+  "@decisionRuleR10Instructions": {
+    "description": "decision.rule.R10-instructions"
+  },
+  "decisionRuleR11AlreadyDecided": "Already decided, and nothing changed since: it stays down, with no new strike.",
+  "@decisionRuleR11AlreadyDecided": {
+    "description": "decision.rule.R11-already-decided"
+  },
+  "decisionRuleR12DuringSuspension": "Made before the current suspension began: a strike only, no longer suspension.",
+  "@decisionRuleR12DuringSuspension": {
+    "description": "decision.rule.R12-during-suspension"
+  },
+  "decisionRuleR2Serious": "Serious content (a sure threat, hate, sexual, graphic violence): removed and suspended at once.",
+  "@decisionRuleR2Serious": {
+    "description": "decision.rule.R2-serious"
+  },
+  "decisionRuleR3Strike": "Removed, with a strike.",
+  "@decisionRuleR3Strike": {
+    "description": "decision.rule.R3-strike"
+  },
+  "decisionRuleR3Warning": "Third strike in 30 days: removed, with a warning.",
+  "@decisionRuleR3Warning": {
+    "description": "decision.rule.R3-warning"
+  },
+  "decisionRuleR4Suspended": "Another strike after a warning: removed and suspended.",
+  "@decisionRuleR4Suspended": {
+    "description": "decision.rule.R4-suspended"
+  },
+  "decisionRuleR5AfterSuspension": "Did it again soon after a suspension: banned.",
+  "@decisionRuleR5AfterSuspension": {
+    "description": "decision.rule.R5-after-suspension"
+  },
+  "decisionRuleR6NewAccount": "Spam or a scam from a new account, reported by 3+ people: removed, with a strike.",
+  "@decisionRuleR6NewAccount": {
+    "description": "decision.rule.R6-new-account"
+  },
+  "decisionRuleR7Pattern": "Many of this account's things reported as spam by different people: removed, with a strike.",
+  "@decisionRuleR7Pattern": {
+    "description": "decision.rule.R7-pattern"
+  },
+  "decisionRuleR8Nothing": "No problem found. Reports alone never take anything down.",
+  "@decisionRuleR8Nothing": {
+    "description": "decision.rule.R8-nothing"
+  },
+  "decisionRuleR9Care": "Someone may be struggling. Revo doesn't punish that.",
+  "@decisionRuleR9Care": {
+    "description": "decision.rule.R9-care"
+  },
+  "decisionRuleU1Undo": "The super admin reversed an AI decision.",
+  "@decisionRuleU1Undo": {
+    "description": "decision.rule.U1-undo"
+  },
+  "decisionUndone": "Reversed",
+  "@decisionUndone": {
+    "description": "decision.undone"
+  },
+  "deleteAccountCodeLabel": "Code from the email",
+  "@deleteAccountCodeLabel": {
+    "description": "deleteAccount.codeLabel"
+  },
+  "deleteAccountCodeSent": "We sent a 6-digit code to",
+  "@deleteAccountCodeSent": {
+    "description": "deleteAccount.codeSent"
+  },
+  "deleteAccountConfirm": "Delete my account",
+  "@deleteAccountConfirm": {
+    "description": "deleteAccount.confirm"
+  },
+  "deleteAccountDoneText": "You've been signed out. Your account will be deleted for good on {date}. Sign in before then to keep it.",
+  "@deleteAccountDoneText": {
+    "description": "deleteAccount.doneText",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteAccountDoneTitle": "Your account will be deleted",
+  "@deleteAccountDoneTitle": {
+    "description": "deleteAccount.doneTitle"
+  },
+  "deleteAccountDownloadFirst": "Want a copy first? Use Download my data before you delete.",
+  "@deleteAccountDownloadFirst": {
+    "description": "deleteAccount.downloadFirst"
+  },
+  "deleteAccountIntro": "Here's what happens when you delete your account:",
+  "@deleteAccountIntro": {
+    "description": "deleteAccount.intro"
+  },
+  "deleteAccountOk": "OK",
+  "@deleteAccountOk": {
+    "description": "deleteAccount.ok"
+  },
+  "deleteAccountPoint1": "You're signed out on every device right away, and your profile, posts and listings are hidden.",
+  "@deleteAccountPoint1": {
+    "description": "deleteAccount.point1"
+  },
+  "deleteAccountPoint2": "You have 30 days to change your mind: just sign in again and everything comes back.",
+  "@deleteAccountPoint2": {
+    "description": "deleteAccount.point2"
+  },
+  "deleteAccountPoint3": "After 30 days your account and everything in it is deleted for good.",
+  "@deleteAccountPoint3": {
+    "description": "deleteAccount.point3"
+  },
+  "deleteAccountPoint4": "Messages you sent stay in other people's chats, shown as \"Deleted account\".",
+  "@deleteAccountPoint4": {
+    "description": "deleteAccount.point4"
+  },
+  "deleteAccountResend": "Send a new code",
+  "@deleteAccountResend": {
+    "description": "deleteAccount.resend"
+  },
+  "deleteAccountSendCode": "Email me a code to confirm",
+  "@deleteAccountSendCode": {
+    "description": "deleteAccount.sendCode"
+  },
+  "deleteAccountTitle": "Delete my account",
+  "@deleteAccountTitle": {
+    "description": "deleteAccount.title"
+  },
+  "deleteAccountWait": "A code was just sent. Wait a minute, then try again.",
+  "@deleteAccountWait": {
+    "description": "deleteAccount.wait"
+  },
+  "deleteAccountWelcomeBack": "Welcome back! Your account won't be deleted.",
+  "@deleteAccountWelcomeBack": {
+    "description": "deleteAccount.welcomeBack"
+  },
+  "detailsBirthYearLabel": "Birth year",
+  "@detailsBirthYearLabel": {
+    "description": "details.birthYearLabel"
+  },
+  "detailsBirthYearWhy": "Only your age range is ever used. Selling in the Market and messaging new people will ask for it.",
+  "@detailsBirthYearWhy": {
+    "description": "details.birthYearWhy"
+  },
+  "detailsCityLabel": "City",
+  "@detailsCityLabel": {
+    "description": "details.cityLabel"
+  },
+  "detailsCountryLabel": "Country",
+  "@detailsCountryLabel": {
+    "description": "details.countryLabel"
+  },
+  "detailsGenderFemale": "Female",
+  "@detailsGenderFemale": {
+    "description": "details.gender.female"
+  },
+  "detailsGenderMale": "Male",
+  "@detailsGenderMale": {
+    "description": "details.gender.male"
+  },
+  "detailsGenderUnsaid": "Prefer not to say",
+  "@detailsGenderUnsaid": {
+    "description": "details.gender.unsaid"
+  },
+  "detailsGenderLabel": "Gender (optional)",
+  "@detailsGenderLabel": {
+    "description": "details.genderLabel"
+  },
   "detailsGooglePhoto": "Use the photo from your Google account?",
   "@detailsGooglePhoto": {
     "description": "details.googlePhoto"
@@ -363,6 +712,54 @@
   "detailsGooglePhotoUse": "Use it",
   "@detailsGooglePhotoUse": {
     "description": "details.googlePhotoUse"
+  },
+  "detailsGuessed": "Suggested from your connection. Check it and tap Save.",
+  "@detailsGuessed": {
+    "description": "details.guessed"
+  },
+  "detailsIntro": "Only you can see these. Add what you like; everything is optional. Revo uses them to show you people, groups and parts near you.",
+  "@detailsIntro": {
+    "description": "details.intro"
+  },
+  "detailsNotSay": "Not set",
+  "@detailsNotSay": {
+    "description": "details.notSay"
+  },
+  "detailsPartners": "Share with partners",
+  "@detailsPartners": {
+    "description": "details.partners"
+  },
+  "detailsPartnersText": "Off. Revo never shares your details unless you turn this on.",
+  "@detailsPartnersText": {
+    "description": "details.partnersText"
+  },
+  "detailsPrivacy": "Privacy",
+  "@detailsPrivacy": {
+    "description": "details.privacy"
+  },
+  "detailsPrivate": "Your details never appear on your profile, posts or search.",
+  "@detailsPrivate": {
+    "description": "details.private"
+  },
+  "detailsSave": "Save",
+  "@detailsSave": {
+    "description": "details.save"
+  },
+  "detailsSaved": "Saved.",
+  "@detailsSaved": {
+    "description": "details.saved"
+  },
+  "detailsSuggestions": "Use my details for suggestions",
+  "@detailsSuggestions": {
+    "description": "details.suggestions"
+  },
+  "detailsSuggestionsText": "People, groups and parts near you and for your age.",
+  "@detailsSuggestionsText": {
+    "description": "details.suggestionsText"
+  },
+  "detailsTitle": "About you",
+  "@detailsTitle": {
+    "description": "details.title"
   },
   "emptyBrowseMarket": "Browse the Market",
   "@emptyBrowseMarket": {
@@ -1049,9 +1446,78 @@
   "@inboxYou": {
     "description": "inbox.you"
   },
+  "interestsEmpty": "Nothing yet. Like and look at posts, and your interests show here.",
+  "@interestsEmpty": {
+    "description": "interests.empty"
+  },
+  "interestsReset": "Reset my interests",
+  "@interestsReset": {
+    "description": "interests.reset"
+  },
+  "interestsResetConfirm": "Forget your interests and the posts you've seen? For you starts fresh.",
+  "@interestsResetConfirm": {
+    "description": "interests.resetConfirm"
+  },
+  "interestsResetDone": "Done. For you starts fresh.",
+  "@interestsResetDone": {
+    "description": "interests.resetDone"
+  },
+  "interestsText": "Revo picks For you posts from what you like, comment on, follow and spend time on. Only you see this.",
+  "@interestsText": {
+    "description": "interests.text"
+  },
+  "interestsTitle": "Your interests",
+  "@interestsTitle": {
+    "description": "interests.title"
+  },
+  "linksAskText": "When you share a post or listing, friends without Revo could see it. Only your name, cars and posts. This stays on until you turn it off in Settings.",
+  "@linksAskText": {
+    "description": "links.askText"
+  },
+  "linksAskTitle": "Let people without Revo open your shared links?",
+  "@linksAskTitle": {
+    "description": "links.askTitle"
+  },
+  "linksNotNow": "Not now",
+  "@linksNotNow": {
+    "description": "links.notNow"
+  },
+  "linksOff": "Off",
+  "@linksOff": {
+    "description": "links.off"
+  },
+  "linksOn": "On",
+  "@linksOn": {
+    "description": "links.on"
+  },
   "linksSignUp": "Let people without Revo open the posts and listings I share (name, cars and posts only), until I turn it off in Settings.",
   "@linksSignUp": {
     "description": "links.signUp"
+  },
+  "linksSince": "Your choice was saved on {date}.",
+  "@linksSince": {
+    "description": "links.since",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "linksText": "Let people without Revo open your posts, listings and profile when you share a link. They see only your name, cars and posts: never your followers, groups, chats, email or phone. Search engines are asked not to list them.",
+  "@linksText": {
+    "description": "links.text"
+  },
+  "linksTitle": "Shared links",
+  "@linksTitle": {
+    "description": "links.title"
+  },
+  "linksToggle": "People without Revo can open my shared links",
+  "@linksToggle": {
+    "description": "links.toggle"
+  },
+  "linksYes": "Yes, allow",
+  "@linksYes": {
+    "description": "links.yes"
   },
   "marketAddPhotos": "Add photos",
   "@marketAddPhotos": {
@@ -1273,6 +1739,19 @@
   "@mobileChatUnavailable": {
     "description": "mobile.chatUnavailable"
   },
+  "mobileDataSaved": "Saved: {path}",
+  "@mobileDataSaved": {
+    "description": "mobile.dataSaved",
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "mobileDataSaving": "Getting your file…",
+  "@mobileDataSaving": {
+    "description": "mobile.dataSaving"
+  },
   "mobileDays": "{n} d",
   "@mobileDays": {
     "description": "mobile.days",
@@ -1285,6 +1764,60 @@
   "mobileDeleted": "Post deleted",
   "@mobileDeleted": {
     "description": "mobile.deleted"
+  },
+  "mobileDevicesApp": "Revo app",
+  "@mobileDevicesApp": {
+    "description": "mobile.devicesApp"
+  },
+  "mobileDevicesAsk": "Sign out of {name}? It will need to sign in again.",
+  "@mobileDevicesAsk": {
+    "description": "mobile.devicesAsk",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "mobileDevicesAskOthers": "Sign out of every other phone and browser? Only this phone stays signed in.",
+  "@mobileDevicesAskOthers": {
+    "description": "mobile.devicesAskOthers"
+  },
+  "mobileDevicesBrowser": "Browser",
+  "@mobileDevicesBrowser": {
+    "description": "mobile.devicesBrowser"
+  },
+  "mobileDevicesIntro": "Where you are signed in: phones and browsers. Sign out of one you don't use or don't know.",
+  "@mobileDevicesIntro": {
+    "description": "mobile.devicesIntro"
+  },
+  "mobileDevicesLastSeen": "Last used {date}",
+  "@mobileDevicesLastSeen": {
+    "description": "mobile.devicesLastSeen",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "mobileDevicesOnlyThis": "Only this phone is signed in.",
+  "@mobileDevicesOnlyThis": {
+    "description": "mobile.devicesOnlyThis"
+  },
+  "mobileDevicesSignOut": "Sign out",
+  "@mobileDevicesSignOut": {
+    "description": "mobile.devicesSignOut"
+  },
+  "mobileDevicesSignOutOthers": "Sign out all other devices",
+  "@mobileDevicesSignOutOthers": {
+    "description": "mobile.devicesSignOutOthers"
+  },
+  "mobileDevicesThis": "This phone",
+  "@mobileDevicesThis": {
+    "description": "mobile.devicesThis"
+  },
+  "mobileDevicesTitle": "Devices",
+  "@mobileDevicesTitle": {
+    "description": "mobile.devicesTitle"
   },
   "mobileDraftSaved": "Draft saved on this phone",
   "@mobileDraftSaved": {
@@ -1670,6 +2203,30 @@
   "@reportFailed": {
     "description": "report.failed"
   },
+  "reportKindComment": "Comment",
+  "@reportKindComment": {
+    "description": "report.kind.comment"
+  },
+  "reportKindGroup": "Group",
+  "@reportKindGroup": {
+    "description": "report.kind.group"
+  },
+  "reportKindListing": "Listing",
+  "@reportKindListing": {
+    "description": "report.kind.listing"
+  },
+  "reportKindMessage": "Message",
+  "@reportKindMessage": {
+    "description": "report.kind.message"
+  },
+  "reportKindPerson": "Person",
+  "@reportKindPerson": {
+    "description": "report.kind.person"
+  },
+  "reportKindPost": "Post",
+  "@reportKindPost": {
+    "description": "report.kind.post"
+  },
   "reportNote": "Anything to add? (optional)",
   "@reportNote": {
     "description": "report.note"
@@ -1770,6 +2327,30 @@
   "@searchOpen": {
     "description": "search.open"
   },
+  "settingsGroupAccount": "Your account",
+  "@settingsGroupAccount": {
+    "description": "settings.groupAccount"
+  },
+  "settingsGroupData": "Your data",
+  "@settingsGroupData": {
+    "description": "settings.groupData"
+  },
+  "settingsGroupUse": "How you use Revo",
+  "@settingsGroupUse": {
+    "description": "settings.groupUse"
+  },
+  "settingsGroupVisibility": "Who can see your content",
+  "@settingsGroupVisibility": {
+    "description": "settings.groupVisibility"
+  },
+  "settingsNoMatch": "Nothing matches. Try another word.",
+  "@settingsNoMatch": {
+    "description": "settings.noMatch"
+  },
+  "settingsSearch": "Search settings",
+  "@settingsSearch": {
+    "description": "settings.search"
+  },
   "settingsSignOutAsk": "Are you sure you want to sign out?",
   "@settingsSignOutAsk": {
     "description": "settings.signOutAsk"
@@ -1862,6 +2443,52 @@
   "@signUpTitle": {
     "description": "signUp.title"
   },
+  "standingNextBan": "One more strike closes your account.",
+  "@standingNextBan": {
+    "description": "standing.next.ban"
+  },
+  "standingNextStrike": "Your account is in good standing.",
+  "@standingNextStrike": {
+    "description": "standing.next.strike"
+  },
+  "standingNextSuspension": "One more strike suspends your account.",
+  "@standingNextSuspension": {
+    "description": "standing.next.suspension"
+  },
+  "standingNextWarning": "One more strike gives you a warning.",
+  "@standingNextWarning": {
+    "description": "standing.next.warning"
+  },
+  "standingNone": "Nothing has been decided about your content. Thank you for keeping Revo friendly.",
+  "@standingNone": {
+    "description": "standing.none"
+  },
+  "standingNote": "Strikes count for 30 days. You never see who reported something, and they never see what was decided.",
+  "@standingNote": {
+    "description": "standing.note"
+  },
+  "standingStrikes": "Strikes in the last 30 days: {n}",
+  "@standingStrikes": {
+    "description": "standing.strikes",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "standingSuspendedUntil": "Your account is suspended until {date}.",
+  "@standingSuspendedUntil": {
+    "description": "standing.suspendedUntil",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "standingTitle": "My account standing",
+  "@standingTitle": {
+    "description": "standing.title"
+  },
   "suggestCar": "Drives a {car}",
   "@suggestCar": {
     "description": "suggest.car",
@@ -1916,6 +2543,19 @@
   "suggestTitle": "People to follow",
   "@suggestTitle": {
     "description": "suggest.title"
+  },
+  "suspendedBanned": "Your account is banned for breaking Revo's rules.",
+  "@suspendedBanned": {
+    "description": "suspended.banned"
+  },
+  "suspendedUntil": "Your account is suspended until {date} for breaking Revo's rules. You can still look around.",
+  "@suspendedUntil": {
+    "description": "suspended.until",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
   },
   "tabsAlerts": "Alerts",
   "@tabsAlerts": {

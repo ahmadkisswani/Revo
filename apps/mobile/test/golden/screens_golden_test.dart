@@ -25,7 +25,13 @@ import 'package:revo/features/people/ui/follows_screen.dart';
 import 'package:revo/features/people/ui/profile_screen.dart';
 import 'package:revo/features/post/ui/post_screen.dart';
 import 'package:revo/features/profile/ui/edit_profile_screen.dart';
-import 'package:revo/features/profile/ui/settings_screen.dart';
+import 'package:revo/features/settings/ui/about_you_screen.dart';
+import 'package:revo/features/settings/ui/account_parts.dart';
+import 'package:revo/features/settings/ui/delete_account_screen.dart';
+import 'package:revo/features/settings/ui/devices_screen.dart';
+import 'package:revo/features/settings/ui/public_links.dart';
+import 'package:revo/features/settings/ui/settings_screen.dart';
+import 'package:revo/features/settings/ui/standing_screen.dart';
 import 'package:revo/features/saved/ui/saved_screen.dart';
 import 'package:revo/features/shell/ui/tab_shell.dart';
 
@@ -34,6 +40,7 @@ import '../support/chat_fixtures.dart';
 import '../support/fake_api.dart';
 import '../support/groups_fixtures.dart';
 import '../support/people_fixtures.dart';
+import '../support/settings_fixtures.dart';
 import '../support/test_app.dart';
 
 /// Screenshots of every screen in English and Arabic, dark and light, on a 390x844 phone.
@@ -78,6 +85,16 @@ void main() {
     'followers': () => const FollowsScreen(personId: 'u-laith', direction: 'followers'),
     'edit-profile': () => const EditProfileScreen(),
     'settings': () => const SettingsScreen(),
+    'settings-about': () => const AboutYouScreen(),
+    'settings-devices': () => const DevicesScreen(),
+    'settings-language': () => const SettingsLanguageScreen(),
+    'settings-appearance': () => const SettingsThemeScreen(),
+    'settings-interests': () => const InterestsScreen(),
+    'settings-blocked': () => const BlockedScreen(),
+    'settings-standing': () => const StandingScreen(),
+    'settings-links': () => const PublicLinksScreen(),
+    'settings-data': () => const DownloadDataScreen(),
+    'settings-delete': () => const DeleteAccountScreen(),
   };
 
   for (final language in ['en', 'ar']) {
@@ -169,6 +186,7 @@ FakeApi fixtureApi() {
     ...savedRoutes(),
     ...alertRoutes(),
     ...peopleRoutes(),
+    ...settingsRoutes(),
     'GET /posts/feed': (_, __) => FakeResponse(200, feed),
     'GET /posts/p1': (_, __) => FakeResponse(200, (feed['items']! as List).first),
     'GET /posts/p1/comments': (_, __) => FakeResponse(200, {

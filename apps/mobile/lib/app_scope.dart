@@ -26,6 +26,7 @@ import 'features/post/data/post_repository.dart';
 import 'features/profile/data/profile_repository.dart';
 import 'features/saved/data/saved_repository.dart';
 import 'features/settings/data/settings_controller.dart';
+import 'features/settings/data/settings_repository.dart';
 
 /// Everything screens need, made once in main() (or by a test with a fake API).
 class AppServices {
@@ -53,6 +54,7 @@ class AppServices {
         groups = GroupsRepository(client),
         explore = ExploreRepository(client),
         savedItems = SavedRepository(client),
+        account = SettingsRepository(client),
         alertsRepo = AlertsRepository(client),
         live = LiveConnection(client: client, connector: liveConnector, schedule: liveSchedule) {
     session = SessionController(client, auth);
@@ -102,6 +104,9 @@ class AppServices {
 
   /// Saved posts and listings (the Saved page).
   final SavedRepository savedItems;
+
+  /// Settings and safety: standing, appeals, shared links, devices, interests, data, delete.
+  final SettingsRepository account;
 
   /// The live connection (GET /api/v1/live) while signed in.
   final LiveConnection live;

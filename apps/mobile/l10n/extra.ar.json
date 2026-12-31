@@ -22,5 +22,18 @@
   "mobile.linkCopied": "تم نسخ الرابط",
   "mobile.textCopied": "تم نسخ النص",
   "mobile.deleted": "تم حذف المنشور",
-  "mobile.yes": "نعم"
+  "mobile.yes": "نعم",
+  "mobile.devicesTitle": "الأجهزة",
+  "mobile.devicesIntro": "أين سجّلت الدخول: الهواتف والمتصفحات. سجّل الخروج من جهاز لا تستخدمه أو لا تعرفه.",
+  "mobile.devicesThis": "هذا الهاتف",
+  "mobile.devicesApp": "تطبيق Revo",
+  "mobile.devicesBrowser": "متصفح",
+  "mobile.devicesLastSeen": "آخر استخدام {date}",
+  "mobile.devicesSignOut": "تسجيل الخروج",
+  "mobile.devicesSignOutOthers": "تسجيل الخروج من كل الأجهزة الأخرى",
+  "mobile.devicesAsk": "تسجيل الخروج من {name}؟ سيحتاج إلى تسجيل الدخول من جديد.",
+  "mobile.devicesAskOthers": "تسجيل الخروج من كل الهواتف والمتصفحات الأخرى؟ يبقى هذا الهاتف فقط مسجّل الدخول.",
+  "mobile.devicesOnlyThis": "هذا الهاتف فقط مسجّل الدخول.",
+  "mobile.dataSaved": "تم الحفظ: {path}",
+  "mobile.dataSaving": "جارٍ تجهيز ملفك…"
 }

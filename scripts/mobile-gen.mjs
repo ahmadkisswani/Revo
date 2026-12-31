@@ -190,6 +190,18 @@ async function arbFiles() {
     }
     out[lang] = JSON.stringify(arb, null, 2) + "\n";
   }
+  // Texts the server names by key (decision.rule.R3-strike, report.kind.post): one lookup.
+  const plain = allKeys.filter((key) => !/\{\w+\}/.test(sources.en[key]));
+  out.lookup = `// Made by scripts/mobile-gen.mjs from the website's texts. Do not edit.
+import 'gen/app_localizations.dart';
+
+/// A text by its website key, for keys the server sends (like "decision.rule.R3-strike").
+/// Only texts without {placeholders}. Null: the app does not have it.
+String? textFor(AppLocalizations l, String key) => switch (key) {
+${plain.map((key) => `      '${key}' => l.${camel(key)},`).join("\n")}
+      _ => null,
+    };
+`;
   return out;
 }
 
@@ -200,6 +212,7 @@ const files = {
   "apps/mobile/lib/theme/tokens.g.dart": tokensDart(),
   "apps/mobile/lib/l10n/app_en.arb": arb.en,
   "apps/mobile/lib/l10n/app_ar.arb": arb.ar,
+  "apps/mobile/lib/l10n/lookup.g.dart": arb.lookup,
 };
 
 let stale = 0;
