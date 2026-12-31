@@ -24,10 +24,22 @@ and did not check that migrations only add.
   reviewer: Ahmad; deployment branch: main). Its two secrets, `CLOUDFLARE_API_TOKEN` and
   `CLOUDFLARE_ACCOUNT_ID`, live only there. `concurrency: production`, never cancelled.
 - **Deploy:** each Worker's `deploy:production` script (migrations first) in the root script's
-  order: alerts → moderation → search → API. The first release makes `PASSWORD_PEPPER` (passed with
-  the API deploy, never shown) and `VAPID_PRIVATE_JWK`; if the secret names cannot be read for any
-  reason other than "Worker not found", the run stops, so a second pepper is never made. Then
-  `GET /api/v1/health` must answer `"env":"production"`.
+  order: alerts → moderation → search → API, with `--var GIT_SHA:<commit>` on the API. Then
+  `GET /api/v1/health` must answer `"env":"production"` and `"version":"<commit>"` (new field,
+  null when not set).
+- **First-release secrets** (`PASSWORD_PEPPER`, `VAPID_PRIVATE_JWK`), by
+  `scripts/release-secret.mjs` over the Cloudflare API: created only when the secret is not in
+  the Worker's secret list (or the Worker does not exist: error code 10007 in the JSON answer,
+  nothing else) **and** the production database has no rows depending on it (`accounts`;
+  `push_subscriptions` and `push_devices`). Any other error, a failed query or rows found stops
+  the release ("restore the old value by hand"). This also covers a renamed production Worker.
+- **Tools from main:** the guard and the secret check always come from the workflow's own main
+  commit, the migrations and code from the target; so a rollback to an older commit works.
+- **Migration guard:** one left-to-right scan (texts, quoted names, `--` and `/* */` comments in
+  the order they appear); blocks DROP, TRUNCATE, RENAME, DELETE FROM / UPDATE … SET without
+  WHERE, REPLACE INTO / INSERT OR REPLACE / ON CONFLICT REPLACE.
+- **Half deploy:** run again with the same commit (migrations already applied are skipped), or
+  roll back.
 - **Phone app:** release APK and unsigned .ipa with `REVO_API` = `production.apiOrigin` of
   `config/site.json` at that commit, published as "Revo mobile (production)", tag
   `mobile-production`, which only moves forward. Not built on a rollback. Until release signing

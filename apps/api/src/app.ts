@@ -68,7 +68,8 @@ app.notFound((c) => {
   });
 });
 
-app.get("/health", (c) => c.json({ status: "ok", env: c.env.APP_ENV }));
+// version: the commit "Release to production" deployed (wrangler --var GIT_SHA), null otherwise.
+app.get("/health", (c) => c.json({ status: "ok", env: c.env.APP_ENV, version: c.env.GIT_SHA ?? null }));
 app.route("/auth", authRoutes);
 app.route("/people", peopleRoutes);
 app.route("/garage", garageRoutes);

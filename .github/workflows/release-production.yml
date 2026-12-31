@@ -31,7 +31,8 @@ run-name: "Release to production ${{ inputs.rollback_to && format('(roll back to
 permissions:
   contents: read
 
-# Never two releases at once, and a running release is never cancelled.
+# Never two releases at once, and a running release is never cancelled. (GitHub keeps one
+# waiting run: a newer run started while one waits replaces the waiting one.)
 concurrency:
   group: production
   cancel-in-progress: false
@@ -84,8 +85,9 @@ jobs:
             [ -n "$want" ] || { echo "::error::No main commit has green CI yet."; exit 1; }
             [ "$want" = "$main" ] || echo "::warning::The newest main commit (${main::7}) has no green CI yet; releasing ${want::7}."
           fi
+          # Checked before it is used or shown anywhere.
           if ! [[ "$want" =~ ^[0-9a-fA-F]{7,40}$ ]]; then
-            echo "::error::'$want' is not a commit id."
+            echo "::error::That box needs a commit id (7 to 40 letters 0-9 a-f)."
             exit 1
           fi
           sha=$(gh api "repos/$GH_REPO/commits/$want" --jq .sha 2>/dev/null) || { echo "::error::Commit $want was not found."; exit 1; }
@@ -132,13 +134,18 @@ jobs:
             [ -n "$last" ] && echo "- Last release (phone app): \`${last::7}\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
+      # The release tools (guard, secret check) come from this workflow's own main commit, so a
+      # rollback to a commit older than them still has them. The migrations come from the target.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ steps.pick.outputs.sha }}
+          path: target
 
       # Production data is never deleted: every migration may only add.
       - name: Migrations only add
-        run: node scripts/migration-guard.mjs
+        run: node scripts/migration-guard.mjs --root target
 
   deploy:
     name: Deploy to production
@@ -166,6 +173,12 @@ jobs:
         with:
           ref: ${{ needs.check.outputs.sha }}
 
+      # The release tools from this workflow's own main commit (see the check job).
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          path: .release-tools
+          sparse-checkout: scripts
+
       - name: Site settings
         id: site
         run: |
@@ -184,7 +197,7 @@ jobs:
       # CI already ran everything on this commit; this is a quick second look on this machine.
       - name: Quick checks (migrations, types, web tests)
         run: |
-          node scripts/migration-guard.mjs
+          node .release-tools/scripts/migration-guard.mjs --root .
           npm run typecheck
           npm run test --workspace apps/web
 
@@ -222,71 +235,63 @@ jobs:
             echo "</details>"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      # The password pepper is made once, inside this run, and never shown. It must never change
-      # after the first person signs up, so it is only created when production has none.
+      # The password pepper is made once, inside this run, and never shown. A new one is made only
+      # when Cloudflare says production has none AND production has no accounts
+      # (scripts/release-secret.mjs); any error, or existing accounts, stops the release, because
+      # a second pepper would lock everyone out.
       - name: Password pepper (first release only)
         id: pepper
         run: |
-          # "[]" only when the API Worker does not exist yet. Any other error stops here, so a
-          # token problem can never make a second pepper (that would lock everyone out).
-          if ! names=$(npx wrangler secret list --env production -c apps/api/wrangler.jsonc --format json 2>"$RUNNER_TEMP/err.txt"); then
-            if grep -qiE "10007|not found|does not exist" "$RUNNER_TEMP/err.txt"; then
-              names="[]"
-            else
-              cat "$RUNNER_TEMP/err.txt"
-              echo "::error::Could not read the API Worker's secret names."
-              exit 1
-            fi
-          fi
-          if grep -q '"PASSWORD_PEPPER"' <<<"$names"; then
+          decision=$(node .release-tools/scripts/release-secret.mjs apps/api/wrangler.jsonc PASSWORD_PEPPER AUTH_DB accounts)
+          if [ "$decision" = present ]; then
             echo "Production already has its pepper; leaving it as it is."
             echo "file=" >> "$GITHUB_OUTPUT"
-          else
+          elif [ "$decision" = create ]; then
             file="$RUNNER_TEMP/first-secrets.json"
             umask 077
             node -e 'const c=require("crypto");process.stdout.write(JSON.stringify({PASSWORD_PEPPER:c.randomBytes(32).toString("base64url")}))' > "$file"
-            echo "No pepper yet: a new one is saved with this deploy."
+            echo "No pepper and no accounts yet: a new pepper is saved with this deploy."
             echo "file=$file" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::Unexpected answer from the secret check."
+            exit 1
           fi
-          for s in FIREBASE_API_KEY FIREBASE_AUTH_DOMAIN FIREBASE_PROJECT_ID FIREBASE_APP_ID; do
-            grep -q "\"$s\"" <<<"$names" || echo "::warning::$s is not set on production: Continue with Google stays hidden."
-          done
-          grep -q '"GIPHY_API_KEY"' <<<"$names" || echo "::warning::GIPHY_API_KEY is not set on production: GIF search is off."
 
       # Each `deploy:production` script updates that Worker's databases first, then deploys it.
       - name: Deploy alerts (databases first)
         run: npm run deploy:production -w @revo/alerts
 
-      # Phone notifications (ADR 0032): the signing key is made once, here, and never shown.
+      # Phone notifications (ADR 0032): the signing key is made once, here, and never shown. Same
+      # rule as the pepper: only when Cloudflare says there is none AND no phone is subscribed.
       - name: Notification key (first release only)
         run: |
-          names=$(npx wrangler secret list --env production -c apps/alerts/wrangler.jsonc --format json 2>/dev/null || echo "[]")
-          if grep -q '"VAPID_PRIVATE_JWK"' <<<"$names"; then
+          decision=$(node .release-tools/scripts/release-secret.mjs apps/alerts/wrangler.jsonc VAPID_PRIVATE_JWK ALERTS_DB push_subscriptions push_devices)
+          if [ "$decision" = present ]; then
             echo "Production already has its notification key."
-          else
+          elif [ "$decision" = create ]; then
             node -e 'crypto.subtle.generateKey({name:"ECDSA",namedCurve:"P-256"},true,["sign"]).then(k=>crypto.subtle.exportKey("jwk",k.privateKey)).then(j=>process.stdout.write(JSON.stringify(j)))' \
               | npx wrangler secret put VAPID_PRIVATE_JWK --env production -c apps/alerts/wrangler.jsonc
+          else
+            echo "::error::Unexpected answer from the secret check."
+            exit 1
           fi
 
       - name: Deploy moderation (databases first)
-        run: |
-          npm run deploy:production -w @revo/moderation
-          names=$(npx wrangler secret list --env production -c apps/moderation/wrangler.jsonc --format json 2>/dev/null || echo "[]")
-          grep -q '"OPENAI_API_KEY"' <<<"$names" || echo "::warning::OPENAI_API_KEY is not set on revo-moderation: the AI checks use the free fallback only."
+        run: npm run deploy:production -w @revo/moderation
 
       - name: Deploy search (databases first)
         run: npm run deploy:production -w @revo/search
 
-      # On the first release the pepper goes in with the deploy (npm passes the flag on to
-      # `wrangler deploy`, the last command of the script).
+      # npm passes the flags on to `wrangler deploy`, the last command of the script: GIT_SHA (what
+      # the health check reads back) and, on the first release only, the pepper.
       - name: Deploy the API and app (databases first)
         env:
           SECRETS_FILE: ${{ steps.pepper.outputs.file }}
         run: |
           if [ -n "$SECRETS_FILE" ]; then
-            npm run deploy:production -w @revo/api -- --secrets-file "$SECRETS_FILE"
+            npm run deploy:production -w @revo/api -- --var "GIT_SHA:$SHA" --secrets-file "$SECRETS_FILE"
           else
-            npm run deploy:production -w @revo/api
+            npm run deploy:production -w @revo/api -- --var "GIT_SHA:$SHA"
           fi
 
       - name: Forget the pepper file
@@ -299,7 +304,8 @@ jobs:
         run: |
           for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do
             body=$(curl -fsS "$API/api/v1/health" || true)
-            if grep -q '"env":"production"' <<<"$body"; then
+            # The new code answers: production, with exactly this commit.
+            if jq -e --arg sha "$SHA" '.env == "production" and .version == $sha' >/dev/null 2>&1 <<<"$body"; then
               {
                 echo "### Production is live with \`${SHA::7}\`"
                 echo "- Workers deployed: revo-alerts, revo-moderation, revo-search, revo (API and app)"
@@ -309,9 +315,28 @@ jobs:
             fi
             sleep 10
           done
-          echo "- Health: **no answer** from $API/api/v1/health" >> "$GITHUB_STEP_SUMMARY"
-          echo "::error::Production did not answer its health check."
+          echo "- Health: **not this commit** from $API/api/v1/health (last answer: \`${body:-none}\`)" >> "$GITHUB_STEP_SUMMARY"
+          echo "::error::Production did not answer its health check with commit ${SHA::7}."
           exit 1
+
+      # Warnings only (nothing is created here): optional secrets that are still missing.
+      - name: Optional secrets
+        run: |
+          api=$(npx wrangler secret list --env production -c apps/api/wrangler.jsonc --format json 2>/dev/null) || api=""
+          mod=$(npx wrangler secret list --env production -c apps/moderation/wrangler.jsonc --format json 2>/dev/null) || mod=""
+          for s in FIREBASE_API_KEY FIREBASE_AUTH_DOMAIN FIREBASE_PROJECT_ID FIREBASE_APP_ID GIPHY_API_KEY; do
+            grep -q "\"$s\"" <<<"$api" || echo "::warning::$s is not set on revo (Google sign-in or GIFs stay off)."
+          done
+          grep -q '"OPENAI_API_KEY"' <<<"$mod" || echo "::warning::OPENAI_API_KEY is not set on revo-moderation (free fallback checks only)."
+
+      - name: If this run stopped half way
+        if: failure()
+        run: |
+          {
+            echo "### This release stopped part way"
+            echo "Workers already deployed run the new code, and database changes already applied stay (they only add, so old and new code both work)."
+            echo "Fix the cause, then run **Release to production** again with the same commit \`$SHA\` (it skips what is done), or roll back with the 'roll back to' box."
+          } >> "$GITHUB_STEP_SUMMARY"
 
   android:
     name: Phone app for production (Android APK)
@@ -396,6 +421,9 @@ jobs:
       - name: Build (production API, not signed)
         run: |
           api=$(jq -r .production.apiOrigin "$GITHUB_WORKSPACE/config/site.json")
+          staging=$(jq -r .staging.apiOrigin "$GITHUB_WORKSPACE/config/site.json")
+          case "$api" in https://*) ;; *) echo "::error::production.apiOrigin must be https: $api"; exit 1 ;; esac
+          [ "$api" != "$staging" ] || { echo "::error::production.apiOrigin is the staging address."; exit 1; }
           flutter build ios --release --no-codesign --dart-define=REVO_API="$api"
           cd build/ios/iphoneos
           rm -rf Payload revo-production-unsigned.ipa

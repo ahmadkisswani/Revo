@@ -214,8 +214,11 @@ production → Approve). The run:
    RENAME stops the release);
 2. after your approval: a quick type check and web tests, then each Worker updates its databases
    first and is deployed: alerts → moderation → search → API and website. The very first release
-   also makes the password pepper and the notification key inside the run (never shown);
-3. checks production answers `GET /api/v1/health`;
+   also makes the password pepper and the notification key inside the run (never shown). They
+   are made only when Cloudflare says they are missing **and** production has no accounts (no
+   subscribed phones for the key). Otherwise the run stops: a lost secret must be put back by
+   hand with its old value, never made again;
+3. checks `GET /api/v1/health` answers `production` with exactly this commit (`version`);
 4. builds the phone app for the production API (from `config/site.json`) and publishes it as the
    release **Revo mobile (production)** (tag `mobile-production`, APK + unsigned .ipa).
 
@@ -227,6 +230,13 @@ commit. It deploys that commit's code. **Database data is never rolled back**: m
 add, so older code still works with the newer tables. The production phone app is not moved
 back. (Cloudflare → Workers → the Worker → Deployments → Rollback also works, for one Worker.)
 
+**If a run stops half way** (for example the API deploy fails after alerts, moderation and
+search were deployed): nothing is lost. Database changes that were applied stay, and they only
+add, so the old API and the new Workers work together. Fix the cause (the run page says what
+failed) and run **Release to production** again with the **same commit**: it re-checks, applies
+only the missing database changes and deploys all four Workers again in the safe order (alerts,
+moderation, search first; the API that calls them last). Or go back with **roll back to**.
+
 **One-time setup (Ahmad):**
 
 1. **Environment:** GitHub → the repository → **Settings** → **Environments** → **New
@@ -236,13 +246,12 @@ back. (Cloudflare → Workers → the Worker → Deployments → Rollback also w
 2. **Cloudflare token:** Cloudflare → **My Profile** → **API Tokens** → **Create Token** →
    **Create Custom Token**. Name: `revo-release`. Permissions (all **Account**, for your account
    only, no zone):
-   - Workers Scripts: **Edit** (deploy the four Workers, their Durable Object and secrets)
-   - D1: **Edit** (apply migrations)
+   - Workers Scripts: **Edit** (deploy the four Workers with all their bindings: KV, R2,
+     Vectorize, Durable Object, AI and email sending need no extra permission; and secrets)
+   - D1: **Edit** (apply migrations and check for accounts before a first secret). This is
+     broad: it could also delete a database. D1 has no smaller permission that can run migrations.
    - Queues: **Edit** (the API's event queue consumer)
-   - Workers R2 Storage: **Read** (photo buckets)
-   - Workers KV Storage: **Read** (photo cache binding)
-   - Vectorize: **Read** (search index binding)
-   - Account Settings: **Read**
+   - Workers R2 Storage: **Read** (only for the "photo storage exists" check)
 
    If a deploy later says one permission is missing, edit the token and add only that one.
 

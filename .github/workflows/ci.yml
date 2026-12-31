@@ -63,15 +63,19 @@ jobs:
           if SITE_ENV=staging COMPANY_NAME="Revo'x" node scripts/site-settings.mjs; then exit 1; fi
           git checkout -- config/site.json apps/mobile/lib/site.g.dart
 
-      # Migrations may only add (ADR 0085). The guard itself is checked on two bad samples.
+      # Migrations may only add (ADR 0085). The guard is also checked on bad samples here (all
+      # cases: apps/api/tests/release.test.ts).
       - name: Migrations only add
         run: |
           node scripts/migration-guard.mjs
           t=$(mktemp -d)
-          echo "ALTER TABLE a DROP COLUMN b;" > "$t/1.sql"
-          if node scripts/migration-guard.mjs "$t" 2>/dev/null; then exit 1; fi
-          echo "DELETE FROM a; -- WHERE x" > "$t/1.sql"
-          if node scripts/migration-guard.mjs "$t" 2>/dev/null; then exit 1; fi
+          for bad in "-- don't worry
+          DROP TABLE users;
+          SELECT 'x';" "/* it's fine */ drop table users;" "CREATE TABLE a (id TEXT); DeLeTe FrOm a;" \
+            "UPDATE a SET b = NULL;" "INSERT OR REPLACE INTO a (id) VALUES ('1');" "ALTER TABLE a DROP COLUMN b;"; do
+            printf '%s\n' "$bad" > "$t/1.sql"
+            if node scripts/migration-guard.mjs "$t" 2>/dev/null; then echo "not blocked: $bad"; exit 1; fi
+          done
           echo "CREATE TABLE a (id TEXT); DELETE FROM a WHERE id = 'drop';" > "$t/1.sql"
           node scripts/migration-guard.mjs "$t"
 

@@ -2,6 +2,8 @@ import type { RevoEvent } from "./events";
 
 export interface Env {
   APP_ENV: "development" | "staging" | "production";
+  /** The deployed git commit, set only by the production release (ADR 0085). */
+  GIT_SHA?: string;
   /** Comma-separated origins allowed to make state-changing requests. */
   APP_ORIGINS: string;
   /** Secret mixed into every password hash; set with `wrangler secret put`. */
