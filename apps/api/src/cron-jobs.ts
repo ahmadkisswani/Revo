@@ -1,5 +1,6 @@
 import type { Env } from "./env";
 import { CRON_BUDGET_MS, runInTurn, type CronJob, type CronResult } from "./lib/cron";
+import { checkHealth } from "./lib/health";
 import { relayAllOutboxes } from "./lib/outbox";
 import { isNightlyRun, runRetention } from "./lib/retention";
 import { purgeDueAccounts } from "./modules/auth/purge";
@@ -59,11 +60,18 @@ export class CronRunFailed extends Error {
 
 /**
  * One cron run: all jobs one after another inside the time budget. Every job runs even when an
- * earlier one fails; only at the end does the run reject, naming the failed jobs.
+ * earlier one fails; only at the end does the run reject, naming the failed jobs. Then the health
+ * check emails what needs a person (ADR 0086); if it can't, that also fails the run.
  */
 export async function runCron(env: Env, scheduledTime: number): Promise<CronResult[]> {
   const results = await runInTurn(cronJobs(env, scheduledTime), { budgetMs: CRON_BUDGET_MS });
   const failed = results.filter((r) => r.status === "failed").map((r) => r.name);
+  try {
+    await checkHealth(env, results, scheduledTime);
+  } catch (error) {
+    failed.push("health check");
+    console.error(JSON.stringify({ level: "error", message: "health check failed", error: String(error) }));
+  }
   if (failed.length) throw new CronRunFailed(failed);
   return results;
 }

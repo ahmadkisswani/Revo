@@ -2,6 +2,7 @@ import { app } from "./app";
 import type { Env } from "./env";
 import type { RevoEvent } from "./events";
 import { runCron } from "./cron-jobs";
+import { isFailedEventsQueue, keepFailedEvents } from "./lib/health";
 import { handlePeopleEvent } from "./modules/people/consumer";
 import { signal } from "./modules/live/hub";
 import { handleBlockEvent, handleFollowEvent, handlePostsEvent } from "./modules/posts/consumer";
@@ -73,6 +74,8 @@ export default {
 
   /** Each message is acknowledged on its own, so one bad event does not hold back the batch. */
   async queue(batch, env) {
+    // Events that failed every retry are kept and emailed about, not handled again (ADR 0086).
+    if (isFailedEventsQueue(batch.queue)) return keepFailedEvents(env, batch.messages);
     for (const message of batch.messages) {
       try {
         await dispatch(env, message.body);

@@ -32,6 +32,12 @@ vi.mock("../src/modules/search/indexer", async (real) => ({
   backfillSearch: vi.fn(async () => undefined),
 }));
 
+vi.mock("../src/lib/health", async (real) => ({
+  ...(await real<object>()),
+  checkHealth: vi.fn(async () => undefined),
+  keepFailedEvents: vi.fn(async () => undefined),
+}));
+
 const { cronJobs, runCron, refillTime, TOPICS_REFILL_MAX_MS } = await import("../src/cron-jobs");
 const { checkReported } = await import("../src/modules/reports/service");
 const { refillPostTopics } = await import("../src/modules/posts/explore");
@@ -39,6 +45,8 @@ const { purgeDueAccounts } = await import("../src/modules/auth/purge");
 const { backfillSearch } = await import("../src/modules/search/indexer");
 const { runRetention } = await import("../src/lib/retention");
 const { forgetEndedPushSignIns } = await import("../src/modules/push/public");
+
+const { checkHealth, keepFailedEvents } = await import("../src/lib/health");
 
 const env = {} as Env;
 /** 02:00 UTC is the nightly run; the rest of hour 02 purges accounts; 14:35 UTC is a normal run. */
@@ -171,6 +179,34 @@ describe("a cron run", () => {
     // The jobs after the failed one still ran.
     expect(refillPostTopics).toHaveBeenCalledOnce();
     expect(backfillSearch).toHaveBeenCalledOnce();
+  });
+});
+
+describe("the health check", () => {
+  it("runs after the jobs and gets their results, with the reason of a failure", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.mocked(backfillSearch).mockRejectedValueOnce(new Error("search down"));
+    await expect(runCron(env, DAY)).rejects.toThrow(/search backfill/);
+    const [, results, at] = vi.mocked(checkHealth).mock.calls[0]!;
+    expect(results).toHaveLength(4);
+    expect(results.at(-1)).toMatchObject({ status: "failed", error: "Error: search down" });
+    expect(at).toBe(DAY);
+  });
+
+  it("makes the run fail when it can't tell anyone, so Cloudflare still shows it", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.mocked(checkHealth).mockRejectedValueOnce(new Error("mail down"));
+    await expect(runCron(env, DAY)).rejects.toThrow(/1 cron job failed: health check/);
+  });
+});
+
+describe("queue()", () => {
+  it("keeps what lands in the failed-events queue instead of handling it again", async () => {
+    const worker = (await import("../src/index")).default;
+    const messages = [{ id: "m1", body: { id: "e1", type: "car.added" } }];
+    await worker.queue({ queue: "revo-events-dlq", messages } as never, env);
+    expect(keepFailedEvents).toHaveBeenCalledWith(env, messages);
   });
 });
 
