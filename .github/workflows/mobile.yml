@@ -6,7 +6,7 @@ name: Mobile
 # `ios` label. Builds are published to GitHub Releases (job `publish`).
 on:
   pull_request:
-    types: [opened, synchronize, reopened, labeled, closed]
+    types: [opened, synchronize, reopened, labeled, unlabeled, closed]
     paths:
       - "apps/mobile/**"
       - "scripts/mobile-gen.mjs"
@@ -30,7 +30,7 @@ concurrency:
   # one. Adding the `ios` label has its own group, so the next push's normal run does not cancel
   # the iPhone build. PR runs are grouped by PR number, not github.ref: when a PR is merged, the
   # `closed` run reports the base branch as its ref and used to cancel main's release run.
-  group: mobile-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.ref }}-${{ github.event.action == 'labeled' && 'label' || 'run' }}
+  group: mobile-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('{0}-{1}', github.ref, github.sha) }}-${{ github.event.action == 'labeled' && 'label' || 'run' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action != 'labeled' }}
 
 permissions:
@@ -47,7 +47,13 @@ defaults:
 jobs:
   test:
     name: Analyze, test, screenshots
-    if: github.event.action != 'labeled' && github.event.action != 'closed'
+    # `wip` label: the PR is still being built. Tests run and are shown, but a failure does not
+    # mark the run failed (no failure emails), and no APK/.ipa is built. Removing the label runs
+    # everything for real.
+    if: >-
+      github.event.action != 'labeled' && github.event.action != 'closed' &&
+      (github.event.action != 'unlabeled' || github.event.label.name == 'wip')
+    continue-on-error: ${{ contains(github.event.pull_request.labels.*.name, 'wip') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -90,6 +96,7 @@ jobs:
   android:
     name: Android debug APK
     needs: test
+    if: success() && !contains(github.event.pull_request.labels.*.name, 'wip')
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -136,8 +143,10 @@ jobs:
       github.event_name == 'push' ||
       (github.event_name == 'workflow_dispatch' && inputs.ios) ||
       (github.event_name == 'pull_request' &&
+       !contains(github.event.pull_request.labels.*.name, 'wip') &&
        ((github.event.action == 'labeled' && github.event.label.name == 'ios') ||
         (github.event.action != 'labeled' && github.event.action != 'closed' &&
+         (github.event.action != 'unlabeled' || github.event.label.name == 'wip') &&
          contains(github.event.pull_request.labels.*.name, 'ios'))))
     # Intel macOS: the arm64 (macos-latest) pool often had no free runner, and a job that never
     # gets a runner ends the whole run as failed.

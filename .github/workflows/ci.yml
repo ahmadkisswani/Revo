@@ -2,13 +2,17 @@ name: CI
 
 on:
   pull_request:
+    # `unlabeled`: removing the `wip` label runs the real checks (see below).
+    types: [opened, synchronize, reopened, unlabeled]
   push:
     branches: [main]
   workflow_dispatch:
 
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # PRs: a new push cancels the PR's older run. main: every merge gets its own group, so a run on
+  # main is never cancelled (a cancelled run shows red and sends a failure email).
+  group: ci-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('{0}-{1}', github.ref, github.sha) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -20,6 +24,10 @@ env:
 jobs:
   verify:
     name: Format, lint, types, tests, build
+    # A PR with the `wip` label is still being built: its checks run and are shown, but a failure
+    # does not mark the run failed (no failure emails). Removing the label runs them for real.
+    if: github.event.action != 'unlabeled' || github.event.label.name == 'wip'
+    continue-on-error: ${{ contains(github.event.pull_request.labels.*.name, 'wip') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -55,6 +63,10 @@ jobs:
 
   end-to-end:
     name: End-to-end (real browser, real Worker)
+    # A PR with the `wip` label is still being built: its checks run and are shown, but a failure
+    # does not mark the run failed (no failure emails). Removing the label runs them for real.
+    if: github.event.action != 'unlabeled' || github.event.label.name == 'wip'
+    continue-on-error: ${{ contains(github.event.pull_request.labels.*.name, 'wip') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
