@@ -193,6 +193,13 @@
             "max_retries": 5,
             "dead_letter_queue": "revo-events-dlq-staging",
           },
+          // Events that failed every retry: kept in a table and emailed about (ADR 0086).
+          {
+            "queue": "revo-events-dlq-staging",
+            "max_batch_size": 10,
+            "max_batch_timeout": 5,
+            "max_retries": 20,
+          },
         ],
       },
       "ratelimits": [
@@ -294,6 +301,8 @@
             "max_retries": 5,
             "dead_letter_queue": "revo-events-dlq",
           },
+          // Events that failed every retry: kept in a table and emailed about (ADR 0086).
+          { "queue": "revo-events-dlq", "max_batch_size": 10, "max_batch_timeout": 5, "max_retries": 20 },
         ],
       },
       "ratelimits": [

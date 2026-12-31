@@ -27,6 +27,15 @@ export const addApiHour = (
     .bind(row.hour, row.requests, row.errors, row.totalMs, row.sampled)
     .run();
 
+/** Counts one server error by route and reason (ADR 0086). */
+export const addApiError = (env: Env, row: { hour: string; route: string; message: string }) =>
+  env.ANALYTICS_DB.prepare(
+    `INSERT INTO api_errors (hour, route, message, n) VALUES (?, ?, ?, 1)
+       ON CONFLICT (hour, route, message) DO UPDATE SET n = n + 1`,
+  )
+    .bind(row.hour, row.route, row.message)
+    .run();
+
 /** People active on each day since that day. */
 export const activePerDayRows = (env: Env, since: string) =>
   env.ANALYTICS_DB.prepare(

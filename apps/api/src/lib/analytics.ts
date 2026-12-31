@@ -1,10 +1,12 @@
 import type { MiddlewareHandler } from "hono";
+import { matchedRoutes } from "hono/route";
 import type { AppEnv, Caller, Env } from "../env";
 import {
   activeDayRowsOf,
   activeOnRow,
   activePerDayRows,
   activeSinceRow,
+  addApiError,
   addApiHour,
   apiHourRows,
   deleteActiveDaysOf,
@@ -51,9 +53,16 @@ export const requestMetrics: MiddlewareHandler<AppEnv> = async (c, next) => {
   const sampled = Math.random() < 1 / SAMPLE;
   if (!failed && !sampled) return;
   const ms = Date.now() - started;
+  const hour = new Date().toISOString().slice(0, 13);
+  if (failed) {
+    // The route's pattern ("/posts/:id"), so no ids are kept and the same error adds up (ADR 0086).
+    const route = `${c.req.method} ${matchedRoutes(c).at(-1)?.path ?? "?"}`;
+    const message = String(c.error ?? `status ${c.res.status}`).slice(0, 200);
+    c.executionCtx.waitUntil(addApiError(c.env, { hour, route, message }).catch(() => undefined));
+  }
   c.executionCtx.waitUntil(
     addApiHour(c.env, {
-      hour: new Date().toISOString().slice(0, 13),
+      hour,
       requests: sampled ? SAMPLE : 0,
       errors: failed ? 1 : 0,
       totalMs: sampled ? ms : 0,

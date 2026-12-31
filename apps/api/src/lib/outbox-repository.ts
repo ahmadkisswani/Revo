@@ -1,4 +1,6 @@
+import type { Env } from "../env";
 import type { RevoEvent } from "../events";
+import type { OutboxDatabase } from "./outbox";
 
 /**
  * The SQL of the transactional outbox (ADR 0057). Every module that publishes events has the same
@@ -66,3 +68,12 @@ export const markOutboxFailed = (db: D1Database, id: string, error: string, park
     )
     .bind(error, park ? 1 : 0, id)
     .run();
+
+/** How many events were given up on (parked) since then. */
+export const parkedSince = async (env: Env, database: OutboxDatabase, since: string) =>
+  (
+    await env[database]
+      .prepare("SELECT COUNT(*) AS n FROM outbox WHERE status = 'parked' AND last_attempt_at >= ?")
+      .bind(since)
+      .first<{ n: number }>()
+  )?.n ?? 0;

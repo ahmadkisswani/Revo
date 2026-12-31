@@ -27,6 +27,8 @@ export interface CronResult {
   name: string;
   status: "ok" | "failed" | "skipped";
   ms: number;
+  /** Why it failed, for the alert email (ADR 0086). */
+  error?: string;
 }
 
 /** A run ends well before the next one starts (every 5 minutes). */
@@ -64,7 +66,12 @@ export async function runInTurn(jobs: CronJob[], options: CronOptions): Promise<
       }
       results.push({ name: job.name, status: "ok", ms: now() - started });
     } catch (error) {
-      results.push({ name: job.name, status: "failed", ms: now() - started });
+      results.push({
+        name: job.name,
+        status: "failed",
+        ms: now() - started,
+        error: String(error).slice(0, 300),
+      });
       console.error(
         JSON.stringify({ level: "error", message: "cron job failed", job: job.name, error: String(error) }),
       );

@@ -74,6 +74,24 @@ export function retentionPlan(now: number): Cleanup[] {
     },
     {
       db: "ANALYTICS_DB",
+      what: "server error reasons (14 days, ADR 0086)",
+      sql: upTo("api_errors", "hour < ?1"),
+      cutoff: before(now, 14).slice(0, 13),
+    },
+    {
+      db: "ANALYTICS_DB",
+      what: "failed events (14 days, ADR 0086)",
+      sql: upTo("failed_events", "failed_at < ?1"),
+      cutoff: before(now, 14),
+    },
+    {
+      db: "ANALYTICS_DB",
+      what: "alert email marks (14 days, ADR 0086)",
+      sql: upTo("health_notices", "sent_at < ?1"),
+      cutoff: before(now, 14),
+    },
+    {
+      db: "ANALYTICS_DB",
       what: "daily activity (400 days)",
       sql: upTo("active_days", "day < ?1"),
       cutoff: before(now, 400).slice(0, 10),

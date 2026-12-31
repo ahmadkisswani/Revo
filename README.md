@@ -264,6 +264,12 @@ moderation, search first; the API that calls them last). Or go back with **roll 
    (`npx wrangler secret put <NAME> --env production -c apps/<worker>/wrangler.jsonc`). Add
    `revo.ahmadkisswanisite.workers.dev` to Firebase → Authentication → Authorized domains.
 
+## When something breaks
+
+Revo emails the contact address of `config/site.json` when a background job fails, events get stuck
+or many people get errors (ADR 0086). What each email means, and how to get data back (any minute of
+the last 30 days): [docs/engineering/recovery.md](docs/engineering/recovery.md).
+
 ## Changing the domain, email or company name
 
 Revo's company name, contact email, public address (domain) and API address live in **one file**:
