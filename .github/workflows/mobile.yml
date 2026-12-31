@@ -28,9 +28,10 @@ concurrency:
   # A new push to a PR cancels that PR's older run. A running main run is never cancelled (each
   # one publishes a release), but a main run still waiting to start may be replaced by a newer
   # one. Adding the `ios` label has its own group, so the next push's normal run does not cancel
-  # the iPhone build. PR runs are grouped by PR number, not github.ref: when a PR is merged, the
+  # the iPhone build. Closing a PR (the release cleanup) has its own group too, so merging never
+  # cancels the PR's last run (a cancelled run shows red and sends an email). PR runs are grouped by PR number, not github.ref: when a PR is merged, the
   # `closed` run reports the base branch as its ref and used to cancel main's release run.
-  group: mobile-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('{0}-{1}', github.ref, github.sha) }}-${{ github.event.action == 'labeled' && 'label' || 'run' }}
+  group: mobile-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('{0}-{1}', github.ref, github.sha) }}-${{ github.event.action == 'labeled' && 'label' || github.event.action == 'closed' && 'closed' || 'run' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action != 'labeled' }}
 
 permissions:
