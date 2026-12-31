@@ -1,0 +1,43 @@
+/* Settings › Devices (like the phone app's screen). Tokens only; logical properties for RTL. */
+
+.device-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+}
+
+.device-row + .device-row {
+  border-top: 1px solid var(--line);
+}
+
+.device-row__icon {
+  display: inline-flex;
+  color: var(--muted);
+}
+
+.device-row__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.device-row__name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.device-row__meta {
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+.device-row__current {
+  display: inline-flex;
+  color: var(--success);
+}
+
+.device-row__out {
+  color: var(--danger);
+}

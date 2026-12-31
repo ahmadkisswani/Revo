@@ -45,6 +45,7 @@ const GroupPage = lazy(() => import("./pages/GroupPage").then((m) => ({ default:
 const GroupForm = lazy(() => import("./pages/GroupForm").then((m) => ({ default: m.GroupForm })));
 const Settings = lazy(() => import("./pages/Settings").then((m) => ({ default: m.Settings })));
 const Thread = lazy(() => import("./pages/Thread").then((m) => ({ default: m.Thread })));
+const Legal = lazy(() => import("./pages/Legal").then((m) => ({ default: m.Legal })));
 const PublicPage = lazy(() => import("./pages/PublicPage").then((m) => ({ default: m.PublicPage })));
 
 function Loading() {
@@ -138,6 +139,18 @@ export function App() {
           </Gate>
         }
       />
+      {/* Privacy, Terms and Help: open to everyone, signed in or not. */}
+      {(["privacy", "terms", "help"] as const).map((kind) => (
+        <Route
+          key={kind}
+          path={`/${kind}`}
+          element={
+            <Suspense fallback={<Loading />}>
+              <Legal kind={kind} />
+            </Suspense>
+          }
+        />
+      ))}
       <Route
         path="/verify-email"
         element={

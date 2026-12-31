@@ -5,6 +5,7 @@ import '../../../app_scope.dart';
 import '../../../l10n/messages.dart';
 import '../../../shared/widgets.dart';
 import '../../../theme/tokens.g.dart';
+import '../../legal/ui/legal_screen.dart';
 
 class SignUpScreen extends StatefulWidget {
   const SignUpScreen({super.key});
@@ -126,6 +127,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
                   TextButton(onPressed: () => Navigator.of(context).maybePop(), child: Text(l.signUpSignInLink)),
                 ],
               ),
+              const SizedBox(height: RevoSpace.s3),
+              const LegalLinks(),
             ],
           ),
         ),

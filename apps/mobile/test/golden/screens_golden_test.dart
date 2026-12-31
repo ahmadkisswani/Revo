@@ -20,6 +20,7 @@ import 'package:revo/features/garage/ui/car_screen.dart';
 import 'package:revo/features/garage/ui/garage_screen.dart';
 import 'package:revo/features/groups/ui/group_page_screen.dart';
 import 'package:revo/features/groups/ui/groups_screen.dart';
+import 'package:revo/features/legal/ui/legal_screen.dart';
 import 'package:revo/features/market/ui/listing_screen.dart';
 import 'package:revo/features/people/ui/follows_screen.dart';
 import 'package:revo/features/people/ui/profile_screen.dart';
@@ -95,6 +96,9 @@ void main() {
     'settings-links': () => const PublicLinksScreen(),
     'settings-data': () => const DownloadDataScreen(),
     'settings-delete': () => const DeleteAccountScreen(),
+    'privacy': () => const LegalScreen(kind: LegalKind.privacy),
+    'terms': () => const LegalScreen(kind: LegalKind.terms),
+    'help': () => const LegalScreen(kind: LegalKind.help),
   };
 
   for (final language in ['en', 'ar']) {

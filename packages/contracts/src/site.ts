@@ -19,7 +19,9 @@ const httpsOrigin = z.string().check(
 
 export const siteSettingsSchema = z.object({
   companyName: z.string().check(z.trim(), z.minLength(1), z.maxLength(80)),
-  contactEmail: z.string().check(z.trim(), z.maxLength(254), z.regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, "an email")),
+  contactEmail: z
+    .string()
+    .check(z.trim(), z.maxLength(254), z.regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, "an email")),
   publicOrigin: httpsOrigin,
   apiOrigin: httpsOrigin,
 });

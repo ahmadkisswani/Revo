@@ -10,12 +10,14 @@ on:
     paths:
       - "apps/mobile/**"
       - "scripts/mobile-gen.mjs"
+      - "config/site.json"
       - ".github/workflows/mobile.yml"
   push:
     branches: [main]
     paths:
       - "apps/mobile/**"
       - "scripts/mobile-gen.mjs"
+      - "config/site.json"
       - ".github/workflows/mobile.yml"
   workflow_dispatch:
     inputs:

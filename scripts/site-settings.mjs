@@ -26,7 +26,8 @@ export const isEmail = (value) => value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s
 
 /** The file with the changes applied; throws with a plain message on a bad value. */
 export function applyChanges(site, env, changes) {
-  if (!["staging", "production"].includes(env)) throw new Error(`Environment must be staging or production, not "${env}".`);
+  if (!["staging", "production"].includes(env))
+    throw new Error(`Environment must be staging or production, not "${env}".`);
   const next = { ...site[env] };
   const set = (key, check, what) => {
     const value = (changes[key] ?? "").trim();
@@ -36,8 +37,16 @@ export function applyChanges(site, env, changes) {
   };
   set("companyName", (v) => v.length <= 80, "a name of up to 80 letters");
   set("contactEmail", isEmail, "an email address");
-  set("publicOrigin", isHttpsOrigin, "an https address with no path or trailing slash, like https://revo.example");
-  set("apiOrigin", isHttpsOrigin, "an https address with no path or trailing slash, like https://revo.example");
+  set(
+    "publicOrigin",
+    isHttpsOrigin,
+    "an https address with no path or trailing slash, like https://revo.example",
+  );
+  set(
+    "apiOrigin",
+    isHttpsOrigin,
+    "an https address with no path or trailing slash, like https://revo.example",
+  );
   return { ...site, [env]: next };
 }
 

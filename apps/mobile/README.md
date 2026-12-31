@@ -50,6 +50,7 @@ Never type them in Dart. They come from the website:
 - `apps/web/src/styles/tokens.css` → `lib/theme/tokens.g.dart`
 - `apps/web/src/i18n/en.ts` / `ar.ts` (keys listed in `l10n/keys.json`) and
   `l10n/extra.en.json` / `extra.ar.json` (phone-only texts) → `lib/l10n/app_*.arb`
+- `config/site.json` (company name, contact email, addresses; ADR 0084) → `lib/site.g.dart`
 
 After changing any of them, run from the repo root: `node scripts/mobile-gen.mjs`. CI fails if the
 generated files are out of date, and `test/design_guard_test.dart` fails on a hand-typed colour,

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { LegalLinks } from "../components/LegalLinks";
 import { useI18n } from "../i18n";
 
 /**
@@ -19,7 +20,10 @@ export function AuthLayout({ children }: { children: ReactNode }) {
         <p className="auth__text">{t("welcome.text")}</p>
         <div className="stripe" />
       </aside>
-      <div className="app-frame auth__panel">{children}</div>
+      <div className="app-frame auth__panel">
+        {children}
+        <LegalLinks />
+      </div>
     </div>
   );
 }

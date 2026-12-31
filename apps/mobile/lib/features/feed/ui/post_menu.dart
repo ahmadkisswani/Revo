@@ -29,8 +29,8 @@ Future<void> showPostMenu(
   );
 }
 
-/// The post's address on the website, for copying and sharing.
-String postLink(BuildContext context, String postId) => AppScope.of(context).client.resolve('/posts/$postId');
+/// The post's address on the website, for copying and sharing (the public address, ADR 0084).
+String postLink(BuildContext context, String postId) => AppScope.of(context).site.link('/posts/$postId');
 
 Future<void> copyAndSay(BuildContext context, String text, String said) async {
   await Clipboard.setData(ClipboardData(text: text));

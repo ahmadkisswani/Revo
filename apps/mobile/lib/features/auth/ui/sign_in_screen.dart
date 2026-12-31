@@ -5,6 +5,7 @@ import '../../../app_scope.dart';
 import '../../../l10n/messages.dart';
 import '../../../shared/widgets.dart';
 import '../../../theme/tokens.g.dart';
+import '../../legal/ui/legal_screen.dart';
 import 'sign_up_screen.dart';
 
 class SignInScreen extends StatefulWidget {
@@ -98,6 +99,8 @@ class _SignInScreenState extends State<SignInScreen> {
                   ),
                 ],
               ),
+              const SizedBox(height: RevoSpace.s3),
+              const LegalLinks(),
             ],
           ),
         ),

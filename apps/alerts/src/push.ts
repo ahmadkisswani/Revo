@@ -112,11 +112,7 @@ async function send(env: PushEnv, endpoint: string, urgency: "high" | "normal"):
   const res = await fetch(endpoint, {
     method: "POST",
     headers: {
-      Authorization: await vapidAuthorization(
-        endpoint,
-        env.VAPID_PRIVATE_JWK,
-        vapidSubject(env),
-      ),
+      Authorization: await vapidAuthorization(endpoint, env.VAPID_PRIVATE_JWK, vapidSubject(env)),
       TTL: "86400",
       Urgency: urgency,
       "Content-Length": "0",

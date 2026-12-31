@@ -8,6 +8,7 @@ import { useViewTime } from "../lib/useViewTime";
 import type { Post } from "@revo/contracts";
 import { Link, useNavigate } from "react-router";
 import { useDeletePost, useToggleLike, useToggleSave } from "../api/posts";
+import { usePublicOrigin } from "../api/config";
 import { useI18n } from "../i18n";
 import { timeAgo } from "../lib/time";
 import { Gallery } from "./Gallery";
@@ -37,7 +38,8 @@ export function PostCard({
   const remove = useDeletePost(post.id);
   const peek = usePeek();
   const navigate = useNavigate();
-  const link = `${location.origin}/posts/${post.id}`;
+  const publicOrigin = usePublicOrigin();
+  const link = `${publicOrigin}/posts/${post.id}`;
   const actions: PeekAction[] = [
     { label: t("share.title"), onSelect: () => setSharing(true) },
     {

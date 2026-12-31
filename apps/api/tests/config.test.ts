@@ -10,9 +10,13 @@ import { BASE, Client } from "./helpers";
 describe("site settings (config/site.json, ADR 0084)", () => {
   it("is a valid file: a name, an email and https addresses for staging and production", () => {
     expect(siteFileSchema.safeParse(SITE).success).toBe(true);
-    for (const env of SITE_ENVIRONMENTS) expect(Object.keys(SITE[env]).sort()).toEqual(
-      ["apiOrigin", "companyName", "contactEmail", "publicOrigin"],
-    );
+    for (const env of SITE_ENVIRONMENTS)
+      expect(Object.keys(SITE[env]).sort()).toEqual([
+        "apiOrigin",
+        "companyName",
+        "contactEmail",
+        "publicOrigin",
+      ]);
   });
 
   it("refuses a bad email, a plain-http address or an address with a path", () => {
@@ -30,7 +34,9 @@ describe("site settings (config/site.json, ADR 0084)", () => {
   });
 
   it("gives staging and production their own values, and local development the address it was asked on", () => {
-    expect(publicConfig({ APP_ENV: "production" }, "https://other.example/api/v1/config")).toEqual(SITE.production);
+    expect(publicConfig({ APP_ENV: "production" }, "https://other.example/api/v1/config")).toEqual(
+      SITE.production,
+    );
     expect(publicConfig({ APP_ENV: "staging" }, "https://other.example/api/v1/config")).toEqual(SITE.staging);
     expect(publicConfig({ APP_ENV: "development" }, "http://localhost:8787/api/v1/config")).toEqual({
       ...SITE.staging,
