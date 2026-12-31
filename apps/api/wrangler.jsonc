@@ -107,7 +107,8 @@
       "placement": { "region": "aws:us-east-1" },
       "vars": {
         "APP_ENV": "staging",
-        "APP_ORIGINS": "https://revo-staging.ahmadkisswanisite.workers.dev",
+        // Its own addresses come from config/site.json (ADR 0084); list only extra ones here.
+        "APP_ORIGINS": "",
         "EMAIL_FROM": "noreply@ahmadkisswani.site",
         // Demo people on staging (scripts/demo) start with a confirmed email. Not in production.
         "AUTO_VERIFY_EMAIL_DOMAIN": "revo.demo",
@@ -214,7 +215,8 @@
         "ADMIN_IDS": "ahmad17a21@gmail.com",
         // Set PHOTO_CDN_URL here once the photo bucket has its own domain (docs/adr/0019).
         "APP_ENV": "production",
-        "APP_ORIGINS": "https://revo.ahmadkisswanisite.workers.dev",
+        // Its own addresses come from config/site.json (ADR 0084); list only extra ones here.
+        "APP_ORIGINS": "",
         "EMAIL_FROM": "noreply@ahmadkisswani.site",
       },
       "d1_databases": [

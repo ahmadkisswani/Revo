@@ -1,3 +1,4 @@
+import { SITE } from "@revo/contracts/site";
 import { CLIENT_HEADER, CLIENT_HEADER_VALUE } from "@revo/contracts";
 import type { ErrorHandler, MiddlewareHandler } from "hono";
 import type { AppEnv, Env } from "../env";
@@ -7,9 +8,12 @@ import { newId } from "../lib/crypto";
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
 export function allowedOrigins(env: Env): string[] {
-  return env.APP_ORIGINS.split(",")
+  const extra = env.APP_ORIGINS.split(",")
     .map((origin) => origin.trim().replace(/\/$/, ""))
     .filter(Boolean);
+  // Staging and production: the site's own addresses come from config/site.json (ADR 0084).
+  const site = env.APP_ENV === "staging" || env.APP_ENV === "production" ? SITE[env.APP_ENV] : null;
+  return [...new Set([...(site ? [site.publicOrigin, site.apiOrigin] : []), ...extra])];
 }
 
 /**

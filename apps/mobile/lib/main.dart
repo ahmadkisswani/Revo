@@ -26,5 +26,7 @@ Future<void> main() async {
   );
   final services = AppServices(client: client, settings: settings, pushPlatform: FirebasePushPlatform.pick());
   runApp(RevoApp(services: services));
+  // The company name, contact email and public address (ADR 0084); stand-ins until it answers.
+  unawaited(services.site.load());
   unawaited(services.session.start());
 }

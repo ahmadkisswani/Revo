@@ -263,7 +263,8 @@
 .lang--compact .lang__option {
   min-height: 36px;
   font-size: var(--text-m);
-  color: var(--paper);
+  /* The option not chosen: readable on the bar in dark and light (contrast.test.ts). */
+  color: var(--ink-soft);
 }
 .lang--compact .lang__option[aria-pressed="true"] {
   background: var(--paper);

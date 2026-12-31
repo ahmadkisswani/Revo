@@ -1,3 +1,4 @@
+import { publicConfig } from "../config/public";
 /**
  * Link previews (ADR 0073). WhatsApp, X and Facebook read a page's head without running its
  * scripts, so for a shared post, listing or profile the Worker rewrites the app's index.html head:
@@ -45,12 +46,12 @@ const APP_IMAGE = "/icon-512.png";
 /** Photos are made at this width for previews: at least 600 px wide, as they ask. */
 const PREVIEW_WIDTH = 960;
 
-function headTags(preview: Preview, url: string, origin: string): string {
+function headTags(preview: Preview, url: string, origin: string, siteName: string): string {
   const image = preview.image ? `${origin}${preview.image}?w=${PREVIEW_WIDTH}` : `${origin}${APP_IMAGE}`;
   const tags: [string, string, string][] = [
     ["name", "robots", "noindex"],
     ["name", "description", preview.description],
-    ["property", "og:site_name", "Revo"],
+    ["property", "og:site_name", siteName],
     ["property", "og:type", "website"],
     ["property", "og:title", preview.title],
     ["property", "og:description", preview.description],
@@ -85,6 +86,8 @@ export async function servePublicPage(
   if (!asset.ok || !asset.headers.get("content-type")?.includes("text/html")) return varyOnCookie(asset);
 
   const url = new URL(request.url);
+  // The shared address is the public one from config/site.json (ADR 0084), not whichever host was asked.
+  const site = publicConfig(env, request.url);
   // The same key as the page's API call (limit.ts); bots on their own limiter.
   const { limiter, key } = publicLimit(request);
   const allowed = (await env[limiter]?.limit({ key }))?.success ?? true;
@@ -103,7 +106,10 @@ export async function servePublicPage(
     })
     .on("head", {
       element: (el) => {
-        el.append(headTags(preview, `${url.origin}${url.pathname}`, url.origin), { html: true });
+        el.append(
+          headTags(preview, `${site.publicOrigin}${url.pathname}`, site.apiOrigin, site.companyName),
+          { html: true },
+        );
       },
     })
     .transform(asset);

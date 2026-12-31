@@ -1,0 +1,14 @@
+{
+  "staging": {
+    "companyName": "Revo",
+    "contactEmail": "ahmad17a21@gmail.com",
+    "publicOrigin": "https://revo-staging.ahmadkisswanisite.workers.dev",
+    "apiOrigin": "https://revo-staging.ahmadkisswanisite.workers.dev"
+  },
+  "production": {
+    "companyName": "Revo",
+    "contactEmail": "ahmad17a21@gmail.com",
+    "publicOrigin": "https://revo.ahmadkisswanisite.workers.dev",
+    "apiOrigin": "https://revo.ahmadkisswanisite.workers.dev"
+  }
+}

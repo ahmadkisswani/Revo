@@ -1,0 +1,119 @@
+/*
+ * Privacy, Terms and Help pages, and the Privacy · Terms · Help links under sign-in and sign-up.
+ * Tokens only (design tokens v2). Logical properties, so Arabic (RTL) mirrors by itself.
+ */
+
+.legal {
+  min-height: 100dvh;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.legal__top {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  padding-top: max(var(--space-3), env(safe-area-inset-top));
+  background: var(--bar);
+  border-bottom: 1px solid var(--line);
+}
+
+.legal__back {
+  min-height: var(--tap);
+  display: inline-flex;
+  align-items: center;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.legal__main {
+  max-width: 44rem;
+  margin-inline: auto;
+  padding: var(--space-5) var(--space-4) var(--space-6);
+  font-size: var(--text-base);
+  line-height: var(--leading-body);
+}
+
+.legal__title {
+  margin: 0;
+  font-size: var(--text-2xl);
+  line-height: var(--leading-tight);
+}
+
+.legal__date {
+  margin: var(--space-2) 0 0;
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+.legal__intro {
+  margin-block: var(--space-4);
+  color: var(--ink-soft);
+}
+
+.legal__section {
+  padding-block: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+
+.legal__heading {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-l);
+  line-height: var(--leading-snug);
+}
+
+.legal__section p {
+  margin: 0 0 var(--space-2);
+}
+
+.legal__list {
+  margin: 0 0 var(--space-2);
+  padding-inline-start: var(--space-5);
+}
+
+.legal__list li + li {
+  margin-top: var(--space-2);
+}
+
+.legal__main a {
+  color: var(--signal);
+}
+
+.legal__contact {
+  margin-top: var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  background: var(--paper-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+}
+
+.legal-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2) var(--space-4);
+  margin-top: var(--space-5);
+  font-size: var(--text-s);
+}
+
+.legal-links a {
+  min-height: var(--tap);
+  display: inline-flex;
+  align-items: center;
+  color: var(--muted);
+  text-decoration: underline;
+}
+
+.legal-links a[aria-current="page"] {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.legal__pending {
+  color: var(--muted);
+}

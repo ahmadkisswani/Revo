@@ -1,4 +1,5 @@
 import { DeleteAccount } from "../components/DeleteAccount";
+import { DevicesPanel } from "../components/DevicesPanel";
 import { GooglePhotoOffer } from "../components/GooglePhotoOffer";
 import { AboutYou } from "../components/AboutYou";
 import { NotificationsPanel } from "../components/NotificationsPanel";
@@ -25,6 +26,7 @@ type Part =
   | "profile"
   | "about"
   | "security"
+  | "devices"
   | "notifications"
   | "language"
   | "appearance"
@@ -34,12 +36,13 @@ type Part =
   | "links"
   | "data"
   | "delete";
-type Group = "account" | "use" | "visibility" | "data";
+type Group = "account" | "use" | "visibility" | "data" | "about";
 /** Grouped like other big apps: your account, how you use Revo, who can see your content. */
 const PARTS: { id: Part; icon: IconName; label: MessageKey; group: Group }[] = [
   { id: "profile", icon: "me", label: "me.editProfile", group: "account" },
   { id: "about", icon: "people", label: "details.title", group: "account" },
   { id: "security", icon: "key", label: "me.security", group: "account" },
+  { id: "devices", icon: "phone", label: "devices.title", group: "account" },
   { id: "notifications", icon: "alerts", label: "push.title", group: "use" },
   { id: "language", icon: "globe", label: "me.language", group: "use" },
   { id: "appearance", icon: "contrast", label: "theme.title", group: "use" },
@@ -91,6 +94,7 @@ export function Settings() {
           {current === "profile" && <EditProfile />}
           {current === "about" && <AboutYou />}
           {current === "security" && <PasskeysPanel bare />}
+          {current === "devices" && <DevicesPanel />}
           {current === "notifications" && <NotificationsPanel />}
           {current === "language" && <LanguagePicker />}
           {current === "appearance" && <ThemePicker />}
@@ -112,6 +116,7 @@ const GROUPS: { id: Group; label: MessageKey }[] = [
   { id: "use", label: "settings.groupUse" },
   { id: "visibility", label: "settings.groupVisibility" },
   { id: "data", label: "settings.groupData" },
+  { id: "about", label: "settings.groupAbout" },
 ];
 
 function SettingsList({ current }: { current: Part | null }) {
@@ -131,6 +136,7 @@ function SettingsList({ current }: { current: Part | null }) {
     profile: "",
     about: city || (details.data ? t("details.notSay") : ""),
     security: t("me.passkeyCount").replace("{n}", String(passkeys.data?.length ?? 0)),
+    devices: "",
     notifications: "",
     language: LANGUAGES.find((option) => option.code === language)?.label ?? "",
     appearance: t(`theme.${theme}`),
@@ -147,6 +153,12 @@ function SettingsList({ current }: { current: Part | null }) {
   const garageLabel = t("garage.title");
   const savedLabel = t("saved.title");
   const signOutLabel = t("me.signOut");
+  // Help, Privacy and Terms: public pages, open signed out too.
+  const aboutLinks = [
+    { to: "/help", icon: "comment", label: t("legal.help") },
+    { to: "/privacy", icon: "shield", label: t("legal.privacy") },
+    { to: "/terms", icon: "edit", label: t("legal.terms") },
+  ] as const;
 
   const row = (item: (typeof PARTS)[number]) => (
     <li key={item.id}>
@@ -219,7 +231,9 @@ function SettingsList({ current }: { current: Part | null }) {
                   { to: "/saved", icon: "bookmark", label: savedLabel },
                 ] as const
               ).filter((l) => matches(l.label))
-            : [];
+            : group.id === "about"
+              ? aboutLinks.filter((l) => matches(l.label))
+              : [];
         if (items.length === 0 && links.length === 0) return null;
         return (
           <section key={group.id}>
@@ -256,7 +270,8 @@ function SettingsList({ current }: { current: Part | null }) {
         PARTS.every((p) => !matches(t(p.label))) &&
         !matches(garageLabel) &&
         !matches(savedLabel) &&
-        !matches(signOutLabel) && <p className="field__hint">{t("settings.noMatch")}</p>}
+        !matches(signOutLabel) &&
+        aboutLinks.every((l) => !matches(l.label)) && <p className="field__hint">{t("settings.noMatch")}</p>}
       <p className="field__hint settings__email">
         {t("me.signedInAs")} <bdi>{user?.email}</bdi>
       </p>

@@ -8,6 +8,7 @@ import '../../../theme/app_theme.dart';
 import '../../../theme/tokens.g.dart';
 import '../../alerts/ui/notifications_screen.dart';
 import '../../garage/ui/garage_screen.dart';
+import '../../legal/ui/legal_screen.dart';
 import '../../profile/ui/edit_profile_screen.dart';
 import '../../saved/ui/saved_screen.dart';
 import 'about_you_screen.dart';
@@ -132,6 +133,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
       (l.settingsGroupData, [
         _Row('data', Icons.download_outlined, l.dataTitle, () => const DownloadDataScreen()),
         _Row('delete', Icons.delete_outline, l.deleteAccountTitle, () => const DeleteAccountScreen()),
+      ]),
+      // Help, Privacy and Terms: the website's public pages, the same texts.
+      (l.settingsGroupAbout, [
+        _Row('help', Icons.help_outline, l.legalHelp, () => const LegalScreen(kind: LegalKind.help)),
+        _Row('privacy', Icons.privacy_tip_outlined, l.legalPrivacy, () => const LegalScreen(kind: LegalKind.privacy)),
+        _Row('terms', Icons.description_outlined, l.legalTerms, () => const LegalScreen(kind: LegalKind.terms)),
       ]),
     ];
     // Search: by the row's name, in the current language.

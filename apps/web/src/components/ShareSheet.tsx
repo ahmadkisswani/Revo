@@ -2,6 +2,7 @@ import { MAX_SHARE_GROUPS, MAX_SHARE_PEOPLE } from "@revo/contracts";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useShare, useShareTargets } from "../api/chats";
+import { usePublicOrigin } from "../api/config";
 import { useDebounced } from "../hooks/useDebounced";
 import { useI18n } from "../i18n";
 import { Avatar } from "./Avatar";
@@ -34,7 +35,8 @@ export function ShareSheet({
   const [note, setNote] = useState("");
   const [copied, setCopied] = useState(false);
   const share = useShare();
-  const link = `${location.origin}${kind === "post" ? `/posts/${id}` : `/market/${id}`}`;
+  const origin = usePublicOrigin();
+  const link = `${origin}${kind === "post" ? `/posts/${id}` : `/market/${id}`}`;
 
   useEffect(() => {
     const escape = (event: KeyboardEvent) => event.key === "Escape" && onClose();

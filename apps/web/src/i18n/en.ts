@@ -1117,6 +1117,119 @@ export const en = {
   "posts.deleteSure": "Delete this post? This can't be undone.",
   "comments.more": "More options for {name}'s comment",
   "posts.editPost": "Edit post",
+  "devices.title": "Devices",
+  "devices.intro":
+    "Where you are signed in: phones and browsers. Sign out of one you don't use or don't know.",
+  "devices.this": "This browser",
+  "devices.app": "Revo app",
+  "devices.browser": "Browser",
+  "devices.lastSeen": "Last used {date}",
+  "devices.signOut": "Sign out",
+  "devices.signOutOthers": "Sign out all other devices",
+  "devices.ask": "Sign out of {name}? It will need to sign in again.",
+  "devices.askOthers": "Sign out of every other phone and browser? Only this browser stays signed in.",
+  "devices.onlyThis": "Only this browser is signed in.",
+  "devices.failed": "{n} could not be signed out and are still signed in. Try again.",
+  "devices.failedOne": "It could not be signed out. Try again.",
+  "devices.current": "Signed in here",
+  "legal.privacy": "Privacy",
+  "legal.terms": "Terms",
+  "legal.help": "Help",
+  "legal.effective": "Effective date: [Effective date]",
+  "legal.contact": "Questions? Write to {company} at {email}.",
+  "settings.groupAbout": "About and help",
+  "legal.links": "Privacy, Terms and Help",
+  "privacy.title": "Privacy Policy",
+  "privacy.intro":
+    'This policy explains what Revo keeps about you, why, where it is processed, how long it is kept and what you can do about it. In this policy, "we" means {company}, which runs Revo.',
+  "privacy.collect.title": "What we collect",
+  "privacy.collect.body":
+    "• Account: your name and email, and your password, kept only as a secure hash. If you sign in with Google, the name, email and photo Google gives us. Passkeys if you add them.\n• Profile and About you: your photo, bio, cars and interests, and only if you add them: country, city, birth year, gender, language and time zone.\n• What you share: posts, comments, likes, Market listings (and a phone number if you add one), groups, car notes, who you follow and who you block.\n• Photos: we remove hidden data, like the place a photo was taken, before we save them.\n• Chats: the messages and voice notes you send, and the ones you receive.\n• Device and sign-in info: for each sign-in, the browser type or phone name, when it started and when it was last used. Your network address is used for a moment to stop abuse and to suggest your country and city; we don't save it with your account.\n• Notifications: only if you turn them on, a push token for your browser or phone.\n• Use: the days you used Revo and which posts you have seen, so the feed shows new things.",
+  "privacy.why.title": "Why we use it",
+  "privacy.why.body":
+    '• To run your account and show what you share to the people you choose (this is our agreement with you).\n• To keep Revo safe: check text and photos, handle reports, appeals and strikes, and stop spam and attacks (our legitimate interest in a safe service).\n• To suggest people, posts and groups. Your About you details are used for this only while "Use my details for suggestions" is on; you can switch it off.\n• To send the notifications you turned on, and to let people without Revo open your shared links if you allowed it (your consent).',
+  "privacy.where.title": "Where it is processed",
+  "privacy.where.body":
+    "• Revo runs on Cloudflare: Workers (the server), D1 (the databases) and R2 (photos). Your data may be processed in Cloudflare data centres outside your country.\n• Safety checks: text and photos are sent to OpenAI's moderation service. If it doesn't answer in time, text is checked by Llama Guard on Cloudflare Workers AI. Voice notes are turned into text on Cloudflare Workers AI for the same checks.\n• GIF search: your search words go to GIPHY through our server; GIPHY doesn't get your account.\n• Google: only if you sign in with Google, through Google's Firebase Authentication.\n• Notifications: only if you turn them on. Phones get them through Firebase Cloud Messaging (Google); browsers through their own push service.\n• Emails with your sign-in codes are sent through Cloudflare.",
+  "privacy.share.title": "Who we share it with",
+  "privacy.share.body":
+    '• We never sell your data.\n• We don\'t give your data to other companies for their own use. "Share with partners" in About you is off unless you turn it on, and nothing is shared today even when it is on.\n• The services above process data only to run Revo for us.\n• Shared links: people without Revo can open your posts, listings and profile only if you allow it. They see only your name, cars and posts. You can turn it off in Settings at any time.\n• We share data with the authorities only when the law requires it.',
+  "privacy.keep.title": "How long we keep it",
+  "privacy.keep.body":
+    '• Sign-ins in a browser end after 30 days without use, and at most 90 days after you signed in. In the Revo app: after 60 days without use, and at most 1 year. Ended sign-ins are deleted 30 days later.\n• Email codes are deleted a day after they run out. Seen-post marks are kept 90 days, and the days you used Revo 400 days.\n• Strikes count for your account standing for 30 days. Moderation decisions, strikes and reports are kept as safety records.\n• Deleting your account: you confirm with a code we email you. You are signed out everywhere and your profile, posts and listings are hidden at once. Signing in within 30 days cancels it. After 30 days we erase your account, profile, posts, comments, likes, listings, cars, photos and notification tokens for good.\n• Kept after that: the messages you sent in other people\'s chats and Market conversations (they show "Deleted account"), and reports and moderation records about you.',
+  "privacy.rights.title": "Your rights",
+  "privacy.rights.body":
+    "Under Jordan's Personal Data Protection Law (No. 24 of 2023) and, where it applies, the EU GDPR, you can:\n• Get a copy: Settings › Download my data.\n• Correct it: change your profile and About you in Settings at any time.\n• Delete it: Settings › Delete my account.\n• Object: switch off suggestions from your details, or write to us to stop another use.\n• Take back your consent: turn off shared links or notifications in Settings at any time.\n• Complain to the data protection authority where you live.\nFor anything else, write to us. We answer within one month.",
+  "privacy.children.title": "Children",
+  "privacy.children.body":
+    "You must be at least 13 to use Revo. When a feature asks for your birth year, a year that makes you younger than 13 is not accepted. An adult can't start a new chat with someone under 18 unless that person follows them. If you think a child under 13 is using Revo, tell us and we will delete the account.",
+  "privacy.ai.title": "AI moderation and appeals",
+  "privacy.ai.body":
+    "• Before something is posted, a word list and AI check the text and photos. Clear problems are blocked.\n• Reports are decided by AI with fixed rules. Reports alone never take anything down.\n• Every strike, warning, suspension or ban is shown with its reason in Settings › My account standing.\n• You can ask for a review there. The AI checks again and undoes clear mistakes. A person from our team looks before an appeal against a 30-day suspension or a ban is turned down, and whenever the AI can't check again.",
+  "privacy.security.title": "Security",
+  "privacy.security.body":
+    "Connections use HTTPS. Passwords are kept only as secure hashes. Browser sign-ins use a cookie that page scripts can't read, and you can sign out any device in Settings › Devices.",
+  "privacy.changes.title": "Changes",
+  "privacy.changes.body":
+    "When we change this policy, we update the effective date above. For important changes, we tell you in the app first.",
+  "terms.title": "Terms of Use",
+  "terms.intro":
+    "These terms are the agreement between you and {company} when you use the Revo app or website. By creating an account you accept them and the Privacy Policy.",
+  "terms.who.title": "Who can use Revo",
+  "terms.who.body":
+    "• You must be at least 13. Some features, like the Market and new chats, ask for your birth year first.\n• One person per account. Give your real name and email, and keep your password and devices safe.",
+  "terms.content.title": "Your content",
+  "terms.content.body":
+    "• What you post stays yours. You let us store it, show it to the people you choose, and make smaller copies of photos, only to run Revo.\n• You are responsible for what you post. Post only what you have the right to share.\n• You can edit or delete your posts, comments and listings at any time.",
+  "terms.rules.title": "Rules",
+  "terms.rules.body":
+    "Don't post or send: bullying, threats, hate, sexual content, violence, instructions for self-harm, spam, scams, anything illegal, or other people's private information. Don't get around a block or a suspension.",
+  "terms.market.title": "Market",
+  "terms.market.body":
+    "Revo only shows listings; we are not part of any sale or rental. Check the car, the papers and the other person yourself, and meet in a safe place. Don't list stolen or illegal things. Listings are checked like posts.",
+  "terms.safety.title": "Strikes, suspensions and appeals",
+  "terms.safety.body":
+    "• Breaking the rules gives a strike. 3 strikes in 30 days give a warning; another strike within 30 days of the warning suspends the account. A serious problem suspends it at once.\n• Suspensions grow: 3 days, then 30 days, then a ban.\n• You see every decision and its reason in Settings › My account standing, and you can ask for a review there.",
+  "terms.groups.title": "Groups",
+  "terms.groups.body": "Group owners can set their group's rules. Revo's rules always apply too.",
+  "terms.end.title": "Ending",
+  "terms.end.body":
+    "You can delete your account at any time in Settings. We can suspend or ban an account that breaks these terms.",
+  "terms.liability.title": "No promises and limits",
+  "terms.liability.body":
+    "Revo is offered as it is. We work to keep it running and safe, but we can't promise it is always available or free of mistakes. As far as the law allows, {company} is not responsible for losses from using Revo, or from other people's content or deals.",
+  "terms.law.title": "Law",
+  "terms.law.body":
+    "These terms follow the laws of the Hashemite Kingdom of Jordan. This doesn't take away rights you have under the law where you live.",
+  "terms.changes.title": "Changes",
+  "terms.changes.body":
+    "When we change these terms, we update the effective date above. For important changes, we tell you in the app first.",
+  "help.title": "Help",
+  "help.intro": "Short how-tos for Revo.",
+  "help.post.title": "Post",
+  "help.post.body":
+    "Tap Post, write something, add photos or a GIF, and post. To edit or delete it, open the post's menu (⋯).",
+  "help.market.title": "Sell or rent on the Market",
+  "help.market.body":
+    "Open Market and add a listing: what it is, the price and photos; a phone number only if you want. The Market asks your birth year first. Buyers message you from the listing.",
+  "help.groups.title": "Groups",
+  "help.groups.body":
+    "Open Groups to find one, join it and post inside. You can also start your own group with a name, photo and rules.",
+  "help.report.title": "Report or block",
+  "help.report.body":
+    "Open the menu (⋯) on a post, comment, listing, message, group or profile and choose Report. The person won't know who reported them. Block someone from their profile: you stop seeing each other. See who you blocked in Settings › Blocked.",
+  "help.standing.title": "Account standing and appeals",
+  "help.standing.body":
+    "Settings › My account standing shows your strikes in the last 30 days, any warning or suspension, and why. If a decision is a mistake, tap Ask for a review and tell us why. The answer shows on the same page.",
+  "help.devices.title": "Where you are signed in",
+  "help.devices.body":
+    "Settings › Devices lists your phones and browsers. Sign out of one you don't know, or all the others at once.",
+  "help.delete.title": "Delete your account",
+  "help.delete.body":
+    "Settings › Delete my account. We email you a code to confirm. Everything is hidden at once and erased after 30 days; signing in before then cancels it. You can download your data first in Settings › Download my data.",
+  "help.install.title": "Get Revo on your phone",
+  "help.install.body":
+    '• iPhone: open Revo in Safari, tap Share, then "Add to Home Screen".\n• Android: open Revo in Chrome, open the menu and tap "Install app".\n• The Revo phone app uses the same account: sign in with the same email.',
 } as const;
 
 export type MessageKey = keyof typeof en;

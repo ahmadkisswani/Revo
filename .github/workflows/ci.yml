@@ -48,6 +48,21 @@ jobs:
       - name: Phone app tokens and texts are up to date
         run: node scripts/mobile-gen.mjs --check
 
+      # The "Change site settings" workflow (ADR 0084) in one go on a sample: change the file,
+      # remake the phone copy, check it is fresh and that only those two files changed, refuse a
+      # bad name, then put everything back.
+      - name: Site settings change works end to end
+        run: |
+          SITE_ENV=staging COMPANY_NAME="Revo Sample" CONTACT_EMAIL=ci@revo.example \
+            PUBLIC_ORIGIN=https://sample.revo.example node scripts/site-settings.mjs
+          node scripts/mobile-gen.mjs
+          node scripts/mobile-gen.mjs --check
+          grep -q "Revo Sample" apps/mobile/lib/site.g.dart
+          changed=$(git diff --name-only | sort | tr '\n' ' ')
+          test "$changed" = "apps/mobile/lib/site.g.dart config/site.json " || { echo "changed: $changed"; exit 1; }
+          if SITE_ENV=staging COMPANY_NAME="Revo'x" node scripts/site-settings.mjs; then exit 1; fi
+          git checkout -- config/site.json apps/mobile/lib/site.g.dart
+
       - name: Lint
         run: npm run lint
 

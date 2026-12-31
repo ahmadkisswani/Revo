@@ -198,6 +198,33 @@ The API tests start the real Workers locally (D1, Queues and rate limits include
 | Staging     | https://revo-staging.ahmadkisswanisite.workers.dev        |
 | Production  | https://revo.ahmadkisswanisite.workers.dev (not live yet) |
 
+## Changing the domain, email or company name
+
+Revo's company name, contact email, public address (domain) and API address live in **one file**:
+`config/site.json`, one block for `staging` and one for `production` (ADR 0084). The API
+(`GET /api/v1/config`, shared-link previews, allowed browser origins), the alerts Worker (the push
+contact), the website (Privacy, Terms, Help, shared links) and the phone app (its API address at
+build time, contact and links at run time) all read it. Nothing else has them written in.
+
+1. GitHub → **Actions** → **Change site settings** → **Run workflow**. Pick the environment and
+   fill only what changes (empty boxes keep the old value). The run checks the values (a real
+   email, `https://` addresses with no path) and opens a pull request.
+2. The pull request was opened by GitHub's own token, so CI doesn't start by itself: press
+   **Close**, then **Reopen**. When it is green, merge it. Staging deploys with the new values;
+   production gets them with the next **Promote to production**.
+3. A new domain only: in Cloudflare, add it to the Worker (Workers & Pages → the Worker →
+   Settings → Domains & Routes → Add → Custom domain), and add it to Firebase → Authentication →
+   Authorized domains for Google sign-in. Passkeys are tied to the old domain: people sign in
+   with their password or email code once, then add a new passkey.
+   While moving, keep the old address working: add it to `APP_ORIGINS` in
+   `apps/api/wrangler.jsonc` (staging or production block) so browsers still open on the old
+   domain can sign in and post, and remove it once the old domain is gone.
+4. Once, in the repository settings: Actions → General → allow GitHub Actions to create pull
+   requests (needed for step 1).
+
+Locally the same change is: `SITE_ENV=staging CONTACT_EMAIL=team@revo.example node scripts/site-settings.mjs`,
+then `node scripts/mobile-gen.mjs`.
+
 ## Roadmap
 
 Nine two-week sprints to a private beta at week 10 and public launch at week 14. See [docs/roadmap.md](docs/roadmap.md).

@@ -1,3 +1,4 @@
+import { configRoutes } from "./modules/config/routes";
 import { gifRoutes } from "./modules/gifs/routes";
 import { pushRoutes } from "./modules/push/routes";
 import { reportRoutes } from "./modules/reports/routes";
@@ -85,6 +86,7 @@ app.route("/inbox", inboxRoutes);
 app.route("/groups", groupRoutes);
 app.route("/push", pushRoutes);
 app.route("/gifs", gifRoutes);
+app.route("/config", configRoutes);
 // Shared links for people who are not signed in (ADR 0073).
 app.route("/public", publicRoutes);
 // Reports and appeals (ADR 0031): /reports, /appeals.

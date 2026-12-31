@@ -2,6 +2,7 @@ import { encode } from "uqr";
 import { tokenValue } from "../lib/tokens";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { usePublicOrigin } from "../api/config";
 import { useI18n } from "../i18n";
 import { Avatar } from "./Avatar";
 import { Icon } from "./Icon";
@@ -15,7 +16,8 @@ type Person = { id: string; name: string; username: string; avatarUrl?: string |
  */
 export function ProfileQr({ person, onClose }: { person: Person; onClose: () => void }) {
   const { t } = useI18n();
-  const link = `${location.origin}/people/${person.id}`;
+  const origin = usePublicOrigin();
+  const link = `${origin}/people/${person.id}`;
   const qr = useMemo(() => encode(link, { ecc: "Q" }), [link]);
   const [copied, setCopied] = useState(false);
   const closed = useRef(false);

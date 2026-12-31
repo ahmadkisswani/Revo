@@ -109,3 +109,15 @@ describe.each(Object.entries(themes))("%s theme contrast", (_name, theme) => {
     expect(() => colour({ "--x": "var(--y)", "--y": "var(--x)" }, "--x")).toThrow(/loop/);
   });
 });
+
+describe("language switch", () => {
+  it("draws the option not chosen in a text colour that passes on every surface", () => {
+    const css = readFileSync(join(__dirname, "components.css"), "utf8");
+    const rule = css.match(/\.lang--compact \.lang__option \{([^}]*)\}/)?.[1] ?? "";
+    const text = rule.match(/(?:^|\s)color:\s*var\((--[a-z-]+)\)/)?.[1];
+    expect(["--ink", "--ink-soft", "--muted"]).toContain(text);
+    for (const theme of Object.values(themes)) {
+      for (const bg of SURFACES) expect(contrast(theme, text!, bg)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});

@@ -5,6 +5,7 @@ import { ReportSheet } from "./ReportSheet";
 import { ShareSheet } from "./ShareSheet";
 import type { Listing } from "@revo/contracts";
 import { Link, useNavigate } from "react-router";
+import { usePublicOrigin } from "../api/config";
 import { useI18n } from "../i18n";
 import type { MessageKey } from "../i18n/en";
 import { Icon } from "./Icon";
@@ -36,6 +37,7 @@ export function coverOf(listing: Listing) {
 
 export function ListingCard({ listing, inPreview = false }: { listing: Listing; inPreview?: boolean }) {
   const { t } = useI18n();
+  const publicOrigin = usePublicOrigin();
   const price = usePrice();
   const navigate = useNavigate();
   const close = useCloseListing(listing.id);
@@ -71,7 +73,7 @@ export function ListingCard({ listing, inPreview = false }: { listing: Listing; 
       : [{ label: t("peek.messageSeller"), onSelect: () => navigate(`${page}#contact`) }]),
     {
       label: t("share.copy"),
-      onSelect: () => void navigator.clipboard?.writeText(location.origin + page).catch(() => undefined),
+      onSelect: () => void navigator.clipboard?.writeText(publicOrigin + page).catch(() => undefined),
     },
     ...(mine ? [] : [{ label: t("report.report"), danger: true, onSelect: () => setReporting(true) }]),
   ];

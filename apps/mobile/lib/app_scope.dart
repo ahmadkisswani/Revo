@@ -19,6 +19,7 @@ import 'features/explore/data/explore_repository.dart';
 import 'features/feed/data/feed_repository.dart';
 import 'features/garage/data/garage_repository.dart';
 import 'features/groups/data/groups_repository.dart';
+import 'features/legal/data/site_controller.dart';
 import 'features/market/data/market_controller.dart';
 import 'features/market/data/market_repository.dart';
 import 'features/people/data/people_repository.dart';
@@ -58,6 +59,7 @@ class AppServices {
         explore = ExploreRepository(client),
         savedItems = SavedRepository(client),
         account = SettingsRepository(client),
+        site = SiteController(client),
         alertsRepo = AlertsRepository(client),
         live = LiveConnection(client: client, connector: liveConnector, schedule: liveSchedule) {
     session = SessionController(client, auth, forgetFiles: this.exportFiles.deleteAll);
@@ -110,6 +112,9 @@ class AppServices {
 
   /// Settings and safety: standing, appeals, shared links, devices, interests, data, delete.
   final SettingsRepository account;
+
+  /// Company name, contact email and public address (GET /config, ADR 0084).
+  final SiteController site;
 
   /// "Download my data" files: private folder, deleted on sign-out.
   final ExportFiles exportFiles;

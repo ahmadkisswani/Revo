@@ -13,6 +13,7 @@
   },
   "exports": {
     ".": "./src/index.ts",
-    "./events": "./src/events.ts"
+    "./events": "./src/events.ts",
+    "./site": "./src/site.ts"
   }
 }

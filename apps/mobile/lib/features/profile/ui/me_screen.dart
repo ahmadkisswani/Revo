@@ -163,7 +163,7 @@ Future<void> showShareProfile(BuildContext context, Profile profile) => showModa
       builder: (sheet) {
         final l = sheet.l;
         final theme = Theme.of(sheet);
-        final link = AppScope.of(context).client.resolve('/people/${profile.id}');
+        final link = AppScope.of(context).site.link('/people/${profile.id}');
         return SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(RevoSpace.s4, 0, RevoSpace.s4, RevoSpace.s4),
