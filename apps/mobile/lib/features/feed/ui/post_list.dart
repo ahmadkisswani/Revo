@@ -10,7 +10,14 @@ import 'post_card.dart';
 
 /// Pull-to-refresh list of posts with a header and an empty state.
 class PostList extends StatelessWidget {
-  const PostList({super.key, required this.controller, required this.header, required this.empty, this.between});
+  const PostList({
+    super.key,
+    required this.controller,
+    required this.header,
+    required this.empty,
+    this.between,
+    this.onRefresh,
+  });
 
   final PostListController controller;
   final List<Widget> header;
@@ -18,6 +25,9 @@ class PostList extends StatelessWidget {
 
   /// Something shown after a post (Home: people to follow after the 4th post).
   final Widget? Function(int index, int count)? between;
+
+  /// Pull to refresh also reloads this (a profile's head).
+  final Future<void> Function()? onRefresh;
 
   Future<void> _like(BuildContext context, Post post) async {
     try {
@@ -68,7 +78,9 @@ class PostList extends StatelessWidget {
         }
         final count = header.length + items.length + tail.length + (controller.hasMore ? 1 : 0);
         return RefreshIndicator.adaptive(
-          onRefresh: controller.refresh,
+          onRefresh: () async {
+            await Future.wait([controller.refresh(), if (onRefresh != null) onRefresh!()]);
+          },
           child: ListView.builder(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(RevoSpace.s4, RevoSpace.s4, RevoSpace.s4, RevoSpace.s6),
@@ -89,6 +101,7 @@ class PostList extends StatelessWidget {
                     onSave: () => _save(context, post),
                     saving: controller.saving.contains(post.id),
                     onDelete: () => controller.delete(post),
+                    onEdited: controller.replace,
                   ),
                 );
                 return extra == null ? card : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [card, extra]);

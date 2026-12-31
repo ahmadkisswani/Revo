@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../people/ui/open_person.dart';
 import '../../../api/api_error.dart';
 import '../../../api/models.dart';
 import '../../../app_scope.dart';
@@ -331,6 +332,10 @@ class _SellerCard extends StatelessWidget {
     final l = context.l;
     final theme = Theme.of(context);
     return RevoCard(
+      child: InkWell(
+        key: const Key('listing.seller'),
+        onTap: () => openPerson(context, seller.id),
+        child: Padding(
       padding: const EdgeInsets.all(RevoSpace.s4),
       child: Row(
         children: [
@@ -346,6 +351,8 @@ class _SellerCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
+        ),
       ),
     );
   }

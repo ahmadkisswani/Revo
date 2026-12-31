@@ -44,3 +44,21 @@ String exploreOpen(AppLocalizations l, int n) {
       many: l.exploreOpenMany(s),
       other: l.exploreOpenOther(s));
 }
+
+/// "post" / "posts" after a number (the website's tn("count.posts")).
+String postsWord(AppLocalizations l, int n) => _pick(l, n,
+    zero: l.countPostsZero,
+    one: l.countPostsOne,
+    two: l.countPostsTwo,
+    few: l.countPostsFew,
+    many: l.countPostsMany,
+    other: l.countPostsOther);
+
+/// "follower" / "followers" after a number (tn("count.followers")).
+String followersWord(AppLocalizations l, int n) => _pick(l, n,
+    zero: l.countFollowersZero,
+    one: l.countFollowersOne,
+    two: l.countFollowersTwo,
+    few: l.countFollowersFew,
+    many: l.countFollowersMany,
+    other: l.countFollowersOther);

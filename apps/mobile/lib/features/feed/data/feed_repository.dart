@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../../../api/api_client.dart';
 import '../../../api/models.dart';
 
@@ -5,6 +7,14 @@ class FeedRepository {
   FeedRepository(this._client);
 
   final ApiClient _client;
+
+  final _purged = StreamController<String>.broadcast();
+
+  /// A person I just blocked: every post list drops their posts at once and reloads
+  /// (the website's purgePerson, ADR 0069).
+  Stream<String> get purged => _purged.stream;
+
+  void purgePerson(String accountId) => _purged.add(accountId);
 
   /// [scope] is "foryou" or "following"; the server ranks and filters.
   Future<ResultPage<Post>> feed(String scope, {String? cursor}) async => postPageFromJson(

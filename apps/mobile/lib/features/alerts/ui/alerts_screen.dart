@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../people/ui/follows_screen.dart';
+import '../../people/ui/profile_screen.dart';
 import '../../../app_scope.dart';
 import '../../../l10n/gen/app_localizations.dart';
 import '../../../l10n/messages.dart';
@@ -65,10 +67,11 @@ class AlertsScreen extends StatelessWidget {
     final screen = switch (group.targetType) {
       'post' => PostScreen(postId: group.targetId),
       'group' => GroupPageScreen(groupId: group.targetId),
+      'person' => ProfileScreen(personId: group.targetId),
+      'followers' => FollowsScreen(personId: group.targetId, direction: 'followers'),
       _ => null,
     };
     if (screen == null) {
-      // People's profiles and the followers list are not in the phone app yet.
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.mobileSoon)));
       return;
     }

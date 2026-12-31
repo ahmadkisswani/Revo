@@ -17,9 +17,11 @@ import 'features/compose/data/compose_repository.dart';
 import 'features/compose/data/draft_store.dart';
 import 'features/explore/data/explore_repository.dart';
 import 'features/feed/data/feed_repository.dart';
+import 'features/garage/data/garage_repository.dart';
 import 'features/groups/data/groups_repository.dart';
 import 'features/market/data/market_controller.dart';
 import 'features/market/data/market_repository.dart';
+import 'features/people/data/people_repository.dart';
 import 'features/post/data/post_repository.dart';
 import 'features/profile/data/profile_repository.dart';
 import 'features/saved/data/saved_repository.dart';
@@ -46,6 +48,8 @@ class AppServices {
         market = MarketRepository(client),
         chats = ChatsRepository(client),
         profile = ProfileRepository(client),
+        garage = GarageRepository(client),
+        people = PeopleRepository(client),
         groups = GroupsRepository(client),
         explore = ExploreRepository(client),
         savedItems = SavedRepository(client),
@@ -85,6 +89,12 @@ class AppServices {
   final FeedRepository feed;
   final PostRepository posts;
   final ProfileRepository profile;
+
+  /// My cars and other people's (the garage).
+  final GarageRepository garage;
+
+  /// Profiles, follow, block, my picture and words.
+  final PeopleRepository people;
   final MarketRepository market;
   final ChatsRepository chats;
   final GroupsRepository groups;

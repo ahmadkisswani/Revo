@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../people/ui/open_person.dart';
 import '../../../api/api_error.dart';
 import '../../../api/models.dart';
 import '../../../app_scope.dart';
@@ -385,6 +386,8 @@ class _MemberRow extends StatelessWidget {
       key: Key('member.${member.id}'),
       contentPadding: EdgeInsets.zero,
       leading: Avatar(name: member.name, url: member.avatarUrl),
+      // Like the website's member row: the person opens their profile.
+      onTap: () => openPerson(context, member.id),
       title: Row(
         children: [
           Flexible(child: UserText(member.name, maxLines: 1, overflow: TextOverflow.ellipsis)),
