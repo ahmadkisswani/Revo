@@ -256,7 +256,7 @@ class _Choices<T> extends StatelessWidget {
 
 /// Each language written in itself.
 class SettingsLanguageScreen extends StatelessWidget {
-  const SettingsLanguageScreen();
+  const SettingsLanguageScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -277,7 +277,7 @@ class SettingsLanguageScreen extends StatelessWidget {
 
 /// Dark (Revo's own look), light, or the phone's choice (ADR 0072). Kept on this phone.
 class SettingsThemeScreen extends StatelessWidget {
-  const SettingsThemeScreen();
+  const SettingsThemeScreen({super.key});
 
   @override
   Widget build(BuildContext context) {

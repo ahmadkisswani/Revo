@@ -111,6 +111,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
           const SizedBox(height: RevoSpace.s2),
           Hint(l.deleteAccountDownloadFirst),
           const SizedBox(height: RevoSpace.s4),
+          if (_problem != null) ...[FormMessage(_problem!), const SizedBox(height: RevoSpace.s3)],
           if (!_sent)
             FilledButton(
               key: const Key('delete.sendCode'),
@@ -138,10 +139,6 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
             ),
             const SizedBox(height: RevoSpace.s2),
             TextButton(key: const Key('delete.resend'), onPressed: _busy ? null : _ask, child: Text(l.deleteAccountResend)),
-          ],
-          if (_problem != null) ...[
-            const SizedBox(height: RevoSpace.s3),
-            FormMessage(_problem!),
           ],
         ],
       ),

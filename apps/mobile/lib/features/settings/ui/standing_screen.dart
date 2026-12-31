@@ -244,14 +244,15 @@ class _AppealFormState extends State<AppealForm> {
           decoration: InputDecoration(labelText: l.appealWhy, alignLabelWithHint: true),
         ),
         if (_problem != null) ...[FormMessage(_problem!), const SizedBox(height: RevoSpace.s2)],
-        Row(
+        Wrap(
+          spacing: RevoSpace.s2,
+          runSpacing: RevoSpace.s2,
           children: [
             FilledButton(
               key: const Key('appeal.send'),
               onPressed: _text.text.trim().length < 10 || _sending ? null : _send,
               child: Text(l.appealSend),
             ),
-            const SizedBox(width: RevoSpace.s2),
             TextButton(onPressed: () => setState(() => _open = false), child: Text(l.appCancel)),
           ],
         ),

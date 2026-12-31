@@ -211,11 +211,11 @@ void main() {
     phone(tester);
     final services = await makeServices(FakeApi(settingsRoutes()));
     await pumpApp(tester, services, home: const SettingsScreen());
-    expect(find.byKey(const Key('settings.standing')), findsOneWidget);
+    expect(find.byKey(const Key('settings.profile')), findsOneWidget);
     await tester.enterText(find.byKey(const Key('settings.search')), 'devi');
     await settle(tester);
     expect(find.byKey(const Key('settings.devices')), findsOneWidget);
-    expect(find.byKey(const Key('settings.standing')), findsNothing);
+    expect(find.byKey(const Key('settings.profile')), findsNothing);
     await tester.enterText(find.byKey(const Key('settings.search')), 'zzzz');
     await settle(tester);
     expect(find.byType(Hint), findsOneWidget);

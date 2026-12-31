@@ -7,7 +7,7 @@ import '../../../l10n/messages.dart';
 import '../../../shared/widgets.dart';
 import '../../../theme/tokens.g.dart';
 
-/// One Settings part on its own screen (the website's /settings/<part> on a phone).
+/// One Settings part on its own screen (the website's `/settings/<part>` on a phone).
 class SettingsPartScreen extends StatelessWidget {
   const SettingsPartScreen({super.key, required this.title, required this.child});
 

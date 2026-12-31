@@ -139,14 +139,15 @@ class _PublicLinksAskState extends State<PublicLinksAsk> {
             const SizedBox(height: RevoSpace.s2),
             Text(l.linksAskText),
             const SizedBox(height: RevoSpace.s3),
-            Row(
+            Wrap(
+              spacing: RevoSpace.s2,
+              runSpacing: RevoSpace.s2,
               children: [
                 FilledButton(
                   key: const Key('links.yes'),
                   onPressed: _saving ? null : () => _answer(true),
                   child: Text(l.linksYes),
                 ),
-                const SizedBox(width: RevoSpace.s2),
                 OutlinedButton(
                   key: const Key('links.notNow'),
                   onPressed: _saving ? null : () => _answer(false),
