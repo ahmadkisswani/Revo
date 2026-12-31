@@ -23,7 +23,8 @@
       "placement": { "region": "aws:us-east-1" },
       "workers_dev": false,
       // Phone notifications (ADR 0032). The signing key VAPID_PRIVATE_JWK is a secret, never here.
-      "vars": { "VAPID_SUBJECT": "https://revo-staging.ahmadkisswanisite.workers.dev" },
+      // Its entry in config/site.json: the push contact (VAPID subject) is that contactEmail (ADR 0084).
+      "vars": { "SITE_ENV": "staging" },
       "d1_databases": [
         {
           "binding": "ALERTS_DB",
@@ -41,7 +42,7 @@
       // Keep 1 in 100 log lines: at 500k users, full logs alone would cost ~$280 a month.
       "observability": { "enabled": true, "head_sampling_rate": 0.01 },
       "workers_dev": false,
-      "vars": { "VAPID_SUBJECT": "https://revo.ahmadkisswanisite.workers.dev" },
+      "vars": { "SITE_ENV": "production" },
       "d1_databases": [
         {
           "binding": "ALERTS_DB",

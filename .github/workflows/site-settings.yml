@@ -1,0 +1,82 @@
+name: Change site settings
+
+# One place for Revo's company name, contact email, public address (domain) and API address
+# (config/site.json, ADR 0084). Run it from the Actions tab: it checks the values, changes the
+# file and opens a pull request. Merge it: staging gets the new values on its next deploy;
+# production gets them with the next "Promote to production". Empty boxes keep what is there.
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Which one to change"
+        type: choice
+        options: [staging, production]
+        default: staging
+      companyName:
+        description: "Company name (empty = keep)"
+        type: string
+        required: false
+      contactEmail:
+        description: "Contact email (empty = keep)"
+        type: string
+        required: false
+      publicOrigin:
+        description: "Public address, like https://revo.example (empty = keep)"
+        type: string
+        required: false
+      apiOrigin:
+        description: "API address, like https://revo.example (empty = keep)"
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  change:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      # The values go in as environment variables, never pasted into the script.
+      - name: Check and change config/site.json
+        env:
+          SITE_ENV: ${{ inputs.environment }}
+          COMPANY_NAME: ${{ inputs.companyName }}
+          CONTACT_EMAIL: ${{ inputs.contactEmail }}
+          PUBLIC_ORIGIN: ${{ inputs.publicOrigin }}
+          API_ORIGIN: ${{ inputs.apiOrigin }}
+        run: node scripts/site-settings.mjs
+
+      - name: Open the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SITE_ENV: ${{ inputs.environment }}
+        run: |
+          if git diff --quiet -- config/site.json; then
+            echo "Nothing changed." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          branch="site-settings-$SITE_ENV-$GITHUB_RUN_ID"
+          git switch -c "$branch"
+          git -c user.name="Ahmad Kisswani" -c user.email="ahmad17a21@gmail.com" \
+            commit -qm "Change $SITE_ENV site settings" -- config/site.json
+          git push -q origin "$branch"
+          {
+            echo "Changes the **$SITE_ENV** site settings in \`config/site.json\` (ADR 0084)."
+            echo
+            echo '```diff'
+            git diff HEAD~1 -- config/site.json
+            echo '```'
+            echo
+            echo "Pull requests opened by this workflow don't start CI by themselves: press **Close** and then **Reopen** to run it."
+          } > "$RUNNER_TEMP/body.md"
+          url=$(gh pr create --base main --head "$branch" --title "Change $SITE_ENV site settings" --body-file "$RUNNER_TEMP/body.md")
+          echo "Pull request: $url" >> "$GITHUB_STEP_SUMMARY"

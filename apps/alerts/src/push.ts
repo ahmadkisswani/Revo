@@ -5,6 +5,7 @@ import {
   type PushLatest,
   type PushPrefs,
 } from "@revo/contracts";
+import { SITE } from "@revo/contracts/site";
 import * as repo from "./repository";
 import { isPushEndpoint, publicKeyOf, vapidAuthorization } from "./vapid";
 
@@ -12,8 +13,14 @@ export interface PushEnv {
   ALERTS_DB: D1Database;
   /** P-256 private key as JWK (a secret). Without it, nothing is sent. */
   VAPID_PRIVATE_JWK?: string;
-  /** Who runs the pushes (a URL or mailto), as push services ask. */
-  VAPID_SUBJECT?: string;
+  /** Which entry of config/site.json this Worker runs as (ADR 0084). Local development: staging's. */
+  SITE_ENV?: string;
+}
+
+/** Who runs the pushes, as push services ask: the contact email from config/site.json (ADR 0084). */
+export function vapidSubject(env: Pick<PushEnv, "SITE_ENV">): string {
+  const site = env.SITE_ENV === "production" ? SITE.production : SITE.staging;
+  return `mailto:${site.contactEmail}`;
 }
 
 const now = () => new Date().toISOString();
@@ -108,7 +115,7 @@ async function send(env: PushEnv, endpoint: string, urgency: "high" | "normal"):
       Authorization: await vapidAuthorization(
         endpoint,
         env.VAPID_PRIVATE_JWK,
-        env.VAPID_SUBJECT ?? "mailto:noreply@ahmadkisswani.site",
+        vapidSubject(env),
       ),
       TTL: "86400",
       Urgency: urgency,
