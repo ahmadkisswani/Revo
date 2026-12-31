@@ -6,7 +6,7 @@ import 'package:revo/features/people/data/person_controller.dart';
 import 'package:revo/features/people/ui/follows_screen.dart';
 import 'package:revo/features/people/ui/profile_screen.dart';
 import 'package:revo/features/profile/ui/me_screen.dart';
-import 'package:revo/features/profile/ui/settings_screen.dart';
+import 'package:revo/features/settings/ui/settings_screen.dart';
 import 'package:revo/api/models.dart';
 import 'package:revo/features/feed/data/post_list_controller.dart';
 import 'package:revo/features/post/ui/post_screen.dart';
@@ -344,7 +344,7 @@ void main() {
     final api = FakeApi({'POST /auth/sign-out': (_, __) => const FakeResponse(204)});
     final services = await makeServices(api);
     await pumpApp(tester, services, home: const SettingsScreen());
-    await tester.scrollUntilVisible(find.byKey(const Key('settings.signOut')), 200);
+    await tester.scrollUntilVisible(find.byKey(const Key('settings.signOut')), 200, scrollable: find.byType(Scrollable).first);
     expect(find.byKey(const Key('settings.email')), findsOneWidget);
     await tester.tap(find.byKey(const Key('settings.signOut')));
     await settle(tester);

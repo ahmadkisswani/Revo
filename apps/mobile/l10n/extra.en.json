@@ -22,5 +22,18 @@
   "mobile.linkCopied": "Link copied",
   "mobile.textCopied": "Text copied",
   "mobile.deleted": "Post deleted",
-  "mobile.yes": "Yes"
+  "mobile.yes": "Yes",
+  "mobile.devicesTitle": "Devices",
+  "mobile.devicesIntro": "Where you are signed in: phones and browsers. Sign out of one you don't use or don't know.",
+  "mobile.devicesThis": "This phone",
+  "mobile.devicesApp": "Revo app",
+  "mobile.devicesBrowser": "Browser",
+  "mobile.devicesLastSeen": "Last used {date}",
+  "mobile.devicesSignOut": "Sign out",
+  "mobile.devicesSignOutOthers": "Sign out all other devices",
+  "mobile.devicesAsk": "Sign out of {name}? It will need to sign in again.",
+  "mobile.devicesAskOthers": "Sign out of every other phone and browser? Only this phone stays signed in.",
+  "mobile.devicesOnlyThis": "Only this phone is signed in.",
+  "mobile.dataSaved": "Saved: {path}",
+  "mobile.dataSaving": "Getting your file…"
 }
