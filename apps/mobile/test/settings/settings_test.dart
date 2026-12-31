@@ -182,15 +182,22 @@ void main() {
     expect(api.count('POST /auth/delete/code'), 1);
 
     await tester.enterText(find.byKey(const Key('delete.code')), '000000');
+    await tester.ensureVisible(find.byKey(const Key('delete.confirm')));
+    await settle(tester);
     await tester.tap(find.byKey(const Key('delete.confirm')));
     await settle(tester);
     expect(find.byType(FormMessage), findsOneWidget);
 
     await tester.enterText(find.byKey(const Key('delete.code')), '123456');
+    // The error now sits above the field: bring the button into view first.
+    await tester.ensureVisible(find.byKey(const Key('delete.confirm')));
+    await settle(tester);
     await tester.tap(find.byKey(const Key('delete.confirm')));
     await settle(tester);
     expect(code, {'code': '123456'});
     expect(find.textContaining('January 25, 2027'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('delete.ok')));
+    await settle(tester);
     await tester.tap(find.byKey(const Key('delete.ok')));
     await settle(tester);
     expect(api.count('POST /auth/sign-out'), 1);
