@@ -8,7 +8,6 @@ import '../../../theme/app_theme.dart';
 import '../../../theme/tokens.g.dart';
 import '../../alerts/ui/notifications_screen.dart';
 import '../../garage/ui/garage_screen.dart';
-import '../../groups/ui/groups_screen.dart';
 import '../../profile/ui/edit_profile_screen.dart';
 import '../../saved/ui/saved_screen.dart';
 import 'about_you_screen.dart';
@@ -123,7 +122,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
         _Row('interests', Icons.favorite_border, l.interestsTitle, () => const InterestsScreen()),
         _Row('garage', Icons.garage_outlined, l.garageTitle, () => const GarageScreen()),
         _Row('saved', Icons.bookmark_border, l.savedTitle, () => const SavedScreen()),
-        _Row('groups', Icons.groups_outlined, l.groupTitle, () => const GroupsScreen()),
       ]),
       (l.settingsGroupVisibility, [
         _Row('blocked', Icons.block, l.blockedTitle, () => const BlockedScreen(), value: _blocked?.toString() ?? ''),

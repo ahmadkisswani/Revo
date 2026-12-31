@@ -44,14 +44,24 @@ class _DevicesListState extends State<_DevicesList> {
       _busy = true;
       _problem = null;
     });
-    try {
-      for (final device in which) {
+    // One at a time; a failure doesn't stop the rest. Then say how many are still signed in.
+    var failed = 0;
+    Object? lastError;
+    for (final device in which) {
+      try {
         await account.revokeDevice(device.id);
+      } on Object catch (error) {
+        failed++;
+        lastError = error;
       }
-    } on Object catch (error) {
-      if (mounted) setState(() => _problem = errorText(l, error));
-    } finally {
-      if (mounted) setState(() => _busy = false);
+    }
+    if (mounted) {
+      setState(() {
+        _busy = false;
+        if (failed > 0) {
+          _problem = which.length == 1 ? errorText(l, lastError!) : l.mobileDevicesFailed('$failed');
+        }
+      });
     }
     await widget.reload();
   }

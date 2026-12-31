@@ -35,5 +35,6 @@
   "mobile.devicesAskOthers": "Sign out of every other phone and browser? Only this phone stays signed in.",
   "mobile.devicesOnlyThis": "Only this phone is signed in.",
   "mobile.dataSaved": "Saved: {path}",
-  "mobile.dataSaving": "Getting your file…"
+  "mobile.dataSaving": "Getting your file…",
+  "mobile.devicesFailed": "{n} could not be signed out and are still signed in. Try again."
 }

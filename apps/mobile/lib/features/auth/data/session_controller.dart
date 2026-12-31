@@ -11,11 +11,19 @@ enum SessionStatus { loading, signedOut, needsVerify, signedIn, offline }
 
 /// Who is signed in. The server decides; this only remembers the answer.
 class SessionController extends ChangeNotifier {
-  SessionController(ApiClient client, this._auth) : _client = client {
-    _subscription = client.signedOut.listen((_) => _set(SessionStatus.signedOut, null));
+  SessionController(ApiClient client, this._auth, {Future<void> Function()? forgetFiles})
+      : _client = client,
+        _forgetFiles = forgetFiles {
+    _subscription = client.signedOut.listen((_) {
+      _set(SessionStatus.signedOut, null);
+      unawaited(_forgetFiles?.call());
+    });
   }
 
   final ApiClient _client;
+
+  /// Deletes this account's files on the phone (the "Download my data" file).
+  final Future<void> Function()? _forgetFiles;
   final AuthRepository _auth;
   late final StreamSubscription<void> _subscription;
 
@@ -48,6 +56,7 @@ class SessionController extends ChangeNotifier {
 
   Future<void> signOut() async {
     await _auth.signOut();
+    await _forgetFiles?.call();
     _set(SessionStatus.signedOut, null);
   }
 

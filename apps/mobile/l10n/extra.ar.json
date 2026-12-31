@@ -35,5 +35,6 @@
   "mobile.devicesAskOthers": "تسجيل الخروج من كل الهواتف والمتصفحات الأخرى؟ يبقى هذا الهاتف فقط مسجّل الدخول.",
   "mobile.devicesOnlyThis": "هذا الهاتف فقط مسجّل الدخول.",
   "mobile.dataSaved": "تم الحفظ: {path}",
-  "mobile.dataSaving": "جارٍ تجهيز ملفك…"
+  "mobile.dataSaving": "جارٍ تجهيز ملفك…",
+  "mobile.devicesFailed": "تعذّر تسجيل الخروج من {n}، وما زالت مسجّلة الدخول. حاول مرة أخرى."
 }

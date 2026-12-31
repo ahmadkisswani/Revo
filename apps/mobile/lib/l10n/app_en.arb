@@ -1786,6 +1786,15 @@
   "@mobileDevicesBrowser": {
     "description": "mobile.devicesBrowser"
   },
+  "mobileDevicesFailed": "{n} could not be signed out and are still signed in. Try again.",
+  "@mobileDevicesFailed": {
+    "description": "mobile.devicesFailed",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
   "mobileDevicesIntro": "Where you are signed in: phones and browsers. Sign out of one you don't use or don't know.",
   "@mobileDevicesIntro": {
     "description": "mobile.devicesIntro"

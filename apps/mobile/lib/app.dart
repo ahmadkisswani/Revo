@@ -8,6 +8,7 @@ import 'app_scope.dart';
 import 'features/auth/data/session_controller.dart';
 import 'features/auth/ui/sign_in_screen.dart';
 import 'features/auth/ui/verify_screen.dart';
+import 'features/settings/ui/standing_screen.dart';
 import 'features/shell/ui/tab_shell.dart';
 import 'l10n/gen/app_localizations.dart';
 import 'shared/widgets.dart';
@@ -83,6 +84,12 @@ class _RevoAppState extends State<RevoApp> {
               GlobalCupertinoLocalizations.delegate,
             ],
             home: widget.home ?? const _Gate(),
+            // While suspended: the website's banner above every screen, pushed ones too.
+            builder: (context, child) => SuspendedFrame(
+              onAppeal: () =>
+                  _navigator.currentState?.push<void>(MaterialPageRoute(builder: (_) => const AppealScreen())),
+              child: child ?? const SizedBox.shrink(),
+            ),
           );
         },
       ),

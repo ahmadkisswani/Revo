@@ -1,7 +1,4 @@
-import 'dart:io';
-
 import 'package:material_ui/material_ui.dart';
-import 'package:path_provider/path_provider.dart';
 
 import '../../../api/models.dart';
 import '../../../app_scope.dart';
@@ -179,24 +176,9 @@ class _BlockedState extends State<_Blocked> {
   }
 }
 
-/// Where the phone keeps the file: the app's own Files folder on iPhone (shown in the Files
-/// app), the app's folder on Android.
-typedef SaveFile = Future<String> Function(String name, String content);
-
-Future<String> saveToPhone(String name, String content) async {
-  final dir = Platform.isAndroid
-      ? (await getExternalStorageDirectory() ?? await getApplicationDocumentsDirectory())
-      : await getApplicationDocumentsDirectory();
-  final file = File('${dir.path}/$name');
-  await file.writeAsString(content);
-  return file.path;
-}
-
 /// Settings › Download my data (ADR 0042), like the website: what's in the file, then one button.
 class DownloadDataScreen extends StatefulWidget {
-  const DownloadDataScreen({super.key, this.save = saveToPhone});
-
-  final SaveFile save;
+  const DownloadDataScreen({super.key});
 
   @override
   State<DownloadDataScreen> createState() => _DownloadDataScreenState();
@@ -218,7 +200,7 @@ class _DownloadDataScreenState extends State<DownloadDataScreen> {
     try {
       final content = await services.account.exportData();
       final day = services.now().toUtc().toIso8601String().substring(0, 10);
-      final path = await widget.save('revo-data-$day.json', content);
+      final path = await services.exportFiles.save('revo-data-$day.json', content);
       if (mounted) setState(() => _saved = path);
     } on Object catch (error) {
       if (mounted) setState(() => _problem = errorText(l, error));

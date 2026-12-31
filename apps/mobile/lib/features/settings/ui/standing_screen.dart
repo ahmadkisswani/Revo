@@ -261,9 +261,25 @@ class _AppealFormState extends State<AppealForm> {
   }
 }
 
-/// Shown on the main screens while the account is suspended (the website's SuspendedBanner).
-class SuspendedBanner extends StatelessWidget {
-  const SuspendedBanner({super.key});
+/// "Ask for a review" of my suspension on its own screen (opened from the banner).
+class AppealScreen extends StatelessWidget {
+  const AppealScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => SettingsPartScreen(
+        title: context.l.appealOpen,
+        child: const SingleChildScrollView(padding: partPadding, child: AppealForm(startOpen: true)),
+      );
+}
+
+/// Shown above every screen while the account is suspended (the website's SuspendedBanner in
+/// AppShell): wraps the app's navigator, so pushed screens get it too. [onAppeal] opens
+/// [AppealScreen] on that navigator.
+class SuspendedFrame extends StatelessWidget {
+  const SuspendedFrame({super.key, required this.onAppeal, required this.child});
+
+  final VoidCallback onAppeal;
+  final Widget child;
 
   @override
   Widget build(BuildContext context) {
@@ -273,29 +289,45 @@ class SuspendedBanner extends StatelessWidget {
       listenable: session,
       builder: (context, _) {
         final until = session.user?.suspendedUntil;
-        if (until == null) return const SizedBox.shrink();
+        // One shape whether suspended or not, so the navigator below never loses its screens.
+        if (until == null) {
+          return Column(children: [
+            const SizedBox.shrink(),
+            Expanded(child: MediaQuery.removePadding(context: context, child: child)),
+          ]);
+        }
         final end = DateTime.tryParse(until);
         final text = until.startsWith('9999') || end == null
             ? l.suspendedBanned
             : l.suspendedUntil('${mediumDate(l, end)} ${TimeOfDay.fromDateTime(end.toLocal()).format(context)}');
         final c = context.revo;
-        return Material(
-          color: c.dangerSoft,
-          child: SafeArea(
-            bottom: false,
-            child: Padding(
-              key: const Key('suspended.banner'),
-              padding: const EdgeInsets.all(RevoSpace.s3),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(text, style: TextStyle(color: c.dangerSoftInk, fontWeight: FontWeight.w600)),
-                  const SizedBox(height: RevoSpace.s2),
-                  const AppealForm(),
-                ],
+        return Column(
+          children: [
+            Material(
+              color: c.dangerSoft,
+              child: SafeArea(
+                bottom: false,
+                child: Padding(
+                  key: const Key('suspended.banner'),
+                  padding: const EdgeInsets.all(RevoSpace.s3),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(text, style: TextStyle(color: c.dangerSoftInk, fontWeight: FontWeight.w600)),
+                      const SizedBox(height: RevoSpace.s2),
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: OutlinedButton(
+                            key: const Key('suspended.appeal'), onPressed: onAppeal, child: Text(l.appealOpen)),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
-          ),
+            // The banner already covers the status bar: screens below start right under it.
+            Expanded(child: MediaQuery.removePadding(context: context, removeTop: true, child: child)),
+          ],
         );
       },
     );
