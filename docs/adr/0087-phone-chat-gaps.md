@@ -3,10 +3,12 @@
 Status: accepted
 
 ## Context
+
 The phone chat (ADR 0054 thread, 0075 app) had text, photos and voice playback only. The website
 also has voice recording, reactions, unsend and GIFs (ADR 0029, 0034, 0037).
 
 ## Decision
+
 - The phone uses the same endpoints as the website, no API change:
   `GET /chats/:id?cursor=` (older pages while scrolling up), `POST /chats/:id/messages`
   (multipart `voice` + `voiceMs` + `peaks`, or `gif`), `PUT .../reaction {emoji|null}`,
