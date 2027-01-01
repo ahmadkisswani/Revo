@@ -507,10 +507,10 @@ export async function addComment(
   gif: { id: string; w: number; h: number } | null = null,
 ): Promise<{ comment: PostComment; eventId?: string }> {
   if (!input.body.trim() && !gif) throw ApiError.validation({ body: "comment.required" });
-  const post = await findPostRow(env, postId);
+  // Blocked either way, or a private group I'm not in: the post looks gone (ADR 0030).
+  const post = await findVisiblePostRow(env, postId, caller.accountId);
+  // Blocked people's comments can't be answered.
   const hidden = await hiddenAuthors(env, caller.accountId);
-  // Blocked either way: their posts look gone, and their comments can't be answered.
-  if (hidden.has(post.author_id)) throw ApiError.notFound("No such post");
   let parent: CommentRow | null = null;
   if (input.parentId) {
     parent = await findComment(env, postId, input.parentId).catch(() => null);

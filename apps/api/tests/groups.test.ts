@@ -75,6 +75,13 @@ describe("groups", () => {
     expect((await asker.client.call("GET", `/groups/${group.id}/members`)).status).toBe(404);
     expect((await asker.client.call("GET", `/posts/${secret.id}`)).status).toBe(404);
     expect((await asker.client.call("PUT", `/posts/${secret.id}/like`)).status).toBe(404);
+    // Outsiders can't comment either (ADR 0030: one visibility check for every read and write).
+    expect(
+      (await asker.client.call("POST", `/posts/${secret.id}/comments`, { body: "I found it" })).status,
+    ).toBe(404);
+    expect(
+      ((await owner.client.call("GET", `/posts/${secret.id}`)).body as { commentCount: number }).commentCount,
+    ).toBe(0);
 
     const requests = (await owner.client.call("GET", `/groups/${group.id}/members?which=pending`)).body as {
       members: { id: string }[];
