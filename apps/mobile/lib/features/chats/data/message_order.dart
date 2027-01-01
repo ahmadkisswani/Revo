@@ -38,9 +38,10 @@ List<ThreadMessage> mergeMessages(List<ThreadMessage> current, List<ThreadMessag
 
 /// The newest page from the server replaces what it covers: anything older than its first
 /// message is kept (pages loaded before), anything in its time span that it no longer has was
-/// unsent or removed and goes. Pending messages stay.
-List<ThreadMessage> applyNewestPage(List<ThreadMessage> current, List<ThreadMessage> page) {
-  if (page.isEmpty) return current.where((m) => m.pending).toList()..sort(_compare);
+/// unsent or removed and goes. Pending messages stay. [reachedStart]: the pages go back to the
+/// chat's first message (no cursor left), so nothing older is kept either.
+List<ThreadMessage> applyNewestPage(List<ThreadMessage> current, List<ThreadMessage> page, {bool reachedStart = false}) {
+  if (page.isEmpty || reachedStart) return mergeMessages(current.where((m) => m.pending).toList(), page);
   final sorted = [...page]..sort(_compare);
   final from = sorted.first.createdAt;
   final kept = current.where((m) => m.pending || m.createdAt.isBefore(from));

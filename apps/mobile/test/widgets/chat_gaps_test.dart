@@ -92,6 +92,46 @@ void main() {
     expect(find.text('Saw your Supra at the Dead Sea run. Clean build!'), findsOneWidget);
   });
 
+  testWidgets('a live change on an older loaded message shows (reaction, then unsend)', (tester) async {
+    phone(tester);
+    var state = 'plain';
+    final socket = _Socket();
+    final api = FakeApi({
+      ...chatRoutes(),
+      'GET /chats/c1': (request, _) {
+        if (request.queryParameters['cursor'] == 'cur1') {
+          return FakeResponse(
+              200,
+              _thread([
+                if (state != 'gone')
+                  message('m0', 'Older hello from last week', const Duration(days: 6),
+                      reactions: state == 'reacted' ? [{'emoji': '😮', 'accountId': 'u-c1'}] : const []),
+              ]));
+        }
+        return FakeResponse(200, _thread(_items, cursor: 'cur1'));
+      },
+    });
+    final services = await makeServices(api, liveConnector: (_, __) async => socket);
+    await pumpApp(tester, services, home: const ThreadScreen.chat(chatId: 'c1'));
+    services.live.start();
+    await tester.dragUntilVisible(
+        find.text('Older hello from last week'), find.byKey(const Key('thread.list')), const Offset(0, 300));
+    await settle(tester);
+    expect(find.byKey(const Key('msg.reactions.m0')), findsNothing);
+
+    state = 'reacted';
+    socket.controller.add('{"type":"chat","chatId":"c1"}');
+    await settle(tester);
+    expect(find.byKey(const Key('msg.reactions.m0')), findsOneWidget);
+
+    state = 'gone';
+    socket.controller.add('{"type":"chat","chatId":"c1"}');
+    await settle(tester);
+    expect(find.text('Older hello from last week'), findsNothing);
+    expect(find.text('Saw your Supra at the Dead Sea run. Clean build!'), findsOneWidget);
+    await services.live.stop();
+  });
+
   testWidgets('reactions: the chip shows, long-press reacts, the same one takes it back', (tester) async {
     phone(tester);
     final sent = <Object?>[];
@@ -186,6 +226,21 @@ void main() {
     final api = FakeApi({
       ...chatRoutes(),
       'DELETE /chats/c1/messages/m6': (_, __) => FakeResponse(403, problem(403, 'forbidden')),
+    });
+    final services = await makeServices(api);
+    await pumpApp(tester, services, home: const ThreadScreen.chat(chatId: 'c1'));
+    await _longPress(tester, 'm6');
+    await tester.tap(find.byKey(const Key('msg.unsend')));
+    await settle(tester);
+    expect(find.text('Yes, see you there 👍'), findsOneWidget);
+    expect(find.byType(SnackBar), findsOneWidget);
+  });
+
+  testWidgets('unsend that fails for any reason (not an API answer) brings the message back', (tester) async {
+    phone(tester);
+    final api = FakeApi({
+      ...chatRoutes(),
+      'DELETE /chats/c1/messages/m6': (_, __) => throw StateError('connection lost'),
     });
     final services = await makeServices(api);
     await pumpApp(tester, services, home: const ThreadScreen.chat(chatId: 'c1'));

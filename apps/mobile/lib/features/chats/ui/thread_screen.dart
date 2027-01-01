@@ -168,11 +168,27 @@ class _ThreadScreenState extends State<ThreadScreen> {
     });
     try {
       final thread = await _source.load();
+      // Older pages were loaded: load them again too, so an unsend or a reaction on an older
+      // message shows (the live signal only says "this chat changed").
+      var fetched = thread.messages;
+      var cursor = thread.nextCursor;
+      if (_pagedOlder) {
+        final oldestLoaded = _oldest(_messages.where((m) => !m.pending));
+        var pages = 0;
+        while (cursor != null && oldestLoaded != null && pages < 20) {
+          final oldestFetched = _oldest(fetched);
+          if (oldestFetched != null && !oldestFetched.isAfter(oldestLoaded)) break;
+          final older = await _source.older(cursor);
+          fetched = [...older.messages, ...fetched];
+          cursor = older.nextCursor;
+          pages++;
+        }
+      }
       if (!mounted) return;
       setState(() {
         _thread = thread;
-        _messages = applyNewestPage(_messages, thread.messages);
-        if (!_pagedOlder) _cursor = thread.nextCursor;
+        _messages = applyNewestPage(_messages, fetched, reachedStart: cursor == null);
+        _cursor = cursor;
       });
       _checkFilled();
       if (thread.unread && !thread.needsAnswer) {
@@ -188,6 +204,9 @@ class _ThreadScreenState extends State<ThreadScreen> {
       if (mounted) setState(() => _loading = false);
     }
   }
+
+  static DateTime? _oldest(Iterable<ThreadMessage> messages) =>
+      messages.fold<DateTime?>(null, (a, m) => a == null || m.createdAt.isBefore(a) ? m.createdAt : a);
 
   static bool _isBlocked(Object error) =>
       error is ApiException && error.fields.values.contains('person.blocked');
@@ -365,7 +384,7 @@ class _ThreadScreenState extends State<ThreadScreen> {
         ]);
     try {
       await chat.react(message.id, emoji);
-    } on ApiException catch (error) {
+    } on Object catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errorText(context.l, error))));
     }
     // The server's copy wins (as the website's onSettled).
@@ -379,7 +398,8 @@ class _ThreadScreenState extends State<ThreadScreen> {
     setState(() => _messages = _messages.where((m) => m.id != message.id).toList());
     try {
       await chat.unsend(message.id);
-    } on ApiException catch (error) {
+    } on Object catch (error) {
+      // Any failure (refused, offline, timeout): the message comes back.
       if (!mounted) return;
       setState(() => _messages = before);
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errorText(context.l, error))));

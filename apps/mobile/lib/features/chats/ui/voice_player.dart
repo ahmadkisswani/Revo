@@ -8,6 +8,7 @@ import '../../../app_scope.dart';
 import '../../../shared/widgets.dart';
 import '../../../theme/tokens.g.dart';
 import '../data/chat_models.dart';
+import '../data/voice_files.dart';
 import '../data/voice_format.dart';
 
 String _clock(int ms) {
@@ -36,13 +37,16 @@ class _VoicePlayerState extends State<VoicePlayer> {
   bool _loading = false;
   bool _failed = false;
   bool _unplayable = false;
+  File? _file;
   double _progress = 0;
 
   @override
   void dispose() {
     unawaited(_state?.cancel());
     unawaited(_position?.cancel());
-    unawaited(_player?.dispose());
+    final file = _file;
+    // The played file is deleted when the player closes (the bytes are private).
+    unawaited((_player?.dispose() ?? Future<void>.value()).whenComplete(() => file == null ? null : deleteQuietly(file)));
     super.dispose();
   }
 
@@ -64,7 +68,8 @@ class _VoicePlayerState extends State<VoicePlayer> {
         if (mounted) setState(() => _unplayable = true);
         return;
       }
-      final file = File('${Directory.systemTemp.path}/revo-voice-${widget.media.url.hashCode}.${voiceExtension(kind)}');
+      final file = File('${voiceFolder().path}/$voiceFilePrefix${widget.media.url.hashCode}.${voiceExtension(kind)}');
+      _file = file;
       await file.writeAsBytes(bytes, flush: true);
       final player = AudioPlayer();
       _player = player;

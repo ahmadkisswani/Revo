@@ -21,4 +21,8 @@ also has voice recording, reactions, unsend and GIFs (ADR 0029, 0034, 0037).
   decides (own message, allowed emoji).
 - iPhones can't play WebM/Ogg notes from some Android browsers: the note says "can't play on
   this phone". Server transcoding is a separate task.
+- A live signal reloads the newest page and, when older pages were loaded, those pages too, so
+  an unsend or a reaction on an older message shows.
+- Voice files (`<temp>/revo-voice-*`) never stay: deleted after recording (also on cancel),
+  when the player closes, on sign-out and once at app start.
 - The six reactions and the 2-minute limit are copies of packages/contracts, checked by a test.

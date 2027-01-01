@@ -4,6 +4,8 @@ import 'dart:typed_data';
 
 import 'package:record/record.dart';
 
+import 'voice_files.dart';
+
 /// What came out of a recording: the file, how long it is, and the loudness readings (dBFS).
 class RecordedVoice {
   const RecordedVoice(this.bytes, this.ms, this.levels);
@@ -46,7 +48,7 @@ class MicVoiceRecorder implements VoiceRecorder {
   @override
   Future<void> start() async {
     _levels.clear();
-    final path = '${Directory.systemTemp.path}/revo-voice-${DateTime.now().microsecondsSinceEpoch}.m4a';
+    final path = '${voiceFolder().path}/$voiceFilePrefix${DateTime.now().microsecondsSinceEpoch}.m4a';
     _path = path;
     await _recorder.start(
       const RecordConfig(encoder: AudioEncoder.aacLc, bitRate: 32000, sampleRate: 44100, numChannels: 1),
@@ -67,17 +69,26 @@ class MicVoiceRecorder implements VoiceRecorder {
     final path = await _recorder.stop() ?? _path;
     if (path == null) return null;
     final file = File(path);
-    if (!file.existsSync()) return null;
-    final bytes = await file.readAsBytes();
-    unawaited(file.delete().then((_) {}, onError: (Object _) {}));
-    return RecordedVoice(bytes, _clock.elapsedMilliseconds, List.of(_levels));
+    try {
+      if (!file.existsSync()) return null;
+      final bytes = await file.readAsBytes();
+      return RecordedVoice(bytes, _clock.elapsedMilliseconds, List.of(_levels));
+    } finally {
+      // The bytes are in memory now: the file never stays on the phone.
+      await deleteQuietly(file);
+    }
   }
 
   @override
   Future<void> cancel() async {
     _clock.stop();
     await _amplitude?.cancel();
-    await _recorder.cancel();
+    try {
+      await _recorder.cancel();
+    } finally {
+      final path = _path;
+      if (path != null) await deleteQuietly(File(path));
+    }
   }
 
   @override

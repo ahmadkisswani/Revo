@@ -13,6 +13,7 @@ import 'features/auth/data/session_controller.dart';
 import 'features/chats/data/chats_repository.dart';
 import 'features/chats/data/inbox_controller.dart';
 import 'features/chats/data/photo_picker.dart';
+import 'features/chats/data/voice_files.dart';
 import 'features/compose/data/compose_repository.dart';
 import 'features/compose/data/draft_store.dart';
 import 'features/explore/data/explore_repository.dart';
@@ -62,7 +63,9 @@ class AppServices {
         site = SiteController(client),
         alertsRepo = AlertsRepository(client),
         live = LiveConnection(client: client, connector: liveConnector, schedule: liveSchedule) {
-    session = SessionController(client, auth, forgetFiles: this.exportFiles.deleteAll);
+    // On sign-out: the data download and any voice note files (ADR 0087).
+    session = SessionController(client, auth,
+        forgetFiles: () => Future.wait([this.exportFiles.deleteAll(), deleteVoiceFiles()]).then((_) {}));
     saved = SavedListings(market);
     inbox = InboxController(chats, live.signals);
     alerts = AlertsController(alertsRepo, live.signals);

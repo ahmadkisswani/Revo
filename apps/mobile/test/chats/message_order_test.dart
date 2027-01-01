@@ -35,6 +35,11 @@ void main() {
     expect(ids(applyNewestPage(current, page)), ['old', 'm1', 'm2', 'pending-0']);
   });
 
+  test('pages back to the first message: an older message that is gone goes too', () {
+    final current = [msg('old', '2026-12-20T10:00:00Z'), msg('m1', '2026-12-26T09:00:00Z')];
+    expect(ids(applyNewestPage(current, [msg('m1', '2026-12-26T09:00:00Z')], reachedStart: true)), ['m1']);
+  });
+
   test('an empty page leaves only pending messages', () {
     expect(ids(applyNewestPage([msg('x', '2026-12-26T09:00:00Z'), msg('p', '2026-12-26T09:00:00Z', pending: true)], [])),
         ['p']);
