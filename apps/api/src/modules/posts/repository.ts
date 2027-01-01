@@ -573,12 +573,12 @@ export async function replyRows(env: Env, parentIds: string[]): Promise<CommentR
   return results;
 }
 
-/** Which of these comments `me` liked. */
+/** Which of these comments `me` liked. The ids go in as one JSON value: a page and its replies can pass D1's 100. */
 export async function likedCommentIds(env: Env, me: string, ids: string[]): Promise<string[]> {
   const { results } = await env.POSTS_DB.prepare(
-    `SELECT comment_id FROM comment_likes WHERE account_id = ? AND comment_id IN (${placeholders(ids.length)})`,
+    "SELECT comment_id FROM comment_likes WHERE account_id = ? AND comment_id IN (SELECT value FROM json_each(?))",
   )
-    .bind(me, ...ids)
+    .bind(me, JSON.stringify(ids))
     .all<{ comment_id: string }>();
   return results.map((row) => row.comment_id);
 }
