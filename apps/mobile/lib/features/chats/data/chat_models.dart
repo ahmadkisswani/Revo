@@ -171,6 +171,16 @@ class ChatMedia {
   final List<int> peaks;
 }
 
+/// One reaction on a chat message: who and which emoji (one each, ADR 0037).
+class ChatReaction {
+  const ChatReaction(this.emoji, this.accountId);
+
+  factory ChatReaction.fromJson(Json json) => ChatReaction(_s(json['emoji']), _s(json['accountId']));
+
+  final String emoji;
+  final String accountId;
+}
+
 /// One message in a thread, for chats and Market conversations alike.
 class ThreadMessage {
   const ThreadMessage({
@@ -180,6 +190,8 @@ class ThreadMessage {
     required this.createdAt,
     this.media = const [],
     this.pending = false,
+    this.reactions = const [],
+    this.myReaction,
   });
 
   /// `ChatMessage` from /chats.
@@ -189,6 +201,8 @@ class ThreadMessage {
         body: _s(json['body']),
         createdAt: _t(json['createdAt']),
         media: _l(json['media']).map(ChatMedia.fromJson).toList(),
+        reactions: _l(json['reactions']).map(ChatReaction.fromJson).toList(),
+        myReaction: _sn(json['myReaction']),
       );
 
   /// `Message` from /market/conversations.
@@ -203,6 +217,26 @@ class ThreadMessage {
 
   /// Shown while it is on its way.
   final bool pending;
+
+  /// Who reacted with what (chats only).
+  final List<ChatReaction> reactions;
+
+  /// My own reaction, or null.
+  final String? myReaction;
+
+  /// "[removed]": taken down by moderation (the website shows a note instead of the text).
+  bool get removed => body == '[removed]';
+
+  ThreadMessage withReactions(List<ChatReaction> reactions, String? myReaction) => ThreadMessage(
+        id: id,
+        mine: mine,
+        body: body,
+        createdAt: createdAt,
+        media: media,
+        pending: pending,
+        reactions: reactions,
+        myReaction: myReaction,
+      );
 }
 
 /// `ChatThread`: the newest page of a chat, oldest first.
@@ -220,4 +254,40 @@ class ChatThreadPage {
   final List<ThreadMessage> items;
   final String? nextCursor;
   final DateTime? otherReadAt;
+}
+
+/// `Gif` from /gifs (GIPHY through Revo, ADR 0034).
+class Gif {
+  const Gif({required this.id, required this.url, required this.previewUrl, this.width = 0, this.height = 0, this.title = ''});
+
+  factory Gif.fromJson(Json json) => Gif(
+        id: _s(json['id']),
+        url: _s(json['url']),
+        previewUrl: _s(json['previewUrl']),
+        width: _in(json['width']) ?? 0,
+        height: _in(json['height']) ?? 0,
+        title: _s(json['title']),
+      );
+
+  final String id;
+  final String url;
+  final String previewUrl;
+  final int width;
+  final int height;
+  final String title;
+}
+
+/// One page of GIF search. `enabled` false: GIFs are off on the server (no key).
+class GifPage {
+  const GifPage({required this.enabled, required this.items, required this.next});
+
+  factory GifPage.fromJson(Json json) => GifPage(
+        enabled: json['enabled'] != false,
+        items: _l(json['items']).map(Gif.fromJson).toList(),
+        next: _in(json['next']),
+      );
+
+  final bool enabled;
+  final List<Gif> items;
+  final int? next;
 }

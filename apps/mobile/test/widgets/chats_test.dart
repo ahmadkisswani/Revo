@@ -131,6 +131,7 @@ void main() {
     await pumpApp(tester, services, home: const ThreadScreen.chat(chatId: 'c1'));
 
     await tester.enterText(find.byKey(const Key('thread.text')), 'Hello?');
+    await tester.pump();
     await tester.tap(find.byKey(const Key('thread.send')));
     await settle(tester);
 
@@ -149,6 +150,7 @@ void main() {
     await pumpApp(tester, services, home: const ThreadScreen.chat(chatId: 'c1'));
 
     await tester.enterText(find.byKey(const Key('thread.text')), 'x');
+    await tester.pump();
     await tester.tap(find.byKey(const Key('thread.send')));
     await settle(tester);
     expect(find.text('That message is too long.'), findsOneWidget);

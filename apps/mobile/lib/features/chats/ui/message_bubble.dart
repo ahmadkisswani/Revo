@@ -13,6 +13,7 @@ import '../../market/ui/listing_screen.dart';
 import '../../post/ui/post_screen.dart';
 import '../data/chat_models.dart';
 import '../data/message_order.dart';
+import '../data/reactions.dart';
 import 'voice_player.dart';
 
 /// "Today", "Yesterday", or the date, between the days of a thread.
@@ -47,9 +48,12 @@ class DaySeparator extends StatelessWidget {
 
 /// One message: mine at the end side (right in English, left in Arabic), theirs at the start.
 class MessageBubble extends StatelessWidget {
-  const MessageBubble({super.key, required this.message, this.seen = false});
+  const MessageBubble({super.key, required this.message, this.seen = false, this.onActions});
 
   final ThreadMessage message;
+
+  /// Long-press (or tap on the reactions): react, copy, unsend. Null: no actions (Market).
+  final VoidCallback? onActions;
 
   /// The other person has read up to here (shown under my newest message).
   final bool seen;
@@ -85,7 +89,9 @@ class MessageBubble extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           for (final voice in voices) VoicePlayer(media: voice, color: ink),
-          if (message.body.isNotEmpty)
+          if (message.removed)
+            Text(l.chatRemoved, style: theme.textTheme.bodyMedium?.copyWith(color: ink, fontStyle: FontStyle.italic))
+          else if (message.body.isNotEmpty)
             UserText(message.body, style: theme.textTheme.bodyLarge?.copyWith(color: ink)),
           const SizedBox(height: RevoSpace.s1 / 2),
           Align(
@@ -97,7 +103,11 @@ class MessageBubble extends StatelessWidget {
     );
 
     final showBubble = message.body.isNotEmpty || voices.isNotEmpty || (pictures.isEmpty && cards.isEmpty);
-    return Opacity(
+    return GestureDetector(
+      key: Key('msg.${message.id}'),
+      behavior: HitTestBehavior.translucent,
+      onLongPress: message.pending ? null : onActions,
+      child: Opacity(
       opacity: message.pending ? 0.6 : 1,
       child: Align(
         alignment: mine ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
@@ -128,11 +138,58 @@ class MessageBubble extends StatelessWidget {
                     ),
                   ),
                 if (showBubble) bubble,
+                if (message.reactions.isNotEmpty) _Reactions(message: message, onTap: onActions),
                 if (seen)
                   Padding(
                     padding: const EdgeInsets.only(top: RevoSpace.s1 / 2),
                     child: Text(l.chatSeen, style: theme.textTheme.bodySmall?.copyWith(color: c.muted)),
                   ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      ),
+    );
+  }
+}
+
+/// The reactions under a message: each emoji once, and the number when more than one.
+class _Reactions extends StatelessWidget {
+  const _Reactions({required this.message, this.onTap});
+
+  final ThreadMessage message;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.revo;
+    final summary = reactionSummary(message.reactions);
+    return Transform.translate(
+      offset: const Offset(0, -RevoSpace.s2),
+      child: Semantics(
+        button: onTap != null,
+        label: '${context.l.msgReactions}: ${summary.emojis}',
+        excludeSemantics: true,
+        child: InkWell(
+          key: Key('msg.reactions.${message.id}'),
+          borderRadius: BorderRadius.circular(RevoRadius.pill),
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: RevoSpace.s2, vertical: RevoSpace.s1 / 2),
+            decoration: BoxDecoration(
+              color: c.paperHigh,
+              border: Border.all(color: c.paper, width: 2),
+              borderRadius: BorderRadius.circular(RevoRadius.pill),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(summary.emojis, style: Theme.of(context).textTheme.bodyMedium),
+                if (summary.count > 1) ...[
+                  const SizedBox(width: RevoSpace.s1),
+                  Text('${summary.count}', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: c.inkSoft)),
+                ],
               ],
             ),
           ),

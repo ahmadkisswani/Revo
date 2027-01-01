@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -20,6 +21,24 @@ class OutgoingPhoto {
   final Uint8List bytes;
   final String name;
 }
+
+/// A recorded voice note to send.
+class OutgoingVoice {
+  const OutgoingVoice(this.bytes, this.ms, this.peaks);
+
+  final Uint8List bytes;
+  final int ms;
+
+  /// Loudness bars, 0–31 each (worked out on the phone, like the website).
+  final List<int> peaks;
+}
+
+/// The quick reactions, the same six as the website. Source: CHAT_REACTIONS in
+/// packages/contracts/src/index.ts; the server refuses any other (`chat.reaction`).
+const chatReactions = ['❤️', '😂', '😮', '😢', '😡', '👍'];
+
+/// The longest voice note (MAX_VOICE_MS in packages/contracts); the recorder stops by itself.
+const maxVoiceMs = 120000;
 
 /// Talks to /inbox and /chats (ADR 0029, 0054). Every rule (blocks, requests, who can write)
 /// is the API's.
@@ -56,6 +75,45 @@ class ChatsRepository {
     final json = await _client.send('POST', '/chats/$id/messages', data: form);
     return ThreadMessage.fromChatJson(json is Map<String, dynamic> ? json : const {});
   }
+
+  /// A voice note, like the website: the file as `voice`, its length and the loudness bars.
+  /// The server checks the format (MP4/AAC here), the size and the 2 minutes.
+  Future<ThreadMessage> sendVoice(String id, OutgoingVoice voice) async {
+    await _client.freshAccessToken();
+    final form = FormData()
+      ..fields.add(const MapEntry('body', ''))
+      ..fields.add(MapEntry('voiceMs', '${voice.ms}'));
+    if (voice.peaks.isNotEmpty) form.fields.add(MapEntry('peaks', jsonEncode(voice.peaks)));
+    form.files.add(MapEntry('voice', MultipartFile.fromBytes(voice.bytes, filename: 'voice')));
+    final json = await _client.send('POST', '/chats/$id/messages', data: form);
+    return ThreadMessage.fromChatJson(json is Map<String, dynamic> ? json : const {});
+  }
+
+  /// A GIF by its GIPHY id; the server checks it with GIPHY before keeping it.
+  Future<ThreadMessage> sendGif(String id, String gifId) async {
+    await _client.freshAccessToken();
+    final form = FormData()
+      ..fields.add(const MapEntry('body', ''))
+      ..fields.add(MapEntry('gif', gifId));
+    final json = await _client.send('POST', '/chats/$id/messages', data: form);
+    return ThreadMessage.fromChatJson(json is Map<String, dynamic> ? json : const {});
+  }
+
+  /// React to a message, or take the reaction back with null (ADR 0037).
+  Future<void> react(String id, String messageId, String? emoji) =>
+      _client.send('PUT', '/chats/$id/messages/$messageId/reaction', data: {'emoji': emoji});
+
+  /// Unsend my own message: gone for both (the server checks it is mine).
+  Future<void> unsend(String id, String messageId) => _client.send('DELETE', '/chats/$id/messages/$messageId');
+
+  /// GIF or sticker search through Revo (no key in the app); trending when [q] is empty.
+  Future<GifPage> gifs({String q = '', int offset = 0, required String lang, bool stickers = false}) async =>
+      GifPage.fromJson(await _client.getJson('/gifs', query: {
+        'type': stickers ? 'stickers' : 'gifs',
+        'lang': lang,
+        'offset': '$offset',
+        if (q.trim().isNotEmpty) 'q': q.trim(),
+      }));
 
   /// A voice note's bytes (only the two people in the chat can load it).
   Future<Uint8List> media(String url) async {
