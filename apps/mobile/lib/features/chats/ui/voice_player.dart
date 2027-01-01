@@ -8,14 +8,17 @@ import '../../../app_scope.dart';
 import '../../../shared/widgets.dart';
 import '../../../theme/tokens.g.dart';
 import '../data/chat_models.dart';
+import '../data/voice_files.dart';
+import '../data/voice_format.dart';
 
 String _clock(int ms) {
   final seconds = (ms / 1000).round();
   return '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
 }
 
-/// A voice note: play/pause, the loudness bars and the length. Play only (recording comes
-/// later). The file is private, so it is downloaded with the sign-in first, then played.
+/// A voice note: play/pause, the loudness bars and the length. The file is private, so it is
+/// downloaded with the sign-in first, then played. A WebM/Ogg note (from some Android browsers)
+/// can't play on an iPhone: it says so instead of failing quietly.
 class VoicePlayer extends StatefulWidget {
   const VoicePlayer({super.key, required this.media, required this.color});
 
@@ -33,13 +36,17 @@ class _VoicePlayerState extends State<VoicePlayer> {
   bool _playing = false;
   bool _loading = false;
   bool _failed = false;
+  bool _unplayable = false;
+  File? _file;
   double _progress = 0;
 
   @override
   void dispose() {
     unawaited(_state?.cancel());
     unawaited(_position?.cancel());
-    unawaited(_player?.dispose());
+    final file = _file;
+    // The played file is deleted when the player closes (the bytes are private).
+    unawaited((_player?.dispose() ?? Future<void>.value()).whenComplete(() => file == null ? null : deleteQuietly(file)));
     super.dispose();
   }
 
@@ -54,8 +61,15 @@ class _VoicePlayerState extends State<VoicePlayer> {
       _failed = false;
     });
     try {
+      final iOS = Theme.of(context).platform == TargetPlatform.iOS;
       final bytes = await AppScope.of(context).chats.media(widget.media.url);
-      final file = File('${Directory.systemTemp.path}/revo-voice-${widget.media.url.hashCode}');
+      final kind = voiceKind(bytes);
+      if (!playableOn(iOS: iOS, kind: kind)) {
+        if (mounted) setState(() => _unplayable = true);
+        return;
+      }
+      final file = File('${voiceFolder().path}/$voiceFilePrefix${widget.media.url.hashCode}.${voiceExtension(kind)}');
+      _file = file;
       await file.writeAsBytes(bytes, flush: true);
       final player = AudioPlayer();
       _player = player;
@@ -87,6 +101,18 @@ class _VoicePlayerState extends State<VoicePlayer> {
     final l = context.l;
     final color = widget.color;
     final peaks = widget.media.peaks.isEmpty ? List<int>.filled(24, 10) : widget.media.peaks;
+    if (_unplayable) {
+      return Row(
+        key: const Key('chat.voiceUnplayable'),
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(RevoSpace.s2),
+            child: Icon(Icons.music_off_outlined, color: color),
+          ),
+          Flexible(child: Text(l.mobileVoiceCantPlay, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: color))),
+        ],
+      );
+    }
     return Row(
       key: const Key('chat.voice'),
       children: [

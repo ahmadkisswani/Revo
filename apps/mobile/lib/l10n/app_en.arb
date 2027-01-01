@@ -253,6 +253,10 @@
   "@chatMessage": {
     "description": "chat.message"
   },
+  "chatMicDenied": "Allow the microphone to send voice notes.",
+  "@chatMicDenied": {
+    "description": "chat.micDenied"
+  },
   "chatOpenPhoto": "Open photo",
   "@chatOpenPhoto": {
     "description": "chat.openPhoto"
@@ -269,6 +273,14 @@
         "type": "String"
       }
     }
+  },
+  "chatRecord": "Voice",
+  "@chatRecord": {
+    "description": "chat.record"
+  },
+  "chatRecording": "Recording… tap stop to send",
+  "@chatRecording": {
+    "description": "chat.recording"
   },
   "chatRemoved": "Message removed by an admin",
   "@chatRemoved": {
@@ -298,6 +310,10 @@
   "chatSeen": "Seen",
   "@chatSeen": {
     "description": "chat.seen"
+  },
+  "chatStop": "Stop and send",
+  "@chatStop": {
+    "description": "chat.stop"
   },
   "chatVoice": "Voice note",
   "@chatVoice": {
@@ -821,6 +837,18 @@
   "@errorChatTooManyPhotos": {
     "description": "error.chat.tooManyPhotos"
   },
+  "errorChatVoiceTooBig": "That voice note is too big.",
+  "@errorChatVoiceTooBig": {
+    "description": "error.chat.voiceTooBig"
+  },
+  "errorChatVoiceTooLong": "Voice notes can be up to 2 minutes.",
+  "@errorChatVoiceTooLong": {
+    "description": "error.chat.voiceTooLong"
+  },
+  "errorChatVoiceType": "That voice note couldn't be read. Try again.",
+  "@errorChatVoiceType": {
+    "description": "error.chat.voiceType"
+  },
   "errorCodeExpired": "This code has expired. Ask for a new one.",
   "@errorCodeExpired": {
     "description": "error.code.expired"
@@ -945,6 +973,10 @@
   "errorGeneric": "Something went wrong on our side. Please try again.",
   "@errorGeneric": {
     "description": "error.generic"
+  },
+  "errorGifUnavailable": "That GIF can't be used. Pick another one.",
+  "@errorGifUnavailable": {
+    "description": "error.gif.unavailable"
   },
   "errorListingClosed": "This listing is closed",
   "@errorListingClosed": {
@@ -1216,6 +1248,22 @@
   "garageYear": "Year",
   "@garageYear": {
     "description": "garage.year"
+  },
+  "gifFailed": "GIFs didn't load. Try again.",
+  "@gifFailed": {
+    "description": "gif.failed"
+  },
+  "gifNone": "No GIFs found. Try another word.",
+  "@gifNone": {
+    "description": "gif.none"
+  },
+  "gifOff": "GIFs aren't available right now.",
+  "@gifOff": {
+    "description": "gif.off"
+  },
+  "gifTitle": "GIF",
+  "@gifTitle": {
+    "description": "gif.title"
   },
   "groupAcceptInvite": "Accept invite",
   "@groupAcceptInvite": {
@@ -1839,6 +1887,10 @@
   "@meTitle": {
     "description": "me.title"
   },
+  "mobileCancelRecording": "Cancel recording",
+  "@mobileCancelRecording": {
+    "description": "mobile.cancelRecording"
+  },
   "mobileChatUnavailable": "This person isn't available.",
   "@mobileChatUnavailable": {
     "description": "mobile.chatUnavailable"
@@ -2040,9 +2092,29 @@
       }
     }
   },
+  "mobileVoiceCantPlay": "This voice note can't play on this phone.",
+  "@mobileVoiceCantPlay": {
+    "description": "mobile.voiceCantPlay"
+  },
   "mobileYes": "Yes",
   "@mobileYes": {
     "description": "mobile.yes"
+  },
+  "msgCopy": "Copy",
+  "@msgCopy": {
+    "description": "msg.copy"
+  },
+  "msgReact": "React",
+  "@msgReact": {
+    "description": "msg.react"
+  },
+  "msgReactions": "Reactions",
+  "@msgReactions": {
+    "description": "msg.reactions"
+  },
+  "msgUnsend": "Unsend",
+  "@msgUnsend": {
+    "description": "msg.unsend"
   },
   "newListingPhotos": "Photos",
   "@newListingPhotos": {
@@ -2984,5 +3056,21 @@
   "verifyTitle": "Check your email",
   "@verifyTitle": {
     "description": "verify.title"
+  },
+  "xsGifs": "GIFs",
+  "@xsGifs": {
+    "description": "xs.gifs"
+  },
+  "xsSearchGifs": "Search GIFs",
+  "@xsSearchGifs": {
+    "description": "xs.search.gifs"
+  },
+  "xsSearchStickers": "Search stickers",
+  "@xsSearchStickers": {
+    "description": "xs.search.stickers"
+  },
+  "xsStickers": "Stickers",
+  "@xsStickers": {
+    "description": "xs.stickers"
   }
 }

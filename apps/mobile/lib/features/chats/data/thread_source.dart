@@ -15,6 +15,7 @@ class ThreadSnapshot {
     this.myRole,
     this.otherReadAt,
     this.unread = false,
+    this.nextCursor,
   });
 
   final ChatPerson other;
@@ -32,6 +33,17 @@ class ThreadSnapshot {
   final String? myRole;
   final DateTime? otherReadAt;
   final bool unread;
+
+  /// Older messages are there (chats): load them with [ThreadSource.older].
+  final String? nextCursor;
+}
+
+/// A page of older messages, oldest first, and the cursor for the page before it.
+class OlderMessages {
+  const OlderMessages(this.messages, this.nextCursor);
+
+  final List<ThreadMessage> messages;
+  final String? nextCursor;
 }
 
 /// A conversation the thread screen can show: a chat (text, photos, voice, shares) or a Market
@@ -41,6 +53,9 @@ abstract class ThreadSource {
   bool get canSendPhotos;
 
   Future<ThreadSnapshot> load();
+
+  /// The page before [cursor] (scrolling up), the same cursor paging as the API's.
+  Future<OlderMessages> older(String cursor);
 
   Future<void> markRead();
 
@@ -72,8 +87,23 @@ class ChatThreadSource implements ThreadSource {
       needsAnswer: page.chat.needsAnswer,
       otherReadAt: page.otherReadAt,
       unread: page.chat.unread,
+      nextCursor: page.nextCursor,
     );
   }
+
+  @override
+  Future<OlderMessages> older(String cursor) async {
+    final page = await _chats.thread(chatId, cursor: cursor);
+    return OlderMessages(page.items, page.nextCursor);
+  }
+
+  Future<ThreadMessage> sendVoice(OutgoingVoice voice) => _chats.sendVoice(chatId, voice);
+
+  Future<ThreadMessage> sendGif(String gifId) => _chats.sendGif(chatId, gifId);
+
+  Future<void> react(String messageId, String? emoji) => _chats.react(chatId, messageId, emoji);
+
+  Future<void> unsend(String messageId) => _chats.unsend(chatId, messageId);
 
   @override
   Future<void> markRead() => _chats.markRead(chatId);
@@ -109,6 +139,10 @@ class MarketThreadSource implements ThreadSource {
       listingTitle: c.listingTitle,
     );
   }
+
+  // The Market thread comes whole.
+  @override
+  Future<OlderMessages> older(String cursor) async => const OlderMessages([], null);
 
   // Opening a Market conversation marks it read on the server.
   @override

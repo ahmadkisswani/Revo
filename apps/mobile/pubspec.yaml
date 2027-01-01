@@ -22,6 +22,8 @@ dependencies:
   # The unsent post (draft) is kept in the app's own folder.
   path_provider: ^2.1.5
   just_audio: ^0.10.4
+  # Chats: record voice notes (AAC in MP4, like the website).
+  record: ^6.0.0
   # Push (ADR 0080): on only when the build gets the Firebase project from CI secrets.
   firebase_core: ^5.3.0
   firebase_messaging: ^17.2.0

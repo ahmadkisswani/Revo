@@ -36,5 +36,7 @@
   "mobile.devicesOnlyThis": "هذا الهاتف فقط مسجّل الدخول.",
   "mobile.dataSaved": "تم الحفظ: {path}",
   "mobile.dataSaving": "جارٍ تجهيز ملفك…",
-  "mobile.devicesFailed": "تعذّر تسجيل الخروج من {n}، وما زالت مسجّلة الدخول. حاول مرة أخرى."
+  "mobile.devicesFailed": "تعذّر تسجيل الخروج من {n}، وما زالت مسجّلة الدخول. حاول مرة أخرى.",
+  "mobile.voiceCantPlay": "لا يمكن تشغيل هذه الرسالة الصوتية على هذا الهاتف.",
+  "mobile.cancelRecording": "إلغاء التسجيل"
 }

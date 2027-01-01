@@ -25,14 +25,16 @@ Map<String, Object?> chatSummary(
       'unread': unread,
     };
 
-Map<String, Object?> message(String id, String body, Duration before, {bool mine = false, List<Object?> media = const []}) => {
+Map<String, Object?> message(String id, String body, Duration before,
+        {bool mine = false, List<Object?> media = const [], List<Object?> reactions = const [], String? myReaction}) =>
+    {
       'id': id,
       'senderId': mine ? 'me' : 'u-c1',
       'mine': mine,
       'body': body,
       'media': media,
-      'reactions': const [],
-      'myReaction': null,
+      'reactions': reactions,
+      'myReaction': myReaction,
       'createdAt': ago(before),
     };
 
@@ -83,7 +85,10 @@ final threadJson = {
   'chat': chatSummary('c1', unread: true),
   'items': [
     message('m1', 'Saw your Supra at the Dead Sea run. Clean build!', const Duration(days: 1, hours: 2)),
-    message('m2', 'Thanks! 2JZ, single turbo now.', const Duration(days: 1, hours: 1), mine: true),
+    message('m2', 'Thanks! 2JZ, single turbo now.', const Duration(days: 1, hours: 1), mine: true, reactions: [
+      {'emoji': '😂', 'accountId': 'u-c1'},
+      {'emoji': '❤️', 'accountId': 'me'},
+    ], myReaction: '❤️'),
     message('m3', '', const Duration(days: 1), media: [
       {'kind': 'listing', 'id': 'l1', 'url': '/market/l1'},
     ]),
@@ -91,7 +96,9 @@ final threadJson = {
     message('m5', '', const Duration(minutes: 30), media: [
       {'kind': 'voice', 'url': '/api/v1/chats/c1/media/v1', 'ms': 14000, 'peaks': [4, 9, 14, 20, 26, 18, 12, 8, 16, 24, 30, 22, 14, 9, 5, 11, 19, 27, 21, 13]},
     ]),
-    message('m6', 'Yes, see you there 👍', const Duration(minutes: 10), mine: true),
+    message('m6', 'Yes, see you there 👍', const Duration(minutes: 10), mine: true, reactions: [
+      {'emoji': '👍', 'accountId': 'u-c1'},
+    ]),
   ],
   'nextCursor': null,
   'otherReadAt': ago(const Duration(minutes: 8)),
@@ -102,6 +109,7 @@ Map<String, FakeHandler> chatRoutes() => {
       ...marketRoutes(),
       'GET /inbox': (_, __) => FakeResponse(200, inboxJson),
       'GET /chats/c1': (_, __) => FakeResponse(200, threadJson),
+      'GET /gifs': (_, __) => FakeResponse(200, gifsJson),
       'POST /chats/c1/read': (_, __) => const FakeResponse(204),
       'GET /market/conversations/cv1/messages': (_, __) => FakeResponse(200, {
             'conversation': {
@@ -117,3 +125,18 @@ Map<String, FakeHandler> chatRoutes() => {
             ],
           }),
     };
+
+Map<String, Object?> gifJson(String id, String title) => {
+      'id': id,
+      'url': 'https://media.giphy.test/$id.gif',
+      'previewUrl': 'https://media.giphy.test/$id-small.gif',
+      'width': 200,
+      'height': 150,
+      'title': title,
+    };
+
+final gifsJson = {
+  'enabled': true,
+  'items': [for (var i = 1; i <= 9; i++) gifJson('g$i', 'Drift $i')],
+  'next': null,
+};
