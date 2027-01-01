@@ -80,9 +80,6 @@ jobs:
 
       # The committed lock is used as it is: every build gets the same package versions, and a
       # pubspec change without a new lock fails here.
-      # TEMP (remove after the lock is committed): resolve the new package and print the lock.
-      - run: flutter pub get && cat pubspec.lock
-
       - run: flutter pub get --enforce-lockfile
 
       - run: flutter analyze --no-fatal-infos
