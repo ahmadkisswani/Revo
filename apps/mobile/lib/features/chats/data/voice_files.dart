@@ -11,11 +11,12 @@ Future<void> deleteVoiceFiles({Directory? folder}) async {
   final dir = folder ?? voiceFolder();
   try {
     if (!dir.existsSync()) return;
-    await for (final entry in dir.list(followLinks: false)) {
+    // Plain (sync) file calls: a few small files, and it finishes at once (also in tests).
+    for (final entry in dir.listSync(followLinks: false)) {
       final name = entry.uri.pathSegments.where((s) => s.isNotEmpty).lastOrNull ?? '';
       if (entry is File && name.startsWith(voiceFilePrefix)) {
         try {
-          await entry.delete();
+          entry.deleteSync();
         } on FileSystemException {
           // In use or already gone: the next clean-up takes it.
         }
@@ -28,7 +29,7 @@ Future<void> deleteVoiceFiles({Directory? folder}) async {
 
 Future<void> deleteQuietly(File file) async {
   try {
-    if (file.existsSync()) await file.delete();
+    if (file.existsSync()) file.deleteSync();
   } on FileSystemException {
     // Already gone.
   }
