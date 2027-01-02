@@ -156,6 +156,35 @@ describe("groups", () => {
   });
 });
 
+describe("mentions in private groups", () => {
+  it("a mention in a private group only alerts members, never outsiders (ADR 0030)", async () => {
+    const owner = await person("Owner Mention");
+    const member = await person("Member Mention");
+    const outsider = await person("Outsider Mention");
+    const group = (
+      await owner.client.call("POST", "/groups", { name: "Skyline Club", visibility: "private" })
+    ).body as { id: string };
+    await member.client.call("POST", `/groups/${group.id}/join`);
+    expect((await act(owner.client, group.id, member.id, "approve")).status).toBe(204);
+    const secret = await post(owner.client, "Members-only meet", group.id);
+
+    const comment = await owner.client.call("POST", `/posts/${secret.id}/comments`, {
+      body: "Meet at the old gas station",
+      mentions: [member.id, outsider.id],
+    });
+    expect(comment.status).toBe(201);
+
+    type Page = { items: { kind: string; snippet: string | null }[] };
+    // The member's alert comes from the same comment, so once it is there the outsider's would be too.
+    await eventually(async () => {
+      const body = (await member.client.call("GET", "/alerts")).body as Page;
+      return body.items.some((a) => a.kind === "mention") ? true : undefined;
+    });
+    const outsiderAlerts = (await outsider.client.call("GET", "/alerts")).body as Page;
+    expect(outsiderAlerts.items).toEqual([]);
+  });
+});
+
 describe("group photo", () => {
   const PNG = Uint8Array.from(
     atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="),
