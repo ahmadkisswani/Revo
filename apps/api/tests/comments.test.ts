@@ -158,4 +158,35 @@ describe("better comments", () => {
     expect(await kinds(author.client)).toEqual(["reply"]);
     expect(await kinds(mentioned.client)).toEqual(["mention"]);
   });
+
+  it("a mention never reaches someone who blocked the writer (or whom the writer blocked)", async () => {
+    const author = await person("Author");
+    const writer = await person("Writer");
+    const blocker = await person("Blocker");
+    const blockedOne = await person("Blocked One");
+    expect((await blocker.client.call("PUT", `/people/id/${writer.id}/block`)).status).toBe(200);
+    expect((await writer.client.call("PUT", `/people/id/${blockedOne.id}/block`)).status).toBe(200);
+    // Blocks reach the posts module by event: wait until each one's posts look gone to the writer.
+    for (const other of [blocker, blockedOne]) {
+      const theirs = await newPost(other.client);
+      await eventually(async () =>
+        (await writer.client.call("GET", `/posts/${theirs.id}`)).status === 404 ? true : undefined,
+      );
+    }
+    const post = await newPost(author.client);
+
+    const comment = await writer.client.call("POST", `/posts/${post.id}/comments`, {
+      body: "Look at this",
+      mentions: [blocker.id, blockedOne.id],
+    });
+    expect(comment.status).toBe(201);
+
+    // The author's alert comes from the same comment, so once it is there the others' would be too.
+    const items = async (client: Client) =>
+      ((await client.call("GET", "/alerts")).body.items as { kind: string }[]).map((a) => a.kind);
+    await eventually(async () => ((await items(author.client)).length > 0 ? true : undefined));
+    expect(await items(author.client)).toEqual(["comment"]);
+    expect(await items(blocker.client)).toEqual([]);
+    expect(await items(blockedOne.client)).toEqual([]);
+  });
 });

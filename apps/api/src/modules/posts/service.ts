@@ -531,7 +531,7 @@ export async function addComment(
     like_count: 0,
     gif: gif ? JSON.stringify(gif) : null,
   };
-  const mentions = [...new Set(input.mentions ?? [])].filter((id) => id !== caller.accountId);
+  const mentions = await mentionable(env, post, hidden, input.mentions ?? [], caller.accountId);
   const event: CommentAdded = {
     id: newId(),
     type: "comment.added",
@@ -558,6 +558,25 @@ export async function addComment(
     comment: (await withAvatars(env, [toComment(row, caller.accountId, post, new Set())]))[0]!,
     eventId: tellsSomeone ? event.id : undefined,
   };
+}
+
+/**
+ * Who a comment may alert by @mention: not the writer, no one blocked either way, and in a group
+ * only people who can read the group. Anyone else is dropped quietly, so a mention never leaks a
+ * private group's words or gets round a block (ADR 0030). The contract allows at most 10.
+ */
+async function mentionable(
+  env: Env,
+  post: PostRow,
+  hidden: Set<string>,
+  ids: string[],
+  me: string,
+): Promise<string[]> {
+  const wanted = [...new Set(ids)].filter((id) => id !== me && !hidden.has(id));
+  if (!post.group_id) return wanted;
+  const groupId = post.group_id;
+  const allowed = await Promise.all(wanted.map((id) => canReadGroup(env, id, groupId)));
+  return wanted.filter((_, i) => allowed[i]);
 }
 
 /** Only the writer may change their comment. */
